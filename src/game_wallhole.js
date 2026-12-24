@@ -195,6 +195,7 @@ export class WallHoleGame {
       const stamp = getFighterInkStamp(fighter);
       if (stamp) ln.splats.push({ stamp, y: ln.y, angle: ln.angle, born: now });
       ln.balloon = { text: `💥激突!「${q.hit}」`, col: '#ff2442', born: now };
+      this.callbacks.onHighlight?.('clash', '② カベに顔面激突!! 人間魚拓が残った！', 180);
     }
   }
 
@@ -270,6 +271,7 @@ export class WallHoleGame {
       targetWins: this.totalWalls,
       turnMode: 'turn',
       funnyAward: `🧱 カベ穴シンデレラフィット賞：${l1.passed >= l2.passed ? this.p1Name : this.p2Name}（突破 ${Math.max(l1.passed, l2.passed)}/${this.totalWalls}枚）`,
+      wallsPassed: this.lanes[this.myKey]?.passed || l1.passed,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
     };

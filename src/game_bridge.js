@@ -283,6 +283,7 @@ export class KumitaisoBridgeGame {
         didIWin ? 'bridge_clear' : 'self_destruct',
         `${this.culpritName}がタワーを崩落させたワン！${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だワン！`
       );
+      this.callbacks.onHighlight?.('climax', `③ ${this.culpritName}が人間タワーを大崩落!!`, 500);
       this.finishTimer = setTimeout(() => {
         if (!this.running) return;
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
@@ -309,6 +310,7 @@ export class KumitaisoBridgeGame {
       targetWins: 1,
       turnMode: 'turn',
       funnyAward: `🏗️ 人間タワー建築記録：崩落まで合計 ${maxCount}人積み！（戦犯：${this.culpritName || 'なし'}）`,
+      stackCount: maxCount,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
     };
@@ -340,10 +342,6 @@ export class KumitaisoBridgeGame {
     ctx.setLineDash([12, 8]);
     ctx.beginPath(); ctx.moveTo(0, 628); ctx.lineTo(720, 628); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = 'bold 14px "Mochiy Pop One", sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.fillText('♨️ 熱湯アウトライン（1人でも落ちたら即負け！） ♨️', 360, 698);
     ctx.restore();
 
     ctx.save();
@@ -355,6 +353,16 @@ export class KumitaisoBridgeGame {
     ctx.beginPath(); ctx.roundRect(229, 543, 262, 34, 16); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffe047';
     ctx.beginPath(); ctx.roundRect(244, 586, 232, 14, 7); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.font = 'bold 14px "M PLUS Rounded 1c", "Mochiy Pop One", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = 4.5;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeText('♨️ 熱湯アウトライン（落ちたら負け！） ♨️', 360, 704);
+    ctx.fillText('♨️ 熱湯アウトライン（落ちたら負け！） ♨️', 360, 704);
     ctx.restore();
 
     if (!this.finished && !this.waitingSettle) {
@@ -379,8 +387,8 @@ export class KumitaisoBridgeGame {
       ctx.save();
       ctx.translate(h.position.x, h.position.y);
       const sqAge = now - (h.squashAt || 0);
-      if (sqAge >= 0 && sqAge < 320) {
-        const w = Math.exp(-(sqAge / 320) * 5) * Math.cos((sqAge / 320) * Math.PI * 3) * 0.32;
+      if (sqAge >= 0 && sqAge < 420) {
+        const w = Math.exp(-(sqAge / 420) * 4.5) * Math.cos((sqAge / 420) * Math.PI * 3.5) * 0.42;
         ctx.scale(1 + w, 1 - w);
       }
       ctx.rotate(h.angle);

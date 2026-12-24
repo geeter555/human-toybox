@@ -114,10 +114,10 @@
             </button>
             <div class="title-sub-btn-row">
               <button id="btn-title-guide" class="img-btn btn-green title-sub-half-btn">
-                <span>ゲーム概要＆遊び方ガイド 📖</span>
+                <span>📖 遊び方ガイド</span>
               </button>
               <button id="btn-title-room-share" class="img-btn btn-blue title-sub-half-btn">
-                <span>ワンボタン友達招待＆ルーム作成 🔗</span>
+                <span>🔗 友達を招待して対戦</span>
               </button>
             </div>
           </div>
@@ -178,10 +178,10 @@
           <span id="multi-room-status" class="multi-status-dot">マルチ設定：ワンボタン招待リンクで友達が0秒で自動合流！</span>
           <div class="multi-action-btns">
             <button id="btn-lobby-oneclick-room" class="img-btn btn-orange">
-              <span id="lobby-oneclick-room-txt">ワンボタンでルーム招待を送る！</span>
+              <span id="lobby-oneclick-room-txt">🔗 招待リンクを送る</span>
             </button>
             <button id="btn-open-online-modal" class="img-btn btn-purple">
-              <span id="online-room-btn-txt">4桁番号入力 / 設定</span>
+              <span id="online-room-btn-txt">4桁番号で参加</span>
             </button>
           </div>
         </div>
@@ -193,6 +193,7 @@
           <div class="card-thumb-wrap">
             <img src="/assets/cards/card_ohajiki.jpg" alt="実写おはじきスマッシュ" />
             <span class="card-number">GAME 01</span>
+            <span class="card-record-pill hidden" data-rec-game="ohajiki"></span>
           </div>
           <div class="card-body">
             <strong>実写おはじきスマッシュ</strong>
@@ -204,6 +205,7 @@
           <div class="card-thumb-wrap">
             <img src="/assets/cards/card_bridge.jpg" alt="実写人間タワーバトル" />
             <span class="card-number">GAME 02</span>
+            <span class="card-record-pill hidden" data-rec-game="bridge"></span>
           </div>
           <div class="card-body">
             <strong>実写人間タワーバトル</strong>
@@ -215,6 +217,7 @@
           <div class="card-thumb-wrap">
             <img src="/assets/cards/card_ragdoll.jpg" alt="真顔ハリセン大乱闘" />
             <span class="card-number">GAME 03</span>
+            <span class="card-record-pill hidden" data-rec-game="ragdoll"></span>
           </div>
           <div class="card-body">
             <strong>真顔ハリセン大乱闘</strong>
@@ -226,6 +229,7 @@
           <div class="card-thumb-wrap">
             <img src="/assets/cards/card_wallhole.jpg" alt="カベ穴シルエット抜け" />
             <span class="card-number">GAME 04</span>
+            <span class="card-record-pill hidden" data-rec-game="wallhole"></span>
           </div>
           <div class="card-body">
             <strong>カベ穴シルエット抜け</strong>
@@ -237,6 +241,7 @@
           <div class="card-thumb-wrap">
             <img src="/assets/cards/card_findclone.jpg" alt="増殖！ニセモノ人間さがし" />
             <span class="card-number">GAME 05</span>
+            <span class="card-record-pill hidden" data-rec-game="findclone"></span>
           </div>
           <div class="card-body">
             <strong>増殖！ニセモノ人間さがし</strong>
@@ -248,9 +253,10 @@
           <div class="card-thumb-wrap">
             <img src="/assets/cards/card_gp.jpg" alt="人間グランプリ" />
             <span class="card-number gp-num">PARTY GP</span>
+            <span class="card-record-pill hidden" data-rec-game="grandprix"></span>
           </div>
           <div class="card-body">
-            <strong>人間グランプリ（3種 / 5種ツアー）</strong>
+            <strong>人間グランプリ（3種/5種）</strong>
             <small>多彩なバカゲー種目を連戦して総合チャンピオンを決めるパーティツアー！</small>
           </div>
         </button>
@@ -260,7 +266,7 @@
       <footer class="lobby-bottom-dock">
         <button id="btn-lobby-cutout" class="img-btn btn-blue dock-btn">
           <svg viewBox="0 0 24 24" class="btn-svg"><path d="M9 4l1.5 2H14l1.5-2H19a3 3 0 013 3v11a3 3 0 01-3 3H5a3 3 0 01-3-3V7a3 3 0 013-3h4z"/><circle cx="12" cy="12.5" r="4"/></svg>
-          <span>写真から人間を作る</span>
+          <span>人間を作る</span>
         </button>
         <button id="btn-lobby-customize" class="img-btn btn-green dock-btn">
           <svg viewBox="0 0 24 24" class="btn-svg"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="10" cy="18" r="2.2"/></svg>
@@ -378,14 +384,19 @@
             </div>
           </div>
 
-          <div class="mp-info-block">
-            <div class="mp-label">操作方法</div>
-            <div id="prep-controls-list" class="mp-controls-list"></div>
-          </div>
+          <details id="prep-guide-fold" class="prep-guide-fold" open>
+            <summary class="prep-guide-fold-summary">📖 操作方法 ＆ 攻略のコツを見る</summary>
+            <div class="prep-guide-fold-body">
+              <div class="mp-info-block">
+                <div class="mp-label">操作方法</div>
+                <div id="prep-controls-list" class="mp-controls-list"></div>
+              </div>
 
-          <div class="mp-tip-bar">
-            <strong>攻略のコツ：</strong><span id="prep-tip-text">ダメージ85%以上でヒビ割れたクッション壁に叩きつけると、壁を突き破って場外KOが決まるぞ！</span>
-          </div>
+              <div class="mp-tip-bar">
+                <strong>攻略のコツ：</strong><span id="prep-tip-text">ダメージ85%以上でヒビ割れたクッション壁に叩きつけると、壁を突き破って場外KOが決まるぞ！</span>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- 右パネル：デッキから使う人間を選ぶ ＆ 遊び開始ボタン -->
@@ -393,8 +404,8 @@
           <div class="mp-vs-header">
             <span>出場する人間をデッキからえらぶ</span>
             <div id="prep-slot-tabs" class="slot-tabs">
-              <button id="slot-tab-p1" class="slot-tab active">1P（あなた）選択中</button>
-              <button id="slot-tab-p2" class="slot-tab">対戦相手（CPU/2P）変更</button>
+              <button id="slot-tab-p1" class="slot-tab active">1P 選択中</button>
+              <button id="slot-tab-p2" class="slot-tab">対戦相手を変更</button>
             </div>
           </div>
 
@@ -446,9 +457,16 @@
           </div>
 
           <button id="btn-launch-match" class="img-btn btn-orange btn-large mp-start-btn">
-            <span>遊び開始！（バトルスタート）</span>
+            <span>🔥 バトル開始！</span>
           </button>
         </div>
+      </div>
+
+      <!-- スマホ専用：準備画面のどこにいても1タップで開始できる下部固定スタートバー -->
+      <div class="prep-mobile-sticky-cta">
+        <button id="btn-launch-match-mobile" class="img-btn btn-orange prep-sticky-start-btn">
+          <span>🔥 この設定でバトル開始！</span>
+        </button>
       </div>
     </section>
 
@@ -635,9 +653,17 @@
           </div>
         </div>
 
-        <!-- 右：写真読込・AI切り抜き・消しゴム・方針A白フチスライダー -->
-        <div class="cutout-tools-col">
-          <div class="photo-okng-guide">
+        <!-- 右：写真読込・AI切り抜き・消しゴム・方針A白フチスライダー（スマホは5タブ親指バーで切替！） -->
+        <div class="cutout-tools-col" data-active-tab="capture">
+          <div id="cutout-mobile-tabs" class="cutout-mobile-tabs" role="tablist" aria-label="編集ツール切替">
+            <button type="button" class="cutout-mtab active" data-ctab="capture"><span>📸</span><small>撮影</small></button>
+            <button type="button" class="cutout-mtab" data-ctab="cut"><span>✂️</span><small>切抜</small></button>
+            <button type="button" class="cutout-mtab" data-ctab="face"><span>🙈</span><small>顔隠</small></button>
+            <button type="button" class="cutout-mtab" data-ctab="border"><span>⬜</span><small>フチ</small></button>
+            <button type="button" class="cutout-mtab" data-ctab="save"><span>💾</span><small>保存</small></button>
+          </div>
+
+          <div class="photo-okng-guide" data-cutout-tab="capture">
             <div class="okng-col ok-col">
               <strong>◎ OKな写真</strong>
               <small>自分・許可済みの友達・自分のVTuber立ち絵／3Dアバター！</small>
@@ -648,9 +674,9 @@
             </div>
           </div>
 
-          <div class="capture-btn-grid capture-btn-grid-3">
+          <div class="capture-btn-grid capture-btn-grid-3" data-cutout-tab="capture">
             <button id="btn-open-timer-cam" type="button" class="img-btn btn-green">
-              <span>⏱ 3秒タイマー撮影（離れて全身自由ポーズ！）</span>
+              <span>⏱ 3秒タイマー全身撮影</span>
             </button>
             <label class="img-btn btn-orange file-label">
               <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
@@ -663,7 +689,7 @@
           </div>
 
           <!-- ① バカゲー撮影支援：ムチャぶりお題ポーズガチャ！ -->
-          <div class="tool-box pose-gacha-box">
+          <div class="tool-box pose-gacha-box" data-cutout-tab="capture">
             <div class="pose-gacha-head">
               <span class="tool-box-title" style="border:none;padding:0;">🎲 ポーズに迷ったら！ムチャぶりお題ガチャ</span>
               <button id="btn-spin-pose-gacha" class="mini-pill active-tool">お題を回す 🎲</button>
@@ -676,7 +702,7 @@
           </div>
 
           <!-- 実写 ＆ VTuber・二次元アバター完全対応！切り抜きエンジン切替 -->
-          <div class="tool-box vtuber-ready-box">
+          <div class="tool-box vtuber-ready-box" data-cutout-tab="cut">
             <div class="tool-box-title">✨ 切り抜きモード（実写 ／ VTuber透過立ち絵 ／ GBクロマキー対応）</div>
             <div class="ai-mode-btns ai-mode-btns-4">
               <button id="btn-ai-human" type="button" class="mini-pill active-tool">🧑 実写人物AI（高速）</button>
@@ -702,7 +728,7 @@
           </div>
 
           <!-- 🙈 顔出しNGの一般人向け：顔だけモザイク・目隠し機能（任意ON/OFF・保存時ピクセル焼き込み） -->
-          <div class="tool-box face-censor-box">
+          <div class="tool-box face-censor-box" data-cutout-tab="face">
             <div class="face-censor-head">
               <span class="tool-box-title" style="border:none;padding:0;">🙈 顔だけモザイク・目隠し（任意・顔出しNGでも安心！）</span>
               <button id="btn-detect-face-ai" type="button" class="mini-pill">🎯 顔位置を自動検出</button>
@@ -735,7 +761,7 @@
           </div>
 
           <!-- 消しゴム / 復元ブラシ / 部分モザイクブラシ ＆ 形（丸・四角・棒）切替 -->
-          <div class="tool-box">
+          <div class="tool-box" data-cutout-tab="cut">
             <div class="tool-box-title">手動仕上げツール（消しゴム・復元・部分モザイクブラシ）</div>
             <div class="brush-mode-row">
               <button id="btn-mode-erase" type="button" class="mini-pill active-tool">消しゴム</button>
@@ -768,7 +794,7 @@
           </div>
 
           <!-- 方針A：ステッカー白フチの太さ＆黒外枠スライダー（リアルタイムプレビュー対応） -->
-          <div class="tool-box highlight-tool-box">
+          <div class="tool-box highlight-tool-box" data-cutout-tab="border">
             <div class="tool-box-title">ステッカー白フチの太さ・外枠デザイン調整</div>
 
             <div class="slider-inline">
@@ -794,7 +820,7 @@
           </div>
 
           <!-- ダメージ変顔＆名前＆登録 -->
-          <div class="tool-box">
+          <div class="tool-box" data-cutout-tab="save">
             <div class="hurt-and-name">
               <label class="mini-pill" style="cursor:pointer;">
                 <input type="file" id="hurt-photo-input" accept="image/*" hidden />
@@ -813,8 +839,8 @@
             </label>
           </div>
 
-          <button id="btn-save-fighter" class="img-btn btn-green btn-large">
-            <span>この白フチ＆性能でデッキに保存！</span>
+          <button id="btn-save-fighter" class="img-btn btn-green btn-large" data-cutout-tab="save">
+            <span>💾 デッキに保存！</span>
           </button>
         </div>
       </div>
@@ -958,11 +984,22 @@
           <!-- アクション完全同期の READY -> GO!! カットイン -->
           <div id="ready-cutin" class="ready-cutin hidden">READY...</div>
 
+          <!-- KO決着直前の0.75秒「顔ズーム白黒ストップモーション（チーン…完）」ドラマチック演出 -->
+          <div id="ko-freeze-stage" class="ko-freeze-stage hidden" aria-hidden="true">
+            <div class="ko-freeze-lines"></div>
+            <div class="ko-freeze-photo-wrap">
+              <img id="ko-freeze-loser-img" class="ko-freeze-loser-img" alt="" />
+            </div>
+            <div id="ko-freeze-caption" class="ko-freeze-caption">チーン…</div>
+            <div class="ko-freeze-stamp">完</div>
+          </div>
+
           <!-- ⑧ 決着オーバーレイ：YOU WIN! (3連Lottie演出：全面紙吹雪＋頭上王冠＋残るトロフィー) / YOU LOSE... (青系) -->
           <div id="ko-overlay" class="ko-overlay hidden">
             <div id="lottie-confetti" class="lottie-confetti-bg" aria-hidden="true"></div>
             <canvas id="confetti-canvas" class="confetti-canvas hidden" width="720" height="720"></canvas>
             <div id="ko-sub" class="ko-sub hidden"></div>
+            <div id="ko-new-record" class="ko-new-record hidden">✨ NEW RECORD!!</div>
             <div id="ko-text" class="ko-title is-win">YOU WIN!</div>
             <div id="ko-winner-stage" class="ko-winner-stage hidden">
               <div class="ko-winner-avatar-wrap">
@@ -976,9 +1013,11 @@
             <div id="ko-funny-award" class="ko-funny-award hidden">🏆 本日のバラエティMVP称号</div>
             <div class="ko-btn-row">
               <button id="btn-next-gp" class="img-btn btn-gold hidden"><span>次の種目へ進む！</span></button>
-              <button id="btn-rematch" class="img-btn btn-orange"><span>もう1回あそぶ！</span></button>
-              <button id="btn-save-result-card" class="img-btn btn-green"><span>勝敗ショット保存 📷</span></button>
-              <button id="btn-back-prep" class="img-btn btn-blue"><span>ルール・キャラ選択へ</span></button>
+              <button id="btn-rematch" class="img-btn btn-orange"><span>⚡ もう1回！</span></button>
+              <button id="btn-next-random-game" class="img-btn btn-purple"><span>🎲 次の種目へ</span></button>
+              <button id="btn-view-4koma" class="img-btn btn-pink"><span>🎞️ 爆笑4コマ</span></button>
+              <button id="btn-save-result-card" class="img-btn btn-green"><span>📷 勝敗カード</span></button>
+              <button id="btn-back-prep" class="img-btn btn-blue"><span>⚙ 準備へ</span></button>
             </div>
           </div>
         </div>
@@ -1297,6 +1336,23 @@
             <strong>対戦スタンプ編集（全4枠）</strong>
             <small>対戦画面で送る応援・ツッコミスタンプのアイコンと文言を自由編集</small>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 爆笑4コマハイライト・プレビュー＆シェアモーダル (#fourkoma-modal) -->
+    <div id="fourkoma-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fourkoma-modal-title">
+      <div class="share-modal-card fourkoma-modal-card">
+        <div class="share-modal-head">
+          <strong id="fourkoma-modal-title">🎞️ 試合の爆笑4コマハイライト！</strong>
+          <button id="btn-close-fourkoma-modal" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <div class="fourkoma-preview-wrap">
+          <img id="fourkoma-preview-img" class="fourkoma-preview-img" alt="爆笑4コマハイライト画像" />
+        </div>
+        <div class="fourkoma-action-row">
+          <button id="btn-fourkoma-share" type="button" class="img-btn btn-orange"><span>📤 シェアする</span></button>
+          <button id="btn-fourkoma-download" type="button" class="img-btn btn-green"><span>💾 画像を保存</span></button>
         </div>
       </div>
     </div>

@@ -324,7 +324,7 @@ export class OhajikiGame {
     if (!body) return;
     body.squashAt = performance.now();
     body.squashAng = worldImpactAng;
-    body.squashPower = Math.max(0.42, Math.min(1.15, power));
+    body.squashPower = Math.max(0.48, Math.min(1.32, power * 1.12));
   }
 
   clearAllClones(withSmoke = false) {
@@ -570,6 +570,7 @@ export class OhajikiGame {
       chaosMode: this.chaosMode,
       chaosBadge: CHAOS_MODES[this.chaosMode]?.badge || '',
       funnyAward: award,
+      maxKmh: Math.round(this.maxHitKmh || 0),
       p1Fighter: this.p1?.fighter,
       p2Fighter: this.p2?.fighter
     };
@@ -1037,8 +1038,18 @@ export class OhajikiGame {
           this.p1.hurtUntil = now + 1150;
           this.p2.hurtUntil = now + 1150;
           const impactAng = Math.atan2(ny, nx);
-          this.triggerJellySquash(attacker, impactAng, isHeavySmash ? 1.05 : 0.85);
-          this.triggerJellySquash(defender, impactAng, isHeavySmash ? 1.12 : 0.92);
+          this.triggerJellySquash(attacker, impactAng, isHeavySmash ? 1.15 : 0.92);
+          this.triggerJellySquash(defender, impactAng, isHeavySmash ? 1.28 : 1.02);
+
+          const blowKmh = Math.round(Math.max(impactSpd, bonusKnock) * 11.4);
+          this.maxHitKmh = Math.max(this.maxHitKmh || 0, blowKmh);
+          this.callbacks.onHighlight?.(
+            'clash',
+            isSpHit
+              ? `② 必殺SP炸裂!! 時速${blowKmh}km/hの激突！`
+              : `② ドゴォ!! 時速${blowKmh}km/h 変顔クラッシュ！`,
+            blowKmh + (isSpHit ? 200 : 0)
+          );
 
           this.spawnBurst(midX, midY, isSpHit ? '#ff2a5f' : (isHeavySmash ? '#ff5400' : '#ffe047'), isSpHit ? 26 : 16);
           this.spawnHitFlash(midX, midY, isSpHit ? 220 : (isHeavySmash ? 176 : 132), isSpHit ? '#ff2a5f' : '#ffe047');
@@ -2180,6 +2191,13 @@ export class OhajikiGame {
 
     this.spawnHitFlash(exitX, exitY, 175, burstCol);
     this.spawnProQuipBalloon(fallen.fighter, `${fallenLabel}_fall`, 'fall', exitX, exitY, 0);
+    this.callbacks.onHighlight?.(
+      'climax',
+      isSelfDestruct
+        ? `③ ${fallenTag} 自爆落下ァ!! 誰も触ってないのに!?`
+        : `③ ${fallenTag} 場外へ大回転吹っ飛び!!`,
+      500
+    );
     if (isSelfDestruct) {
       playSE('chiin', 1.0);
       if (isMatchOver) {
@@ -4162,11 +4180,11 @@ export class OhajikiGame {
         ctx.translate(b.position.x, b.position.y + dropOffsetY);
 
         const sqAge = now - (b.squashAt || 0);
-        if (sqAge >= 0 && sqAge < 360) {
-          const st = sqAge / 360;
-          const wave = Math.exp(-st * 5.0) * Math.cos(st * Math.PI * 3.5) * (b.squashPower || 0.8);
+        if (sqAge >= 0 && sqAge < 440) {
+          const st = sqAge / 440;
+          const wave = Math.exp(-st * 4.4) * Math.cos(st * Math.PI * 3.8) * (b.squashPower || 0.88);
           ctx.rotate(b.squashAng || 0);
-          ctx.scale(Math.max(0.44, 1 - wave * 0.46), Math.max(0.44, 1 + wave * 0.52));
+          ctx.scale(Math.max(0.42, 1 - wave * 0.52), Math.max(0.42, 1 + wave * 0.58));
           ctx.rotate(-(b.squashAng || 0));
         } else if (isGiant) {
           const wob = Math.sin(now * 0.013) * 0.055;
@@ -4209,6 +4227,19 @@ export class OhajikiGame {
             ctx.fill();
             ctx.stroke();
           }
+
+          // 頭上をくるくる回るピヨピヨ星＆汗マンガ記号
+          ctx.save();
+          ctx.font = `bold ${Math.round(20 * sc)}px sans-serif`;
+          ctx.textAlign = 'center';
+          const orbitT = now * 0.012;
+          const sx1 = Math.cos(orbitT) * 34 * sc;
+          const sy1 = -drawHalf * 0.92 + Math.sin(orbitT) * 8 * sc;
+          const sx2 = Math.cos(orbitT + Math.PI) * 34 * sc;
+          const sy2 = -drawHalf * 0.92 + Math.sin(orbitT + Math.PI) * 8 * sc;
+          ctx.fillText('💫', sx1, sy1);
+          ctx.fillText('💦', sx2, sy2);
+          ctx.restore();
 
           if (!hasCustomHurt) {
             ctx.strokeStyle = '#1c103b';

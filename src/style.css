@@ -12,7 +12,7 @@ html, body {
   color: #1c103b;
   min-height: 100vh;
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* アプリ＆Steam共通・バトル全画面ロックモード（スクロールやアドレスバー揺れを完全防止） */
@@ -401,6 +401,7 @@ body.in-battle-mode #app {
 
 .lobby-games-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+  align-items: stretch;
   margin-bottom: 20px;
 }
 @media (max-width: 640px) {
@@ -413,6 +414,7 @@ body.in-battle-mode #app {
   outline: 3px solid #ffffff;
   border-radius: 26px;
   padding: 12px;
+  height: 100%;
   box-shadow: 0 8px 0 #1c103b, 0 13px 24px rgba(28,16,59,0.22);
   display: flex; flex-direction: column; gap: 10px;
   transition: transform 0.12s, box-shadow 0.12s;
@@ -2158,13 +2160,13 @@ body.in-battle-mode #app {
   100% { left: 165%; }
 }
 
-/* 画面切替時のポップ登場アニメーション */
+/* 画面切替時のポップ登場アニメーション（transformを残さずposition:fixed/stickyを保護） */
 .screen.active {
-  animation: screenPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: screenPopIn 0.2s ease-out;
 }
 @keyframes screenPopIn {
-  from { opacity: 0.55; transform: translateY(8px) scale(0.992); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0.6; }
+  to   { opacity: 1; }
 }
 
 /* 標準HTMLスライダーの脱チープ化（ぷっくりゲームノブ＆太枠トラック） */
@@ -2656,8 +2658,8 @@ input, select, button {
 
   /* ===== ① タイトル画面（スマホ1画面フィット＆中央ズレ解消） ===== */
   .title-stage {
-    min-height: calc(100dvh - 18px);
-    padding: 12px 12px 16px;
+    min-height: calc(100dvh - 28px);
+    padding: 10px 12px 12px;
     border-width: 4px;
     outline-width: 3px;
     border-radius: 24px;
@@ -3208,6 +3210,11 @@ input, select, button {
   }
 
   /* ===== ⑦ バトル画面（正方形比率維持＋全5種目の下部操作バー1行フィット） ===== */
+  .arena-wrap {
+    justify-content: flex-start;
+    padding-top: 6px;
+    gap: 10px;
+  }
   .battle-top-bar {
     width: 100%;
     gap: 4px;
@@ -3432,5 +3439,395 @@ input, select, button {
   .sub-controls .img-btn {
     font-size: 0.62rem;
     padding: 5px 2px 7px;
+  }
+}
+
+
+/* =========================================================================
+   v3.9 優先度S＆A 総合アップグレード
+   - フォント視認性向上＆黒フチ引き算
+   - ロビー自己ベストバッジ / 準備画面スマホ固定スタートCTA
+   - スマホ版AI切り抜き「上部固定キャンバス＋下部5タブ親指ツールバー」
+   - KO 顔ズーム白黒ストップモーション（チーン…完）
+   - 爆笑4コマハイライトモーダル＆NEW RECORDバッジ
+   ========================================================================= */
+
+/* 1. ボタン・UIフォントの可読性アップ（小画面でも文字が潰れない高コントラスト設計） */
+.img-btn {
+  font-family: var(--font-ui-body), 'Mochiy Pop One', sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.img-btn span {
+  -webkit-text-stroke: 2px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 #1c103b, 0 3px 6px rgba(28, 16, 59, 0.35);
+}
+.mini-pill,
+.shape-btn,
+.angle-btn,
+.slot-tab,
+.bg-swatch,
+.share-type-tab {
+  font-family: var(--font-ui-body), sans-serif;
+  font-weight: 800;
+}
+
+/* 2. ロビーゲームカードの自己ベストバッジ（サムネ内配置で高さブレゼロ） */
+.card-record-pill {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  background: rgba(28, 16, 59, 0.9);
+  color: #ffe047;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-family: var(--font-ui-body);
+  font-weight: 800;
+  font-size: 0.66rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .card-record-pill {
+    bottom: 4px;
+    right: 4px;
+    padding: 1px 6px;
+    font-size: 0.56rem;
+    border-width: 1.5px;
+  }
+}
+
+/* 3. 準備画面：操作ガイド折りたたみ ＆ スマホ下部固定スタートバー */
+.prep-guide-fold {
+  margin-top: 8px;
+}
+.prep-guide-fold-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #eef8ff;
+  border: 2.5px solid #1c103b;
+  border-radius: 12px;
+  padding: 7px 11px;
+  font-family: var(--font-ui-body);
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: #1c103b;
+  margin-bottom: 8px;
+}
+.prep-guide-fold-summary::-webkit-details-marker {
+  display: none;
+}
+.prep-guide-fold-summary::after {
+  content: '▼';
+  font-size: 0.72rem;
+  transition: transform 0.2s;
+}
+.prep-guide-fold[open] .prep-guide-fold-summary::after {
+  transform: rotate(180deg);
+}
+@media (min-width: 861px) {
+  .prep-guide-fold-summary {
+    display: none;
+  }
+}
+
+.prep-mobile-sticky-cta {
+  display: none;
+}
+@media (max-width: 860px) {
+  #screen-game-prep.active {
+    padding-bottom: 80px;
+  }
+  #screen-game-prep.active .prep-mobile-sticky-cta {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 249, 230, 0.96) 28%, rgba(255, 249, 230, 0.99) 100%);
+    justify-content: center;
+    pointer-events: none;
+  }
+  .prep-sticky-start-btn {
+    pointer-events: auto;
+    width: min(520px, 100%);
+    min-height: 52px !important;
+    font-size: 0.98rem !important;
+    box-shadow: 0 5px 0 #1c103b, 0 10px 24px rgba(28, 16, 59, 0.35) !important;
+  }
+}
+
+/* 4. スマホ版 AI切り抜きスタジオ：上部固定キャンバス ＋ 下部5タブ親指ツールバー */
+.cutout-mobile-tabs {
+  display: none;
+}
+@media (max-width: 860px) {
+  #screen-cutout .cutout-stage-col {
+    position: sticky;
+    top: 4px;
+    z-index: 20;
+    background: rgba(242, 250, 255, 0.95);
+    backdrop-filter: blur(6px);
+    border: 3px solid #1c103b;
+    border-radius: 18px;
+    padding: 6px 8px;
+    gap: 5px;
+    box-shadow: 0 6px 14px rgba(28, 16, 59, 0.16);
+  }
+  #screen-cutout .cutout-canvas-wrap {
+    width: min(100%, 28dvh, 215px);
+    border-width: 3.5px;
+    border-radius: 16px;
+  }
+  #screen-cutout .bg-checker-bar {
+    padding: 4px 6px;
+    gap: 4px;
+    border-width: 2px;
+    font-size: 0.65rem;
+  }
+  #screen-cutout .live-stat-card {
+    padding: 6px 9px;
+    gap: 3px;
+    border-width: 2.5px;
+    box-shadow: none;
+  }
+  #screen-cutout .live-reason-txt {
+    display: none;
+  }
+  #screen-cutout .live-stat-card .stats-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 10px;
+    font-size: 0.68rem;
+  }
+  #screen-cutout .live-stat-card .stat-row-num {
+    grid-template-columns: 48px 1fr 22px !important;
+    gap: 4px !important;
+  }
+  #screen-cutout .live-stat-card .bar {
+    height: 9px;
+  }
+
+  .cutout-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.95);
+    border: 3px solid #1c103b;
+    border-radius: 16px;
+    padding: 5px;
+    box-shadow: 0 4px 0 #1c103b;
+  }
+  .cutout-mtab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 6px 2px;
+    border: 2.5px solid #1c103b;
+    border-radius: 11px;
+    background: #eef8ff;
+    color: #1c103b;
+    font-family: var(--font-ui-body);
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #1c103b;
+    transition: transform 0.08s ease, background 0.12s ease;
+  }
+  .cutout-mtab span {
+    font-size: 1.05rem;
+    line-height: 1.1;
+  }
+  .cutout-mtab small {
+    font-size: 0.63rem;
+    line-height: 1.1;
+  }
+  .cutout-mtab.active {
+    background: linear-gradient(180deg, #fff36b 0%, #ff9d00 100%);
+    outline: 2.5px solid #ff2a6d;
+    transform: translateY(-1px);
+  }
+
+  /* 選択中タブのパネルのみ表示（PCではdisplay:blockのまま全表示！） */
+  .cutout-tools-col[data-active-tab="capture"] [data-cutout-tab]:not([data-cutout-tab="capture"]),
+  .cutout-tools-col[data-active-tab="cut"]     [data-cutout-tab]:not([data-cutout-tab="cut"]),
+  .cutout-tools-col[data-active-tab="face"]    [data-cutout-tab]:not([data-cutout-tab="face"]),
+  .cutout-tools-col[data-active-tab="border"]  [data-cutout-tab]:not([data-cutout-tab="border"]),
+  .cutout-tools-col[data-active-tab="save"]    [data-cutout-tab]:not([data-cutout-tab="save"]) {
+    display: none !important;
+  }
+}
+
+/* 5. KO 顔ズーム白黒ストップモーション（チーン…「完」） */
+.ko-freeze-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: 24px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #3a3a3a 0%, #0d0d0d 85%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.ko-freeze-lines {
+  position: absolute;
+  inset: -45%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.24) 0deg 3deg,
+    rgba(0, 0, 0, 0) 3deg 11deg
+  );
+  animation: titleSunSpin 6s linear infinite;
+}
+.ko-freeze-photo-wrap {
+  position: relative;
+  z-index: 1;
+  width: 78%;
+  height: 78%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ko-freeze-loser-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center 22%;
+  filter: grayscale(100%) contrast(148%) brightness(1.06) drop-shadow(0 0 18px rgba(255, 255, 255, 0.55));
+}
+.ko-freeze-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  transform: translateX(-50%);
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.88);
+  color: #ffffff;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  padding: 5px 18px;
+  font-family: var(--font-ui-body);
+  font-weight: 900;
+  font-size: clamp(0.85rem, 3.2vw, 1.25rem);
+  white-space: nowrap;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-freeze-stamp {
+  position: absolute;
+  right: 7%;
+  bottom: 12%;
+  z-index: 3;
+  width: clamp(64px, 16vw, 108px);
+  height: clamp(64px, 16vw, 108px);
+  border-radius: 50%;
+  background: #ffffff;
+  color: #111111;
+  border: 6px solid #e0115f;
+  outline: 3px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-impact);
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+}
+
+/* 6. リザルト画面：NEW RECORD バッジ ＆ 5ボタン快適配置 */
+.ko-new-record {
+  background: linear-gradient(90deg, #ffe047 0%, #ff9f1c 50%, #ff2a6d 100%);
+  color: #ffffff;
+  border: 3.5px solid #1c103b;
+  outline: 2.5px solid #ffffff;
+  border-radius: 999px;
+  padding: 4px 16px;
+  font-family: var(--font-ui-body);
+  font-weight: 900;
+  font-size: clamp(0.72rem, 2.5vw, 0.96rem);
+  text-shadow: 0 2px 0 #1c103b;
+  box-shadow: 0 5px 0 #1c103b, 0 0 18px rgba(255, 224, 71, 0.85);
+  animation: pulseBtn 1.1s ease-in-out infinite;
+  max-width: 94%;
+  text-align: center;
+}
+.ko-btn-row {
+  max-width: 96%;
+  gap: 8px;
+}
+.ko-btn-row .img-btn {
+  min-height: 44px;
+  padding: 8px 14px 10px;
+  font-size: 0.84rem;
+}
+@media (max-width: 640px) {
+  .ko-freeze-stage {
+    border-radius: 18px;
+  }
+  .ko-btn-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    width: 96%;
+  }
+  .ko-btn-row .img-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 5px 6px 6px;
+    font-size: 0.69rem;
+  }
+  .ko-btn-row .img-btn span {
+    -webkit-text-stroke: 1.5px #1c103b;
+    white-space: nowrap;
+  }
+  .ko-btn-row #btn-rematch:not(.hidden),
+  .ko-btn-row #btn-next-gp:not(.hidden) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 7. 爆笑4コマハイライトモーダル */
+.fourkoma-modal-card {
+  width: min(94vw, 540px) !important;
+}
+.fourkoma-preview-wrap {
+  background: #1c103b;
+  border-radius: 16px;
+  padding: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.fourkoma-preview-img {
+  width: 100%;
+  max-height: 62dvh;
+  object-fit: contain;
+  border-radius: 12px;
+  display: block;
+}
+.fourkoma-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 480px) {
+  .fourkoma-action-row {
+    gap: 7px;
+  }
+  .fourkoma-action-row .img-btn {
+    min-height: 44px;
+    font-size: 0.78rem;
+    padding: 8px 8px 10px;
   }
 }

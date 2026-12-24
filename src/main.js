@@ -54,6 +54,15 @@ import { RagdollBrawlGame } from './game_ragdoll.js';
 import { WallHoleGame } from './game_wallhole.js';
 import { FindCloneGame } from './game_findclone.js';
 import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
+import { loadRecords, recordMatchOutcome, getLobbyRecordLabel } from './records_store.js';
+import { FourKomaRecorder, downloadCanvasPng, shareCanvasImageNative } from './highlight_4koma.js';
+
+const fourKomaRecorder = new FourKomaRecorder();
+let lastFourKomaCanvas = null;
+let fourKomaPeriodicTimer = null;
+let matchStartedAt = 0;
+let lastLaunchWasRematch = false;
+const NEXT_GAME_CYCLE = ['ohajiki', 'bridge', 'ragdoll', 'wallhole', 'findclone'];
 
 // Mario Party Style Game Definitions
 const SVG_ILLUS = {
@@ -499,7 +508,16 @@ function syncRuleButtonsUI() {
     const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
     const dStr = ohajikiChaosMode === 'gimmick_hell' ? '罠:地獄18' : `罠:${GIMMICK_PRESETS[ohajikiGimmickDensity]?.label || '普通'}`;
     const hStr = ohajikiHappeningOn ? 'ハプニングON' : 'ハプニングOFF';
-    sumChip.textContent = `${tStr} / ${wStr} / ${dStr} / ${hStr}`;
+    const estMin = ohajikiChaosMode === 'hundred_slash'
+      ? '約3〜5分'
+      : ohajikiTargetWins <= 1
+        ? '約30秒'
+        : ohajikiTargetWins === 2
+          ? '約1分'
+          : ohajikiTargetWins === 3
+            ? '約2分'
+            : '約3分';
+    sumChip.textContent = `${tStr} / ${wStr} / ${dStr} / ${hStr} / ⏱${estMin}`;
   }
 
   document.querySelectorAll('.gp-course-btn').forEach((b) => {
@@ -661,7 +679,11 @@ function showScreen(id) {
   target.classList.add('active');
   document.body.classList.toggle('in-battle-mode', id === 'screen-battle');
   window.scrollTo(0, 0);
-  gsap.fromTo(target, { opacity: 0, y: id === 'screen-battle' ? 0 : 10 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' });
+  gsap.fromTo(
+    target,
+    { opacity: 0 },
+    { opacity: 1, duration: 0.2, ease: 'power2.out', clearProps: 'transform,opacity' }
+  );
 
   if (id === 'screen-title') {
     playTitleLogoIntro();
@@ -1295,8 +1317,22 @@ function setPlayMode(mode) {
 document.getElementById('tab-single').addEventListener('click', () => setPlayMode('single'));
 document.getElementById('tab-multi').addEventListener('click', () => setPlayMode('multi'));
 
+function syncLobbyRecordBadges() {
+  const rec = loadRecords();
+  document.querySelectorAll('[data-rec-game]').forEach((el) => {
+    const label = getLobbyRecordLabel(el.dataset.recGame, rec);
+    if (label) {
+      el.textContent = label;
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+}
+
 function updateLobbyCounts() {
   document.getElementById('lobby-deck-count').textContent = String(deck.length);
+  syncLobbyRecordBadges();
 }
 
 const LOBBY_DOG_HINTS = {
@@ -1494,6 +1530,12 @@ function renderGamePrepScreen() {
   document.getElementById('prep-game-img').src = info.img;
   document.getElementById('prep-rule-text').textContent = info.rule;
   document.getElementById('prep-tip-text').textContent = info.tip;
+
+  // On mobile viewports, keep the detailed controls/tips folded initially so players reach fighters & start CTA fast
+  const guideFold = document.getElementById('prep-guide-fold');
+  if (guideFold) {
+    guideFold.open = window.innerWidth > 860;
+  }
 
   // Show stock volume selector on Ohajiki & Grand Prix, and GP course selector on Grand Prix
   document.getElementById('ohajiki-rule-picker').classList.toggle(
@@ -2998,11 +3040,64 @@ function startVictoryConfetti() {
 function clearReadyTimers() {
   readyTimers.forEach((t) => clearTimeout(t));
   readyTimers = [];
+  if (fourKomaPeriodicTimer) {
+    clearInterval(fourKomaPeriodicTimer);
+    fourKomaPeriodicTimer = null;
+  }
+  const freezeStage = document.getElementById('ko-freeze-stage');
+  if (freezeStage) freezeStage.classList.add('hidden');
   stopVictoryConfetti();
   stopVictoryLottie();
 }
 
-function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null) {
+function playKoFreezeDramatic(loserFighter, loserName, onComplete) {
+  const stage = document.getElementById('ko-freeze-stage');
+  const imgEl = document.getElementById('ko-freeze-loser-img');
+  const capEl = document.getElementById('ko-freeze-caption');
+  const stampEl = stage?.querySelector('.ko-freeze-stamp');
+  if (!stage || !imgEl) {
+    onComplete();
+    return;
+  }
+
+  const loserSrc = loserFighter
+    ? getFighterPreviewSrcRespectingSafeMode(loserFighter, true)
+    : '';
+  if (loserSrc) {
+    imgEl.src = loserSrc;
+    imgEl.classList.remove('hidden');
+  } else {
+    imgEl.classList.add('hidden');
+  }
+  if (capEl) {
+    capEl.textContent = `${loserName || '敗者'}、チーン…`;
+  }
+
+  stage.classList.remove('hidden');
+  playSE('chiin', 0.88);
+  gsap.killTweensOf([stage, imgEl, stampEl]);
+  gsap.fromTo(stage, { opacity: 0 }, { opacity: 1, duration: 0.12, ease: 'power2.out' });
+  gsap.fromTo(
+    imgEl,
+    { scale: 1.05, rotation: -3 },
+    { scale: 1.55, rotation: 3, duration: 0.72, ease: 'power2.out' }
+  );
+  if (stampEl) {
+    gsap.fromTo(
+      stampEl,
+      { scale: 2.8, opacity: 0, rotation: -18 },
+      { scale: 1, opacity: 1, rotation: -8, duration: 0.28, delay: 0.16, ease: 'back.out(2)' }
+    );
+  }
+
+  readyTimers.push(setTimeout(() => {
+    stage.classList.add('hidden');
+    onComplete();
+  }, 780));
+}
+
+function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQuickRematch = false) {
+  lastLaunchWasRematch = Boolean(isQuickRematch);
   currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
   if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
     p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, ohajikiTurnMode, ohajikiHappeningOn, ohajikiChaosMode, gpCourseMode);
@@ -3023,14 +3118,26 @@ function launchSingleStage(stageMode) {
   if (mcShoutRevertTimer) clearTimeout(mcShoutRevertTimer);
   if (activeGame) activeGame.destroy();
 
+  fourKomaRecorder.reset();
+  lastFourKomaCanvas = null;
+  matchStartedAt = performance.now();
+
   const koOverlay = document.getElementById('ko-overlay');
   const koText = document.getElementById('ko-text');
   const koSub = document.getElementById('ko-sub');
   const koAward = document.getElementById('ko-funny-award');
+  const koRecBadge = document.getElementById('ko-new-record');
   koOverlay.classList.add('hidden');
   koSub.classList.add('hidden');
   koAward.classList.add('hidden');
+  if (koRecBadge) koRecBadge.classList.add('hidden');
   document.getElementById('btn-next-gp').classList.add('hidden');
+  document.getElementById('fourkoma-modal')?.classList.add('hidden');
+
+  const stageBox = document.getElementById('battle-stage-box');
+  if (stageBox) {
+    stageBox.classList.toggle('has-sub-controls', stageMode === 'bridge' || stageMode === 'ragdoll' || stageMode === 'wallhole');
+  }
 
   const gpBadge = document.getElementById('gp-progress-badge');
   if (gpActive) {
@@ -3119,12 +3226,22 @@ function launchSingleStage(stageMode) {
     onSpUpdate: (spState) => {
       syncSpBtnUI(spState);
     },
+    onHighlight: (kind, caption, intensity = 1) => {
+      fourKomaRecorder.capture(canvas, kind, caption, intensity);
+    },
     onFinish: (_rawTitle, didWin) => {
+      if (fourKomaPeriodicTimer) {
+        clearInterval(fourKomaPeriodicTimer);
+        fourKomaPeriodicTimer = null;
+      }
+      const matchDurationSec = Math.max(0.5, (performance.now() - matchStartedAt) / 1000);
       let finalWin = Boolean(didWin);
       if (activeGame?.getMatchResultSummary) {
         const sum = activeGame.getMatchResultSummary();
         lastFinishedSummary = {
           ...sum,
+          didWin: finalWin,
+          stageMode,
           modeTitle: (stageMode === 'ohajiki' && ohajikiChaosMode !== 'standard' && CHAOS_MODES[ohajikiChaosMode])
             ? CHAOS_MODES[ohajikiChaosMode].badge
             : `${GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX'} 対戦結果`
@@ -3138,8 +3255,8 @@ function launchSingleStage(stageMode) {
           }
           saveStreamerStreakState();
           syncStreamerCounterUI();
-  syncSafeModeUI();
-  updateToyboxWaitingRoomUI();
+          syncSafeModeUI();
+          updateToyboxWaitingRoomUI();
         }
       } else {
         lastFinishedSummary = {
@@ -3149,43 +3266,85 @@ function launchSingleStage(stageMode) {
           p2Wins: didWin ? 0 : 1,
           targetWins: 1,
           turnMode: 'turn',
+          didWin: finalWin,
+          stageMode,
           p1Fighter: p1F,
           p2Fighter: p2F,
           modeTitle: `${GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX'} 対戦結果`
         };
       }
-      if (gpActive) {
-        const order = getActiveGpOrder();
-        const totalStages = order.length;
-        const neededWins = Math.ceil(totalStages / 2);
-        if (didWin) gpWins++;
-        if (gpStageIdx < totalStages - 1) {
-          koSub.textContent = `GP 第${gpStageIdx + 1}/${totalStages}戦終了（現在 ${gpWins}勝）`;
-          koSub.classList.remove('hidden');
-          applyWinLoseStyle(finalWin);
-          document.getElementById('btn-next-gp').classList.remove('hidden');
-          document.getElementById('btn-rematch').classList.add('hidden');
+
+      // Finalize 4-koma panels right at match end
+      fourKomaRecorder.ensureAllPanelsFilled(
+        canvas,
+        finalWin ? `④ 決着!! ${p1DisplayName} の勝利！` : `④ 決着!! ${p2DisplayName} の勝利！`
+      );
+
+      // Update personal bests & streak
+      const recRes = recordMatchOutcome(stageMode, finalWin, {
+        durationSec: matchDurationSec,
+        maxKmh: lastFinishedSummary?.maxKmh || 0,
+        stackCount: lastFinishedSummary?.stackCount || 0,
+        wallsPassed: lastFinishedSummary?.wallsPassed || 0
+      });
+      syncLobbyRecordBadges();
+
+      const revealResultOverlay = () => {
+        if (gpActive) {
+          const order = getActiveGpOrder();
+          const totalStages = order.length;
+          const neededWins = Math.ceil(totalStages / 2);
+          if (didWin) gpWins++;
+          if (gpStageIdx < totalStages - 1) {
+            koSub.textContent = `GP 第${gpStageIdx + 1}/${totalStages}戦終了（現在 ${gpWins}勝）`;
+            koSub.classList.remove('hidden');
+            applyWinLoseStyle(finalWin);
+            document.getElementById('btn-next-gp').classList.remove('hidden');
+            document.getElementById('btn-rematch').classList.add('hidden');
+            document.getElementById('btn-next-random-game')?.classList.add('hidden');
+          } else {
+            finalWin = gpWins >= neededWins;
+            koSub.textContent = `GP 最終結果: ${totalStages}戦中 ${gpWins}勝！`;
+            koSub.classList.remove('hidden');
+            applyWinLoseStyle(finalWin);
+            document.getElementById('btn-rematch').classList.remove('hidden');
+            document.getElementById('btn-next-random-game')?.classList.remove('hidden');
+            if (finalWin) announceAction('gp_champ', 'グランプリ総合優勝だワン！おめでとう！');
+          }
         } else {
-          finalWin = gpWins >= neededWins;
-          koSub.textContent = `GP 最終結果: ${totalStages}戦中 ${gpWins}勝！`;
-          koSub.classList.remove('hidden');
+          koSub.classList.add('hidden');
           applyWinLoseStyle(finalWin);
           document.getElementById('btn-rematch').classList.remove('hidden');
-          if (finalWin) announceAction('gp_champ', 'グランプリ総合優勝だワン！おめでとう！');
+          document.getElementById('btn-next-random-game')?.classList.remove('hidden');
         }
-      } else {
-        koSub.classList.add('hidden');
-        applyWinLoseStyle(finalWin);
-        document.getElementById('btn-rematch').classList.remove('hidden');
-      }
-      if (lastFinishedSummary?.funnyAward) {
-        koAward.textContent = lastFinishedSummary.funnyAward;
-        koAward.classList.remove('hidden');
-      } else {
-        koAward.classList.add('hidden');
-      }
-      koOverlay.classList.remove('hidden');
-      gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.55, ease: 'elastic.out(1.1, 0.4)' });
+
+        if (koRecBadge) {
+          if (recRes.isNewRecord && recRes.headline) {
+            koRecBadge.textContent = `✨ NEW RECORD!! ${recRes.headline}`;
+            koRecBadge.classList.remove('hidden');
+          } else if (recRes.records.currentStreak >= 2 && finalWin) {
+            koRecBadge.textContent = `🔥 現在 ${recRes.records.currentStreak} 連勝中！`;
+            koRecBadge.classList.remove('hidden');
+          } else {
+            koRecBadge.classList.add('hidden');
+          }
+        }
+
+        if (lastFinishedSummary?.funnyAward) {
+          koAward.textContent = lastFinishedSummary.funnyAward;
+          koAward.classList.remove('hidden');
+        } else {
+          koAward.classList.add('hidden');
+        }
+        koOverlay.classList.remove('hidden');
+        gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.52, ease: 'elastic.out(1.1, 0.4)' });
+      };
+
+      // Dramatic 0.78s monochrome face-zoom "チーン… 完" stop-motion of the loser before result overlay!
+      const p1WonMatch = (lastFinishedSummary?.p1Wins || 0) >= (lastFinishedSummary?.p2Wins || 0);
+      const loserFighter = p1WonMatch ? p2F : p1F;
+      const loserName = p1WonMatch ? p2DisplayName : p1DisplayName;
+      playKoFreezeDramatic(loserFighter, loserName, revealResultOverlay);
     }
   };
 
@@ -3228,7 +3387,10 @@ function launchSingleStage(stageMode) {
   gsap.fromTo(cutin, { scale: 0.45, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.34, ease: 'back.out(1.7)' });
   announceAction('ready', isOhajiki ? 'ラウンドワン、レディ…！' : 'レディ…！');
 
-  // 1.35秒しっかり「ROUND 1 READY...」を見せてからゴング＆「FIGHT!!」へ切り替え
+  // Fast rematch tempo (~0.85s) on consecutive rematches, full hype (1.35s) on first match
+  const readyDelayMs = lastLaunchWasRematch ? 820 : 1320;
+  const fadeOutDelayMs = lastLaunchWasRematch ? 1480 : 2180;
+
   readyTimers.push(setTimeout(() => {
     cutin.innerHTML = isOhajiki
       ? `<div class="ready-cutin-card is-fight"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>FIGHT!!</span></div>`
@@ -3237,29 +3399,115 @@ function launchSingleStage(stageMode) {
     announceAction('go', isOhajiki ? 'ファイト！バトル開始だワン！' : 'ゴーッ！バトル開始だワン！');
     activeGame?.unlockAfterGo?.();
     gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });
-  }, 1350));
 
-  // 「FIGHT!!」も約1.0秒余裕を持って表示してからなめらかにフェードアウト
+    // Start lightweight 4-koma periodic safety capture after GO!
+    const goAt = performance.now();
+    fourKomaPeriodicTimer = setInterval(() => {
+      if (!activeGame) return;
+      fourKomaRecorder.capturePeriodicIfNeeded(canvas, performance.now() - goAt);
+    }, 1000);
+  }, readyDelayMs));
+
   readyTimers.push(setTimeout(() => {
     gsap.to(cutin, {
       scale: 1.15,
       opacity: 0,
-      duration: 0.26,
+      duration: 0.24,
       ease: 'power2.in',
       onComplete: () => {
         cutin.classList.add('hidden');
         gsap.set(cutin, { scale: 1, opacity: 1 });
       }
     });
-  }, 2250));
+  }, fadeOutDelayMs));
 }
 
-document.getElementById('btn-launch-match').addEventListener('click', () => startModeOrGP(selectedGame));
+document.getElementById('btn-launch-match').addEventListener('click', () => startModeOrGP(selectedGame, false, null, false));
+document.getElementById('btn-launch-match-mobile')?.addEventListener('click', () => startModeOrGP(selectedGame, false, null, false));
 document.getElementById('btn-next-gp').addEventListener('click', () => {
   gpStageIdx++;
   launchSingleStage(getActiveGpOrder()[gpStageIdx]);
 });
-document.getElementById('btn-rematch').addEventListener('click', () => startModeOrGP(selectedGame));
+document.getElementById('btn-rematch').addEventListener('click', () => startModeOrGP(selectedGame, false, null, true));
+
+// 🎲 Seamless Next-Game switcher right from Result screen (keeps fighters & P2P room!)
+document.getElementById('btn-next-random-game')?.addEventListener('click', () => {
+  playSE('confirm_big', 0.86);
+  const curIdx = NEXT_GAME_CYCLE.indexOf(selectedGame);
+  const nextGame = NEXT_GAME_CYCLE[(curIdx + 1) % NEXT_GAME_CYCLE.length];
+  selectedGame = nextGame;
+  const info = GAME_INFO[selectedGame];
+  if (info) {
+    showShareToast(`🎲 次の種目「${info.title}」へ即チェンジ！`);
+  }
+  startModeOrGP(selectedGame, false, null, true);
+});
+
+// 🎞️ 4-Koma Comedy Highlight Preview & Share Modal
+document.getElementById('btn-view-4koma')?.addEventListener('click', async () => {
+  if (!lastFinishedSummary) return;
+  playSE('confirm_big', 0.88);
+  lastFourKomaCanvas = await fourKomaRecorder.renderMangaStrip({
+    ...lastFinishedSummary,
+    monochromeClimax: true
+  });
+  const previewImg = document.getElementById('fourkoma-preview-img');
+  if (previewImg && lastFourKomaCanvas) {
+    previewImg.src = lastFourKomaCanvas.toDataURL('image/png');
+  }
+  document.getElementById('fourkoma-modal')?.classList.remove('hidden');
+});
+
+document.getElementById('btn-close-fourkoma-modal')?.addEventListener('click', () => {
+  document.getElementById('fourkoma-modal')?.classList.add('hidden');
+});
+document.getElementById('fourkoma-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'fourkoma-modal') {
+    document.getElementById('fourkoma-modal')?.classList.add('hidden');
+  }
+});
+document.getElementById('btn-fourkoma-download')?.addEventListener('click', async () => {
+  if (!lastFourKomaCanvas) return;
+  playSE('confirm_big', 0.85);
+  const ok = await downloadCanvasPng(lastFourKomaCanvas, `human_toybox_4koma_${Date.now()}.png`);
+  if (ok) showShareToast('爆笑4コマ画像を保存しました！友達に送ろう！');
+});
+document.getElementById('btn-fourkoma-share')?.addEventListener('click', async () => {
+  if (!lastFourKomaCanvas) return;
+  playSE('confirm_big', 0.85);
+  const shared = await shareCanvasImageNative(
+    lastFourKomaCanvas,
+    '『HUMAN TOYBOX』の爆笑4コマハイライト！実写ポーズ大乱闘 https://human-toy-box.netlify.app/'
+  );
+  if (!shared) {
+    const ok = await downloadCanvasPng(lastFourKomaCanvas, `human_toybox_4koma_${Date.now()}.png`);
+    if (ok) showShareToast('画像を保存しました！（PCでは保存した画像をそのままSNSへ添付できます）');
+  }
+});
+
+// 📱 Mobile 5-Tab Thumb Toolbar controller for AI Cutout Studio (Gartic Phone style)
+function setCutoutMobileTab(tabKey) {
+  const col = document.querySelector('.cutout-tools-col');
+  if (!col) return;
+  col.dataset.activeTab = tabKey;
+  document.querySelectorAll('.cutout-mtab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.ctab === tabKey);
+  });
+}
+document.querySelectorAll('.cutout-mtab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    playSE('pop', 0.72);
+    setCutoutMobileTab(btn.dataset.ctab);
+  });
+});
+// Auto-advance to Cutout tab on mobile after picking a photo
+['photo-input', 'camera-input'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('change', () => {
+    if (window.innerWidth <= 860) {
+      setTimeout(() => setCutoutMobileTab('cut'), 350);
+    }
+  });
+});
 
 document.getElementById('btn-save-result-card').addEventListener('click', async () => {
   if (!lastFinishedSummary) return;

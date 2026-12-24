@@ -245,6 +245,7 @@ export class RagdollBrawlGame {
           if (this.running) playSE(didIWin ? 'cheer_win' : 'clap_lose', 0.9);
         }, 260);
         announceAction(didIWin ? 'ringout_win' : 'ringout_lose', didIWin ? 'ハリセンKO！キミの勝ちだワン！' : '場外落下！やられたワン...');
+        this.callbacks.onHighlight?.('climax', '③ 巨大ハリセンで場外へ吹っ飛びKO!!', 500);
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
       } else {
         playSE('cheer_round', 0.85);
@@ -316,8 +317,8 @@ export class RagdollBrawlGame {
     ctx.save();
     ctx.translate(d.torso.position.x, d.torso.position.y);
     const sqAge = now - (d.squashAt || 0);
-    if (sqAge >= 0 && sqAge < 320) {
-      const w = Math.exp(-(sqAge / 320) * 5) * Math.cos((sqAge / 320) * Math.PI * 3.5) * 0.44;
+    if (sqAge >= 0 && sqAge < 420) {
+      const w = Math.exp(-(sqAge / 420) * 4.4) * Math.cos((sqAge / 420) * Math.PI * 3.8) * 0.50;
       ctx.scale(1 - w, 1 + w);
     }
     ctx.rotate(d.torso.angle);
@@ -333,6 +334,10 @@ export class RagdollBrawlGame {
       ctx.beginPath(); ctx.arc(8, -52, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ff1e42';
       ctx.beginPath(); ctx.arc(-18, -16, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('💫', Math.cos(now * 0.014) * 32, -62);
+      ctx.fillText('💦', -Math.cos(now * 0.014) * 32, -54);
     }
     ctx.restore();
 

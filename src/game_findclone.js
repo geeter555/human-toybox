@@ -118,6 +118,7 @@ export class FindCloneGame {
     this.roundRevealUntil = now + 1550;
 
     playSE('confirm_big', 0.95);
+    this.callbacks.onHighlight?.('clash', `② ${wName}がニセモノ大群衆から本物を発見!!`, 200);
     if (this.p1Wins >= this.targetWins || this.p2Wins >= this.targetWins) {
       this.pendingTimers.push(setTimeout(() => {
         if (!this.running || this.finished) return;
