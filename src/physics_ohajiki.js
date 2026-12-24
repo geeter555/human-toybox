@@ -3887,126 +3887,181 @@ export class OhajikiGame {
     const dispP1Wins = hideNewScoreYet ? this.koSequence.prevP1Wins : this.p1Wins;
     const dispP2Wins = hideNewScoreYet ? this.koSequence.prevP2Wins : this.p2Wins;
 
-    const drawPlayerCard = (x, isLeft, nameStr, wins, themeCol, badgeCol, body) => {
+    const drawSkewedTrapezoid = (x0Top, x1Top, x1Bot, x0Bot, yTop, yBot) => {
+      ctx.beginPath();
+      ctx.moveTo(x0Top, yTop);
+      ctx.lineTo(x1Top, yTop);
+      ctx.lineTo(x1Bot, yBot);
+      ctx.lineTo(x0Bot, yBot);
+      ctx.closePath();
+    };
+
+    const drawPlayerCard = (isLeft, nameStr, wins, themeCol, badgeCol, body) => {
       const spRem = this.getSpRemainingUses(body);
       const spExhausted = spRem <= 0;
       const spVal = spExhausted ? 0 : Math.max(0, Math.min(100, Math.round(body?.spGauge || 0)));
       const isSpMax = !spExhausted && spVal >= 100;
       const nowMs = performance.now();
 
+      const x0Top = isLeft ? 10 : 668;
+      const x1Top = isLeft ? 332 : 990;
+      const x1Bot = isLeft ? 314 : 982;
+      const x0Bot = isLeft ? 18 : 686;
+      const x = isLeft ? 20 : 684;
+
       ctx.save();
-      // SP MAX時はスコアカード枠ごと虹色・金色にゴージャス発光！
+      // 1. コミックハードシャドウ（斜め台形）
+      ctx.fillStyle = '#1c103b';
+      drawSkewedTrapezoid(x0Top, x1Top, x1Bot, x0Bot, 11, 97);
+      ctx.fill();
+
+      // 2. 斜め外枠＋テーマカラー網点（ハーフトーン）背景
+      ctx.save();
+      drawSkewedTrapezoid(x0Top, x1Top, x1Bot, x0Bot, 6, 92);
+      ctx.clip();
+
+      const bgGrad = ctx.createLinearGradient(x0Top, 6, x1Top, 92);
+      if (isLeft) {
+        bgGrad.addColorStop(0, isRaid ? '#ffb703' : '#19c3ff');
+        bgGrad.addColorStop(1, isRaid ? '#d90429' : '#0066eb');
+      } else {
+        bgGrad.addColorStop(0, '#ff5c93');
+        bgGrad.addColorStop(1, '#d90d58');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(x0Top - 4, 4, 330, 92);
+
+      // コミック網点ドットパターン（斜めHUDのバカゲー感を一気に演出！）
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      for (let gx = x0Top + 6; gx < x1Top; gx += 12) {
+        for (let gy = 10; gy < 92; gy += 12) {
+          const dotR = ((gx + gy) % 24 === 0) ? 2.6 : 1.7;
+          ctx.beginPath();
+          ctx.arc(gx, gy, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // 3. SP MAX時は虹色・金色にゴージャス発光、通常時は極太コミック #1c103b アウトライン
+      drawSkewedTrapezoid(x0Top, x1Top, x1Bot, x0Bot, 6, 92);
       if (isSpMax) {
         const hueShift = (nowMs * 0.22) % 360;
-        const glowGrad = ctx.createLinearGradient(x, 8, x + 304, 92);
+        const glowGrad = ctx.createLinearGradient(x0Top, 6, x1Top, 92);
         glowGrad.addColorStop(0, `hsl(${hueShift}, 100%, 58%)`);
         glowGrad.addColorStop(0.5, '#ffe047');
         glowGrad.addColorStop(1, `hsl(${(hueShift + 110) % 360}, 100%, 58%)`);
         ctx.shadowColor = '#ffd000';
         ctx.shadowBlur = 18 + Math.sin(nowMs * 0.015) * 6;
-        ctx.fillStyle = '#fffdf0';
         ctx.strokeStyle = glowGrad;
-        ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.roundRect(x, 8, 304, 84, 18); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
         ctx.shadowBlur = 0;
       } else {
-        ctx.fillStyle = (isRaid && isLeft) ? '#fff7d6' : 'rgba(255, 255, 255, 0.96)';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.roundRect(x, 8, 304, 84, 18); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
       }
 
-      const scoreBoxX = x + 198;
+      // 4. 文字・星・SPバーを読みやすく収める白い斜めインナートレイ（既存要素をすべて維持！）
+      ctx.fillStyle = isSpMax ? '#fffdf0' : 'rgba(255, 255, 255, 0.96)';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 2.8;
+      drawSkewedTrapezoid(x0Top + 10, x1Top - 10, x1Bot - 9, x0Bot + 9, 12, 86);
+      ctx.fill();
+      ctx.stroke();
+
+      const scoreBoxX = x + 190;
       ctx.fillStyle = badgeCol;
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 2.8;
-      ctx.beginPath(); ctx.roundRect(scoreBoxX, 13, 96, 52, 13); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(scoreBoxX, 15, 92, 48, 11); ctx.fill(); ctx.stroke();
 
       if (is100) {
         if (isLeft) {
-          ctx.font = 'bold 28px Lilita One, sans-serif';
+          ctx.font = 'bold 26px Lilita One, sans-serif';
           ctx.textAlign = 'center';
           ctx.strokeStyle = '#1c103b'; ctx.lineWidth = 4.5; ctx.fillStyle = '#ffe047';
-          ctx.strokeText(`${dispP1Wins}`, scoreBoxX + 48, 43);
-          ctx.fillText(`${dispP1Wins}`, scoreBoxX + 48, 43);
-          ctx.font = 'bold 11px "Mochiy Pop One", sans-serif';
+          ctx.strokeText(`${dispP1Wins}`, scoreBoxX + 46, 42);
+          ctx.fillText(`${dispP1Wins}`, scoreBoxX + 46, 42);
+          ctx.font = 'bold 10.5px "M PLUS Rounded 1c", sans-serif';
           ctx.fillStyle = '#ffffff';
-          ctx.fillText('/100人斬', scoreBoxX + 48, 61);
+          ctx.fillText('/100人斬', scoreBoxX + 46, 58);
         } else {
-          ctx.font = 'bold 11.5px "Mochiy Pop One", sans-serif';
+          ctx.font = 'bold 10.5px "M PLUS Rounded 1c", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#ffe047';
-          ctx.fillText('現在の刺客', scoreBoxX + 48, 33);
-          ctx.font = 'bold 22px Lilita One, sans-serif';
+          ctx.fillText('現在の刺客', scoreBoxX + 46, 32);
+          ctx.font = 'bold 21px Lilita One, sans-serif';
           ctx.strokeStyle = '#1c103b'; ctx.lineWidth = 4; ctx.fillStyle = '#ffffff';
-          ctx.strokeText(`#${dispP1Wins + 1}`, scoreBoxX + 48, 59);
-          ctx.fillText(`#${dispP1Wins + 1}`, scoreBoxX + 48, 59);
+          ctx.strokeText(`#${dispP1Wins + 1}`, scoreBoxX + 46, 56);
+          ctx.fillText(`#${dispP1Wins + 1}`, scoreBoxX + 46, 56);
         }
       } else if (isRaid && !isLeft) {
         const remWaves = Math.max(0, this.targetWins - dispP1Wins);
-        ctx.font = 'bold 11px "Mochiy Pop One", sans-serif';
+        ctx.font = 'bold 10.5px "M PLUS Rounded 1c", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffe047';
-        ctx.fillText('残り軍団', scoreBoxX + 48, 32);
-        ctx.font = 'bold 24px Lilita One, sans-serif';
+        ctx.fillText('残り軍団', scoreBoxX + 46, 32);
+        ctx.font = 'bold 23px Lilita One, sans-serif';
         ctx.strokeStyle = '#1c103b'; ctx.lineWidth = 4; ctx.fillStyle = '#ffffff';
-        ctx.strokeText(`${remWaves}隊`, scoreBoxX + 48, 59);
-        ctx.fillText(`${remWaves}隊`, scoreBoxX + 48, 59);
+        ctx.strokeText(`${remWaves}隊`, scoreBoxX + 46, 56);
+        ctx.fillText(`${remWaves}隊`, scoreBoxX + 46, 56);
       } else {
-        ctx.font = 'bold 36px Lilita One, sans-serif';
+        ctx.font = 'bold 34px Lilita One, sans-serif';
         ctx.textAlign = 'right';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 4.5;
         ctx.fillStyle = '#ffffff';
-        ctx.strokeText(String(wins), scoreBoxX + 47, 54);
-        ctx.fillText(String(wins), scoreBoxX + 47, 54);
+        ctx.strokeText(String(wins), scoreBoxX + 45, 52);
+        ctx.fillText(String(wins), scoreBoxX + 45, 52);
 
-        ctx.font = 'bold 13px "Mochiy Pop One", sans-serif';
+        ctx.font = '400 13px "Reggae One", "M PLUS Rounded 1c", sans-serif';
         ctx.textAlign = 'left';
         ctx.fillStyle = '#ffe047';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 3.2;
         const denomTxt = isRaid ? `/${this.targetWins}討` : `/${this.targetWins}勝`;
-        ctx.strokeText(denomTxt, scoreBoxX + 50, 52);
-        ctx.fillText(denomTxt, scoreBoxX + 50, 52);
+        ctx.strokeText(denomTxt, scoreBoxX + 48, 50);
+        ctx.fillText(denomTxt, scoreBoxX + 48, 50);
       }
 
-      ctx.font = 'bold 17.5px "Mochiy Pop One", sans-serif';
+      ctx.font = '400 17px "Reggae One", "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = themeCol;
       ctx.textAlign = 'left';
-      const dispTitle = (isRaid && isLeft) ? `👹${nameStr}` : nameStr;
-      ctx.fillText(dispTitle, x + 15, 31, 168);
+      const dispTitle = (isRaid && isLeft) ? `BOSS ${nameStr}` : nameStr;
+      ctx.fillText(dispTitle, x + 12, 33, 168);
 
       if (is100) {
         ctx.fillStyle = '#e2e8f0';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.roundRect(x + 15, 44, 166, 18, 9); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(x + 12, 43, 166, 17, 8); ctx.fill(); ctx.stroke();
         const progW = isLeft ? Math.max(8, Math.min(162, (dispP1Wins / 100) * 162)) : 162;
         ctx.fillStyle = isLeft ? '#ff6a00' : '#ff477e';
-        ctx.beginPath(); ctx.roundRect(x + 17, 46, progW, 14, 7); ctx.fill();
-        ctx.font = 'bold 10.5px "Mochiy Pop One", sans-serif';
+        ctx.beginPath(); ctx.roundRect(x + 14, 45, progW, 13, 6); ctx.fill();
+        ctx.font = 'bold 10px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = '#1c103b';
         ctx.textAlign = 'center';
         ctx.fillText(
-          isLeft ? `百人組手 ${dispP1Wins}% 突破` : ((dispP1Wins + 1) % 10 === 0 ? '🔥大型中ボス刺客!!' : 'チャレンジャー乱入中'),
-          x + 98,
-          57,
+          isLeft ? `百人組手 ${dispP1Wins}% 突破` : ((dispP1Wins + 1) % 10 === 0 ? '大型中ボス刺客!!' : 'チャレンジャー乱入中'),
+          x + 95,
+          55,
           156
         );
       } else if (isRaid && isLeft) {
         ctx.fillStyle = '#590d22';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(x + 15, 42, 170, 22, 11); ctx.fill(); ctx.stroke();
-        ctx.font = 'bold 11px "Mochiy Pop One", sans-serif';
+        ctx.beginPath(); ctx.roundRect(x + 12, 42, 168, 20, 10); ctx.fill(); ctx.stroke();
+        ctx.font = 'bold 10.5px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = '#ffe047';
         ctx.textAlign = 'center';
-        ctx.fillText('👑 巨大ボス (1落ちで討伐)', x + 100, 57, 162);
+        ctx.fillText('巨大ボス (1落ちで討伐)', x + 96, 56, 160);
       } else {
         for (let i = 0; i < Math.min(5, this.targetWins); i++) {
           const filled = (isRaid && !isLeft) ? (i < (this.targetWins - dispP1Wins)) : (i < wins);
-          this.drawWinStar(ctx, x + 28 + i * starGap, 54, filled, themeCol);
+          this.drawWinStar(ctx, x + 26 + i * starGap, 52, filled, themeCol);
         }
       }
 
@@ -4025,22 +4080,22 @@ export class OhajikiGame {
         ctx.fillStyle = '#ffe047';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.roundRect(x + 122, 12, 70, 20, 10); ctx.fill(); ctx.stroke();
-        ctx.font = 'bold 10.5px "M PLUS Rounded 1c", sans-serif';
+        ctx.beginPath(); ctx.roundRect(x + 116, 14, 68, 19, 9); ctx.fill(); ctx.stroke();
+        ctx.font = 'bold 10px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = '#1c103b';
         ctx.textAlign = 'center';
-        ctx.fillText(statusTxt, x + 157, 26, 64);
+        ctx.fillText(statusTxt, x + 150, 27, 62);
       }
 
       // スマブラ風：スコアカード下端に常設SPゲージバー（1P/2P双方の溜まり具合が一目瞭然！）
       const barX = x + 14;
-      const barY = 70;
-      const barW = 276;
-      const barH = 15;
+      const barY = 65;
+      const barW = 264;
+      const barH = 17;
       ctx.fillStyle = '#dce6f5';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 8); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 8.5); ctx.fill(); ctx.stroke();
 
       if (spVal > 0) {
         const fillW = Math.max(10, Math.round((barW - 4) * (spVal / 100)));
@@ -4055,10 +4110,12 @@ export class OhajikiGame {
           spGrad.addColorStop(1, '#ff477e');
         }
         ctx.fillStyle = spGrad;
-        ctx.beginPath(); ctx.roundRect(barX + 2, barY + 2, fillW, barH - 4, 6); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(barX + 2, barY + 2, fillW, barH - 4, 6.5); ctx.fill();
       }
-      ctx.font = '900 12.5px "M PLUS Rounded 1c", sans-serif';
+      ctx.save();
+      ctx.font = '900 11.5px "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = spExhausted ? '#64748b' : (isSpMax ? '#ffffff' : '#1c103b');
       const useSuffix = this.spMaxUses < 50 ? ` (残${spRem}/${this.spMaxUses})` : '';
       const spBarTxt = spExhausted
@@ -4069,33 +4126,72 @@ export class OhajikiGame {
       if (isSpMax) {
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 3;
-        ctx.strokeText(spBarTxt, barX + barW / 2, barY + 12);
+        ctx.strokeText(spBarTxt, barX + barW / 2, barY + barH / 2 + 0.5);
       }
-      ctx.fillText(spBarTxt, barX + barW / 2, barY + 12);
+      ctx.fillText(spBarTxt, barX + barW / 2, barY + barH / 2 + 0.5);
+      ctx.restore();
 
       ctx.restore();
     };
 
-    drawPlayerCard(14, true, this.p1Name, dispP1Wins, '#0066eb', (isRaid ? '#b80038' : '#0077ff'), this.p1);
-    drawPlayerCard(682, false, this.p2Name, dispP2Wins, '#d90d58', '#e0115f', this.p2);
+    drawPlayerCard(true, this.p1Name, dispP1Wins, '#0066eb', (isRaid ? '#b80038' : '#0077ff'), this.p1);
+    drawPlayerCard(false, this.p2Name, dispP2Wins, '#d90d58', '#e0115f', this.p2);
 
+    // 中央：ド派手コミック「ギザギザ爆弾バッジ」で ROUND 表示！
     ctx.save();
-    ctx.fillStyle = this.chaosMode !== 'standard' ? '#590d22' : '#1c103b';
-    ctx.strokeStyle = this.chaosMode !== 'standard' ? '#ffe047' : '#ffffff';
-    ctx.lineWidth = 2.8;
-    ctx.beginPath(); ctx.roundRect(398, 8, 204, 36, 18); ctx.fill(); ctx.stroke();
+    const bombY = 38;
+    const drawBurstPoly = (cx, cy, rxOut, rxIn, ryOut, ryIn, spikes) => {
+      ctx.beginPath();
+      const totalPts = spikes * 2;
+      for (let i = 0; i < totalPts; i++) {
+        const a = (i * Math.PI) / spikes - Math.PI / 2;
+        const isOut = i % 2 === 0;
+        const rx = isOut ? rxOut : rxIn;
+        const ry = isOut ? ryOut : ryIn;
+        const px = cx + Math.cos(a) * rx;
+        const py = cy + Math.sin(a) * ry;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
 
-    ctx.font = 'bold 17px Lilita One, "Mochiy Pop One", sans-serif';
+    // 爆弾バッジ・ハードシャドウ
+    ctx.fillStyle = '#1c103b';
+    drawBurstPoly(CENTER, bombY + 4.5, 132, 95, 35, 22, 16);
+    ctx.fill();
+
+    // 外層：真紅ギザギザ爆弾バースト
+    ctx.fillStyle = this.chaosMode !== 'standard' ? '#ff5400' : '#ff2442';
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = 4.5;
+    drawBurstPoly(CENTER, bombY, 132, 95, 35, 22, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    // 内層：サンシャインイエロー・バースト
     ctx.fillStyle = '#ffe047';
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = 3;
+    drawBurstPoly(CENTER, bombY, 108, 80, 27, 17, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '400 22px "Reggae One", "M PLUS Rounded 1c", sans-serif';
     ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = 6.5;
+    ctx.fillStyle = '#ffffff';
     const centerMainTxt = is100
-      ? `🔥 ${dispP1Wins} / 100人斬り`
+      ? `${dispP1Wins}/100人斬`
       : isRaid
-        ? `👹 BOSS RAID W${this.currentRound}`
+        ? `RAID W${this.currentRound}`
         : this.chaosMode !== 'standard'
           ? `${CHAOS_MODES[this.chaosMode].short} R${this.currentRound}`
           : `ROUND ${this.currentRound}`;
-    ctx.fillText(centerMainTxt, CENTER, 32, 190);
+    ctx.strokeText(centerMainTxt, CENTER, bombY + 8, 178);
+    ctx.fillText(centerMainTxt, CENTER, bombY + 8, 178);
 
     if (this.shotTimer !== null) {
       const sLeft = Math.ceil(this.shotTimer);
@@ -4103,35 +4199,35 @@ export class OhajikiGame {
       ctx.fillStyle = urgent ? '#ff2442' : '#ffe047';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.roundRect(426, 48, 148, 26, 13); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 13px "Mochiy Pop One", sans-serif';
+      ctx.beginPath(); ctx.roundRect(426, 72, 148, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 12px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = urgent ? '#ffffff' : '#1c103b';
       const timerPrefix = this.turnMode === 'simul' ? '一斉発射まで' : 'ショット残り';
-      ctx.fillText(`${timerPrefix} ${sLeft}秒`, CENTER, 65);
+      ctx.fillText(`${timerPrefix} ${sLeft}秒`, CENTER, 87);
     } else if (this.streamerCounterOn && !is100) {
       ctx.fillStyle = '#ff6a00';
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.roundRect(396, 48, 208, 25, 12.5); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 11.5px "Mochiy Pop One", sans-serif';
+      ctx.beginPath(); ctx.roundRect(396, 72, 208, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(`📺 通算 ${this.streamerStreakBase}人斬り!`, CENTER, 65, 196);
+      ctx.fillText(`通算 ${this.streamerStreakBase}人斬り!`, CENTER, 87, 196);
     } else if (this.climaxTriggered) {
       ctx.fillStyle = '#ff2442';
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.roundRect(418, 48, 164, 25, 12.5); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 12.5px Lilita One, "Mochiy Pop One", sans-serif';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('🔥 SUDDEN DEATH!!', CENTER, 65);
+      ctx.beginPath(); ctx.roundRect(418, 72, 164, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.font = '400 12px "Reggae One", "M PLUS Rounded 1c", sans-serif';
+      ctx.fillStyle = '#ffe047';
+      ctx.fillText('SUDDEN DEATH!!', CENTER, 87);
     } else if (this.activeHappening && this.activeHappening.id !== 'normal') {
       ctx.fillStyle = '#9b5de5';
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.roundRect(396, 48, 208, 24, 12); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 11px "Mochiy Pop One", sans-serif';
+      ctx.beginPath(); ctx.roundRect(396, 72, 208, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#ffe047';
-      ctx.fillText(this.activeHappening.badge, CENTER, 64, 196);
+      ctx.fillText(this.activeHappening.badge, CENTER, 87, 196);
     } else {
       const remToSd = Math.max(1, SUDDEN_DEATH_TURNS - this.roundTurnCount);
       // 画面の文字情報量を減らすため、レイド時またはサドンデス残り3手以内だけサブ表示！
@@ -4139,13 +4235,13 @@ export class OhajikiGame {
         ctx.fillStyle = remToSd <= 3 && !isRaid ? '#ff477e' : 'rgba(255, 255, 255, 0.94)';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.roundRect(416, 48, 168, 24, 12); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(416, 72, 168, 22, 11); ctx.fill(); ctx.stroke();
         ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = remToSd <= 3 && !isRaid ? '#ffffff' : '#1c103b';
         const subHint = isRaid
           ? `護衛残り ${this.raidAllies.length}体 / ボス ${this.p1.damage}%`
           : `サドンデスまであと${remToSd}手!`;
-        ctx.fillText(subHint, CENTER, 64, 158);
+        ctx.fillText(subHint, CENTER, 87, 158);
       }
     }
     ctx.restore();
@@ -4288,7 +4384,7 @@ export class OhajikiGame {
       ctx.lineWidth = 4;
       ctx.beginPath(); ctx.roundRect(-72, -24, 144, 44, 22); ctx.fill(); ctx.stroke();
 
-      ctx.font = '900 17px "M PLUS Rounded 1c", "Mochiy Pop One", sans-serif';
+      ctx.font = '400 17px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#1c103b';
       ctx.textAlign = 'center';
       // 吹き出しには文章のみ表示（マークはボタン側の識別用）
@@ -4431,7 +4527,7 @@ export class OhajikiGame {
     ctx.globalAlpha = alpha;
     ctx.translate(CENTER + offsetX, ARENA_Y - 12);
     ctx.textAlign = 'center';
-    ctx.font = '900 44px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif';
+    ctx.font = '400 44px "Reggae One", "M PLUS Rounded 1c", sans-serif';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 11;
     ctx.strokeStyle = '#ffffff';
@@ -4478,13 +4574,13 @@ export class OhajikiGame {
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = '900 34px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif';
+    ctx.font = '400 38px "Rampart One", "Reggae One", sans-serif';
     ctx.strokeStyle = '#1c103b';
     ctx.lineWidth = 8;
     ctx.fillStyle = '#ffe047';
     const labelTxt = `${this.spMaxCutin.ownerName} 必殺SP MAX!!`;
-    ctx.strokeText(labelTxt, 0, 12, 620);
-    ctx.fillText(labelTxt, 0, 12, 620);
+    ctx.strokeText(labelTxt, 0, 13, 620);
+    ctx.fillText(labelTxt, 0, 13, 620);
     ctx.restore();
   }
 
@@ -4675,13 +4771,13 @@ export class OhajikiGame {
       ctx.strokeText(`${seq.fallenTag} 場外!!`, 0, -96, 620);
       ctx.fillText(`${seq.fallenTag} 場外!!`, 0, -96, 620);
 
-      // 2行目：誰が勝ったか（大きく強調）
-      ctx.font = '900 50px "Mochiy Pop One", sans-serif';
+      // 2行目：誰が勝ったか（必殺・KOフォント Rampart One で大きく強調）
+      ctx.font = '400 54px "Rampart One", "Reggae One", sans-serif';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 11;
       ctx.fillStyle = '#ffe047';
-      ctx.strokeText(`★ ${seq.winnerTag} WIN!`, 0, -28, 700);
-      ctx.fillText(`★ ${seq.winnerTag} WIN!`, 0, -28, 700);
+      ctx.strokeText(`★ ${seq.winnerTag} WIN!`, 0, -26, 700);
+      ctx.fillText(`★ ${seq.winnerTag} WIN!`, 0, -26, 700);
 
       // 3行目：その場でカウントアップする勝利数表示（650msで旧→新へドーンと増える！）
       const countedUp = elapsed >= 650;
@@ -4800,13 +4896,13 @@ export class OhajikiGame {
 
       const mainHeadline = isFightBeat ? 'FIGHT!!' : `ROUND ${this.currentRound}`;
       ctx.font = isFightBeat
-        ? 'bold 88px Lilita One, "Mochiy Pop One", sans-serif'
-        : 'bold 76px Lilita One, "Mochiy Pop One", sans-serif';
+        ? '400 92px "Rampart One", "Reggae One", sans-serif'
+        : '400 80px "Rampart One", "Reggae One", sans-serif';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 14;
+      ctx.lineWidth = 13;
       ctx.fillStyle = isFightBeat ? '#ffe047' : '#ffffff';
-      ctx.strokeText(mainHeadline, 0, 26);
-      ctx.fillText(mainHeadline, 0, 26);
+      ctx.strokeText(mainHeadline, 0, 28);
+      ctx.fillText(mainHeadline, 0, 28);
 
       // マッチポイント／ハプニング時だけサブ1行（壁リセット等の不要文言は出さない）
       if (!isFightBeat) {
@@ -4906,28 +5002,163 @@ export class OhajikiGame {
         this.shake *= 0.86;
       }
 
-      // スタジオ背景 ＋ 土俵リング外枠（上部HUDエリア y=0..108 と完全非干渉！）
-      ctx.fillStyle = '#202642';
+      // =========================================================
+      // バカゲー全開「おもちゃ箱・昼バラエティ丸型土俵ステージ」デザイン刷新！
+      // =========================================================
+      // 1. 外周スタジオ床（深いネイビー紫グラデ＋放射スポットライト＋コミック紙吹雪）
+      const bgRadial = ctx.createRadialGradient(CENTER, ARENA_Y, WALL_RADIUS * 0.8, CENTER, ARENA_Y, 720);
+      bgRadial.addColorStop(0, '#2a1f58');
+      bgRadial.addColorStop(0.68, '#1b143c');
+      bgRadial.addColorStop(1, '#100a26');
+      ctx.fillStyle = bgRadial;
       ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
 
-      // 土俵の外周台座リング
+      // 放射バラエティスポットライト帯（うっすら華やかに！）
       ctx.save();
-      ctx.fillStyle = '#2d3560';
-      ctx.strokeStyle = '#141830';
-      ctx.lineWidth = 6;
+      ctx.translate(CENTER, ARENA_Y);
+      ctx.fillStyle = 'rgba(255, 224, 71, 0.045)';
+      for (let ray = 0; ray < 12; ray++) {
+        const ra = (ray * Math.PI * 2) / 12 + now * 0.00012;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 740, ra, ra + Math.PI / 24);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 外周四隅のおもちゃ箱紙吹雪＆コミック星アクセント（リング外の落下空間を賑やかに！）
+      const cornerDecos = [
+        [62, 152, '#ffe047', 0.4, 18, 9], [118, 128, '#00c8ff', -0.5, 14, 8],
+        [44, 240, '#ff477e', 0.8, 16, 8], [936, 154, '#2ee6b8', -0.4, 18, 9],
+        [882, 126, '#ff477e', 0.6, 14, 8], [954, 246, '#ffe047', -0.7, 16, 8],
+        [64, 888, '#00c8ff', 0.5, 18, 9], [128, 944, '#ff477e', -0.3, 16, 8],
+        [52, 812, '#ffe047', -0.8, 14, 8], [932, 892, '#ffe047', -0.4, 18, 9],
+        [868, 946, '#2ee6b8', 0.5, 16, 8], [948, 816, '#ff477e', 0.7, 14, 8]
+      ];
+      ctx.save();
+      cornerDecos.forEach(([cx, cy, col, rot, w, h]) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+      ctx.restore();
+
+      // 2. 丸型土俵の立体ドロップシャドウ＋おもちゃ箱カラフルバラエティ外縁リング
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 5, 24, 0.68)';
       ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 20, 0, Math.PI * 2);
+      ctx.arc(CENTER, ARENA_Y + 12, WALL_RADIUS + 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 外枠の極太コミックアウトライン
+      ctx.fillStyle = '#1c103b';
+      ctx.beginPath();
+      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 20分割カラフルおもちゃ箱リム（シアン・イエロー・ピンク・パープルが交互に並ぶバラエティ台座！）
+      const rimColors = ['#ff477e', '#ffe047', '#00c8ff', '#7c3aed'];
+      const rimSegs = 20;
+      for (let s = 0; s < rimSegs; s++) {
+        const a0 = (s * Math.PI * 2) / rimSegs;
+        const a1 = ((s + 1) * Math.PI * 2) / rimSegs;
+        ctx.fillStyle = rimColors[s % rimColors.length];
+        ctx.beginPath();
+        ctx.moveTo(CENTER, ARENA_Y);
+        ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 20, a0, a1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // リム内側リング溝（濃紺で締めて盤面をクッキリ浮かせる）
+      ctx.fillStyle = '#241848';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // フィールド内床面を完全無地のシンプル1色（通常:#efe9dc ／ 氷ハプニング時:#dff5ff）に統一
-      ctx.fillStyle = this.activeHappening?.floorCol || '#efe9dc';
+      // 3. 丸型メイン土俵フィールド（実写切り抜きが最も映える明るいクリーム木目調＋コミック土俵ライン！）
+      const isIce = this.activeHappening?.id === 'ice_floor';
+      const floorGrad = ctx.createRadialGradient(CENTER, ARENA_Y - 30, 40, CENTER, ARENA_Y, WALL_RADIUS - 12);
+      if (isIce) {
+        floorGrad.addColorStop(0, '#f0fbff');
+        floorGrad.addColorStop(0.75, '#d4f3ff');
+        floorGrad.addColorStop(1, '#a8e4ff');
+      } else {
+        floorGrad.addColorStop(0, '#fffaf0');
+        floorGrad.addColorStop(0.74, '#f6e6c4');
+        floorGrad.addColorStop(1, '#e7cb93');
+      }
+      ctx.fillStyle = floorGrad;
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // 土俵内のポップなコミック丸リング模様＆仕切り線（キャラの邪魔をしない絶妙なコントラスト！）
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 15, 0, Math.PI * 2);
+      ctx.clip();
+
+      // 外周の破線セーフティサークル
+      ctx.strokeStyle = isIce ? 'rgba(0, 150, 230, 0.24)' : 'rgba(255, 71, 126, 0.26)';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([18, 14]);
+      ctx.beginPath();
+      ctx.arc(CENTER, ARENA_Y, 336, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 内側の土俵ライン
+      ctx.strokeStyle = isIce ? 'rgba(0, 119, 255, 0.16)' : 'rgba(217, 119, 6, 0.22)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(CENTER, ARENA_Y, 214, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 中央のおもちゃ箱スターエンブレム透かし
+      ctx.fillStyle = isIce ? 'rgba(0, 180, 255, 0.10)' : 'rgba(255, 166, 0, 0.12)';
+      ctx.beginPath();
+      ctx.arc(CENTER, ARENA_Y, 84, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const sr = k % 2 === 0 ? 58 : 26;
+        const sa = (k * Math.PI) / 5 - Math.PI / 2;
+        const sx = CENTER + Math.cos(sa) * sr;
+        const sy = ARENA_Y + Math.sin(sa) * sr;
+        if (k === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = isIce ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.52)';
+      ctx.fill();
+
+      // 相撲の仕切り線風ライン（1P/2Pの対峙位置をポップに演出）
+      ctx.fillStyle = isIce ? 'rgba(0, 119, 255, 0.22)' : 'rgba(28, 16, 59, 0.16)';
+      ctx.beginPath();
+      ctx.roundRect(CENTER - 46, ARENA_Y - 102, 92, 9, 4.5);
+      ctx.roundRect(CENTER - 46, ARENA_Y + 93, 92, 9, 4.5);
+      ctx.fill();
+      ctx.restore();
+
       ctx.restore();
 
       this.drawShrinkingSuddenDeathRing(ctx, now);
@@ -5306,7 +5537,7 @@ export class OhajikiGame {
         const age = Math.max(0, now - p.born) / 860;
         ctx.save();
         ctx.translate(p.x, p.y - age * 42);
-        ctx.font = '900 28px "Dela Gothic One", "Mochiy Pop One", sans-serif';
+        ctx.font = '400 29px "Reggae One", "M PLUS Rounded 1c", sans-serif';
         ctx.textAlign = 'center';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 7.5;

@@ -2068,19 +2068,37 @@ body.in-battle-mode #app {
 
 /* ================= v3.6 本格パーティゲームUI・3階層フォント・9スライス立体枠・顔モザイク・VTuber対応 ================= */
 :root {
-  --font-impact: 'Dela Gothic One', 'Mochiy Pop One', sans-serif;
-  --font-pop: 'Mochiy Pop One', 'M PLUS Rounded 1c', sans-serif;
+  --font-heading: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
+  --font-btn: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
+  --font-impact: 'Rampart One', 'Reggae One', sans-serif;
+  --font-commentary: 'RocknRoll One', 'M PLUS Rounded 1c', sans-serif;
+  --font-pop: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
   --font-ui-body: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif;
-  --font-num: 'Lilita One', 'Dela Gothic One', sans-serif;
+  --font-num: 'Lilita One', 'Reggae One', sans-serif;
 }
 
-/* ① 書体の3階層化：見出しは超極太デラゴシック（準備画面タイトルは可読性重視のポップ丸文字）、本文・小文字はM PLUS Rounded 1c */
+/* ① 書体の4階層化：
+   - 必殺・KO：Rampart One
+   - 見出し＆ボタン：Reggae One
+   - 実況：RocknRoll One
+   - 説明文：M PLUS Rounded 1c */
 .ko-title,
-.ready-cutin-card span,
+.ready-cutin-card span {
+  font-family: var(--font-impact) !important;
+  letter-spacing: 0.03em;
+  paint-order: stroke fill;
+}
+
 .lobby-heading,
 .guide-hero-banner h3,
-.title-catch {
-  font-family: var(--font-impact) !important;
+.title-catch,
+.mp-game-title,
+.modal-box h2,
+.modal-box h3,
+.lobby-game-card strong,
+.playmode-tab strong,
+.mp-label {
+  font-family: var(--font-heading) !important;
   letter-spacing: 0.03em;
 }
 
@@ -4120,4 +4138,339 @@ input, select, button {
   gap: 7px;
   font-size: 0.76rem;
   line-height: 1.55;
+}
+
+/* =========================================================================
+   v4.1 全体UI「バカゲー全開おもちゃ箱コミック」刷新
+   - 4書体統一（見出し＆ボタン: Reggae One / 必殺・KO: Rampart One / 実況: RocknRoll One / 説明文: M PLUS Rounded 1c）
+   - game-icons.net SVG統一アイコン（.gi-icon）
+   - 斜めコミック立体ボタン（.img-btn）
+   - おはじき黒黄トラ柄SPボタン（.sp-hazard-frame）
+   - 網点＆ハードシャドウのコミック調パネル質感
+   ========================================================================= */
+
+html, body {
+  font-family: var(--font-ui-body);
+}
+
+/* 1. game-icons.net 統一ベクターアイコン（CSSマスクで任意色＋コミック影） */
+.gi-icon {
+  display: inline-block;
+  width: 1.18em;
+  height: 1.18em;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--gi);
+  mask-image: var(--gi);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+.gi-icon.gi-gold {
+  width: 1.24em;
+  height: 1.24em;
+  background-color: #ffe047;
+  filter: drop-shadow(0 2px 0 #1c103b);
+}
+.gi-icon.gi-dark {
+  width: 1.12em;
+  height: 1.12em;
+  background-color: #1c103b;
+}
+.gi-icon.gi-tab {
+  width: 26px;
+  height: 26px;
+  background-color: #1c103b;
+}
+.playmode-tab.active .gi-icon.gi-tab {
+  background-color: #ffe047;
+  filter: drop-shadow(0 2px 0 #1c103b);
+}
+.gi-icon.gi-sp {
+  position: relative;
+  z-index: 2;
+  width: 21px;
+  height: 21px;
+  background-color: #1c103b;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.sp-smash-btn.is-ready .gi-icon.gi-sp,
+.sp-smash-btn.is-armed .gi-icon.gi-sp {
+  background-color: #ffe047;
+  filter: drop-shadow(0 2px 0 #1c103b);
+  transform: scale(1.14);
+}
+.mini-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* 2. 斜めコミック立体ボタン（全画面の .img-btn をバカゲーおもちゃ箱テイストへ統一！） */
+.img-btn {
+  font-family: var(--font-btn) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  border: 4px solid #1c103b !important;
+  border-radius: 16px !important;
+  transform: skewX(-4deg);
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.42), 0 6px 0 #1c103b !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease, filter 0.12s ease;
+  gap: 8px;
+}
+.img-btn:hover:not(:disabled) {
+  transform: skewX(-4deg) translateY(-2px);
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.48), 0 8px 0 #1c103b !important;
+  filter: brightness(1.04);
+}
+.img-btn:active:not(:disabled) {
+  transform: skewX(-4deg) translateY(3px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 3px 0 #1c103b !important;
+}
+.img-btn span {
+  -webkit-text-stroke: 3px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2.5px 0 #1c103b;
+}
+
+/* タイトル・ロビーの大型ボタンに少し強調のコミック感 */
+.title-start-btn {
+  border-width: 5px !important;
+  box-shadow: inset 0 6px 0 rgba(255, 255, 255, 0.46), 0 8px 0 #1c103b !important;
+}
+.title-catch {
+  background: linear-gradient(135deg, #fffdf0 0%, #ffe97d 100%) !important;
+  color: #1c103b !important;
+  border: 3.5px solid #1c103b !important;
+  transform: rotate(-1.2deg);
+  box-shadow: 4px 4px 0 #1c103b !important;
+}
+
+/* 3. コミック網点＆ハードシャドウのバカゲー調カード／ロビー／モーダル質感 */
+.lobby-game-card {
+  border: 4px solid #1c103b !important;
+  border-radius: 18px !important;
+  background-color: #fffdf5 !important;
+  background-image: radial-gradient(rgba(255, 166, 0, 0.14) 1.5px, transparent 1.5px);
+  background-size: 12px 12px;
+  box-shadow: 0 6px 0 #1c103b !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.lobby-game-card:hover {
+  transform: translateY(-3px) rotate(-0.5deg);
+  box-shadow: 0 9px 0 #1c103b !important;
+}
+.lobby-game-card.gp-special {
+  background-color: #fff6cc !important;
+  border-color: #ff2442 !important;
+  box-shadow: 0 6px 0 #ff2442 !important;
+}
+.card-number {
+  transform: skewX(-8deg);
+  border: 2.5px solid #1c103b !important;
+  box-shadow: 2px 2px 0 #1c103b;
+}
+
+.mp-prep-banner {
+  background: linear-gradient(135deg, #fff4c2 0%, #ffe047 100%) !important;
+  border: 4px solid #1c103b !important;
+  box-shadow: 0 5px 0 #1c103b !important;
+  border-radius: 18px !important;
+  padding: 8px 18px !important;
+}
+.mp-game-title {
+  color: #1c103b !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 2px 2px 0 #ffffff !important;
+}
+.mp-num-pill {
+  transform: skewX(-8deg);
+  border: 2.5px solid #1c103b !important;
+  box-shadow: 2px 2px 0 #1c103b;
+}
+
+.playmode-tab {
+  border: 3.5px solid #1c103b !important;
+  box-shadow: 0 4px 0 #1c103b !important;
+  border-radius: 16px !important;
+}
+.playmode-tab.active {
+  background: linear-gradient(135deg, #ff2442 0%, #ff6a00 100%) !important;
+  color: #ffffff !important;
+}
+.playmode-tab.active strong,
+.playmode-tab.active small {
+  color: #ffffff !important;
+  text-shadow: 0 1.5px 0 #1c103b;
+}
+
+.username-quick-bar {
+  background: #fffdf0 !important;
+  border: 3.5px solid #1c103b !important;
+  box-shadow: 0 4px 0 #1c103b !important;
+  border-radius: 16px !important;
+}
+.uname-badge {
+  font-family: var(--font-heading) !important;
+}
+
+/* 4. 実況吹き出し（RocknRoll One＋ギザ感コミック熱血枠） */
+.hot-commentary-pop {
+  background: linear-gradient(135deg, #ff1744 0%, #ff6a00 58%, #ffc400 100%) !important;
+  border: 4px solid #1c103b !important;
+  outline: 3px solid #ffe047 !important;
+  transform: translateX(-50%) skewX(-4deg);
+  border-radius: 14px !important;
+  box-shadow: 0 6px 0 #1c103b, 0 10px 24px rgba(255, 23, 68, 0.45) !important;
+}
+.hot-commentary-text {
+  font-family: var(--font-commentary) !important;
+  letter-spacing: 0.03em;
+  -webkit-text-stroke: 3.2px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2.5px 0 #1c103b;
+}
+
+/* 5. リザルト決着文字（Rampart Oneでド派手バカゲーKO演出！） */
+.ko-title {
+  font-family: var(--font-impact) !important;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px #1c103b;
+  text-shadow: 0 6px 0 #1c103b;
+}
+.ko-new-record {
+  font-family: var(--font-heading) !important;
+  transform: skewX(-6deg);
+  border: 3px solid #1c103b !important;
+  box-shadow: 0 4px 0 #1c103b;
+}
+
+/* 6. おはじきスマッシュ：黒黄トラ柄・必殺SPボタン（.sp-hazard-frame + .sp-smash-btn） */
+.sp-hazard-frame {
+  width: min(100%, 450px);
+  padding: 5px;
+  border-radius: 16px;
+  border: 4px solid #1c103b;
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffe047 0px,
+    #ffe047 11px,
+    #1c103b 11px,
+    #1c103b 22px
+  );
+  box-shadow: 0 5px 0 #1c103b;
+  transform: skewX(-4deg);
+  transition: box-shadow 0.18s ease, transform 0.1s ease;
+}
+.sp-hazard-frame:has(.sp-smash-btn.is-ready),
+.sp-hazard-frame:has(.sp-smash-btn.is-armed) {
+  box-shadow: 0 5px 0 #1c103b, 0 0 22px rgba(255, 210, 0, 0.92);
+  animation: spHazardPulse 0.88s ease-in-out infinite;
+}
+@keyframes spHazardPulse {
+  0%, 100% { transform: skewX(-4deg) scale(1); }
+  50% { transform: skewX(-4deg) scale(1.03); }
+}
+.ohajiki-sp-dock .sp-smash-btn {
+  width: 100% !important;
+  height: 40px !important;
+  border: 3px solid #1c103b !important;
+  border-radius: 10px !important;
+  outline: none !important;
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.4) !important;
+  background: #e6eef8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  animation: none !important;
+}
+.ohajiki-sp-dock .sp-smash-btn .sp-btn-label {
+  font-family: var(--font-btn) !important;
+  font-weight: 400;
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+}
+.ohajiki-sp-dock .sp-smash-btn.is-ready {
+  background: linear-gradient(180deg, #ff6a00 0%, #ff1744 100%) !important;
+}
+.ohajiki-sp-dock .sp-smash-btn.is-armed {
+  background: linear-gradient(180deg, #ff0055 0%, #b50036 100%) !important;
+}
+.ohajiki-sp-dock .sp-smash-btn.is-ready .sp-btn-label,
+.ohajiki-sp-dock .sp-smash-btn.is-armed .sp-btn-label {
+  font-family: var(--font-impact) !important;
+  font-size: 1.02rem;
+  color: #ffe047 !important;
+  -webkit-text-stroke: 3.8px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 #1c103b;
+}
+
+/* 下段スタンプ枠もコミック調に統一 */
+.ohajiki-stamp-dock {
+  background: #fffdf2 !important;
+  border: 3.5px solid #1c103b !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 0 #1c103b !important;
+  transform: skewX(-2deg);
+}
+.ohajiki-stamp-dock .emote-stamp-btn {
+  font-family: var(--font-btn) !important;
+  font-weight: 400 !important;
+}
+
+@media (max-width: 640px) {
+  .img-btn {
+    transform: skewX(-2.5deg);
+    border-width: 3.5px !important;
+    box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.38), 0 4px 0 #1c103b !important;
+  }
+  .img-btn:hover:not(:disabled) {
+    transform: skewX(-2.5deg) translateY(-1px);
+  }
+  .img-btn:active:not(:disabled) {
+    transform: skewX(-2.5deg) translateY(2px);
+  }
+  .sp-hazard-frame {
+    width: 100%;
+    padding: 4px;
+    border-width: 3px;
+    border-radius: 13px;
+    transform: skewX(-2deg);
+    box-shadow: 0 4px 0 #1c103b;
+  }
+  @keyframes spHazardPulse {
+    0%, 100% { transform: skewX(-2deg) scale(1); }
+    50% { transform: skewX(-2deg) scale(1.02); }
+  }
+  .ohajiki-sp-dock .sp-smash-btn {
+    height: 34px !important;
+    border-width: 2.5px !important;
+    gap: 6px;
+  }
+  .ohajiki-sp-dock .sp-smash-btn .sp-btn-label {
+    font-size: 0.76rem;
+  }
+  .ohajiki-sp-dock .sp-smash-btn.is-ready .sp-btn-label,
+  .ohajiki-sp-dock .sp-smash-btn.is-armed .sp-btn-label {
+    font-size: 0.84rem;
+  }
+  .gi-icon.gi-sp {
+    width: 16px;
+    height: 16px;
+  }
+  .ohajiki-stamp-dock {
+    transform: none;
+    border-width: 2.5px !important;
+  }
+  .canvas-stage-box.has-ohajiki-stack {
+    width: min(95vw, calc(100dvh - 168px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(95vw, calc(100dvh - 168px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
 }

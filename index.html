@@ -37,7 +37,7 @@
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Lilita+One&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Rampart+One&family=Reggae+One&family=RocknRoll+One&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
@@ -51,7 +51,7 @@
         <div class="title-top-tools">
           <span class="brand-badge">Ver.3.8</span>
           <div class="top-right-pills">
-            <button id="btn-title-settings" class="mini-pill settings-gear-btn"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+            <button id="btn-title-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
           </div>
         </div>
 
@@ -110,15 +110,16 @@
 
           <div class="title-cta-stack">
             <button id="btn-enter-lobby" class="img-btn btn-orange title-start-btn">
+              <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i>
               <span id="title-start-btn-txt">ゲームスタート！</span>
             </button>
             <div class="title-sub-btn-row">
               <button id="btn-title-guide" class="img-btn btn-green title-sub-half-btn">
-                <svg viewBox="0 0 24 24" class="btn-svg" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v16H6.5A2.5 2.5 0 004 21.5v-16z"/><path d="M6.5 17H20"/></svg>
+                <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/book.svg')" aria-hidden="true"></i>
                 <span>遊び方ガイド</span>
               </button>
               <button id="btn-title-room-share" class="img-btn btn-blue title-sub-half-btn">
-                <svg viewBox="0 0 24 24" class="btn-svg" aria-hidden="true"><path d="M10 13a5 5 0 007.07 0l2.12-2.12a5 5 0 00-7.07-7.07L10.5 5.43"/><path d="M14 11a5 5 0 00-7.07 0l-2.12 2.12a5 5 0 007.07 7.07l1.62-1.62"/></svg>
+                <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/friends.svg')" aria-hidden="true"></i>
                 <span>友達を招待して対戦</span>
               </button>
             </div>
@@ -135,9 +136,9 @@
       <header class="top-bar lobby-top-bar">
         <button id="btn-back-title" class="img-btn btn-pink"><span>タイトルへ</span></button>
         <div class="top-right-pills">
-          <button id="btn-lobby-guide" class="mini-pill guide-top-pill">遊び方ガイド</button>
-          <button id="btn-lobby-invite" class="mini-pill invite-pill" title="ゲームURLをSNSやQRで友達に紹介">ゲームをシェア</button>
-          <button id="btn-lobby-settings" class="mini-pill settings-gear-btn"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+          <button id="btn-lobby-guide" class="mini-pill guide-top-pill"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/book.svg')" aria-hidden="true"></i><span>遊び方ガイド</span></button>
+          <button id="btn-lobby-invite" class="mini-pill invite-pill" title="ゲームURLをSNSやQRで友達に紹介"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/share.svg')" aria-hidden="true"></i><span>ゲームをシェア</span></button>
+          <button id="btn-lobby-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
         </div>
       </header>
 
@@ -152,14 +153,14 @@
       <div class="playmode-switcher-wrap">
         <div class="playmode-tabs" role="tablist">
           <button id="tab-single" class="playmode-tab active" data-playmode="single">
-            <svg viewBox="0 0 24 24" class="tab-svg"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+            <i class="gi-icon gi-tab" style="--gi:url('/assets/icons/robot.svg')" aria-hidden="true"></i>
             <div class="tab-txt">
               <strong>シングルプレイ</strong>
               <small>ひとりでCPUと対戦・記録に挑戦</small>
             </div>
           </button>
           <button id="tab-multi" class="playmode-tab" data-playmode="multi">
-            <svg viewBox="0 0 24 24" class="tab-svg"><circle cx="8" cy="8" r="3.5"/><circle cx="16.5" cy="9" r="3"/><path d="M2 20c0-3.5 2.7-6.5 6-6.5s6 3 6 6.5"/><path d="M13 20c.3-2.7 2.2-5 4.8-5 2.5 0 4.2 2.2 4.2 5"/></svg>
+            <i class="gi-icon gi-tab" style="--gi:url('/assets/icons/friends.svg')" aria-hidden="true"></i>
             <div class="tab-txt">
               <strong>マルチプレイ</strong>
               <small>4桁ルーム通信 / 2人でワイワイ対戦</small>
@@ -172,9 +173,11 @@
           <span id="multi-room-status" class="multi-status-dot">マルチ設定：ワンボタン招待リンクで友達が0秒で自動合流！</span>
           <div class="multi-action-btns">
             <button id="btn-lobby-oneclick-room" class="img-btn btn-orange">
+              <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/link.svg')" aria-hidden="true"></i>
               <span id="lobby-oneclick-room-txt">招待リンクを送る</span>
             </button>
             <button id="btn-open-online-modal" class="img-btn btn-purple">
+              <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/dice.svg')" aria-hidden="true"></i>
               <span id="online-room-btn-txt">4桁番号で参加</span>
             </button>
           </div>
@@ -259,11 +262,11 @@
       <!-- ロビー下部ドック（写真から人間を作る ＆ カスタマイズボタン） -->
       <footer class="lobby-bottom-dock">
         <button id="btn-lobby-cutout" class="img-btn btn-blue dock-btn">
-          <svg viewBox="0 0 24 24" class="btn-svg"><path d="M9 4l1.5 2H14l1.5-2H19a3 3 0 013 3v11a3 3 0 01-3 3H5a3 3 0 01-3-3V7a3 3 0 013-3h4z"/><circle cx="12" cy="12.5" r="4"/></svg>
+          <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i>
           <span>人間を作る</span>
         </button>
         <button id="btn-lobby-customize" class="img-btn btn-green dock-btn">
-          <svg viewBox="0 0 24 24" class="btn-svg"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="10" cy="18" r="2.2"/></svg>
+          <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i>
           <span>カスタマイズ</span>
         </button>
       </footer>
@@ -277,9 +280,9 @@
         <button id="btn-prep-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
         <div id="prep-playmode-badge" class="brand-badge">シングルプレイ（VS CPU）</div>
         <div class="top-right-pills">
-          <button id="btn-prep-quick-invite" class="mini-pill invite-pill">友達を招待</button>
+          <button id="btn-prep-quick-invite" class="mini-pill invite-pill"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/share.svg')" aria-hidden="true"></i><span>友達を招待</span></button>
           <button id="btn-prep-online" class="mini-pill hidden">4桁番号入力</button>
-          <button id="btn-prep-settings" class="mini-pill settings-gear-btn"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+          <button id="btn-prep-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
         </div>
       </header>
 
@@ -451,6 +454,7 @@
           </div>
 
           <button id="btn-launch-match" class="img-btn btn-orange btn-large mp-start-btn">
+            <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i>
             <span>バトル開始！</span>
           </button>
         </div>
@@ -459,6 +463,7 @@
       <!-- スマホ専用：準備画面のどこにいても1タップで開始できる下部固定スタートバー -->
       <div class="prep-mobile-sticky-cta">
         <button id="btn-launch-match-mobile" class="img-btn btn-orange prep-sticky-start-btn">
+          <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i>
           <span>この設定でバトル開始！</span>
         </button>
       </div>
@@ -976,7 +981,7 @@
 
         <div class="battle-right-tools">
           <button id="btn-battle-fullscreen" class="mini-pill battle-nav-btn" title="全画面切替">全画面</button>
-          <button id="btn-battle-settings" class="mini-pill battle-nav-btn settings-gear-btn" title="設定"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+          <button id="btn-battle-settings" class="mini-pill battle-nav-btn settings-gear-btn" title="設定"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
         </div>
       </header>
 
@@ -1020,23 +1025,26 @@
             </div>
             <div id="ko-funny-award" class="ko-funny-award hidden">🏆 本日のバラエティMVP称号</div>
             <div class="ko-btn-row">
-              <button id="btn-next-gp" class="img-btn btn-gold hidden"><span>次の種目へ進む</span></button>
-              <button id="btn-rematch" class="img-btn btn-orange"><span>もう1回！</span></button>
-              <button id="btn-next-random-game" class="img-btn btn-purple"><span>次の種目へ</span></button>
-              <button id="btn-view-4koma" class="img-btn btn-pink"><span>爆笑4コマ</span></button>
-              <button id="btn-save-result-card" class="img-btn btn-green"><span>勝敗カード</span></button>
-              <button id="btn-back-prep" class="img-btn btn-blue"><span>準備へ</span></button>
+              <button id="btn-next-gp" class="img-btn btn-gold hidden"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/crown.svg')" aria-hidden="true"></i><span>次の種目へ進む</span></button>
+              <button id="btn-rematch" class="img-btn btn-orange"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i><span>もう1回！</span></button>
+              <button id="btn-next-random-game" class="img-btn btn-purple"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/dice.svg')" aria-hidden="true"></i><span>次の種目へ</span></button>
+              <button id="btn-view-4koma" class="img-btn btn-pink"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i><span>爆笑4コマ</span></button>
+              <button id="btn-save-result-card" class="img-btn btn-green"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/trophy.svg')" aria-hidden="true"></i><span>勝敗カード</span></button>
+              <button id="btn-back-prep" class="img-btn btn-blue"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>準備へ</span></button>
             </div>
           </div>
         </div>
 
-        <!-- GAME 1: おはじきスマッシュ専用（上段：必殺SPボタン枠 ／ 下段：スタンプ枠 の完全2段分離！） -->
+        <!-- GAME 1: おはじきスマッシュ専用（上段：黒黄トラ柄・必殺SPボタン枠 ／ 下段：スタンプ枠 の完全2段分離！） -->
         <div id="ohajiki-controls" class="ohajiki-controls-stack">
           <div class="ohajiki-sp-dock">
-            <button id="btn-ohajiki-sp" class="sp-smash-btn" disabled>
-              <i id="sp-gauge-fill" class="sp-gauge-fill" style="width:0%"></i>
-              <span id="sp-btn-label" class="sp-btn-label">必殺SP 0%</span>
-            </button>
+            <div class="sp-hazard-frame">
+              <button id="btn-ohajiki-sp" class="sp-smash-btn" disabled>
+                <i id="sp-gauge-fill" class="sp-gauge-fill" style="width:0%"></i>
+                <i class="gi-icon gi-sp" style="--gi:url('/assets/icons/explosion.svg')" aria-hidden="true"></i>
+                <span id="sp-btn-label" class="sp-btn-label">必殺SP 0%</span>
+              </button>
+            </div>
           </div>
           <div class="ohajiki-stamp-dock">
             <div class="emote-stamp-row" aria-label="リアクションスタンプ">
@@ -1201,6 +1209,7 @@
                 <li><strong>Q. オンライン対戦で繋がらない時は？</strong><br>招待リンクを開き直すか、4桁番号を入力し直してください。Wi-Fiとモバイル回線を切り替えると繋がりやすくなる場合があります。</li>
                 <li><strong>Q. 登録した人間データはどこに保存される？</strong><br>すべてお使いのスマホ・PCブラウザ内（ローカル保存）のみに保存され、外部サーバーへ勝手に保存されることはありません。別端末へ移したい時は「デッキ一覧 → 配信パック保存」で書き出せます。</li>
                 <li><strong>Q. スタンプの文章は変えられる？</strong><br>ロビー下部の「カスタマイズ → 対戦スタンプ編集」から4枠すべて自由に編集できます。</li>
+                <li><strong>クレジット：</strong>一部ベクターアイコン素材に <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a>（CC BY 3.0）を使用しています。</li>
               </ul>
             </div>
           </details>
@@ -1208,9 +1217,11 @@
 
         <div class="guide-footer-ctas">
           <button id="btn-guide-make-human" class="img-btn btn-blue guide-cta-sub">
+            <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i>
             <span>写真から人間を作る</span>
           </button>
           <button id="btn-guide-start-now" class="img-btn btn-orange guide-cta-main">
+            <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i>
             <span>さっそくゲームスタート！</span>
           </button>
         </div>
