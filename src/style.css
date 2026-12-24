@@ -2093,13 +2093,18 @@ body.in-battle-mode #app {
 .lobby-heading,
 .guide-hero-banner h3,
 .title-catch,
-.mp-game-title,
 .modal-box h2,
 .modal-box h3,
-.lobby-game-card strong,
 .mp-label {
   font-family: var(--font-heading) !important;
   letter-spacing: 0.03em;
+}
+/* ロビー・ゲーム準備画面の「各ゲーム名だけ」RocknRoll One に統一 */
+.lobby-game-card strong,
+.mp-game-title,
+#prep-game-title {
+  font-family: var(--font-commentary) !important;
+  letter-spacing: 0.02em;
 }
 .playmode-tab strong {
   font-family: var(--font-btn) !important;
@@ -4646,7 +4651,95 @@ html, body {
     max-width: 48px;
   }
   .canvas-stage-box.has-ohajiki-stack {
-    width: min(95vw, calc(100dvh - 216px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
-    height: min(95vw, calc(100dvh - 216px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    width: min(98vw, calc(100dvh - 210px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(98vw, calc(100dvh - 210px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+/* =========================================================================
+   v4.2 戦闘画面フルブリード化（白黒四角枠撤去・広大フィールド・右上フローティング設定・試合中止ボタン）
+   ========================================================================= */
+body.in-battle-mode {
+  background-color: #120b2c !important;
+  background-image:
+    radial-gradient(circle at 50% 42%, #2c215c 0%, #1c143e 54%, #100a26 100%) !important;
+  background-attachment: fixed;
+}
+body.in-battle-mode #app {
+  padding: 4px 8px 8px !important;
+}
+#screen-battle.screen.active {
+  position: relative;
+  justify-content: center;
+  gap: 0;
+}
+
+/* 右上フローティング設定ボタン（PCは画面右端の広大余白に配置し、縦スペースを全開放！） */
+.battle-floating-tools {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 戦闘ステージの白黒四角い縁取り・角丸クリップを完全撤去し、フル背景とシームレスに融合！ */
+#screen-battle .canvas-stage-box,
+#screen-battle .canvas-stage-box canvas,
+#battle-canvas {
+  border: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+#screen-battle .canvas-stage-box {
+  overflow: visible !important;
+}
+
+/* 上部バー撤去で浮いた縦スペースをすべてステージ拡大に還元（1:1正方形比率維持！） */
+.canvas-stage-box.has-ohajiki-stack {
+  width: min(96vw, calc(100dvh - 186px), 740px) !important;
+  height: min(96vw, calc(100dvh - 186px), 740px) !important;
+}
+
+/* リザルト画面も四角い枠に閉じ込めず画面全体へ開放的に表示 */
+#screen-battle .ko-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  border-radius: 0 !important;
+  z-index: 30;
+}
+
+/* 設定モーダル内の「試合を中止する」ボタン（戦闘画面から開いた時だけ表示） */
+.settings-battle-quit-wrap {
+  margin: 12px 0 4px;
+  padding-top: 10px;
+  border-top: 2.5px dashed rgba(28, 16, 59, 0.22);
+  display: flex;
+  justify-content: center;
+}
+.settings-quit-match-btn {
+  width: fit-content;
+  min-height: 44px;
+  padding: 9px 24px 10px;
+  font-size: 0.9rem;
+}
+
+/* スマホ・狭い画面では右上設定ボタンが2P HUDと絶対に被らないよう上部38pxの安全余白を確保 */
+@media (max-width: 820px) {
+  #screen-battle.screen.active {
+    padding-top: 38px;
+    justify-content: flex-start;
+  }
+  .battle-floating-tools {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    right: 8px;
+  }
+  .canvas-stage-box.has-ohajiki-stack {
+    width: min(98vw, calc(100dvh - 216px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))) !important;
+    height: min(98vw, calc(100dvh - 216px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))) !important;
   }
 }

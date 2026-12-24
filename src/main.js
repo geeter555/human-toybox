@@ -690,6 +690,12 @@ function updateToyboxWaitingRoomUI() {
 function openSettingsModal() {
   ensureBGM();
   syncSettingsModalUI();
+  // 戦闘画面から設定を開いた時だけ「試合を中止する」ボタンを表示！他画面では非表示
+  const quitWrap = document.getElementById('settings-battle-quit-wrap');
+  if (quitWrap) {
+    const inBattle = document.body.classList.contains('in-battle-mode');
+    quitWrap.classList.toggle('hidden', !inBattle);
+  }
   document.getElementById('settings-modal').classList.remove('hidden');
 }
 
@@ -731,7 +737,7 @@ const CANCEL_BTN_IDS = new Set([
   'btn-stamps-back',
   'btn-close-cutout',
   'btn-close-online',
-  'btn-exit-battle',
+  'btn-settings-quit-match',
   'btn-back-prep',
   'btn-close-share-modal',
   'btn-close-settings-modal',
@@ -3580,33 +3586,9 @@ function exitBattleToPrep() {
 }
 
 document.getElementById('btn-back-prep').addEventListener('click', exitBattleToPrep);
-document.getElementById('btn-exit-battle').addEventListener('click', exitBattleToPrep);
-
-
-document.getElementById('btn-battle-fullscreen').addEventListener('click', async () => {
-  const docEl = document.documentElement;
-  const isFs = document.fullscreenElement || document.webkitFullscreenElement;
-  try {
-    if (!isFs) {
-      if (docEl.requestFullscreen) {
-        await docEl.requestFullscreen();
-      } else if (docEl.webkitRequestFullscreen) {
-        docEl.webkitRequestFullscreen();
-      } else {
-        showShareToast('iPhoneはブラウザの「共有 → ホーム画面に追加」で完全全画面アプリになります！');
-      }
-    } else {
-      if (document.exitFullscreen) await document.exitFullscreen();
-      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-    }
-  } catch (_) {
-    showShareToast('画面いっぱいに最適化表示中です！');
-  }
-});
-
-document.addEventListener('fullscreenchange', () => {
-  const btn = document.getElementById('btn-battle-fullscreen');
-  if (btn) btn.textContent = document.fullscreenElement ? '全画面解除' : '全画面';
+document.getElementById('btn-settings-quit-match')?.addEventListener('click', () => {
+  document.getElementById('settings-modal')?.classList.add('hidden');
+  exitBattleToPrep();
 });
 
 document.getElementById('btn-tower-left').addEventListener('click', () => activeGame?.moveLeft?.());

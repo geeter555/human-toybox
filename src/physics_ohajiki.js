@@ -284,9 +284,9 @@ export class OhajikiGame {
   }
 
   getNaturalBaseScale(label) {
-    if (this.chaosMode === 'boss_raid' && label === 'p1') return 1.56;
-    if (this.activeHappening?.id === 'big_everyone') return 1.35;
-    return 1.0;
+    if (this.chaosMode === 'boss_raid' && label === 'p1') return 1.66;
+    if (this.activeHappening?.id === 'big_everyone') return 1.46;
+    return 1.14;
   }
 
   createBody(x, y, fighter, label, scaleMult = 1.0, isClone = false) {
@@ -781,8 +781,8 @@ export class OhajikiGame {
     const rng = mulberry32(seedVal);
     const cfg = this.gimmickConfig;
     const safeSpots = avoidPoints || [
-      { x: CENTER, y: P1_SPAWN_Y, r: 96 },
-      { x: CENTER, y: P2_SPAWN_Y, r: 96 }
+      { x: CENTER, y: P1_SPAWN_Y, r: 108 },
+      { x: CENTER, y: P2_SPAWN_Y, r: 108 }
     ];
     const placed = [];
 
@@ -953,7 +953,7 @@ export class OhajikiGame {
       ? this.pickNextRosterChallenger(0)
       : f2;
     this.p1 = this.createBody(CENTER, P1_SPAWN_Y, f1, 'p1', p1StartScale);
-    this.p2 = this.createBody(CENTER, P2_SPAWN_Y, p2StartF, 'p2', 1.0);
+    this.p2 = this.createBody(CENTER, P2_SPAWN_Y, p2StartF, 'p2', this.getNaturalBaseScale('p2'));
 
     if (this.chaosMode === 'one_hit') {
       this.p1.damage = 300;
@@ -1684,7 +1684,8 @@ export class OhajikiGame {
 
         if (pickedId === 'big') {
           b.bigTurns = 2;
-          this.applyFighterScale(label, 1.18);
+          const bigScale = Math.min(1.85, Math.max(1.34, this.getNaturalBaseScale(label) * 1.18));
+          this.applyFighterScale(label, bigScale);
           const refreshed = label === 'p1' ? this.p1 : this.p2;
           this.refreshBodyPhysicsForHappening(refreshed);
           announceAction('item_get', 'どすこい太り化!! 体重ドーンで跳ね返り激減だァ!!', { minGapMs: 550 });
@@ -1763,8 +1764,8 @@ export class OhajikiGame {
 
     const nat1 = this.getNaturalBaseScale('p1');
     const nat2 = this.getNaturalBaseScale('p2');
-    this.applyFighterScale('p1', snap.p1Big > 0 ? Math.max(1.34, nat1) : nat1);
-    this.applyFighterScale('p2', snap.p2Big > 0 ? Math.max(1.34, nat2) : nat2);
+    this.applyFighterScale('p1', snap.p1Big > 0 ? Math.min(1.85, Math.max(1.34, nat1 * 1.18)) : nat1);
+    this.applyFighterScale('p2', snap.p2Big > 0 ? Math.min(1.85, Math.max(1.34, nat2 * 1.18)) : nat2);
     Matter.Body.setPosition(this.p1, snap.p1Pos);
     Matter.Body.setAngle(this.p1, snap.p1Ang);
     Matter.Body.setVelocity(this.p1, { x: 0, y: 0 });
@@ -2541,7 +2542,7 @@ export class OhajikiGame {
       ? this.pickNextRosterChallenger(this.p1Wins)
       : this.p2.fighter;
     const isMiniBoss = (this.p1Wins + 1) % 10 === 0;
-    const nextScale = isMiniBoss ? 1.38 : 1.0;
+    const nextScale = isMiniBoss ? 1.48 : 1.14;
 
     const oppAng = Math.atan2(ARENA_Y - this.p1.position.y, CENTER - this.p1.position.x);
     const sx = CENTER + Math.cos(oppAng) * 195;
@@ -4941,25 +4942,21 @@ export class OhajikiGame {
       }
 
       // =========================================================
-      // バカゲー全開「おもちゃ箱・昼バラエティ丸型土俵ステージ」デザイン刷新！
+      // フルブリード開放デザイン：四角い背景塗りを廃止し、画面全体のスタジオ背景へシームレス融合！
       // =========================================================
-      // 1. 外周スタジオ床（深いネイビー紫グラデ＋放射スポットライト＋コミック紙吹雪）
-      const bgRadial = ctx.createRadialGradient(CENTER, ARENA_Y, WALL_RADIUS * 0.8, CENTER, ARENA_Y, 720);
-      bgRadial.addColorStop(0, '#2a1f58');
-      bgRadial.addColorStop(0.68, '#1b143c');
-      bgRadial.addColorStop(1, '#100a26');
-      ctx.fillStyle = bgRadial;
-      ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
-
-      // 放射バラエティスポットライト帯（うっすら華やかに！）
+      // 1. 放射バラエティスポットライト帯（外周で透明へフェードし、四角い境界線を一切出さない！）
       ctx.save();
       ctx.translate(CENTER, ARENA_Y);
-      ctx.fillStyle = 'rgba(255, 224, 71, 0.045)';
+      const rayGrad = ctx.createRadialGradient(0, 0, WALL_RADIUS * 0.72, 0, 0, 520);
+      rayGrad.addColorStop(0, 'rgba(255, 224, 71, 0.06)');
+      rayGrad.addColorStop(0.72, 'rgba(255, 224, 71, 0.03)');
+      rayGrad.addColorStop(1, 'rgba(255, 224, 71, 0)');
+      ctx.fillStyle = rayGrad;
       for (let ray = 0; ray < 12; ray++) {
         const ra = (ray * Math.PI * 2) / 12 + now * 0.00012;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.arc(0, 0, 740, ra, ra + Math.PI / 24);
+        ctx.arc(0, 0, 520, ra, ra + Math.PI / 24);
         ctx.closePath();
         ctx.fill();
       }
