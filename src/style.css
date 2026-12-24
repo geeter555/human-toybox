@@ -4794,13 +4794,28 @@ body.ohajiki-battle-active .arena-wrap {
   overflow: hidden !important;
 }
 
-/* 画面全体（上部HUD〜最下部の必殺ボタン・スタンプの奥まで）へ途切れなく広がるスポットライト！ */
+/* 画面全体（上部HUD〜最下部の必殺ボタン・スタンプの奥まで）へ途切れなく広がり、
+   画面端になるほどグラデーションで薄くなる落ち着いた回転スタジオスポットライト！ */
 .battle-spotlight-bg {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  -webkit-mask-image: radial-gradient(
+    ellipse 74% 72% at 50% 48%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 0.50) 52%,
+    rgba(0, 0, 0, 0.08) 86%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 74% 72% at 50% 48%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 0.50) 52%,
+    rgba(0, 0, 0, 0.08) 86%,
+    rgba(0, 0, 0, 0) 100%
+  );
 }
 .battle-spotlight-bg::before {
   content: '';
@@ -4812,7 +4827,7 @@ body.ohajiki-battle-active .arena-wrap {
   transform: translate(-50%, -50%) rotate(0deg);
   background: repeating-conic-gradient(
     from 0deg,
-    rgba(255, 224, 71, 0.085) 0deg 15deg,
+    rgba(255, 224, 71, 0.044) 0deg 15deg,
     rgba(255, 224, 71, 0) 15deg 30deg
   );
   animation: battleSpotlightSpin 56s linear infinite;
@@ -4824,9 +4839,9 @@ body.ohajiki-battle-active .arena-wrap {
   inset: 0;
   background: radial-gradient(
     circle at 50% 48%,
-    rgba(255, 224, 71, 0.06) 0%,
-    rgba(255, 224, 71, 0.02) 55%,
-    rgba(10, 5, 26, 0.22) 100%
+    rgba(255, 224, 71, 0.032) 0%,
+    rgba(255, 224, 71, 0.01) 48%,
+    rgba(10, 5, 26, 0) 100%
   );
 }
 @keyframes battleSpotlightSpin {

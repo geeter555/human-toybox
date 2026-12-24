@@ -120,7 +120,8 @@ const ITEM_TYPES = [
   { id: 'big', tag: 'どすこい太り!', color: '#ff5429', rim: '#ffe047', badgeBg: '#fff3e0' },
   { id: 'bunshin', tag: '分身の術!', color: '#9b5de5', rim: '#ffe047', badgeBg: '#f5ebff' },
   { id: 'turbo', tag: '超スピード!', color: '#00b4ff', rim: '#ffe047', badgeBg: '#e6f9ff' },
-  { id: 'heal', tag: '回復 -35%', color: '#1fd173', rim: '#ffffff', badgeBg: '#e9fff2' }
+  { id: 'heal', tag: '回復 -35%', color: '#1fd173', rim: '#ffffff', badgeBg: '#e9fff2' },
+  { id: 'sp_max', tag: 'SP MAX!', color: '#ff9500', rim: '#ffe047', badgeBg: '#fff8d6' }
 ];
 
 const HAPPENING_EVENTS = [
@@ -207,9 +208,17 @@ export class OhajikiGame {
     this.baseSeed = Number(opts.matchSeed) || Math.floor(Math.random() * 899999 + 100000);
     this.roundIndex = 0;
 
+    // 試合開始時の先攻をランダム決定（シード連動なのでオンラインP2Pでも両者完全一致！）
+    const coinRng = mulberry32(this.baseSeed ^ 0x5f3759df);
+    this.initialStarter = this.turnMode === 'simul'
+      ? 'simul_aim'
+      : (this.chaosMode === 'hundred_slash' ? 'p1' : (coinRng() < 0.5 ? 'p1' : 'p2'));
+    this.coinToss = null;
+    this.spMaxItemPicked = false;
+
     this.readyLocked = true;
     this.koSequence = null;
-    this.turn = this.turnMode === 'simul' ? 'simul_aim' : 'p1';
+    this.turn = this.initialStarter;
     this.simulLocalStep = 'p1'; // 同端末2Pの同時発射モード用（p1ロック → p2ロック → 同時発射）
     this.pendingShots = { p1: null, p2: null };
     this.cpuSimulTimer = null;
@@ -1134,7 +1143,7 @@ export class OhajikiGame {
           const defWgt = (defender.fighter.stats.weight || 60) * (defender.scaleMult > 1.1 ? 1.25 : 1.0);
 
           const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, impactSpd * 0.36));
-          const dmgGain = isSpHit ? baseDmg + 16 : baseDmg;
+          const dmgGain = isSpHit ? baseDmg + 30 : baseDmg;
           defender.damage = Math.min(300, defender.damage + dmgGain);
           attacker.damage = Math.min(300, attacker.damage + 4);
 
@@ -1149,13 +1158,14 @@ export class OhajikiGame {
           const suddenBoost = this.roundTurnCount > SUDDEN_DEATH_TURNS
             ? 1 + Math.min(0.45, (this.roundTurnCount - SUDDEN_DEATH_TURNS) * 0.05)
             : 1.0;
-          const spKnockMult = isSpHit ? 1.42 : 1.0;
+          const spKnockMult = isSpHit ? 2.30 : 1.0;
           const oneHitMult = this.chaosMode === 'one_hit' ? 2.35 : 1.0;
           const bossArmorMult = (this.chaosMode === 'boss_raid' && defender === this.p1) ? 0.44 : 1.0;
           const bossStrikeMult = (this.chaosMode === 'boss_raid' && attacker === this.p1) ? 1.32 : 1.0;
           const dmgMultiplier = (0.78 + (defender.damage / 100) * 1.10) * suddenBoost * spKnockMult * oneHitMult * bossArmorMult * bossStrikeMult;
-          const maxCap = this.chaosMode === 'one_hit' ? 42.0 : 28.5;
-          const bonusKnock = Math.min(maxCap, 3.1 * powerWeightRatio * dmgMultiplier);
+          const maxCap = isSpHit ? 48.0 : (this.chaosMode === 'one_hit' ? 42.0 : 28.5);
+          const spFlatBonus = isSpHit ? 8.5 : 0;
+          const bonusKnock = Math.min(maxCap, 3.1 * powerWeightRatio * dmgMultiplier + spFlatBonus);
 
           Matter.Body.setVelocity(defender, {
             x: defender.velocity.x + (nx / nLen) * bonusKnock,
@@ -1178,7 +1188,7 @@ export class OhajikiGame {
           const attackerWins = attacker === this.p1 ? this.p1Wins : this.p2Wins;
           const isMatchPointBlow =
             ((attackerWins === this.targetWins - 1 && defender.damage >= 84 && bonusKnock >= 10.8) ||
-              (isSpHit && defender.damage >= 68)) &&
+              (isSpHit && defender.damage >= 45)) &&
             (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
           const isHeavySmash = isSpHit || isMatchPointBlow || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
@@ -1664,7 +1674,11 @@ export class OhajikiGame {
         Math.hypot(this.p1.position.x - ix, this.p1.position.y - iy) > 85 &&
         Math.hypot(this.p2.position.x - ix, this.p2.position.y - iy) > 85;
       if (awayFromBumpers && awayFromFighters) {
-        const typeObj = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+        // SP MAXアイテムは試合中1回取得されるまで候補に含める（取られずにラウンド跨ぎ等で消えた場合は再出現！）
+        const canUseSpAny =
+          this.getSpRemainingUses(this.p1) > 0 || this.getSpRemainingUses(this.p2) > 0;
+        const pool = ITEM_TYPES.filter((it) => it.id !== 'sp_max' || (!this.spMaxItemPicked && canUseSpAny));
+        const typeObj = pool[Math.floor(Math.random() * pool.length)];
         this.activeItem = { x: ix, y: iy, r: 30, typeId: typeObj.id };
         return;
       }
@@ -1705,6 +1719,22 @@ export class OhajikiGame {
           announceAction('item_get', '回復アイテム!! ダメージがグッと減ったぞォ!!', { minGapMs: 550 });
           this.shockRings.push({ x: px, y: py, maxR: 82, color: '#1fd173', born: performance.now(), dur: 320 });
           this.addPopup('-35%', px, py, '#1fd173');
+        } else if (pickedId === 'sp_max') {
+          this.spMaxItemPicked = true;
+          const rem = this.getSpRemainingUses(b);
+          if (rem > 0) {
+            this.addSpGauge(b, 100);
+            playSE('confirm_big', 0.96);
+            announceAction('sp_ready', `${this.getPlayerDisplayTag(label)}がSP MAXアイテム獲得!! 必殺ゲージ瞬時満タンだァァ!!`, { minGapMs: 350 });
+            this.addPopup('SP MAX!!', px, py, '#ffe047');
+            this.shockRings.push({ x: px, y: py, maxR: 122, color: '#ffe047', born: performance.now(), dur: 400 });
+            this.spawnBurst(px, py, '#ffe047', 22);
+          } else {
+            playSE('confirm_big', 0.8);
+            announceAction('item_get', 'SP MAXアイテムを奪取!! 相手の必殺チャージを阻止したァ!!', { minGapMs: 450 });
+            this.addPopup('SP奪取!', px, py, '#ff9500');
+            this.shockRings.push({ x: px, y: py, maxR: 88, color: '#ff9500', born: performance.now(), dur: 320 });
+          }
         }
         this.spawnBurst(px, py, '#ffffff', 14);
         break;
@@ -1734,6 +1764,7 @@ export class OhajikiGame {
       p2SpUsed: this.p2.spUsedCount || 0,
       wallStates: this.walls.map((w) => ({ hp: w.hp, repairTurns: w.repairTurns || 0, isRepaired: Boolean(w.isRepaired) })),
       activeItem: this.activeItem,
+      spMaxItemPicked: this.spMaxItemPicked,
       happeningId: this.activeHappening?.id || 'normal',
       climaxTriggered: this.climaxTriggered,
       currentRingOutRadius: this.currentRingOutRadius,
@@ -1752,6 +1783,7 @@ export class OhajikiGame {
       this.activeHappening = HAPPENING_EVENTS.find((h) => h.id === snap.happeningId) || HAPPENING_EVENTS[HAPPENING_EVENTS.length - 1];
     }
     if (typeof snap.climaxTriggered === 'boolean') this.climaxTriggered = snap.climaxTriggered;
+    if (typeof snap.spMaxItemPicked === 'boolean') this.spMaxItemPicked = snap.spMaxItemPicked;
     if (typeof snap.currentRingOutRadius === 'number') this.currentRingOutRadius = snap.currentRingOutRadius;
 
     if (typeof snap.roundIndex === 'number' && snap.roundIndex !== this.roundIndex) {
@@ -1869,6 +1901,7 @@ export class OhajikiGame {
   }
 
   controllableBody() {
+    if (this.coinToss) return null;
     if (performance.now() < (this.turnInputUnlockAt || 0)) return null;
     if (this.turnMode === 'simul') {
       if (this.turn !== 'simul_aim') return null;
@@ -1892,7 +1925,7 @@ export class OhajikiGame {
     const ang = Math.atan2(dy, dx);
     const st = actor.fighter.stats;
     const turboBoost = actor.turboReady ? 1.38 : 1.0;
-    const spBoost = useSp ? 1.36 : 1.0;
+    const spBoost = useSp ? 1.52 : 1.0;
     const mult = (0.31 + ((st.speed || 60) / 100) * 0.13 + ((st.power || 60) / 100) * 0.075) * turboBoost * spBoost;
     const vel = { x: Math.cos(ang) * clampedDist * mult, y: Math.sin(ang) * clampedDist * mult };
     // 発射時はガイドラインと100%完全一致させるため無回転で直進し、衝突時の物理トルクで回転させる
@@ -2317,7 +2350,7 @@ export class OhajikiGame {
     };
 
     this.onDown = (e) => {
-      if (this.readyLocked || this.finished || this.koSequence || performance.now() < this.quickWavePauseUntil) return;
+      if (this.readyLocked || this.finished || this.koSequence || this.coinToss || performance.now() < this.quickWavePauseUntil) return;
       if (this.turnMode === 'turn' && !this.isSettled()) return;
       const actor = this.controllableBody();
       if (!actor) return;
@@ -2527,13 +2560,258 @@ export class OhajikiGame {
   }
 
   unlockAfterGo() {
-    this.readyLocked = false;
     this.lastFrameAt = performance.now();
     this.physicsAccum = 0;
+
+    // 交互ターン対戦（100人斬り除く）では試合開始時に自動コイントスで先攻を決定！
+    if (this.turnMode === 'turn' && this.chaosMode !== 'hundred_slash') {
+      this.readyLocked = true;
+      this.coinToss = {
+        winner: this.initialStarter,
+        startAt: performance.now() + 520, // 開幕FIGHT!!が消えてから重ならずにコイントス開始！
+        flipDur: 1080,
+        holdDur: 920,
+        lastSfxStep: -1,
+        landed: false
+      };
+      this.notifySpUI();
+      return;
+    }
+
+    this.readyLocked = false;
     this.resetTurnShotTimer();
     this.notifySpUI();
     this.updateTurnBanner();
     this.triggerTurnCutin(this.turn);
+  }
+
+  updateCoinToss(now) {
+    const ct = this.coinToss;
+    if (!ct) return;
+    const elapsed = now - ct.startAt;
+    if (elapsed < 0) return;
+
+    if (elapsed < ct.flipDur) {
+      const flipP = elapsed / ct.flipDur;
+      const stepIdx = Math.floor(flipP * 6);
+      if (stepIdx > ct.lastSfxStep) {
+        ct.lastSfxStep = stepIdx;
+        playSE('pop', 0.55);
+      }
+      return;
+    }
+
+    if (!ct.landed) {
+      ct.landed = true;
+      playSE('confirm_big', 0.92);
+      const winCol = ct.winner === 'p1' ? '#00b4ff' : '#ff2d78';
+      this.spawnBurst(CENTER, ARENA_Y - 12, '#ffe047', 22);
+      this.spawnBurst(CENTER, ARENA_Y - 12, winCol, 14);
+      this.shockRings.push({ x: CENTER, y: ARENA_Y - 12, maxR: 155, color: '#ffe047', born: now, dur: 440 });
+    }
+
+    if (elapsed >= ct.flipDur + ct.holdDur) {
+      const starter = ct.winner;
+      this.coinToss = null;
+      this.readyLocked = false;
+      this.turn = starter;
+      this.resetTurnShotTimer();
+      this.notifySpUI();
+      this.updateTurnBanner();
+      this.triggerTurnCutin(starter);
+
+      if (starter === 'p2' && !this.isOnline && !this.isLocal2P) {
+        this.turn = 'cpu_thinking';
+        setTimeout(() => {
+          if (this.finished || !this.running || this.koSequence || this.coinToss) return;
+          this.computeSmartCpuShot();
+        }, 1120);
+      }
+    }
+  }
+
+  drawCoinTossOverlay(ctx, now) {
+    const ct = this.coinToss;
+    if (!ct) return;
+    const elapsed = now - ct.startAt;
+    if (elapsed < 0) return;
+
+    const totalDur = ct.flipDur + ct.holdDur;
+    const isFlipping = elapsed < ct.flipDur;
+    const exitFade = elapsed > totalDur - 200 ? Math.max(0, (totalDur - elapsed) / 200) : 1;
+    const enterFade = Math.min(1, elapsed / 140);
+    const alpha = Math.min(enterFade, exitFade);
+
+    // 画面全体をほんのり暗くしてコイントスを主役に
+    ctx.save();
+    ctx.globalAlpha = 0.38 * alpha;
+    ctx.fillStyle = '#120b29';
+    ctx.fillRect(-1600, -1600, 4200, 4200);
+    ctx.restore();
+
+    let coinY = ARENA_Y - 26;
+    let coinScale = 1.0;
+    let flipCos = 1.0;
+    let showFace = ct.winner;
+
+    if (isFlipping) {
+      const p = elapsed / ct.flipDur;
+      // 美しい放物線ジャンプ＋滑らか減速スピン
+      const easeOut = 1 - Math.pow(1 - p, 2.1);
+      const totalHalfSpins = 7 + (ct.winner === 'p2' ? 1 : 0); // p1なら偶数π(表)、p2なら奇数π(裏)に着地！
+      const spinAngle = easeOut * Math.PI * totalHalfSpins;
+      flipCos = Math.cos(spinAngle);
+      showFace = flipCos >= 0 ? 'p1' : 'p2';
+      coinY = ARENA_Y - 20 - Math.sin(p * Math.PI) * 115;
+      coinScale = 1.0 + Math.sin(p * Math.PI) * 0.18;
+    } else {
+      const hp = Math.min(1, (elapsed - ct.flipDur) / 300);
+      coinScale = 0.88 + 0.22 * easeOutBack(hp);
+      flipCos = 1.0;
+      showFace = ct.winner;
+    }
+
+    const coinR = 86;
+    const scaleY = Math.max(0.08, Math.abs(flipCos));
+    const isP1Face = showFace === 'p1';
+    const facePrimary = isP1Face ? '#00a8ff' : '#ff2d78';
+    const faceLight = isP1Face ? '#67e8ff' : '#ff85b8';
+    const faceBody = isP1Face ? this.p1 : this.p2;
+    const faceSprite = faceBody?.fighter ? getFighterDrawable(faceBody.fighter, false) : null;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // 上部見出し「先攻コイントス！」（最高点コイン上端と65px以上離して完全非干渉！）
+    if (isFlipping) {
+      ctx.save();
+      ctx.translate(CENTER, ARENA_Y - 318);
+      ctx.font = '400 38px "Lilita One", "Dela Gothic One", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#1c103b';
+      ctx.fillStyle = '#ffe047';
+      ctx.strokeText('先攻コイントス!!', 0, 0);
+      ctx.fillText('先攻コイントス!!', 0, 0);
+      ctx.restore();
+    }
+
+    // 土俵上のコイン影（高く飛ぶほど薄く小さくなる）
+    const heightRatio = Math.max(0, (ARENA_Y - 20 - coinY) / 115);
+    ctx.save();
+    ctx.fillStyle = `rgba(12, 6, 30, ${0.38 * (1 - heightRatio * 0.55)})`;
+    ctx.beginPath();
+    ctx.ellipse(CENTER, ARENA_Y + 84, 72 * (1 - heightRatio * 0.35), 18 * (1 - heightRatio * 0.35), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3D回転ゴールドコイン本体
+    ctx.save();
+    ctx.translate(CENTER, coinY);
+    ctx.scale(coinScale, coinScale * scaleY);
+
+    // 立体エッジ（回転して真横に近い時に厚みを見せる）
+    const edgeThick = (1 - scaleY) * 20 + 6;
+    ctx.fillStyle = '#c88000';
+    ctx.beginPath();
+    ctx.arc(0, edgeThick / scaleY * 0.32, coinR + 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 外周ゴールドリム
+    const rimGrad = ctx.createLinearGradient(-coinR, -coinR, coinR, coinR);
+    rimGrad.addColorStop(0, '#fff799');
+    rimGrad.addColorStop(0.5, '#ffd034');
+    rimGrad.addColorStop(1, '#e68a00');
+    ctx.fillStyle = rimGrad;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, coinR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 内面プレイヤーカラー盤面
+    const innerR = coinR - 12;
+    const faceGrad = ctx.createRadialGradient(-18, -22, 8, 0, 0, innerR);
+    faceGrad.addColorStop(0, faceLight);
+    faceGrad.addColorStop(1, facePrimary);
+    ctx.fillStyle = faceGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ファイター実写ポートレート（丸型クリップ）
+    if (faceSprite) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR - 4, 0, Math.PI * 2);
+      ctx.clip();
+      const sw = faceSprite.naturalWidth || faceSprite.width || 120;
+      const sh = faceSprite.naturalHeight || faceSprite.height || 120;
+      const fit = Math.max((innerR * 1.9) / sw, (innerR * 1.9) / sh);
+      ctx.drawImage(faceSprite, -(sw * fit) / 2, -(sh * fit) * 0.44, sw * fit, sh * fit);
+      ctx.restore();
+    }
+
+    // プレイヤー識別ラベル（下縁に1P / 2P）
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(28, 16, 59, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(-34, innerR - 26, 68, 24, 12);
+    ctx.fill();
+    ctx.font = 'bold 16px Lilita One, sans-serif';
+    ctx.fillStyle = '#ffe047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isP1Face ? '1P' : '2P', 0, innerR - 14);
+    ctx.restore();
+
+    // 着地後の結果発表バナー「先攻：〇〇！」
+    if (!isFlipping) {
+      const hp = Math.min(1, (elapsed - ct.flipDur) / 220);
+      const popSc = easeOutBack(hp);
+      const winName = this.getPlayerDisplayTag(ct.winner);
+      const winCol = ct.winner === 'p1' ? '#00a8ff' : '#ff2d78';
+
+      ctx.save();
+      ctx.translate(CENTER, ARENA_Y + 132);
+      ctx.scale(popSc, popSc);
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.42;
+      ctx.fillStyle = '#1c103b';
+      ctx.fillRect(-2000, -48, 4000, 96);
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.90;
+      ctx.fillStyle = winCol;
+      ctx.fillRect(-2000, -48, 4000, 4);
+      ctx.fillRect(-2000, 44, 4000, 4);
+      ctx.restore();
+
+      ctx.font = '400 56px "Lilita One", "Dela Gothic One", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(28, 16, 59, 0.85)';
+      ctx.shadowOffsetY = 6;
+      const resTxt = `先攻：${winName}！`;
+      ctx.strokeText(resTxt, 0, 2, 820);
+      ctx.fillStyle = winCol;
+      ctx.fillText(resTxt, 0, 2, 820);
+      ctx.restore();
+    }
+
+    ctx.restore();
   }
 
   start() {
@@ -2549,6 +2827,13 @@ export class OhajikiGame {
 
       if (this.koSequence) {
         this.updateKoAndRespawnSequence(realNow);
+        this.render();
+        requestAnimationFrame(step);
+        return;
+      }
+
+      if (this.coinToss) {
+        this.updateCoinToss(realNow);
         this.render();
         requestAnimationFrame(step);
         return;
@@ -3723,6 +4008,34 @@ export class OhajikiGame {
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(0, 2, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.roundRect(-11, 9, 22, 11, 5); ctx.fill(); ctx.stroke();
+    } else if (it.typeId === 'sp_max') {
+      // SP MAXアイテム：虹金オーラ＆8芒星スパーク＋「SP」エンブレム！
+      const spPulse = 1 + 0.08 * Math.sin(now * 0.015);
+      ctx.save();
+      ctx.scale(spPulse, spPulse);
+      ctx.fillStyle = '#ffe047';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let k = 0; k < 16; k++) {
+        const sr = k % 2 === 0 ? 22 : 11;
+        const sa = (k * Math.PI) / 8 + now * 0.0025;
+        if (k === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+        else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '900 15px Lilita One, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#1c103b';
+      ctx.fillStyle = '#ff2442';
+      ctx.strokeText('SP', 0, 1);
+      ctx.fillText('SP', 0, 1);
+      ctx.restore();
     } else if (it.typeId === 'turbo') {
       ctx.fillStyle = '#ffe047';
       ctx.strokeStyle = '#1c103b';
@@ -5659,6 +5972,7 @@ export class OhajikiGame {
       this.drawFinishZoomSpeedLines(ctx, now);
       this.drawSlashWaveBanner(ctx, now);
       this.drawKoAndRespawnOverlay(ctx, now);
+      this.drawCoinTossOverlay(ctx, now);
 
       // ワールド座標系を閉じてから、画面解像度ベースの大迫力HUDを重ねる！
       ctx.restore();
