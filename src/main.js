@@ -3427,7 +3427,7 @@ function launchSingleStage(stageMode) {
     : '<div class="ready-cutin-card"><span>READY...</span></div>';
   cutin.classList.remove('hidden');
   gsap.fromTo(cutin, { scale: 0.45, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.34, ease: 'back.out(1.7)' });
-  announceAction('ready', isOhajiki ? 'ラウンドワン、レディ…！' : 'レディ…！');
+  // 試合開始のレディー・ファイト時は中央カットインと被るため実況吹き出しは出さない
 
   // Fast rematch tempo (~0.85s) on consecutive rematches, full hype (1.35s) on first match
   const readyDelayMs = lastLaunchWasRematch ? 820 : 1320;
@@ -3438,7 +3438,6 @@ function launchSingleStage(stageMode) {
       ? `<div class="ready-cutin-card is-fight"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>FIGHT!!</span></div>`
       : '<div class="ready-cutin-card is-fight"><span>GO!!</span></div>';
     playSE('gong_start', 0.94);
-    announceAction('go', isOhajiki ? 'ファイト！バトル開始だワン！' : 'ゴーッ！バトル開始だワン！');
     activeGame?.unlockAfterGo?.();
     gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });
 

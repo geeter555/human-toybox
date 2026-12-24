@@ -4781,6 +4781,8 @@ body.ohajiki-battle-active #screen-battle.screen.active {
   overflow: hidden !important;
 }
 body.ohajiki-battle-active .arena-wrap {
+  position: relative !important;
+  z-index: 2 !important;
   width: 100% !important;
   height: 100% !important;
   display: flex !important;
@@ -4790,6 +4792,50 @@ body.ohajiki-battle-active .arena-wrap {
   gap: 0 !important;
   padding: 0 0 6px !important;
   overflow: hidden !important;
+}
+
+/* 画面全体（上部HUD〜最下部の必殺ボタン・スタンプの奥まで）へ途切れなく広がるスポットライト！ */
+.battle-spotlight-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.battle-spotlight-bg::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240vmax;
+  height: 240vmax;
+  transform: translate(-50%, -50%) rotate(0deg);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 224, 71, 0.085) 0deg 15deg,
+    rgba(255, 224, 71, 0) 15deg 30deg
+  );
+  animation: battleSpotlightSpin 56s linear infinite;
+  will-change: transform;
+}
+.battle-spotlight-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 224, 71, 0.06) 0%,
+    rgba(255, 224, 71, 0.02) 55%,
+    rgba(10, 5, 26, 0.22) 100%
+  );
+}
+@keyframes battleSpotlightSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+#screen-battle .arena-wrap {
+  position: relative;
+  z-index: 2;
 }
 body.ohajiki-battle-active .canvas-stage-box.has-ohajiki-stack {
   flex: 1 1 auto !important;

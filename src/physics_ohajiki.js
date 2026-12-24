@@ -3786,15 +3786,9 @@ export class OhajikiGame {
     const ratio = clampedDist / MAX_PULL_DIST;
     const isCancelZone = rawDist < CANCEL_PULL_DIST;
 
-    // 画面の離れた余白を触って操作している時は、指元のタッチアンカーパッドもうっすら表示
+    // 画面の離れた余白を触って操作している時は、指元の引っ張りガイドラインのみシンプルに表示（点線の丸は廃止）
     if (Math.hypot(this.dragAnchor.x - me.position.x, this.dragAnchor.y - me.position.y) > 75) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(28, 16, 59, 0.35)';
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.setLineDash([]);
       if (!isCancelZone) {
         const aAng = Math.atan2(rawDy, rawDx);
         const fx = this.dragAnchor.x - Math.cos(aAng) * clampedDist;
@@ -3803,25 +3797,10 @@ export class OhajikiGame {
         ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
         ctx.fillStyle = '#ffe047';
-        ctx.beginPath(); ctx.arc(fx, fy, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(fx, fy, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       ctx.restore();
     }
-
-    // キャラ周囲の MAX パワー限界リング
-    ctx.save();
-    ctx.translate(me.position.x, me.position.y);
-    ctx.fillStyle = isCancelZone
-      ? 'rgba(120, 130, 150, 0.14)'
-      : (ratio >= 0.94 ? 'rgba(255, 71, 126, 0.15)' : 'rgba(255, 224, 71, 0.12)');
-    ctx.beginPath(); ctx.arc(0, 0, MAX_PULL_DIST, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = isCancelZone ? '#64748b' : (ratio >= 0.94 ? '#ff3864' : 'rgba(28, 16, 59, 0.55)');
-    ctx.lineWidth = ratio >= 0.94 ? 4 : 3;
-    ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.arc(0, 0, MAX_PULL_DIST, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
 
     // 中心へ指を戻した時の明確な「✕ キャンセル」バッジ（頭上の名前と被らないようキャラの下に表示！）
     if (isCancelZone) {
@@ -3964,10 +3943,10 @@ export class OhajikiGame {
     }
   }
 
-  drawWinStar(ctx, x, y, won, outerR = 11.2) {
+  drawWinStar(ctx, x, y, won, outerR = 12) {
     ctx.save();
     ctx.translate(x, y);
-    const innerR = outerR * 0.46;
+    const innerR = outerR * 0.50;
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
       const r = i % 2 === 0 ? outerR : innerR;
@@ -3976,18 +3955,39 @@ export class OhajikiGame {
       else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
     }
     ctx.closePath();
-    // 獲得済みは真っ黄色(#ffe047)一色でくっきり塗りつぶし、未獲得は濃い半透明ダークで視認性抜群に！
-    ctx.fillStyle = won ? '#ffe047' : 'rgba(20, 12, 48, 0.52)';
-    ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = won ? 3.0 : 2.2;
-    ctx.fill();
-    ctx.stroke();
+
+    if (won) {
+      // 獲得済み：細い白縁を外側に描き、上から鮮烈な黄色グラデを塗って黄色がパッと目立つように！
+      ctx.save();
+      ctx.shadowColor = '#ffe047';
+      ctx.shadowBlur = Math.max(5, outerR * 0.85);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2.0, outerR * 0.24);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+
+      const yGrad = ctx.createLinearGradient(0, -outerR, 0, outerR);
+      yGrad.addColorStop(0, '#fff98a');
+      yGrad.addColorStop(0.5, '#ffe01b');
+      yGrad.addColorStop(1, '#ffb000');
+      ctx.fillStyle = yGrad;
+      ctx.fill();
+    } else {
+      // 未獲得：濃い半透明ダーク＋細い白枠で獲得済み黄色スターとのコントラストを最大化！
+      ctx.fillStyle = 'rgba(18, 10, 46, 0.50)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = Math.max(1.2, outerR * 0.13);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
   /**
-   * 改良版HUD：PC＆スマホ実画面サイズに最適化された大迫力＆完全非干渉HUD！
-   * （画面CSSピクセル座標で直接描画し、スマホでも文字・星・SPゲージ・ROUNDがくっきり大きく見える！）
+   * 改良版HUD：PC＆スマホ実画面サイズに最適化された大迫力＆完全非干渉ベクターHUD！
+   * （ガビガビしない高精細ベクター＋細い白縁取りで、名前・黄色☆・SPゲージ・ROUNDがくっきり！）
    */
   drawArcadeHUD(ctx, layout) {
     const is100 = this.chaosMode === 'hundred_slash';
@@ -4007,39 +4007,100 @@ export class OhajikiGame {
       const wy = box.y;
       const ww = box.w;
       const wh = box.h;
-      const s = ww / 356; // 基準幅356に対するスケール係数
-      const wingImg = isLeft ? this.hudWingP1Img : this.hudWingP2Img;
+      const thinWhite = Math.max(1.6, Math.min(2.6, wh * 0.024));
+
+      // 斜めウィング4隅の座標（1P左 / 2P右で完全対称！）
+      const wingPts = isLeft
+        ? [
+            [wx + ww * 0.015, wy + wh * 0.04],
+            [wx + ww * 0.995, wy + wh * 0.11],
+            [wx + ww * 0.925, wy + wh * 0.91],
+            [wx + ww * 0.055, wy + wh * 0.96]
+          ]
+        : [
+            [wx + ww * 0.005, wy + wh * 0.11],
+            [wx + ww * 0.985, wy + wh * 0.04],
+            [wx + ww * 0.945, wy + wh * 0.96],
+            [wx + ww * 0.075, wy + wh * 0.91]
+          ];
+
+      const tracePoly = (pts) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+      };
 
       ctx.save();
-      // 1. 描き込み済み斜め網点コミックHUDプレート（SP MAX時は金色発光！）
-      if (isSpMax) {
-        ctx.shadowColor = '#ffe047';
-        ctx.shadowBlur = (20 + Math.sin(nowMs * 0.018) * 6) * Math.max(0.65, s);
-      }
-      if (wingImg && wingImg.complete && wingImg.naturalWidth > 0) {
-        ctx.drawImage(wingImg, wx, wy, ww, wh);
+      // 1. 高精細ベクター斜めウィング本体（グラデーション＋コミック網点＋細い白縁取り！）
+      ctx.save();
+      ctx.shadowColor = isSpMax ? '#ffe047' : 'rgba(8, 4, 24, 0.48)';
+      ctx.shadowBlur = isSpMax ? (18 + Math.sin(nowMs * 0.018) * 6) : 10;
+      ctx.shadowOffsetY = isSpMax ? 0 : 4;
+      tracePoly(wingPts);
+      const wingGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      if (isLeft) {
+        wingGrad.addColorStop(0, '#4be4ff');
+        wingGrad.addColorStop(0.55, '#09a8ff');
+        wingGrad.addColorStop(1, '#0075e6');
       } else {
-        ctx.fillStyle = isLeft ? '#00b4ff' : '#ff477e';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = Math.max(2.5, 5 * s);
-        ctx.beginPath(); ctx.roundRect(wx, wy, ww, wh, 14 * s); ctx.fill(); ctx.stroke();
+        wingGrad.addColorStop(0, '#ff77bd');
+        wingGrad.addColorStop(0.55, '#ff2d84');
+        wingGrad.addColorStop(1, '#d90b60');
       }
-      ctx.shadowBlur = 0;
+      ctx.fillStyle = wingGrad;
+      ctx.fill();
+      ctx.restore();
 
-      // 2. 傾いたポートレート枠の中へ、実際の出場ファイター顔／全身切り抜きを描画！
-      const pX0 = isLeft ? (wx + ww * 0.095) : (wx + ww * 0.722);
-      const pY0 = wy + wh * 0.22;
-      const pW = ww * 0.183;
-      const pH = wh * 0.56;
+      // ウィング内側クリップ：艶ハイライト＆ポップなドット網点
+      ctx.save();
+      tracePoly(wingPts);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(wx, wy, ww, wh * 0.34);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      const dotStep = Math.max(8, wh * 0.125);
+      const dotR = Math.max(1.2, dotStep * 0.19);
+      for (let gy = wy + dotStep * 0.6; gy < wy + wh; gy += dotStep) {
+        const rowShift = (Math.floor(gy / dotStep) % 2) * (dotStep * 0.5);
+        for (let gx = wx + rowShift; gx < wx + ww; gx += dotStep) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // ウィング外周：ガビガビしない細い白線（SP MAX時は淡い金白ハイライト）
+      tracePoly(wingPts);
+      ctx.strokeStyle = isSpMax ? '#fff494' : '#ffffff';
+      ctx.lineWidth = thinWhite;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // 2. 傾いたポートレート枠（細い白枠＋鮮明な出場ファイター切り抜き！）
+      const pX0 = isLeft ? (wx + ww * 0.088) : (wx + ww * 0.722);
+      const pY0 = wy + wh * 0.19;
+      const pW = ww * 0.190;
+      const pH = wh * 0.61;
       const pCx = pX0 + pW / 2;
       const pCy = pY0 + pH / 2;
+      const pRot = isLeft ? -0.05 : 0.05;
       const sprite = body?.fighter ? getFighterDrawable(body.fighter, false) : null;
+
+      ctx.save();
+      ctx.translate(pCx, pCy);
+      ctx.rotate(pRot);
+      ctx.fillStyle = isLeft ? '#dcf6ff' : '#ffe3ef';
+      ctx.beginPath();
+      ctx.roundRect(-pW / 2, -pH / 2, pW, pH, Math.max(4, pW * 0.10));
+      ctx.fill();
+
       if (sprite) {
         ctx.save();
-        ctx.translate(pCx, pCy);
-        ctx.rotate(isLeft ? -0.055 : 0.055);
         ctx.beginPath();
-        ctx.rect(-pW / 2, -pH / 2, pW, pH);
+        ctx.roundRect(-pW / 2, -pH / 2, pW, pH, Math.max(4, pW * 0.10));
         ctx.clip();
         const sw = sprite.naturalWidth || sprite.width || 120;
         const sh = sprite.naturalHeight || sprite.height || 120;
@@ -4049,34 +4110,40 @@ export class OhajikiGame {
         ctx.drawImage(sprite, -dw / 2, -dh * 0.44, dw, dh);
         ctx.restore();
       }
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.5, thinWhite * 0.92);
+      ctx.beginPath();
+      ctx.roundRect(-pW / 2, -pH / 2, pW, pH, Math.max(4, pW * 0.10));
+      ctx.stroke();
+      ctx.restore();
 
-      // 3. 上段左（2Pは右）：プレイヤー名（SP溝 top=0.628 からも上枠からも完全非干渉の y=0.37 中央揃え！）
-      const nameAreaX = isLeft ? (wx + ww * 0.315) : (wx + ww * 0.685);
-      const rowMidY = wy + wh * 0.365;
-      const nameFontPx = Math.max(11, Math.min(20, wh * 0.195));
+      // 3. 上段左（2Pは右）：プレイヤー名
+      const nameAreaX = isLeft ? (wx + ww * 0.31) : (wx + ww * 0.69);
+      const rowMidY = wy + wh * 0.36;
+      const nameFontPx = Math.max(11.5, Math.min(21, wh * 0.205));
       ctx.save();
       ctx.font = `400 ${nameFontPx}px "Reggae One", "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = isLeft ? 'left' : 'right';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = Math.max(3, nameFontPx * 0.28);
+      ctx.strokeStyle = 'rgba(28, 16, 59, 0.85)';
+      ctx.lineWidth = Math.max(2.8, nameFontPx * 0.24);
       ctx.fillStyle = '#ffffff';
       const dispTitle = (isRaid && isLeft) ? `BOSS ${nameStr}` : nameStr;
-      ctx.strokeText(dispTitle, nameAreaX, rowMidY, ww * 0.31);
-      ctx.fillText(dispTitle, nameAreaX, rowMidY, ww * 0.31);
+      ctx.strokeText(dispTitle, nameAreaX, rowMidY, ww * 0.30);
+      ctx.fillText(dispTitle, nameAreaX, rowMidY, ww * 0.30);
       ctx.restore();
 
-      // 4. 上段右（2Pは左）：勝利スターのみスッキリ配置（黄色統一＆SP溝と絶対非干渉！）
+      // 4. 上段右（2Pは左）：目立つ鮮やかな黄色勝利スター！
       if (is100) {
         ctx.save();
         ctx.font = `bold ${Math.max(12, wh * 0.22)}px Lilita One, sans-serif`;
         ctx.textAlign = isLeft ? 'right' : 'left';
         ctx.textBaseline = 'middle';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = Math.max(3, wh * 0.05);
+        ctx.strokeStyle = 'rgba(28, 16, 59, 0.85)';
+        ctx.lineWidth = Math.max(2.6, wh * 0.045);
         ctx.fillStyle = '#ffe047';
-        const scoreX = isLeft ? (wx + ww * 0.90) : (wx + ww * 0.10);
+        const scoreX = isLeft ? (wx + ww * 0.91) : (wx + ww * 0.09);
         ctx.strokeText(isLeft ? `${dispP1Wins}/100` : `#${dispP1Wins + 1}`, scoreX, rowMidY);
         ctx.fillText(isLeft ? `${dispP1Wins}/100` : `#${dispP1Wins + 1}`, scoreX, rowMidY);
         ctx.restore();
@@ -4085,24 +4152,24 @@ export class OhajikiGame {
         ctx.font = `400 ${Math.max(10, wh * 0.14)}px "Reggae One", sans-serif`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = Math.max(2.5, wh * 0.04);
+        ctx.strokeStyle = 'rgba(28, 16, 59, 0.85)';
+        ctx.lineWidth = Math.max(2.2, wh * 0.036);
         ctx.fillStyle = '#ffe047';
-        ctx.strokeText('1落ち討伐', wx + ww * 0.90, rowMidY, ww * 0.27);
-        ctx.fillText('1落ち討伐', wx + ww * 0.90, rowMidY, ww * 0.27);
+        ctx.strokeText('1落ち討伐', wx + ww * 0.91, rowMidY, ww * 0.27);
+        ctx.fillText('1落ち討伐', wx + ww * 0.91, rowMidY, ww * 0.27);
         ctx.restore();
       } else {
         const starCount = Math.min(5, this.targetWins);
-        const starR = Math.min(wh * 0.115, ww * (starCount >= 4 ? 0.029 : 0.035));
-        const sGap = ww * (starCount >= 5 ? 0.054 : (starCount === 4 ? 0.062 : 0.072));
-        const rightEdgeX = wx + ww * 0.885;
-        const leftEdgeX = wx + ww * 0.115;
+        const starR = Math.min(wh * 0.135, ww * (starCount >= 4 ? 0.034 : 0.042));
+        const sGap = ww * (starCount >= 5 ? 0.056 : (starCount === 4 ? 0.066 : 0.078));
+        const rightEdgeX = wx + ww * 0.895;
+        const leftEdgeX = wx + ww * 0.105;
         for (let i = 0; i < starCount; i++) {
           const filled = (isRaid && !isLeft) ? (i < (this.targetWins - dispP1Wins)) : (i < wins);
           const sx = isLeft
             ? (rightEdgeX - (starCount - 1 - i) * sGap)
             : (leftEdgeX + (starCount - 1 - i) * sGap);
-          this.drawWinStar(ctx, sx, wy + wh * 0.375, filled, starR);
+          this.drawWinStar(ctx, sx, wy + wh * 0.365, filled, starR);
         }
       }
 
@@ -4125,8 +4192,8 @@ export class OhajikiGame {
         const chipY = wy + wh + 4;
         ctx.save();
         ctx.fillStyle = '#ffe047';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.roundRect(chipX, chipY, chipW, chipH, chipH / 2); ctx.fill(); ctx.stroke();
         ctx.font = `bold ${Math.max(9.5, chipH * 0.52)}px "M PLUS Rounded 1c", sans-serif`;
         ctx.fillStyle = '#1c103b';
@@ -4136,25 +4203,29 @@ export class OhajikiGame {
         ctx.restore();
       }
 
-      // 5. 斜めメタリックSPゲージ溝（ピクセル実測4隅に完全一致させてズレゼロ！）
-      const gTop = wy + wh * 0.628;
-      const gBot = wy + wh * 0.748;
+      // 5. スリムでクッキリしたベクターSPゲージ溝（細い白枠・残数表記なし！）
+      const gTop = wy + wh * 0.605;
+      const gBot = wy + wh * 0.785;
       const gH = gBot - gTop;
-      const xTL = isLeft ? (wx + ww * 0.358) : (wx + ww * 0.108);
-      const xTR = isLeft ? (wx + ww * 0.892) : (wx + ww * 0.642);
-      const xBR = isLeft ? (wx + ww * 0.870) : (wx + ww * 0.657);
-      const xBL = isLeft ? (wx + ww * 0.343) : (wx + ww * 0.130);
+      const xTL = isLeft ? (wx + ww * 0.320) : (wx + ww * 0.088);
+      const xTR = isLeft ? (wx + ww * 0.912) : (wx + ww * 0.680);
+      const xBR = isLeft ? (wx + ww * 0.892) : (wx + ww * 0.692);
+      const xBL = isLeft ? (wx + ww * 0.308) : (wx + ww * 0.108);
       const minX = Math.min(xTL, xBL);
       const maxX = Math.max(xTR, xBR);
       const spanW = maxX - minX;
 
+      const gaugePts = [
+        [xTL, gTop],
+        [xTR, gTop],
+        [xBR, gBot],
+        [xBL, gBot]
+      ];
+
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(xTL, gTop);
-      ctx.lineTo(xTR, gTop);
-      ctx.lineTo(xBR, gBot);
-      ctx.lineTo(xBL, gBot);
-      ctx.closePath();
+      tracePoly(gaugePts);
+      ctx.fillStyle = 'rgba(18, 11, 44, 0.82)';
+      ctx.fill();
       ctx.clip();
 
       if (spVal > 0) {
@@ -4182,29 +4253,35 @@ export class OhajikiGame {
         ctx.fillStyle = spGrad;
         ctx.fillRect(fillStartX, gTop, fillPx, gH);
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
         ctx.fillRect(fillStartX, gTop + 1, fillPx, gH * 0.36);
       }
 
-      // ゲージ内SPテキスト（高コントラスト完全中央揃え）
-      const spFontPx = Math.max(8.5, Math.min(13, gH * 0.86));
+      // ゲージ内SPテキスト（残数表記なし・くっきり中央揃え！）
+      const spFontPx = Math.max(9.5, Math.min(13.5, gH * 0.76));
       ctx.font = `900 ${spFontPx}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const useSuffix = this.spMaxUses < 50 ? ` (残${spRem}/${this.spMaxUses})` : '';
       const spBarTxt = spExhausted
         ? `SP 使用済み`
         : isSpMax
           ? `SP MAX!! 必殺OK`
-          : `SP ${spVal}%${useSuffix}`;
+          : `SP ${spVal}%`;
       const txtCx = (xTL + xTR + xBL + xBR) / 4;
       const txtCy = gTop + gH / 2 + 0.5;
-      ctx.lineWidth = Math.max(2.4, spFontPx * 0.28);
-      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = Math.max(2.2, spFontPx * 0.24);
+      ctx.strokeStyle = 'rgba(20, 11, 46, 0.9)';
       ctx.strokeText(spBarTxt, txtCx, txtCy, spanW - 10);
       ctx.fillStyle = spExhausted ? '#cbd5e1' : (isSpMax ? '#ffe047' : '#ffffff');
       ctx.fillText(spBarTxt, txtCx, txtCy, spanW - 10);
       ctx.restore();
+
+      // SPゲージ溝の外周：細い白枠
+      tracePoly(gaugePts);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = Math.max(1.3, thinWhite * 0.78);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
 
       ctx.restore();
     };
@@ -4567,23 +4644,38 @@ export class OhajikiGame {
     }
 
     const isP1 = this.turnCutin.label === 'p1';
-    const playerCol = isP1 ? '#0088ff' : '#ff2a6d';
+    const playerCol = isP1 ? '#00a8ff' : '#ff2d78';
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(CENTER + offsetX, ARENA_Y - 12);
+    ctx.translate(CENTER + offsetX, ARENA_Y - 10);
     ctx.textAlign = 'center';
-    ctx.font = '400 46px "Lilita One", "Dela Gothic One", sans-serif';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 11;
-    ctx.strokeStyle = '#ffffff';
-    ctx.shadowColor = 'rgba(28, 16, 59, 0.78)';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 6;
-    const msg = `${this.turnCutin.name} のターン！`;
-    ctx.strokeText(msg, 0, 12, 760);
+
+    // ROUND2以降カットインと同系統の透過横帯＋上下アクセントライン！
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.34;
+    ctx.fillStyle = '#1c103b';
+    ctx.fillRect(-2000, -70, 4000, 140);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
     ctx.fillStyle = playerCol;
-    ctx.fillText(msg, 0, 12, 760);
+    ctx.fillRect(-2000, -70, 4000, 5);
+    ctx.fillRect(-2000, 65, 4000, 5);
+    ctx.restore();
+
+    ctx.font = '400 72px "Lilita One", "Dela Gothic One", sans-serif';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(28, 16, 59, 0.82)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 7;
+    const msg = `${this.turnCutin.name} のターン！`;
+    ctx.strokeText(msg, 0, 24, 860);
+    ctx.fillStyle = playerCol;
+    ctx.fillText(msg, 0, 24, 860);
     ctx.restore();
   }
 
@@ -4717,13 +4809,10 @@ export class OhajikiGame {
       ctx.save();
       ctx.translate(h.pad.x, h.pad.y);
 
-      // 発光ルーレット外輪
+      // 発光ルーレット外輪（実線でスッキリ表示・点線なし）
       ctx.strokeStyle = '#ffe047';
-      ctx.lineWidth = 6;
-      ctx.setLineDash([12, 8]);
-      ctx.lineDashOffset = -(now * 0.14);
+      ctx.lineWidth = 5.5;
       ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
 
       // ぐるぐる回る大きな赤金方向ポインター（発射方向が一目でわかる！）
       ctx.rotate(ang);
@@ -4997,28 +5086,8 @@ export class OhajikiGame {
       ctx.scale(layout.dpr, layout.dpr);
 
       // =========================================================
-      // フルブリード開放デザイン：画面全体へ広がるバラエティスポットライト帯
-      // =========================================================
-      ctx.save();
-      ctx.translate(layout.arenaCx, layout.arenaCy);
-      const maxRayR = Math.hypot(layout.cssW, layout.cssH) * 0.72;
-      const rayGrad = ctx.createRadialGradient(0, 0, layout.arenaR * 0.65, 0, 0, maxRayR);
-      rayGrad.addColorStop(0, 'rgba(255, 224, 71, 0.065)');
-      rayGrad.addColorStop(0.65, 'rgba(255, 224, 71, 0.025)');
-      rayGrad.addColorStop(1, 'rgba(255, 224, 71, 0)');
-      ctx.fillStyle = rayGrad;
-      for (let ray = 0; ray < 12; ray++) {
-        const ra = (ray * Math.PI * 2) / 12 + now * 0.00012;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, maxRayR, ra, ra + Math.PI / 24);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // =========================================================
       // ワールド座標系(0..1000)の投影（土俵・壁・ギミック・キャラ・カットイン）
+      // ※回転スポットライトは全画面 .battle-spotlight-bg で必殺ボタン・スタンプの奥まで連続描画！
       // =========================================================
       ctx.save();
       ctx.translate(layout.viewOx, layout.viewOy);
@@ -5315,26 +5384,6 @@ export class OhajikiGame {
 
         const sc = Math.max(0.2, (b.scaleMult || 1.0) * respawnScale);
         const drawHalf = 54 * sc;
-
-        const controllable =
-          !this.readyLocked &&
-          !this.finished &&
-          !this.koSequence &&
-          (this.turnMode === 'simul' || this.isSettled()) &&
-          this.controllableBody() === b;
-
-        if (controllable && !this.dragging) {
-          const ringPulse = 1 + Math.sin(now * 0.008) * 0.08;
-          ctx.save();
-          ctx.translate(b.position.x, b.position.y);
-          ctx.scale(ringPulse, ringPulse);
-          ctx.strokeStyle = b.spArmed ? '#ff0055' : (idx === 0 ? '#00b4ff' : '#ff477e');
-          ctx.lineWidth = b.spArmed ? 5.5 : 4;
-          ctx.setLineDash([10, 6]);
-          ctx.beginPath(); ctx.arc(0, 0, Math.max(4, drawHalf + 10), 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
-        }
 
         // 必殺SP 100%満タン時（残り回数あり）：土俵上のキャラが金色に光る！（発動セット・発射中は赤金MAX発光）
         const isSpFull = this.getSpRemainingUses(b) > 0 && (b.spGauge || 0) >= 100;
