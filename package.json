@@ -1,0 +1,33 @@
+{
+  "name": "ningen-battle-v3-8",
+  "private": true,
+  "version": "3.8.0",
+  "type": "module",
+  "scripts": {
+    "fixenv": "node scripts/fix_env.mjs",
+    "voices": "node scripts/prepare_voices.mjs",
+    "dev": "node scripts/fix_env.mjs && node scripts/prepare_voices.mjs && vite --open",
+    "build": "node scripts/fix_env.mjs && node scripts/prepare_voices.mjs && vite build",
+    "preview": "vite preview",
+    "backup": "node scripts/backup.mjs",
+    "mobile:sync": "npm run build && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/haptics": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@imgly/background-removal": "1.5.8",
+    "@mediapipe/tasks-vision": "^0.10.18",
+    "gsap": "^3.12.5",
+    "lottie-web": "^5.12.2",
+    "matter-js": "^0.20.0",
+    "msedge-tts": "^2.0.4",
+    "peerjs": "^1.5.4",
+    "poly-decomp": "^0.3.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

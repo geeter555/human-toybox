@@ -1,0 +1,3443 @@
+import gsap from 'gsap';
+import {
+  preloadSounds,
+  ensureBGM,
+  playSE,
+  announceAction,
+  speakFastBrowserVoice,
+  setVoiceSubtitleListener,
+  getAppSettings,
+  updateAppSettings,
+  resetAppSettings
+} from './audio.js';
+import {
+  WORK_SIZE,
+  autoCutoutHuman,
+  segmentHumanFast,
+  renderConfidenceMaskToCanvas,
+  segmentHighDetailAI,
+  applyChromaKeyCutout,
+  detectFaceRegionSmart,
+  drawFaceCensorEffect,
+  bakeFaceCensorToNewCanvas,
+  stampMosaicBrushOnCanvas,
+  buildStickerAndStats,
+  analyzePoseStats,
+  renderLiveBorderBackdrop,
+  restyleExistingFighter,
+  getFighterDrawable,
+  getFighterCleanDrawable,
+  getFighterSilhouetteDataUrl,
+  generateSamplePoseCanvas,
+  PRO_WRESTLING_PRESETS,
+  sanitizeFighterQuips,
+  rollRandomFighterQuips,
+  loadSavedStylePrefs,
+  saveStylePrefs
+} from './cutout.js';
+import { loadSavedDeck, saveDeck, exportDeckAsPack, importPackIntoDeck } from './deck_store.js';
+import { P2PRoomManager, loadBlockedList, clearBlockedList } from './p2p_online.js';
+import {
+  drawQrToCanvas,
+  buildInviteUrl,
+  copyTextToClipboard,
+  buildLineShareUrl,
+  buildXShareUrl,
+  buildDiscordCopyBlock,
+  isMobileSharePreferred
+} from './share_qr.js';
+import { OhajikiGame, GIMMICK_PRESETS, CHAOS_MODES } from './physics_ohajiki.js';
+import { generateAndDownloadResultCard } from './result_card.js';
+import { preloadVictoryLottie, playVictoryLottie, stopVictoryLottie } from './victory_lottie.js';
+import { KumitaisoBridgeGame } from './game_bridge.js';
+import { RagdollBrawlGame } from './game_ragdoll.js';
+import { WallHoleGame } from './game_wallhole.js';
+import { FindCloneGame } from './game_findclone.js';
+import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
+
+// Mario Party Style Game Definitions
+const SVG_ILLUS = {
+  pullMax: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#eef9ff"/>
+    <circle cx="42" cy="30" r="22" fill="rgba(255,224,71,0.22)" stroke="#ff3864" stroke-width="2" stroke-dasharray="4 3"/>
+    <line x1="42" y1="30" x2="23" y2="41" stroke="#1c103b" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="23" cy="41" r="5.5" fill="#ff9f1c" stroke="#1c103b" stroke-width="2"/>
+    <path d="M44 29 L67 16 M67 16 L59 15 M67 16 L64 23" stroke="#ff2442" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="42" cy="30" r="9.5" fill="#2ec4ff" stroke="#ffffff" stroke-width="2.5"/>
+    <circle cx="42" cy="30" r="10.5" fill="none" stroke="#1c103b" stroke-width="2"/>
+  </svg>`,
+  bounceItem: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#fffdf0"/>
+    <circle cx="25" cy="24" r="11" fill="#ff5e9c" stroke="#1c103b" stroke-width="2"/>
+    <polygon points="25,16 27,21 33,21 28,25 30,30 25,27 20,30 22,25 17,21 23,21" fill="#ffe047"/>
+    <path d="M10 46 L23 33 L46 42 L68 18" fill="none" stroke="#00a8ff" stroke-width="3.5" stroke-dasharray="4 2" stroke-linecap="round"/>
+    <rect x="52" y="28" width="20" height="20" rx="5" fill="#1fd173" stroke="#1c103b" stroke-width="2"/>
+    <path d="M62 33 V43 M57 38 H67" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+  </svg>`,
+  wallRepair: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#fff3f7"/>
+    <rect x="6" y="10" width="22" height="10" rx="4" fill="#ffd034" stroke="#1c103b" stroke-width="2"/>
+    <rect x="56" y="10" width="22" height="10" rx="4" fill="#42d4f5" stroke="#1c103b" stroke-width="2"/>
+    <circle cx="29" cy="15" r="4.5" fill="#ffe047" stroke="#1c103b" stroke-width="2"/>
+    <circle cx="55" cy="15" r="4.5" fill="#ffe047" stroke="#1c103b" stroke-width="2"/>
+    <path d="M42 46 L42 6 M42 6 L35 13 M42 6 L49 13" stroke="#ff2442" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="42" cy="36" r="8.5" fill="#ff5e9c" stroke="#1c103b" stroke-width="2"/>
+    <rect x="47" y="42" width="32" height="13" rx="6" fill="#1c103b"/>
+    <text x="63" y="51.5" font-size="8.5" font-weight="bold" fill="#2ee6b8" text-anchor="middle">2T修復</text>
+  </svg>`,
+  bridgeRotate: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#eef9ff"/>
+    <path d="M22 30 A20 20 0 1 1 62 30" fill="none" stroke="#0088ff" stroke-width="3.5" stroke-linecap="round"/>
+    <polygon points="62,34 56,26 67,26" fill="#0088ff"/>
+    <rect x="30" y="25" width="24" height="10" rx="4" transform="rotate(-22 42 30)" fill="#ff9f1c" stroke="#1c103b" stroke-width="2"/>
+  </svg>`,
+  bridgeDrop: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#fff9eb"/>
+    <rect x="4" y="38" width="22" height="18" rx="4" fill="#4cd8ff" stroke="#1c103b" stroke-width="2"/>
+    <rect x="58" y="38" width="22" height="18" rx="4" fill="#7bf08a" stroke="#1c103b" stroke-width="2"/>
+    <rect x="22" y="33" width="22" height="9" rx="4" fill="#ff6ea8" stroke="#1c103b" stroke-width="2"/>
+    <rect x="40" y="33" width="22" height="9" rx="4" fill="#ffd034" stroke="#1c103b" stroke-width="2"/>
+    <circle cx="69" cy="27" r="7" fill="#ff2442" stroke="#1c103b" stroke-width="2"/>
+  </svg>`,
+  ragJump: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#eef9ff"/>
+    <rect x="12" y="46" width="60" height="9" rx="4" fill="#ffe047" stroke="#1c103b" stroke-width="2"/>
+    <path d="M22 40 Q32 16 42 34" fill="none" stroke="#0088ff" stroke-width="3" stroke-dasharray="3 2"/>
+    <circle cx="42" cy="26" r="7" fill="#2ec4ff" stroke="#1c103b" stroke-width="2"/>
+  </svg>`,
+  ragKick: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#fff2f5"/>
+    <line x1="12" y1="34" x2="46" y2="26" stroke="#ff2442" stroke-width="5" stroke-linecap="round"/>
+    <polygon points="52,16 55,24 64,22 57,29 63,36 54,34 50,42 47,33 39,34 45,27" fill="#ffe047" stroke="#1c103b" stroke-width="1.8"/>
+    <circle cx="68" cy="24" r="8" fill="#ff6ea8" stroke="#1c103b" stroke-width="2"/>
+  </svg>`,
+  gpTour: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#fffbe6"/>
+    <polygon points="24,44 20,22 33,31 42,15 51,31 64,22 60,44" fill="#ffd034" stroke="#1c103b" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="42" cy="34" r="3.5" fill="#ff2442"/>
+  </svg>`
+};
+
+// Mario Party Style Game Definitions
+const GAME_INFO = {
+  ohajiki: {
+    num: 'GAME 01',
+    title: '実写おはじきスマッシュ',
+    voiceKey: 'prep_ohajiki',
+    img: '/assets/cards/card_ohajiki.jpg',
+    rule: '制限時間なしの場外決着ラウンドバトル！外周クッション壁を割って穴を開け、相手を落として設定勝利数（★1〜5勝）を先取せよ！12手経過で全壁崩壊＆外周リングが縮まるサドンデスへ突入！',
+    controls: [
+      { key: '① 画面どこでも引ける', desc: '好きな場所をドラッグして狙い、元の位置へ戻せばキャンセル！', svg: SVG_ILLUS.pullMax },
+      { key: '② 反射ガイド＆罠', desc: '点線の反射ガイドでバンパーやダッシュ床を狙い、巨大ハリセンに注意！', svg: SVG_ILLUS.bounceItem },
+      { key: '③ 必殺SP＆プロレス台詞', desc: '被弾で溜まる「🔥必殺SP」と激突時の一言セリフで盛り上がれ！', svg: SVG_ILLUS.wallRepair }
+    ],
+    tip: '最初は「🎯ふつうに遊ぶ」で即スタート！慣れてきたら「🔥カオス・配信企画」や下の詳細設定を開いて遊ぼう！'
+  },
+  bridge: {
+    num: 'GAME 02',
+    title: '実写人間タワーバトル',
+    voiceKey: 'prep_bridge',
+    img: '/assets/cards/card_bridge.jpg',
+    rule: '狭いクッション台座の上に、交互に実写人間を回転＆位置調整して積み上げるバランス対戦！ポーズの手足や股の凹凸がそのまま引っかかりになり、先に人間を熱湯ラインへ落とした方が負け！',
+    controls: [
+      { key: '① 角度＆位置を決める', desc: '回転ボタン（↺↻）と左右移動（ドラッグ／ボタン）で隙間を狙う', svg: SVG_ILLUS.bridgeRotate },
+      { key: '② 投下してバランス勝負', desc: '画面タップまたは「投下」ボタンで落下！6人以上で強風も発生！', svg: SVG_ILLUS.bridgeDrop }
+    ],
+    tip: '手足を大きく広げたポーズの人間は引っかかりやすい反面、重心が高いと一気にタワーごと崩壊するスリルがあるぞ！'
+  },
+  ragdoll: {
+    num: 'GAME 03',
+    title: '真顔ハリセン大乱闘',
+    voiceKey: 'prep_ragdoll',
+    img: '/assets/cards/card_ragdoll.jpg',
+    rule: 'バネ関節でグニャグニャ動くペラ人間スマッシュ決戦！ゴム腕でビヨーンと伸びる「💥巨大ハリセン」と「🦵顔面ドロップキック」でダメージ％を溜め、相手をステージから2回張り飛ばしたら勝利！',
+    controls: [
+      { key: '① 左右ジャンプ移動', desc: 'ステージ上で間合い調整（ボタン ／ A・Dキー）', svg: SVG_ILLUS.ragJump },
+      { key: '② 巨大ハリセン＆キック', desc: '中距離はハリセン（Fキー）、突撃はドロップキック（Space）！', svg: SVG_ILLUS.ragKick }
+    ],
+    tip: '巨大ハリセンはリーチが長く、当たると「スパーン!!」と特大タンコブ＆高ダメージを与えられる主力ツッコミ技だ！'
+  },
+  wallhole: {
+    num: 'GAME 04',
+    title: 'カベ穴シルエット抜け',
+    voiceKey: 'prep_wallhole',
+    img: '/assets/cards/card_wallhole.jpg',
+    rule: '右から次々と迫ってくるカベの隙間に、自分の実写人間をクルクル回転＆上下移動させて通り抜ける2レーン同時スピード勝負！引っかかるとカベに「人間魚拓」を残してクラッシュ！全6枚で競え！',
+    controls: [
+      { key: '① 回転して一番細い角度へ', desc: 'ポーズが一番細くなる角度へ回転（画面横ドラッグ ／ ↺↻ボタン）', svg: SVG_ILLUS.bridgeRotate },
+      { key: '② 上下スライドで穴へ通す', desc: '点線の隙間ラインに合わせて上下移動（縦ドラッグ ／ ▲▼ボタン）', svg: SVG_ILLUS.bounceItem }
+    ],
+    tip: '『おはじき』で強い大の字ポーズほどカベに引っかかりやすい！細長いポーズの人間を選ぶか斜め角度を見極めよう！'
+  },
+  findclone: {
+    num: 'GAME 05',
+    title: '増殖！ニセモノ人間さがし',
+    voiceKey: 'prep_findclone',
+    img: '/assets/cards/card_findclone.jpg',
+    rule: 'ウジャウジャ逃げ回る30体以上のニセモノ分身軍団（上下逆さま・左右鏡反転・ペシャンコ・色違い）の中から、上のお題と完全一致する「たった1人の本物」を早押しタップで捕まえろ！3本先取！',
+    controls: [
+      { key: '① 上のお題ポーズを確認', desc: '顔の向き・手足の左右・色・縦横比をしっかり観察！', svg: SVG_ILLUS.gpTour },
+      { key: '② 本物だけをタップ捕獲', desc: 'ニセモノを押すと「チーン…」でお手つきフリーズするので注意！', svg: SVG_ILLUS.pullMax }
+    ],
+    tip: '特に「左右が鏡反転しているニセモノ」はパッと見で騙されやすいぞ！片手を挙げた非対称ポーズほど見分けやすい！'
+  },
+  grandprix: {
+    num: 'PARTY GP',
+    title: '人間グランプリ（連戦ツアー）',
+    voiceKey: 'prep_gp',
+    img: '/assets/cards/card_gp.jpg',
+    rule: 'アクション・バランス・観察早押しの多彩なバカゲー種目を順番に連戦し、一番多く勝ったプレイヤーが総合チャンピオンに輝くパーティツアー！「厳選3種目」と「全5種目フル制覇」を選べるぞ！',
+    controls: [
+      { key: '連戦ツアー自動集計', desc: '1種目ごとに勝敗を集計し、最終戦で総合王者を決定！', svg: SVG_ILLUS.gpTour }
+    ],
+    tip: '種目ごとに強いポーズが違うため、どんな種目でも扱いやすいバランス型の実写人間を選ぶのが総合優勝の秘訣！'
+  }
+};
+
+let deck = [];
+let p1Idx = 0;
+let p2Idx = 1;
+let editingSlot = 'p1';
+let playMode = 'single';
+let selectedGame = 'ohajiki';
+let ohajikiTargetWins = 3;
+let ohajikiGimmickDensity = 'normal';
+let ohajikiTurnMode = 'turn'; // 'turn' | 'simul'
+let ohajikiHappeningOn = true;
+let ohajikiChaosMode = 'standard';
+let ohajikiStyleTier = 'normal';
+let gpCourseMode = '3';
+
+const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
+let streamerSafeMode = (() => {
+  try {
+    return localStorage.getItem(SAFE_MODE_STORAGE_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+})();
+
+function setStreamerSafeMode(enabled) {
+  streamerSafeMode = Boolean(enabled);
+  try {
+    localStorage.setItem(SAFE_MODE_STORAGE_KEY, streamerSafeMode ? '1' : '0');
+  } catch (_) {}
+  if (p2p?.remoteFighter && !p2p.remoteFighter._hostApprovedRealPhoto && !p2p.remoteFighter._replacedWithSample) {
+    p2p.remoteFighter.isSilhouetteMasked = streamerSafeMode;
+  }
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+  if (document.getElementById('screen-game-prep')?.classList.contains('active')) {
+    renderGamePrepScreen();
+  }
+}
+
+function getFighterPreviewSrcRespectingSafeMode(fighter, useHurt = false) {
+  if (!fighter) return '';
+  if (fighter.isSilhouetteMasked) {
+    return getFighterSilhouetteDataUrl(fighter);
+  }
+  const hasHurt = Boolean(fighter.hurtDataUrl || fighter.hurtImg || fighter.hurtCanvas);
+  return (useHurt && hasHurt) ? (fighter.hurtDataUrl || fighter.dataUrl) : fighter.dataUrl;
+}
+
+const STREAMER_STREAK_KEY = 'nb_streamer_streak_v34';
+let streamerStreakState = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STREAMER_STREAK_KEY) || '{}');
+    return {
+      enabled: Boolean(raw.enabled),
+      count: Math.max(0, Math.round(Number(raw.count) || 0))
+    };
+  } catch (_) {
+    return { enabled: false, count: 0 };
+  }
+})();
+
+function saveStreamerStreakState() {
+  try {
+    localStorage.setItem(STREAMER_STREAK_KEY, JSON.stringify(streamerStreakState));
+  } catch (_) {}
+}
+
+function syncStreamerCounterUI() {
+  const btn = document.getElementById('btn-toggle-streamer-counter');
+  const val = document.getElementById('streamer-streak-val');
+  if (btn) {
+    btn.textContent = `📺 通算人斬り表示: ${streamerStreakState.enabled ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active-tool', streamerStreakState.enabled);
+  }
+  if (val) {
+    val.textContent = String(streamerStreakState.count);
+  }
+}
+
+const USERNAMES_KEY = 'nb_usernames_v30';
+function loadUsernames() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(USERNAMES_KEY) || '{}');
+    return {
+      p1: String(raw.p1 || 'プレイヤー1').trim().slice(0, 6) || 'プレイヤー1',
+      p2: String(raw.p2 || 'プレイヤー2').trim().slice(0, 6) || 'プレイヤー2'
+    };
+  } catch (_) {
+    return { p1: 'プレイヤー1', p2: 'プレイヤー2' };
+  }
+}
+let userNames = loadUsernames();
+let lastFinishedSummary = null;
+
+function saveUsernames() {
+  userNames.p1 = String(userNames.p1 || '').trim().slice(0, 6) || 'プレイヤー1';
+  userNames.p2 = String(userNames.p2 || '').trim().slice(0, 6) || 'プレイヤー2';
+  try {
+    localStorage.setItem(USERNAMES_KEY, JSON.stringify(userNames));
+  } catch (_) {}
+}
+
+function syncUsernameInputsUI() {
+  const lobbyIn = document.getElementById('lobby-p1-username');
+  const prepP1In = document.getElementById('prep-p1-username');
+  const prepP2In = document.getElementById('prep-p2-username');
+  if (lobbyIn && document.activeElement !== lobbyIn) lobbyIn.value = userNames.p1;
+  if (prepP1In && document.activeElement !== prepP1In) prepP1In.value = userNames.p1;
+  if (prepP2In && document.activeElement !== prepP2In) prepP2In.value = userNames.p2;
+}
+const CUSTOM_STAMPS_KEY = 'nb_custom_stamps_v38';
+const DEFAULT_STAMPS = [
+  { icon: '👍', text: 'ナイス!' },
+  { icon: '😱', text: 'やばい!' },
+  { icon: '🔥', text: 'いくぞ!' },
+  { icon: '🤣', text: 'ワロタ!' }
+];
+const STAMP_ICON_CHOICES = [
+  '👍', '😱', '🔥', '🤣', '💢', '👑', '💥', '⚡',
+  '😎', '😭', '🙏', '🎉', '💪', '👀', '💀', '✨'
+];
+
+function sanitizeStamps(list) {
+  return DEFAULT_STAMPS.map((def, idx) => {
+    const item = Array.isArray(list) ? list[idx] : null;
+    const icon = (item && STAMP_ICON_CHOICES.includes(item.icon)) ? item.icon : def.icon;
+    const text = String(item?.text ?? def.text).trim().slice(0, 8) || def.text;
+    return { icon, text };
+  });
+}
+
+let customStamps = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_STAMPS_KEY) || 'null');
+    return sanitizeStamps(raw);
+  } catch (_) {
+    return sanitizeStamps(null);
+  }
+})();
+
+function saveCustomStamps() {
+  customStamps = sanitizeStamps(customStamps);
+  try {
+    localStorage.setItem(CUSTOM_STAMPS_KEY, JSON.stringify(customStamps));
+  } catch (_) {}
+}
+
+function syncBattleStampButtonsUI() {
+  const btns = document.querySelectorAll('.emote-stamp-btn');
+  btns.forEach((btn, idx) => {
+    const st = customStamps[idx] || DEFAULT_STAMPS[idx];
+    if (!st) return;
+    btn.dataset.icon = st.icon;
+    btn.dataset.text = st.text;
+    btn.innerHTML = `${st.icon}<span></span>`;
+    const sp = btn.querySelector('span');
+    if (sp) sp.textContent = st.text;
+  });
+}
+
+function renderStampEditorScreen() {
+  const grid = document.getElementById('stamp-editor-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  customStamps.forEach((st, idx) => {
+    const card = document.createElement('div');
+    card.className = 'stamp-slot-card';
+
+    const head = document.createElement('div');
+    head.className = 'stamp-slot-head';
+    const numSpan = document.createElement('span');
+    numSpan.className = 'stamp-slot-num';
+    numSpan.textContent = `STAMP ${idx + 1}`;
+    const preview = document.createElement('span');
+    preview.className = 'stamp-live-preview';
+    preview.textContent = `${st.icon} ${st.text}`;
+    head.appendChild(numSpan);
+    head.appendChild(preview);
+
+    const fields = document.createElement('div');
+    fields.className = 'stamp-slot-fields';
+
+    const sel = document.createElement('select');
+    sel.className = 'stamp-icon-select';
+    sel.setAttribute('aria-label', `スタンプ${idx + 1}のアイコン`);
+    STAMP_ICON_CHOICES.forEach((ic) => {
+      const opt = document.createElement('option');
+      opt.value = ic;
+      opt.textContent = ic;
+      if (ic === st.icon) opt.selected = true;
+      sel.appendChild(opt);
+    });
+
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'stamp-text-input';
+    inp.maxLength = 8;
+    inp.value = st.text;
+    inp.placeholder = DEFAULT_STAMPS[idx].text;
+
+    const updateSlot = () => {
+      customStamps[idx] = {
+        icon: sel.value,
+        text: inp.value.trim().slice(0, 8) || DEFAULT_STAMPS[idx].text
+      };
+      preview.textContent = `${customStamps[idx].icon} ${customStamps[idx].text}`;
+      saveCustomStamps();
+      syncBattleStampButtonsUI();
+    };
+
+    sel.addEventListener('change', updateSlot);
+    inp.addEventListener('input', updateSlot);
+
+    fields.appendChild(sel);
+    fields.appendChild(inp);
+    card.appendChild(head);
+    card.appendChild(fields);
+    grid.appendChild(card);
+  });
+}
+
+let returnScreenFromCutout = 'screen-lobby';
+let returnScreenFromOnline = 'screen-lobby';
+
+// Style prefs (Policy A Sticker Border)
+let stylePrefs = loadSavedStylePrefs();
+
+// Deck detail screen state
+let detailIdx = 0;
+let showingHurtPreview = false;
+
+// Grand Prix state
+const GP_COURSES = {
+  '3': ['ohajiki', 'bridge', 'findclone'],
+  '5': ['ohajiki', 'bridge', 'ragdoll', 'wallhole', 'findclone']
+};
+function getActiveGpOrder() { return GP_COURSES[gpCourseMode] || GP_COURSES['3']; }
+let gpActive = false;
+let gpStageIdx = 0;
+let gpWins = 0;
+let activeGame = null;
+let currentMatchSeed = 123456;
+let currentTurnGuidance = 'レディ…！';
+let mcShoutRevertTimer = null;
+
+// ⑦ 実況音声とリアルタイム連動して司会ワンコが吹き出しで喋る仕組み
+function setMcDogSpeech(text, isActionShout = false) {
+  const speechEl = document.getElementById('mc-live-speech');
+  const barEl = document.getElementById('mc-live-bar');
+  const avatarEl = document.getElementById('mc-live-avatar');
+  if (!speechEl || !barEl) return;
+
+  speechEl.textContent = text;
+  if (isActionShout) {
+    barEl.classList.add('is-shouting');
+    if (avatarEl) {
+      gsap.fromTo(avatarEl, { scale: 1.24, rotation: -10 }, { scale: 1, rotation: 0, duration: 0.34, ease: 'back.out(2)' });
+    }
+    if (mcShoutRevertTimer) clearTimeout(mcShoutRevertTimer);
+    mcShoutRevertTimer = setTimeout(() => {
+      barEl.classList.remove('is-shouting');
+      if (activeGame && !activeGame.finished && currentTurnGuidance) {
+        speechEl.textContent = currentTurnGuidance;
+      }
+    }, 1650);
+  } else {
+    if (!barEl.classList.contains('is-shouting')) {
+      speechEl.textContent = text;
+      if (avatarEl) {
+        gsap.fromTo(avatarEl, { y: -4 }, { y: 0, duration: 0.22, ease: 'power2.out' });
+      }
+    }
+  }
+}
+
+setVoiceSubtitleListener((spokenText) => {
+  if (document.getElementById('screen-battle')?.classList.contains('active')) {
+    setMcDogSpeech(spokenText, true);
+  }
+});
+
+// =========================================================
+// Sound & Screen Transitions
+// =========================================================
+function setLobbyDogSpeech(text) {
+  const el = document.getElementById('lobby-mc-speech');
+  const dog = document.getElementById('lobby-mc-avatar');
+  if (el) el.textContent = text;
+  if (dog) {
+    gsap.fromTo(dog, { scale: 1.15, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.32, ease: 'back.out(2)' });
+  }
+}
+
+function syncRuleButtonsUI() {
+  const isChaosTier = ohajikiStyleTier === 'chaos' || ohajikiChaosMode !== 'standard';
+  document.getElementById('btn-tier-normal')?.classList.toggle('active-tool', !isChaosTier);
+  document.getElementById('btn-tier-chaos')?.classList.toggle('active-tool', isChaosTier);
+  document.getElementById('chaos-drawer-panel')?.classList.toggle('hidden', !isChaosTier);
+
+  const sumChip = document.getElementById('rule-summary-chip');
+  if (sumChip) {
+    const tStr = ohajikiTurnMode === 'simul' ? '同時発射' : '交互';
+    const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
+    const dStr = ohajikiChaosMode === 'gimmick_hell' ? '罠:地獄18' : `罠:${GIMMICK_PRESETS[ohajikiGimmickDensity]?.label || '普通'}`;
+    const hStr = ohajikiHappeningOn ? 'ハプニングON' : 'ハプニングOFF';
+    sumChip.textContent = `${tStr} / ${wStr} / ${dStr} / ${hStr}`;
+  }
+
+  document.querySelectorAll('.gp-course-btn').forEach((b) => {
+    b.classList.toggle('active-tool', b.dataset.gpcourse === gpCourseMode);
+  });
+
+  document.querySelectorAll('.chaos-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', b.dataset.chaos === ohajikiChaosMode);
+  });
+  const descEl = document.getElementById('chaos-mode-desc');
+  if (descEl && CHAOS_MODES[ohajikiChaosMode]) {
+    descEl.textContent = CHAOS_MODES[ohajikiChaosMode].desc;
+  }
+
+  const winBlock = document.getElementById('win-rule-subblock');
+  const winLabel = document.getElementById('win-rule-label');
+  const densBlock = document.getElementById('density-rule-subblock');
+  if (winBlock) winBlock.classList.toggle('rule-subblock-dimmed', ohajikiChaosMode === 'hundred_slash');
+  if (densBlock) densBlock.classList.toggle('rule-subblock-dimmed', ohajikiChaosMode === 'gimmick_hell');
+  if (winLabel) {
+    winLabel.textContent = ohajikiChaosMode === 'boss_raid'
+      ? 'レイド防衛ノルマ（ボスが何部隊撃退したら防衛勝利か）'
+      : ohajikiChaosMode === 'hundred_slash'
+        ? '勝利条件（100人斬りサバイバル固定：1回落ちたら終了！）'
+        : '勝利条件（ボクシング式・時間無制限で場外決着！）';
+  }
+
+  document.querySelectorAll('.win-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', Number(b.dataset.wins) === ohajikiTargetWins);
+  });
+  document.querySelectorAll('.density-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', b.dataset.density === ohajikiGimmickDensity);
+  });
+  document.querySelectorAll('.turnmode-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', b.dataset.turnmode === ohajikiTurnMode);
+  });
+  document.querySelectorAll('.happening-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', (b.dataset.happening === 'on') === ohajikiHappeningOn);
+  });
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+}
+
+function syncSettingsModalUI() {
+  const st = getAppSettings();
+
+  const muteBtn = document.getElementById('btn-settings-mute');
+  if (muteBtn) {
+    muteBtn.textContent = st.masterMuted ? '全体サウンド: OFF (消音中)' : '全体サウンド: ON';
+    muteBtn.classList.toggle('active-tool', !st.masterMuted);
+    muteBtn.classList.toggle('danger-pill', st.masterMuted);
+  }
+
+  document.getElementById('slider-bgm-vol').value = String(st.bgmVolume);
+  document.getElementById('val-bgm-vol').textContent = `${st.bgmVolume}%`;
+
+  document.getElementById('slider-se-vol').value = String(st.seVolume);
+  document.getElementById('val-se-vol').textContent = `${st.seVolume}%`;
+
+  document.getElementById('slider-voice-vol').value = String(st.voiceVolume);
+  document.getElementById('val-voice-vol').textContent = `${st.voiceVolume}%`;
+
+  const shakeBtn = document.getElementById('btn-settings-shake');
+  if (shakeBtn) {
+    shakeBtn.textContent = st.screenShake ? 'ON（迫力シェイク）' : 'OFF（揺れなし）';
+    shakeBtn.classList.toggle('active-tool', st.screenShake);
+  }
+  syncSafeModeUI();
+}
+
+function syncSafeModeUI() {
+  const onlineBtn = document.getElementById('btn-toggle-safe-mode');
+  const setBtn = document.getElementById('btn-settings-safemode');
+  if (onlineBtn) {
+    onlineBtn.textContent = streamerSafeMode ? '🛡️ セーフモード: ON (保護中)' : 'セーフモード: OFF';
+    onlineBtn.classList.toggle('active-tool', streamerSafeMode);
+  }
+  if (setBtn) {
+    setBtn.textContent = streamerSafeMode ? 'ON (シルエット保護)' : 'OFF';
+    setBtn.classList.toggle('active-tool', streamerSafeMode);
+  }
+  const blkCountEl = document.getElementById('blocked-count-label');
+  if (blkCountEl) {
+    blkCountEl.textContent = String(loadBlockedList().length);
+  }
+
+  const rf = p2p?.remoteFighter;
+  const appBar = document.getElementById('safe-approval-bar');
+  const noteEl = document.getElementById('remote-safe-status-note');
+  const peekThumb = document.getElementById('safe-peek-thumb');
+  if (appBar) {
+    const isMaskedNow = Boolean(rf && rf.isSilhouetteMasked);
+    appBar.classList.toggle('hidden', !isMaskedNow);
+    if (!isMaskedNow && peekThumb) peekThumb.classList.add('hidden');
+    if (noteEl && rf) {
+      noteEl.textContent = isMaskedNow
+        ? '🛡️ セーフモード保護中：現在は安全な「？シルエット」で表示中です（このまま対戦も可能！）'
+        : 'オンライン合流完了！ロビーまたは遊び画面からスタートすると同時に対戦が始まります';
+    }
+  }
+  if (rf) {
+    applyFighterPreview(rf, document.getElementById('remote-fighter-img'));
+  }
+}
+
+function triggerPokeBounceAndBubble(wrapEl, bubbleEl, fighter) {
+  if (!wrapEl || !fighter) return null;
+  playSE('pop', 0.72);
+  gsap.fromTo(wrapEl, { y: 0, scaleX: 1.18, scaleY: 0.82 }, { y: -14, scaleX: 0.94, scaleY: 1.08, duration: 0.16, yoyo: true, repeat: 1, ease: 'power2.out', onComplete: () => gsap.set(wrapEl, { y: 0, scaleX: 1, scaleY: 1 }) });
+  const q = sanitizeFighterQuips(fighter.quips, 0);
+  const lines = [q.attack, q.hit, q.fall].filter(Boolean);
+  const picked = lines[Math.floor(Math.random() * lines.length)] || 'よろしく！';
+  const msg = `${q.icon}「${picked}」`;
+  if (bubbleEl) {
+    bubbleEl.textContent = msg;
+    bubbleEl.classList.remove('hidden');
+    gsap.fromTo(bubbleEl, { scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.22, ease: 'back.out(1.8)' });
+    clearTimeout(bubbleEl._hideTimer);
+    bubbleEl._hideTimer = setTimeout(() => bubbleEl.classList.add('hidden'), 1900);
+  }
+  return { picked, icon: q.icon };
+}
+
+function updateToyboxWaitingRoomUI() {
+  const f1 = getP1Fighter();
+  const p1Img = document.getElementById('toybox-p1-img');
+  const p1Lbl = document.getElementById('toybox-p1-label');
+  if (f1 && p1Img) applyFighterPreview(f1, p1Img);
+  if (p1Lbl) p1Lbl.textContent = `${userNames.p1}（タップでつつく！）`;
+
+  const p2Actor = document.getElementById('toybox-p2-actor');
+  const p2Img = document.getElementById('toybox-p2-img');
+  const p2Lbl = document.getElementById('toybox-p2-label');
+  if (p2p?.isOnline() && p2p.remoteFighter) {
+    p2Actor?.classList.remove('is-waiting');
+    applyFighterPreview(p2p.remoteFighter, p2Img);
+    if (p2Lbl) {
+      p2Lbl.textContent = p2p.remoteFighter.isSilhouetteMasked
+        ? `${p2p.remotePlayerName}（？シルエット保護中）`
+        : `${p2p.remotePlayerName}（${p2p.remoteFighter.title}）`;
+    }
+  } else {
+    p2Actor?.classList.add('is-waiting');
+    if (p2Img) p2Img.src = '/assets/ui/mc_referee.png';
+    if (p2Lbl) p2Lbl.textContent = '友達の合流を待機中...';
+  }
+}
+
+function openSettingsModal() {
+  ensureBGM();
+  syncSettingsModalUI();
+  document.getElementById('settings-modal').classList.remove('hidden');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+  const target = document.getElementById(id);
+  target.classList.add('active');
+  document.body.classList.toggle('in-battle-mode', id === 'screen-battle');
+  window.scrollTo(0, 0);
+  gsap.fromTo(target, { opacity: 0, y: id === 'screen-battle' ? 0 : 10 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' });
+
+  if (id === 'screen-title') {
+    playTitleLogoIntro();
+  } else {
+    pauseTitleLogoAnim();
+  }
+}
+
+const BIG_CONFIRM_IDS = new Set([
+  'btn-enter-lobby',
+  'btn-guide-start-now',
+  'btn-launch-match',
+  'btn-rematch',
+  'btn-next-gp',
+  'btn-save-fighter',
+  'btn-create-room',
+  'btn-title-room-share',
+  'btn-lobby-oneclick-room'
+]);
+
+const CANCEL_BTN_IDS = new Set([
+  'btn-back-title',
+  'btn-prep-back',
+  'btn-deck-back',
+  'btn-stamps-back',
+  'btn-close-cutout',
+  'btn-close-online',
+  'btn-exit-battle',
+  'btn-back-prep',
+  'btn-close-share-modal',
+  'btn-close-settings-modal',
+  'btn-close-guide-modal',
+  'btn-close-customize-modal'
+]);
+
+function attachSpringButtons() {
+  document.querySelectorAll('.img-btn, .mini-pill, .lobby-game-card, .playmode-tab, .slot-tab, .shape-btn, .angle-btn, .bg-swatch, .share-type-tab').forEach((btn) => {
+    btn.addEventListener('pointerdown', () => {
+      const id = btn.id || '';
+      if (BIG_CONFIRM_IDS.has(id)) {
+        playSE('confirm_big', 0.86);
+      } else if (CANCEL_BTN_IDS.has(id)) {
+        playSE('cancel', 0.86);
+      } else if (
+        btn.classList.contains('playmode-tab') ||
+        btn.classList.contains('win-opt-btn') ||
+        btn.classList.contains('density-opt-btn') ||
+        btn.classList.contains('turnmode-opt-btn') ||
+        btn.classList.contains('happening-opt-btn') ||
+        btn.classList.contains('chaos-opt-btn') ||
+        btn.classList.contains('quip-preset-btn') ||
+        btn.classList.contains('face-censor-btn') ||
+        btn.classList.contains('slot-tab') ||
+        btn.classList.contains('shape-btn') ||
+        btn.classList.contains('angle-btn') ||
+        btn.classList.contains('bg-swatch') ||
+        btn.classList.contains('share-type-tab')
+      ) {
+        playSE('cursor', 0.78);
+      } else {
+        playSE('pop', 0.76);
+      }
+      gsap.fromTo(btn, { scale: 0.94 }, { scale: 1, duration: 0.38, ease: 'elastic.out(1.2, 0.45)' });
+    });
+  });
+}
+
+function applyFighterPreview(fighter, targetEl, useHurt = false) {
+  if (!fighter || !targetEl) return;
+  const hasHurt = Boolean(fighter.hurtDataUrl || fighter.hurtImg || fighter.hurtCanvas);
+  const wantHurt = Boolean(useHurt && hasHurt);
+  const url = getFighterPreviewSrcRespectingSafeMode(fighter, wantHurt);
+
+  if (targetEl.tagName === 'IMG') {
+    if (url && targetEl.getAttribute('src') !== url) {
+      targetEl.setAttribute('src', url);
+    }
+    return;
+  }
+
+  // Fallback if a <canvas> is ever passed
+  const ctx = targetEl.getContext?.('2d');
+  if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.clearRect(0, 0, targetEl.width, targetEl.height);
+  const drawable = getFighterDrawable(fighter, wantHurt);
+  if (drawable) {
+    if (drawable.tagName === 'IMG' && !drawable.complete) {
+      drawable.addEventListener('load', () => {
+        ctx.clearRect(0, 0, targetEl.width, targetEl.height);
+        ctx.drawImage(drawable, 0, 0, targetEl.width, targetEl.height);
+      }, { once: true });
+    } else {
+      ctx.drawImage(drawable, 0, 0, targetEl.width, targetEl.height);
+    }
+  }
+}
+
+function getP1Fighter() {
+  return deck[p1Idx] || deck[0];
+}
+
+function getP2Fighter() {
+  if (playMode === 'multi' && p2p.isOnline()) return p2p.remoteFighter;
+  if (deck[p2Idx]) return deck[p2Idx];
+  return deck[(p1Idx + 1) % deck.length] || deck[0];
+}
+
+// =========================================================
+// P2P Online Room Manager
+// =========================================================
+let toastTimer = null;
+function showShareToast(msg) {
+  const el = document.getElementById('share-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  gsap.fromTo(el, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, ease: 'power2.out' });
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+function syncOnlineShareLabels() {
+  const code = p2p.roomCode;
+  const onlineTxt = code ? `ルーム ${code} 管理` : '4桁番号入力 / 設定';
+  document.getElementById('online-room-btn-txt').textContent = onlineTxt;
+
+  const lobbyShareTxt = document.getElementById('lobby-oneclick-room-txt');
+  if (lobbyShareTxt) {
+    lobbyShareTxt.textContent = code
+      ? `ルーム【${code}】招待リンクを送る 🔗`
+      : 'ワンボタンでルーム招待を送る！';
+  }
+
+  const prepInviteBtn = document.getElementById('btn-prep-quick-invite');
+  if (prepInviteBtn) {
+    prepInviteBtn.textContent = code
+      ? `ルーム【${code}】招待を送る 🔗`
+      : 'この遊びに友達を招待 🔗';
+  }
+
+  const card = document.getElementById('active-room-share-card');
+  if (card) {
+    card.classList.toggle('hidden', !code);
+    if (code) {
+      document.getElementById('online-active-code').textContent = code;
+      const rUrl = buildInviteUrl(code, selectedGame);
+      document.getElementById('online-invite-url-input').value = rUrl;
+    }
+  }
+}
+
+const p2p = new P2PRoomManager({
+  onStatus: (msg) => {
+    document.getElementById('p2p-status-box').textContent = msg;
+    syncOnlineShareLabels();
+    document.getElementById('multi-room-status').textContent = p2p.isOnline()
+      ? `オンライン合流完了！（ルーム ${p2p.roomCode} / 相手: ${p2p.remoteFighter?.title || '接続済'}）`
+      : p2p.roomCode
+        ? `ルーム【${p2p.roomCode}】待機中！招待リンクを友達に送ろう`
+        : 'マルチ設定：ワンボタン招待リンクで友達が0秒で自動合流！';
+  },
+  onRoomCodeReady: () => {
+    syncOnlineShareLabels();
+  },
+  onRemoteFighter: (rf, rName) => {
+    rf.isSilhouetteMasked = streamerSafeMode;
+    rf._hostApprovedRealPhoto = !streamerSafeMode;
+    document.getElementById('remote-fighter-box').classList.remove('hidden');
+    applyFighterPreview(rf, document.getElementById('remote-fighter-img'));
+    const dispName = rName || p2p.remotePlayerName || 'ゲスト2P';
+    document.getElementById('remote-fighter-name').textContent = `${dispName}（${rf.title}）`;
+    document.getElementById('btn-steal-fighter').style.display = rf.allowShare !== false ? 'inline-block' : 'none';
+    document.getElementById('multi-room-status').textContent = `オンライン合流完了！（相手: ${dispName} / ${rf.title}）`;
+    document.getElementById('share-modal').classList.add('hidden');
+    syncSafeModeUI();
+    updateToyboxWaitingRoomUI();
+    playSE('confirm_big', 0.85);
+    showShareToast(
+      streamerSafeMode
+        ? `${dispName}が合流！（セーフモードにより？シルエットで保護表示中）`
+        : `${dispName}（${rf.title}）がルームに合流しました！`
+    );
+    renderGamePrepScreen();
+  },
+  onRemotePoke: (text, icon) => {
+    const p2Act = document.getElementById('toybox-p2-actor');
+    const p2Bub = document.getElementById('toybox-p2-bubble');
+    if (p2Act && p2Bub) {
+      playSE('pop', 0.68);
+      gsap.fromTo(p2Act, { y: 0 }, { y: -14, duration: 0.16, yoyo: true, repeat: 1 });
+      p2Bub.textContent = `${icon || '🔥'}「${text || 'よろしく！'}」`;
+      p2Bub.classList.remove('hidden');
+      clearTimeout(p2Bub._hideTimer);
+      p2Bub._hideTimer = setTimeout(() => p2Bub.classList.add('hidden'), 2000);
+    }
+  },
+  onRemoteNameChanged: () => {
+    if (document.getElementById('screen-game-prep').classList.contains('active')) {
+      renderGamePrepScreen();
+    }
+  },
+  onRemoteStartMatch: (mode, remoteWins, remoteSeed, remoteDensity, remoteTurnMode, remoteHappeningOn = true, remoteChaosMode = 'standard', remoteGpCourse = '3') => {
+    document.getElementById('share-modal').classList.add('hidden');
+    document.getElementById('settings-modal').classList.add('hidden');
+    document.getElementById('guide-modal').classList.add('hidden');
+    playMode = 'multi';
+    selectedGame = mode;
+    if (remoteWins) ohajikiTargetWins = Math.max(1, Math.min(5, Number(remoteWins) || 3));
+    if (remoteDensity && GIMMICK_PRESETS[remoteDensity]) ohajikiGimmickDensity = remoteDensity;
+    if (remoteTurnMode === 'simul' || remoteTurnMode === 'turn') ohajikiTurnMode = remoteTurnMode;
+    ohajikiHappeningOn = remoteHappeningOn !== false;
+    if (CHAOS_MODES[remoteChaosMode]) {
+      ohajikiChaosMode = remoteChaosMode;
+      ohajikiStyleTier = remoteChaosMode === 'standard' ? 'normal' : 'chaos';
+    }
+    if (remoteGpCourse === '3' || remoteGpCourse === '5') gpCourseMode = remoteGpCourse;
+    if (remoteSeed) currentMatchSeed = Number(remoteSeed) || 123456;
+    syncRuleButtonsUI();
+    startModeOrGP(mode, true, currentMatchSeed);
+  },
+  onDisconnected: () => {
+    document.getElementById('remote-fighter-box').classList.add('hidden');
+    syncOnlineShareLabels();
+    renderGamePrepScreen();
+  }
+});
+
+// =========================================================
+// ① タイトル画面 & ② ロビー画面
+// =========================================================
+['btn-title-settings', 'btn-lobby-settings', 'btn-prep-settings', 'btn-battle-settings'].forEach((btnId) => {
+  document.getElementById(btnId)?.addEventListener('click', openSettingsModal);
+});
+
+document.getElementById('btn-close-settings-modal').addEventListener('click', () => {
+  document.getElementById('settings-modal').classList.add('hidden');
+});
+document.getElementById('btn-settings-done').addEventListener('click', () => {
+  document.getElementById('settings-modal').classList.add('hidden');
+  showShareToast('設定を保存しました！');
+});
+document.getElementById('settings-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'settings-modal') {
+    document.getElementById('settings-modal').classList.add('hidden');
+  }
+});
+
+document.getElementById('btn-settings-mute').addEventListener('click', () => {
+  const cur = getAppSettings();
+  updateAppSettings({ masterMuted: !cur.masterMuted });
+  syncSettingsModalUI();
+});
+
+document.getElementById('slider-bgm-vol').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  updateAppSettings({ bgmVolume: v, ...(v > 0 ? { masterMuted: false } : {}) });
+  syncSettingsModalUI();
+});
+
+let lastSePreviewAt = 0;
+document.getElementById('slider-se-vol').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  updateAppSettings({ seVolume: v, ...(v > 0 ? { masterMuted: false } : {}) });
+  syncSettingsModalUI();
+  const now = performance.now();
+  if (v > 0 && now - lastSePreviewAt > 160) {
+    lastSePreviewAt = now;
+    playSE('pop', 0.85);
+  }
+});
+
+document.getElementById('slider-voice-vol').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  updateAppSettings({ voiceVolume: v, ...(v > 0 ? { masterMuted: false } : {}) });
+  syncSettingsModalUI();
+});
+
+document.getElementById('btn-test-se').addEventListener('click', () => {
+  playSE('hit_heavy', 0.95);
+});
+document.getElementById('btn-test-voice').addEventListener('click', () => {
+  announceAction('clash_3', '音量バッチリ！ナイスヒットだワン！');
+});
+
+document.getElementById('btn-settings-shake').addEventListener('click', () => {
+  const cur = getAppSettings();
+  updateAppSettings({ screenShake: !cur.screenShake });
+  syncSettingsModalUI();
+});
+
+
+document.getElementById('btn-tier-normal').addEventListener('click', () => {
+  ohajikiStyleTier = 'normal';
+  ohajikiChaosMode = 'standard';
+  syncRuleButtonsUI();
+});
+document.getElementById('btn-tier-chaos').addEventListener('click', () => {
+  ohajikiStyleTier = 'chaos';
+  if (ohajikiChaosMode === 'standard') ohajikiChaosMode = 'one_hit';
+  syncRuleButtonsUI();
+});
+
+document.querySelectorAll('.gp-course-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    gpCourseMode = btn.dataset.gpcourse === '5' ? '5' : '3';
+    syncRuleButtonsUI();
+  });
+});
+
+document.getElementById('btn-toggle-safe-mode').addEventListener('click', () => {
+  setStreamerSafeMode(!streamerSafeMode);
+  showShareToast(streamerSafeMode ? '🛡️ 配信者セーフモードをONにしました（相手をシルエット保護）' : '配信者セーフモードをOFFにしました');
+});
+document.getElementById('btn-settings-safemode').addEventListener('click', () => {
+  setStreamerSafeMode(!streamerSafeMode);
+});
+document.getElementById('btn-clear-blocklist').addEventListener('click', () => {
+  clearBlockedList();
+  syncSafeModeUI();
+  showShareToast('ブロック済みリストをすべて解除しました');
+});
+
+document.getElementById('btn-peek-remote-photo').addEventListener('click', () => {
+  const rf = p2p.remoteFighter;
+  const thumb = document.getElementById('safe-peek-thumb');
+  if (!rf || !thumb) return;
+  thumb.src = rf.dataUrl;
+  thumb.classList.toggle('hidden');
+});
+
+document.getElementById('btn-approve-remote-photo').addEventListener('click', () => {
+  const rf = p2p.remoteFighter;
+  if (!rf) return;
+  rf.isSilhouetteMasked = false;
+  rf._hostApprovedRealPhoto = true;
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+  renderGamePrepScreen();
+  showShareToast('✅ 相手の実写画像の表示を解禁しました！');
+});
+
+document.getElementById('btn-force-sample-remote').addEventListener('click', () => {
+  if (!p2p.remoteFighter) return;
+  const sample = generateSamplePoseCanvas(1);
+  sample.title = '健全サンプル人間';
+  sample._replacedWithSample = true;
+  sample.isSilhouetteMasked = false;
+  p2p.remoteFighter = sample;
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+  renderGamePrepScreen();
+  showShareToast('🔄 相手キャラの見た目を健全な初期サンプル人間に差し替えました！');
+});
+
+document.getElementById('toybox-p1-actor').addEventListener('click', () => {
+  const f1 = getP1Fighter();
+  const res = triggerPokeBounceAndBubble(
+    document.getElementById('toybox-p1-actor'),
+    document.getElementById('toybox-p1-bubble'),
+    f1
+  );
+  if (res && p2p.isOnline()) {
+    p2p.sendLobbyPoke(res.picked, res.icon);
+  }
+});
+document.getElementById('toybox-p2-actor').addEventListener('click', () => {
+  if (p2p.isOnline() && p2p.remoteFighter) {
+    triggerPokeBounceAndBubble(
+      document.getElementById('toybox-p2-actor'),
+      document.getElementById('toybox-p2-bubble'),
+      p2p.remoteFighter
+    );
+  } else {
+    showShareToast('招待リンクを友達に送ると、ここに相手が飛び込んできます！');
+  }
+});
+
+document.getElementById('prep-poke-p1').addEventListener('click', (e) => {
+  e.stopPropagation();
+  triggerPokeBounceAndBubble(
+    document.getElementById('prep-poke-p1'),
+    document.getElementById('prep-bubble-p1'),
+    getP1Fighter()
+  );
+});
+document.getElementById('prep-poke-p2').addEventListener('click', (e) => {
+  e.stopPropagation();
+  triggerPokeBounceAndBubble(
+    document.getElementById('prep-poke-p2'),
+    document.getElementById('prep-bubble-p2'),
+    getP2Fighter()
+  );
+});
+
+let selfieStream = null;
+let selfieFacingMode = 'user';
+let selectedCameraDeviceId = '';
+let selfieMirrorOn = true;
+let selfieTimerId = null;
+
+function syncSelfieMirrorUI() {
+  const video = document.getElementById('selfie-live-video');
+  const btn = document.getElementById('btn-toggle-mirror-cam');
+  const shouldMirror = selfieMirrorOn && selfieFacingMode !== 'environment';
+  if (video) video.classList.toggle('no-mirror', !shouldMirror);
+  if (btn) {
+    btn.textContent = shouldMirror ? '🔄 左右反転: ON' : '🔄 左右反転: OFF (VTuber文字向き)';
+    btn.classList.toggle('active-tool', shouldMirror);
+  }
+}
+
+async function refreshCameraDeviceDropdown() {
+  const sel = document.getElementById('selfie-camera-select');
+  if (!sel || !navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter((d) => d.kind === 'videoinput');
+    if (cams.length === 0) return;
+    const activeTrack = selfieStream?.getVideoTracks?.()[0];
+    const activeId = selectedCameraDeviceId || activeTrack?.getSettings?.()?.deviceId || '';
+
+    sel.innerHTML = '';
+    cams.forEach((cam, idx) => {
+      const opt = document.createElement('option');
+      opt.value = cam.deviceId;
+      opt.textContent = cam.label || `カメラ ${idx + 1}（Webカメラ / 仮想カメラ）`;
+      if (cam.deviceId && cam.deviceId === activeId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function startSelfieCameraStream() {
+  stopSelfieCameraStream();
+  const video = document.getElementById('selfie-live-video');
+  try {
+    const videoConstraint = selectedCameraDeviceId
+      ? { deviceId: { exact: selectedCameraDeviceId }, width: { ideal: 1024 }, height: { ideal: 1024 } }
+      : { facingMode: selfieFacingMode, width: { ideal: 1024 }, height: { ideal: 1024 } };
+
+    selfieStream = await navigator.mediaDevices.getUserMedia({
+      video: videoConstraint,
+      audio: false
+    });
+    video.srcObject = selfieStream;
+    syncSelfieMirrorUI();
+    await video.play();
+    await refreshCameraDeviceDropdown();
+    return true;
+  } catch (_) {
+    if (selectedCameraDeviceId) {
+      selectedCameraDeviceId = '';
+      return await startSelfieCameraStream();
+    }
+    showShareToast('カメラへのアクセスが非対応のため、標準カメラ選択を開きます');
+    document.getElementById('selfie-timer-modal').classList.add('hidden');
+    document.getElementById('camera-input')?.click();
+    return false;
+  }
+}
+
+function stopSelfieCameraStream() {
+  if (selfieTimerId) {
+    clearInterval(selfieTimerId);
+    selfieTimerId = null;
+  }
+  if (selfieStream) {
+    selfieStream.getTracks().forEach((t) => t.stop());
+    selfieStream = null;
+  }
+  const video = document.getElementById('selfie-live-video');
+  if (video) video.srcObject = null;
+  document.getElementById('selfie-countdown-num')?.classList.add('hidden');
+}
+
+document.getElementById('btn-open-timer-cam').addEventListener('click', async () => {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    document.getElementById('camera-input')?.click();
+    return;
+  }
+  document.getElementById('selfie-timer-modal').classList.remove('hidden');
+  await startSelfieCameraStream();
+});
+
+document.getElementById('btn-close-timer-cam').addEventListener('click', () => {
+  stopSelfieCameraStream();
+  document.getElementById('selfie-timer-modal').classList.add('hidden');
+});
+
+document.getElementById('selfie-camera-select').addEventListener('change', async (e) => {
+  selectedCameraDeviceId = e.target.value || '';
+  selfieFacingMode = 'user';
+  // Virtual cameras (OBS / VTube Studio) are usually already oriented properly, so auto-hint if label contains OBS/VTube
+  const labelTxt = (e.target.selectedOptions?.[0]?.textContent || '').toLowerCase();
+  if (labelTxt.includes('obs') || labelTxt.includes('vtube') || labelTxt.includes('virtual')) {
+    selfieMirrorOn = false;
+  }
+  await startSelfieCameraStream();
+});
+
+document.getElementById('btn-toggle-mirror-cam').addEventListener('click', () => {
+  selfieMirrorOn = !selfieMirrorOn;
+  syncSelfieMirrorUI();
+});
+
+document.getElementById('btn-flip-timer-cam').addEventListener('click', async () => {
+  selectedCameraDeviceId = '';
+  selfieFacingMode = selfieFacingMode === 'user' ? 'environment' : 'user';
+  await startSelfieCameraStream();
+});
+
+document.getElementById('btn-start-3sec-shutter').addEventListener('click', () => {
+  if (selfieTimerId) return;
+  const numEl = document.getElementById('selfie-countdown-num');
+  const flashEl = document.getElementById('selfie-shutter-flash');
+  const video = document.getElementById('selfie-live-video');
+  let sec = 3;
+  numEl.textContent = String(sec);
+  numEl.classList.remove('hidden');
+  playSE('cursor', 0.9);
+  speakFastBrowserVoice('スリー', false);
+
+  selfieTimerId = setInterval(() => {
+    sec--;
+    if (sec > 0) {
+      numEl.textContent = String(sec);
+      gsap.fromTo(numEl, { scale: 1.4 }, { scale: 1, duration: 0.25 });
+      playSE('cursor', 0.9);
+      speakFastBrowserVoice(sec === 2 ? 'ツー' : 'ワン', false);
+    } else {
+      clearInterval(selfieTimerId);
+      selfieTimerId = null;
+      numEl.classList.add('hidden');
+      playSE('confirm_big', 0.95);
+
+      flashEl.classList.remove('hidden');
+      gsap.fromTo(flashEl, { opacity: 1 }, { opacity: 0, duration: 0.35, onComplete: () => flashEl.classList.add('hidden') });
+
+      const vw = video.videoWidth || 720;
+      const vh = video.videoHeight || 720;
+      const side = Math.min(vw, vh);
+      const cap = document.createElement('canvas');
+      cap.width = 1024;
+      cap.height = 1024;
+      const cctx = cap.getContext('2d');
+      const shouldMirror = selfieMirrorOn && selfieFacingMode !== 'environment';
+      if (shouldMirror) {
+        cctx.translate(1024, 0);
+        cctx.scale(-1, 1);
+      }
+      cctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 1024, 1024);
+      cap.toBlob((blob) => {
+        cap.width = 0;
+        cap.height = 0;
+        stopSelfieCameraStream();
+        document.getElementById('selfie-timer-modal').classList.add('hidden');
+        if (blob) {
+          const file = new File([blob], `pose_${Date.now()}.png`, { type: 'image/png' });
+          processSelectedPhoto(file);
+        }
+      }, 'image/png');
+    }
+  }, 950);
+});
+
+document.getElementById('btn-settings-reset').addEventListener('click', () => {
+  resetAppSettings();
+  syncSettingsModalUI();
+  showShareToast('音量・演出設定を初期値にリセットしました！');
+});
+
+function openGuideModal() {
+  ensureBGM();
+  document.getElementById('guide-modal').classList.remove('hidden');
+}
+
+function closeGuideModal() {
+  document.getElementById('guide-modal').classList.add('hidden');
+}
+
+document.getElementById('btn-title-guide')?.addEventListener('click', openGuideModal);
+document.getElementById('btn-lobby-guide')?.addEventListener('click', openGuideModal);
+document.getElementById('btn-close-guide-modal').addEventListener('click', closeGuideModal);
+document.getElementById('guide-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'guide-modal') closeGuideModal();
+});
+
+document.getElementById('btn-guide-start-now').addEventListener('click', () => {
+  closeGuideModal();
+  ensureBGM();
+  announceAction('title_call', 'ヒューマントイボックス！');
+  updateLobbyCounts();
+  setLobbyDogSpeech('ようこそだワン！遊ぶモードとゲームカードをえらんでね！');
+  showScreen('screen-lobby');
+});
+
+document.getElementById('btn-guide-make-human').addEventListener('click', () => {
+  closeGuideModal();
+  ensureBGM();
+  returnScreenFromCutout = 'screen-lobby';
+  openCutoutEditor();
+});
+
+document.getElementById('btn-enter-lobby').addEventListener('click', () => {
+  ensureBGM();
+  announceAction('title_call', 'ヒューマントイボックス！');
+  updateLobbyCounts();
+  setLobbyDogSpeech('ようこそだワン！遊ぶモードとゲームカードをえらんでね！');
+  showScreen('screen-lobby');
+});
+
+document.getElementById('btn-back-title').addEventListener('click', () => showScreen('screen-title'));
+
+function setPlayMode(mode) {
+  playMode = mode;
+  document.getElementById('tab-single').classList.toggle('active', mode === 'single');
+  document.getElementById('tab-multi').classList.toggle('active', mode === 'multi');
+  document.getElementById('multi-subbar').classList.toggle('hidden', mode !== 'multi');
+  if (mode === 'single') {
+    setLobbyDogSpeech('シングルプレイだワン！CPU相手に自慢のポーズ人間で勝負しよう！');
+    announceAction('mode_single', 'シングルプレイ！');
+  } else {
+    setLobbyDogSpeech('マルチプレイだワン！ワンボタン招待リンクを送れば友達が0秒で合流するワン！');
+    announceAction('mode_multi', 'マルチプレイ！');
+  }
+}
+
+document.getElementById('tab-single').addEventListener('click', () => setPlayMode('single'));
+document.getElementById('tab-multi').addEventListener('click', () => setPlayMode('multi'));
+
+function updateLobbyCounts() {
+  document.getElementById('lobby-deck-count').textContent = String(deck.length);
+}
+
+const LOBBY_DOG_HINTS = {
+  ohajiki: '実写おはじきスマッシュ！ボクシング式のラウンド先取戦で大激突するワン！',
+  bridge: '実写人間タワーバトル！ポーズ人間を交互に回転投下して積み上げるワン！',
+  ragdoll: '真顔ハリセン大乱闘！巨大ハリセン＆顔面ドロップキックで吹き飛ばすワン！',
+  wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィットさせるワン！',
+  findclone: '増殖！ニセモノ人間さがし！大群衆から本物1人だけを早押し捕獲するワン！',
+  grandprix: '人間グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めるワン！'
+};
+
+document.querySelectorAll('.lobby-game-card').forEach((card) => {
+  card.addEventListener('pointerenter', () => {
+    const hint = LOBBY_DOG_HINTS[card.dataset.game];
+    if (hint) setLobbyDogSpeech(hint);
+  });
+  card.addEventListener('click', () => {
+    selectedGame = card.dataset.game;
+    editingSlot = 'p1';
+    const info = GAME_INFO[selectedGame];
+    if (info) announceAction(info.voiceKey, info.title);
+    showScreen('screen-game-prep');
+    renderGamePrepScreen();
+  });
+});
+
+document.getElementById('btn-lobby-cutout').addEventListener('click', () => {
+  returnScreenFromCutout = 'screen-lobby';
+  openCutoutEditor();
+});
+
+function closeCustomizeModal() {
+  document.getElementById('customize-modal')?.classList.add('hidden');
+}
+
+document.getElementById('btn-lobby-customize').addEventListener('click', () => {
+  updateLobbyCounts();
+  document.getElementById('customize-modal').classList.remove('hidden');
+});
+document.getElementById('btn-close-customize-modal').addEventListener('click', closeCustomizeModal);
+document.getElementById('customize-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'customize-modal') closeCustomizeModal();
+});
+
+document.getElementById('btn-custom-open-deck').addEventListener('click', () => {
+  closeCustomizeModal();
+  detailIdx = p1Idx;
+  showingHurtPreview = false;
+  showScreen('screen-deck');
+  renderFullDeckScreen();
+});
+
+document.getElementById('btn-custom-open-stamps').addEventListener('click', () => {
+  closeCustomizeModal();
+  renderStampEditorScreen();
+  showScreen('screen-stamps');
+});
+
+document.getElementById('btn-stamps-back').addEventListener('click', () => {
+  updateLobbyCounts();
+  showScreen('screen-lobby');
+});
+
+document.getElementById('btn-stamps-save').addEventListener('click', () => {
+  saveCustomStamps();
+  syncBattleStampButtonsUI();
+  playSE('confirm_big', 0.85);
+  showShareToast('対戦スタンプを保存しました！');
+});
+
+document.getElementById('btn-stamps-reset').addEventListener('click', () => {
+  customStamps = sanitizeStamps(DEFAULT_STAMPS);
+  saveCustomStamps();
+  syncBattleStampButtonsUI();
+  renderStampEditorScreen();
+  showShareToast('対戦スタンプを初期設定に戻しました！');
+});
+
+// =========================================================
+// ③ 各遊び専用画面（マリオパーティ風ルール＆ストック選択＆人間選択）
+// =========================================================
+document.querySelectorAll('.win-opt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ohajikiTargetWins = Math.max(1, Math.min(5, Number(btn.dataset.wins) || 3));
+    syncRuleButtonsUI();
+  });
+});
+
+document.querySelectorAll('.density-opt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const d = btn.dataset.density;
+    if (!GIMMICK_PRESETS[d]) return;
+    ohajikiGimmickDensity = d;
+    syncRuleButtonsUI();
+  });
+});
+
+document.querySelectorAll('.turnmode-opt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tm = btn.dataset.turnmode;
+    if (tm !== 'turn' && tm !== 'simul') return;
+    ohajikiTurnMode = tm;
+    syncRuleButtonsUI();
+  });
+});
+
+document.querySelectorAll('.happening-opt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ohajikiHappeningOn = btn.dataset.happening === 'on';
+    syncRuleButtonsUI();
+  });
+});
+
+const CHAOS_VOICE_CALLS = {
+  standard: ['prep_ohajiki', '通常カスタムルール！'],
+  one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだワン！'],
+  gimmick_hell: ['chaos_hell', 'ギミック地獄モード！罠18個の大惨事だワン！'],
+  boss_raid: ['chaos_raid', '配信者ボス対リスナー軍団、レイドバトルだワン！'],
+  hundred_slash: ['chaos_100', 'リスナー100人斬りサバイバルだワン！']
+};
+
+document.querySelectorAll('.chaos-opt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const cm = btn.dataset.chaos;
+    if (!CHAOS_MODES[cm]) return;
+    ohajikiChaosMode = cm;
+    syncRuleButtonsUI();
+    const vc = CHAOS_VOICE_CALLS[cm];
+    if (vc) announceAction(vc[0], vc[1], { minGapMs: 350 });
+  });
+});
+
+document.getElementById('btn-toggle-streamer-counter').addEventListener('click', () => {
+  streamerStreakState.enabled = !streamerStreakState.enabled;
+  saveStreamerStreakState();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+});
+document.getElementById('btn-streak-minus').addEventListener('click', () => {
+  streamerStreakState.count = Math.max(0, streamerStreakState.count - 1);
+  saveStreamerStreakState();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+});
+document.getElementById('btn-streak-plus').addEventListener('click', () => {
+  streamerStreakState.count += 1;
+  saveStreamerStreakState();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+});
+document.getElementById('btn-streak-reset').addEventListener('click', () => {
+  streamerStreakState.count = 0;
+  saveStreamerStreakState();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+  showShareToast('通算人斬りカウンターを 0 にリセットしました！');
+});
+
+function handleP1NameInput(val) {
+  userNames.p1 = String(val || '').slice(0, 6);
+  saveUsernames();
+  syncUsernameInputsUI();
+  syncBattleStampButtonsUI();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+  if (p2p.isOnline()) p2p.sendPlayerName(userNames.p1);
+  const slotTab1 = document.getElementById('slot-tab-p1');
+  if (slotTab1) slotTab1.textContent = `${userNames.p1}（あなた）選択中`;
+}
+
+document.getElementById('lobby-p1-username').addEventListener('input', (e) => handleP1NameInput(e.target.value));
+document.getElementById('prep-p1-username').addEventListener('input', (e) => handleP1NameInput(e.target.value));
+document.getElementById('prep-p1-username').addEventListener('click', (e) => e.stopPropagation());
+
+document.getElementById('prep-p2-username').addEventListener('input', (e) => {
+  userNames.p2 = String(e.target.value || '').slice(0, 6);
+  saveUsernames();
+  syncUsernameInputsUI();
+  syncBattleStampButtonsUI();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+});
+document.getElementById('prep-p2-username').addEventListener('click', (e) => e.stopPropagation());
+
+function renderGamePrepScreen() {
+  const info = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
+  document.getElementById('prep-game-num').textContent = info.num;
+  document.getElementById('prep-game-title').textContent = info.title;
+  document.getElementById('prep-game-img').src = info.img;
+  document.getElementById('prep-rule-text').textContent = info.rule;
+  document.getElementById('prep-tip-text').textContent = info.tip;
+
+  // Show stock volume selector on Ohajiki & Grand Prix, and GP course selector on Grand Prix
+  document.getElementById('ohajiki-rule-picker').classList.toggle(
+    'hidden',
+    selectedGame !== 'ohajiki' && selectedGame !== 'grandprix'
+  );
+  document.getElementById('gp-rule-picker')?.classList.toggle(
+    'hidden',
+    selectedGame !== 'grandprix'
+  );
+
+  const isOnline = playMode === 'multi' && p2p.isOnline();
+  document.getElementById('prep-playmode-badge').textContent =
+    playMode === 'single'
+      ? 'シングルプレイ（VS CPU）'
+      : isOnline
+        ? `マルチプレイ（4桁ルーム ${p2p.roomCode} 通信中）`
+        : 'マルチプレイ（この端末で2P対戦）';
+
+  const onlineBtn = document.getElementById('btn-prep-online');
+  onlineBtn.classList.toggle('hidden', playMode !== 'multi');
+
+  syncRuleButtonsUI();
+
+  const ctrlList = document.getElementById('prep-controls-list');
+  ctrlList.innerHTML = '';
+  info.controls.forEach((c) => {
+    const row = document.createElement('div');
+    row.className = 'ctrl-item-illustrated';
+    row.innerHTML = `
+      <div class="ctrl-illus-box">${c.svg || ''}</div>
+      <div class="ctrl-text-col">
+        <span class="ctrl-key">${c.key}</span>
+        <span class="ctrl-desc-txt">${c.desc}</span>
+      </div>
+    `;
+    ctrlList.appendChild(row);
+  });
+
+  const fillFighterGraph = (prefix, fighter) => {
+    const st = fighter.stats || { weight: 60, power: 60, speed: 60, spin: 60 };
+    const tot = (st.weight || 0) + (st.power || 0) + (st.speed || 0) + (st.spin || 0);
+    document.getElementById(`prep-${prefix}-total`).textContent = `TOTAL ${tot}`;
+    document.getElementById(`${prefix}-bar-weight`).style.width = `${st.weight}%`;
+    document.getElementById(`${prefix}-bar-power`).style.width = `${st.power}%`;
+    document.getElementById(`${prefix}-bar-speed`).style.width = `${st.speed}%`;
+    document.getElementById(`${prefix}-bar-spin`).style.width = `${st.spin}%`;
+    document.getElementById(`${prefix}-val-weight`).textContent = st.weight;
+    document.getElementById(`${prefix}-val-power`).textContent = st.power;
+    document.getElementById(`${prefix}-val-speed`).textContent = st.speed;
+    document.getElementById(`${prefix}-val-spin`).textContent = st.spin;
+  };
+
+  const f1 = getP1Fighter();
+  const f2 = getP2Fighter();
+  applyFighterPreview(f1, document.getElementById('prep-p1-img'));
+  applyFighterPreview(f2, document.getElementById('prep-p2-img'));
+  document.getElementById('prep-p1-name').textContent = f1.title;
+  document.getElementById('prep-p2-name').textContent = f2.title;
+  const q1 = sanitizeFighterQuips(f1.quips, 0);
+  const q2 = sanitizeFighterQuips(f2.quips, 1);
+  const q1El = document.getElementById('prep-p1-quip-tag');
+  const q2El = document.getElementById('prep-p2-quip-tag');
+  if (q1El) q1El.textContent = `${q1.icon}「${q1.attack}」 / 落:「${q1.fall}」`;
+  if (q2El) q2El.textContent = `${q2.icon}「${q2.attack}」 / 落:「${q2.fall}」`;
+  fillFighterGraph('p1', f1);
+  fillFighterGraph('p2', f2);
+
+  syncUsernameInputsUI();
+  syncBattleStampButtonsUI();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+  const isLocal2P = playMode === 'multi' && !isOnline;
+  const p2TagEl = document.getElementById('prep-p2-tag');
+  const p2InputEl = document.getElementById('prep-p2-username');
+  p2InputEl.classList.toggle('hidden', !isLocal2P);
+  p2TagEl.classList.toggle('hidden', isLocal2P);
+  p2TagEl.textContent = playMode === 'single'
+    ? 'CPU'
+    : `${p2p.remotePlayerName || 'ゲスト2P'}`;
+
+  const tabP1 = document.getElementById('slot-tab-p1');
+  const tabP2 = document.getElementById('slot-tab-p2');
+  if (isOnline) editingSlot = 'p1';
+  tabP1.textContent = `${userNames.p1}（あなた）選択中`;
+  tabP2.style.display = isOnline ? 'none' : 'block';
+  tabP2.textContent = playMode === 'single' ? 'CPUの人間を変更' : `${userNames.p2}（2P）の人間を選択`;
+  tabP1.classList.toggle('active', editingSlot === 'p1');
+  tabP2.classList.toggle('active', editingSlot === 'p2');
+  document.getElementById('matchup-box-p1').classList.toggle('active-slot', editingSlot === 'p1');
+  document.getElementById('matchup-box-p2').classList.toggle('active-slot', editingSlot === 'p2');
+
+  const grid = document.getElementById('prep-deck-grid');
+  grid.innerHTML = '';
+  deck.forEach((f, idx) => {
+    const item = document.createElement('button');
+    const isP1 = idx === p1Idx;
+    const isP2 = !isOnline && idx === p2Idx;
+    item.className = `deck-pick-item ${editingSlot === 'p1' && isP1 ? 'picked-p1' : ''} ${editingSlot === 'p2' && isP2 ? 'picked-p2' : ''}`;
+
+    const thumb = document.createElement('img');
+    thumb.alt = f.title;
+    thumb.draggable = false;
+    applyFighterPreview(f, thumb);
+    const lb = document.createElement('span');
+    lb.textContent = f.title;
+    item.appendChild(thumb);
+    item.appendChild(lb);
+
+    item.addEventListener('click', () => {
+      playSE('cursor', 0.78);
+      if (editingSlot === 'p1') {
+        p1Idx = idx;
+        if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+      } else {
+        p2Idx = idx;
+      }
+      renderGamePrepScreen();
+    });
+    grid.appendChild(item);
+  });
+}
+
+document.getElementById('slot-tab-p1').addEventListener('click', () => { editingSlot = 'p1'; renderGamePrepScreen(); });
+document.getElementById('slot-tab-p2').addEventListener('click', () => { editingSlot = 'p2'; renderGamePrepScreen(); });
+document.getElementById('matchup-box-p1').addEventListener('click', () => { editingSlot = 'p1'; renderGamePrepScreen(); });
+document.getElementById('matchup-box-p2').addEventListener('click', () => {
+  if (!(playMode === 'multi' && p2p.isOnline())) { editingSlot = 'p2'; renderGamePrepScreen(); }
+});
+
+document.getElementById('btn-prep-back').addEventListener('click', () => {
+  updateLobbyCounts();
+  showScreen('screen-lobby');
+});
+
+document.getElementById('btn-prep-make-new').addEventListener('click', () => {
+  returnScreenFromCutout = 'screen-game-prep';
+  openCutoutEditor();
+});
+
+document.getElementById('btn-prep-online').addEventListener('click', () => {
+  returnScreenFromOnline = 'screen-game-prep';
+  updateToyboxWaitingRoomUI();
+  syncSafeModeUI();
+  showScreen('screen-online');
+});
+
+// =========================================================
+// デッキ一覧画面 (#screen-deck) ＋ 白フチあとから変更機能
+// =========================================================
+function renderFullDeckScreen() {
+  if (detailIdx >= deck.length) detailIdx = 0;
+  const grid = document.getElementById('full-deck-grid');
+  grid.innerHTML = '';
+  deck.forEach((f, idx) => {
+    const card = document.createElement('button');
+    card.className = `full-deck-card ${idx === detailIdx ? 'active' : ''}`;
+    const thumb = document.createElement('img');
+    thumb.alt = f.title;
+    thumb.draggable = false;
+    applyFighterPreview(f, thumb);
+    const sm = document.createElement('small');
+    sm.textContent = f.title;
+    card.appendChild(thumb);
+    card.appendChild(sm);
+    card.addEventListener('click', () => {
+      detailIdx = idx;
+      p1Idx = idx;
+      showingHurtPreview = false;
+      playSE('cursor', 0.78);
+      renderFullDeckScreen();
+    });
+    grid.appendChild(card);
+  });
+
+  const target = deck[detailIdx];
+  if (target) {
+    document.getElementById('detail-fighter-title').textContent = target.title;
+    document.getElementById('detail-rename-input').value = target.title;
+    document.getElementById('detail-pose-reason').textContent =
+      target.poseReason || 'ポーズ骨格から自動計算（標準バランス・合計240pt基準）';
+    applyFighterPreview(target, document.getElementById('detail-fighter-img'), showingHurtPreview);
+
+    document.getElementById('d-bar-weight').style.width = `${target.stats.weight}%`;
+    document.getElementById('d-bar-power').style.width = `${target.stats.power}%`;
+    document.getElementById('d-bar-speed').style.width = `${target.stats.speed}%`;
+    document.getElementById('d-bar-spin').style.width = `${target.stats.spin}%`;
+    document.getElementById('d-val-weight').textContent = target.stats.weight;
+    document.getElementById('d-val-power').textContent = target.stats.power;
+    document.getElementById('d-val-speed').textContent = target.stats.speed;
+    document.getElementById('d-val-spin').textContent = target.stats.spin;
+
+    const bOpts = target.borderOpts || { whiteWidth: 9, outlineMode: 'thin' };
+    document.getElementById('deck-border-slider').value = String(bOpts.whiteWidth ?? 9);
+    document.getElementById('deck-border-val').textContent = String(bOpts.whiteWidth ?? 9);
+    document.getElementById('deck-outline-select').value = bOpts.outlineMode || 'thin';
+
+    const tQuips = sanitizeFighterQuips(target.quips, detailIdx);
+    target.quips = tQuips;
+    document.getElementById('deck-quip-icon').value = tQuips.icon;
+    document.getElementById('deck-quip-attack').value = tQuips.attack;
+    document.getElementById('deck-quip-hit').value = tQuips.hit;
+    document.getElementById('deck-quip-fall').value = tQuips.fall;
+
+    document.getElementById('btn-toggle-hurt-preview').textContent =
+      showingHurtPreview ? '通常ポーズに戻す' : ((target.hurtDataUrl || target.hurtImg || target.hurtCanvas) ? '登録変顔を見る' : '変顔未登録');
+  }
+}
+
+async function persistCurrentDetailQuips(toastMsg = 'プロレス一言吹き出しを保存しました！') {
+  const target = deck[detailIdx];
+  if (!target) return;
+  target.quips = sanitizeFighterQuips({
+    icon: document.getElementById('deck-quip-icon').value,
+    attack: document.getElementById('deck-quip-attack').value,
+    hit: document.getElementById('deck-quip-hit').value,
+    fall: document.getElementById('deck-quip-fall').value
+  }, detailIdx);
+  document.getElementById('deck-quip-icon').value = target.quips.icon;
+  document.getElementById('deck-quip-attack').value = target.quips.attack;
+  document.getElementById('deck-quip-hit').value = target.quips.hit;
+  document.getElementById('deck-quip-fall').value = target.quips.fall;
+  await saveDeck(deck);
+  if (p2p.isOnline() && detailIdx === p1Idx) {
+    p2p.sendFighter(getP1Fighter(), userNames.p1);
+  }
+  if (toastMsg) showShareToast(toastMsg);
+}
+
+document.querySelectorAll('.quip-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const preset = PRO_WRESTLING_PRESETS[btn.dataset.qpreset];
+    if (!preset) return;
+    document.getElementById('deck-quip-icon').value = preset.icon;
+    document.getElementById('deck-quip-attack').value = preset.attack;
+    document.getElementById('deck-quip-hit').value = preset.hit;
+    document.getElementById('deck-quip-fall').value = preset.fall;
+    await persistCurrentDetailQuips(`「${preset.label}」のセリフセットを保存しました！`);
+  });
+});
+
+document.getElementById('btn-deck-random-quips').addEventListener('click', async () => {
+  const rolled = rollRandomFighterQuips();
+  document.getElementById('deck-quip-icon').value = rolled.icon;
+  document.getElementById('deck-quip-attack').value = rolled.attack;
+  document.getElementById('deck-quip-hit').value = rolled.hit;
+  document.getElementById('deck-quip-fall').value = rolled.fall;
+  await persistCurrentDetailQuips('ランダムなプロレス一言セリフをセット＆保存しました！');
+});
+
+document.getElementById('btn-deck-save-quips').addEventListener('click', async () => {
+  await persistCurrentDetailQuips('この人間のプロレス一言セリフを保存しました！');
+});
+
+['deck-quip-icon', 'deck-quip-attack', 'deck-quip-hit', 'deck-quip-fall'].forEach((id) => {
+  document.getElementById(id).addEventListener('change', () => {
+    persistCurrentDetailQuips('');
+  });
+});
+
+document.getElementById('deck-border-slider').addEventListener('input', (e) => {
+  document.getElementById('deck-border-val').textContent = e.target.value;
+});
+
+document.getElementById('btn-deck-apply-border').addEventListener('click', async () => {
+  const target = deck[detailIdx];
+  if (!target) return;
+  if (!target.cleanDataUrl && !target.cleanImg && !target.cleanCanvas) {
+    alert('旧バージョンで保存されたキャラのため、フチなし元画像がありません。新しく作成した人間では何度でもフチ幅を変更できます！');
+    return;
+  }
+  const newOpts = {
+    whiteWidth: Number(document.getElementById('deck-border-slider').value),
+    outlineMode: document.getElementById('deck-outline-select').value
+  };
+  restyleExistingFighter(target, newOpts);
+  await saveDeck(deck);
+  playSE('pop', 0.8);
+  renderFullDeckScreen();
+});
+
+document.getElementById('btn-deck-back').addEventListener('click', () => {
+  updateLobbyCounts();
+  showScreen('screen-lobby');
+});
+document.getElementById('btn-deck-add-photo').addEventListener('click', () => {
+  returnScreenFromCutout = 'screen-deck';
+  openCutoutEditor();
+});
+document.getElementById('btn-toggle-hurt-preview').addEventListener('click', () => {
+  const target = deck[detailIdx];
+  if (!target?.hurtDataUrl && !target?.hurtImg && !target?.hurtCanvas) return;
+  showingHurtPreview = !showingHurtPreview;
+  renderFullDeckScreen();
+});
+document.getElementById('btn-detail-rename').addEventListener('click', async () => {
+  const target = deck[detailIdx];
+  const val = document.getElementById('detail-rename-input').value.trim();
+  if (!target || !val) return;
+  target.title = val;
+  await saveDeck(deck);
+  renderFullDeckScreen();
+});
+document.getElementById('btn-detail-delete').addEventListener('click', async () => {
+  if (deck.length <= 1) {
+    alert('デッキには最低1体の人間が必要です。');
+    return;
+  }
+  const target = deck[detailIdx];
+  if (confirm(`「${target.title}」を通報・デッキから削除しますか？`)) {
+    deck.splice(detailIdx, 1);
+    detailIdx = 0;
+    p1Idx = 0;
+    p2Idx = Math.min(1, deck.length - 1);
+    await saveDeck(deck);
+    renderFullDeckScreen();
+  }
+});
+
+document.getElementById('btn-export-deck').addEventListener('click', () => exportDeckAsPack(deck));
+document.getElementById('pack-import-input').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  deck = await importPackIntoDeck(file, deck);
+  detailIdx = 0;
+  p1Idx = 0;
+  renderFullDeckScreen();
+  updateLobbyCounts();
+  alert('配布パックの人間たちをデッキに追加しました！');
+});
+
+// =========================================================
+// 高画質1024px AI切り抜き ＆ 方針Aライブ白フチ ＆ リアルタイム性能診断
+// =========================================================
+const borderBackdropCanvas = document.getElementById('cutout-border-canvas');
+const cutoutCanvas = document.getElementById('cutout-canvas');
+const cutoutCtx = cutoutCanvas.getContext('2d');
+const censorCanvas = document.getElementById('cutout-censor-canvas');
+const censorCtx = censorCanvas.getContext('2d');
+const overlayCanvas = document.getElementById('cutout-overlay-canvas');
+const overlayCtx = overlayCanvas.getContext('2d');
+
+let faceCensorState = {
+  mode: 'none',       // 'none' | 'mosaic' | 'bar' | 'sunglasses' | 'smile'
+  x: WORK_SIZE / 2,
+  y: Math.round(WORK_SIZE * 0.25),
+  r: 96,
+  blockSize: 24,
+  angleDeg: 0,
+  autoDetected: false
+};
+let draggingFaceCensor = false;
+
+function renderLiveFaceCensorLayer() {
+  censorCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  if (faceCensorState.mode && faceCensorState.mode !== 'none') {
+    drawFaceCensorEffect(censorCtx, cutoutCanvas, faceCensorState);
+  }
+}
+
+function syncFaceCensorUI() {
+  document.querySelectorAll('.face-censor-btn').forEach((b) => {
+    b.classList.toggle('active-tool', b.dataset.cmode === faceCensorState.mode);
+  });
+  const active = faceCensorState.mode !== 'none';
+  document.getElementById('face-censor-controls')?.classList.toggle('hidden', !active);
+  document.getElementById('face-mosaic-coarse-row')?.classList.toggle('hidden', faceCensorState.mode !== 'mosaic');
+  document.getElementById('face-angle-row')?.classList.toggle('hidden', faceCensorState.mode === 'mosaic');
+
+  document.getElementById('face-censor-size').value = String(faceCensorState.r);
+  document.getElementById('face-censor-size-val').textContent = String(faceCensorState.r);
+  document.getElementById('face-censor-block').value = String(faceCensorState.blockSize);
+  document.getElementById('face-censor-block-val').textContent = String(faceCensorState.blockSize);
+  document.getElementById('face-censor-angle').value = String(faceCensorState.angleDeg);
+  document.getElementById('face-censor-angle-val').textContent = `${faceCensorState.angleDeg}°`;
+
+  renderLiveFaceCensorLayer();
+  renderBrushCursorOverlay();
+}
+
+let originalPhotoCanvas = null;
+let initialAICutCanvas = null;
+let currentMaskObj = null;
+let hurtCutoutSource = null;
+let undoStack = [];
+
+let brushMode = 'erase';
+let brushShape = 'circle';
+let barAngleDeg = 0;
+let isDrawing = false;
+let lastPt = null;
+let hoverPt = { x: WORK_SIZE / 2, y: WORK_SIZE / 2, visible: false };
+let previewDebounceTimer = null;
+
+function currentEditorBorderOpts() {
+  return {
+    whiteWidth: Number(document.getElementById('border-white-slider').value),
+    outlineMode: stylePrefs.outlineMode || 'thin'
+  };
+}
+
+function syncBorderControlsUI() {
+  const w = stylePrefs.whiteWidth ?? 9;
+  const om = stylePrefs.outlineMode || 'thin';
+  document.getElementById('border-white-slider').value = String(w);
+  document.getElementById('border-white-val').textContent = String(w);
+
+  document.querySelectorAll('.border-preset-btn').forEach((btn) => {
+    btn.classList.toggle('active-tool', Number(btn.dataset.bwidth) === w);
+  });
+  document.querySelectorAll('.outline-mode-btn').forEach((btn) => {
+    btn.classList.toggle('active-tool', btn.dataset.omode === om);
+  });
+}
+
+function refreshLiveBorderAndStats() {
+  renderLiveFaceCensorLayer();
+  const showBorder = document.getElementById('chk-live-border').checked;
+  if (showBorder) {
+    renderLiveBorderBackdrop(cutoutCanvas, borderBackdropCanvas, currentEditorBorderOpts());
+  } else {
+    borderBackdropCanvas.getContext('2d').clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  }
+
+  const res = analyzePoseStats(cutoutCanvas);
+  document.getElementById('live-pose-title').textContent = res.autoTitle;
+  document.getElementById('live-stat-total').textContent = `TOTAL ${res.total}`;
+  document.getElementById('live-pose-reason').textContent = res.reason;
+
+  document.getElementById('c-bar-weight').style.width = `${res.stats.weight}%`;
+  document.getElementById('c-bar-power').style.width = `${res.stats.power}%`;
+  document.getElementById('c-bar-speed').style.width = `${res.stats.speed}%`;
+  document.getElementById('c-bar-spin').style.width = `${res.stats.spin}%`;
+  document.getElementById('c-val-weight').textContent = res.stats.weight;
+  document.getElementById('c-val-power').textContent = res.stats.power;
+  document.getElementById('c-val-speed').textContent = res.stats.speed;
+  document.getElementById('c-val-spin').textContent = res.stats.spin;
+}
+
+function scheduleLiveBorderAndStats(delayMs = 90) {
+  if (previewDebounceTimer) clearTimeout(previewDebounceTimer);
+  previewDebounceTimer = setTimeout(refreshLiveBorderAndStats, delayMs);
+}
+
+function pushUndoSnapshot() {
+  const snap = document.createElement('canvas');
+  snap.width = WORK_SIZE;
+  snap.height = WORK_SIZE;
+  snap.getContext('2d').drawImage(cutoutCanvas, 0, 0);
+  undoStack.push(snap);
+  if (undoStack.length > 15) undoStack.shift();
+}
+
+function openCutoutEditor() {
+  originalPhotoCanvas = null;
+  initialAICutCanvas = null;
+  currentMaskObj = null;
+  hurtCutoutSource = null;
+  undoStack = [];
+  faceCensorState = { mode: 'none', x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.25), r: 96, blockSize: 24, angleDeg: 0, autoDetected: false };
+  document.getElementById('ai-threshold-row').classList.add('hidden');
+  document.getElementById('chroma-controls-row')?.classList.add('hidden');
+  document.getElementById('hurt-photo-badge').textContent = '自動マンガ変顔';
+  document.getElementById('fighter-custom-name').value = '';
+  document.getElementById('cutout-status').textContent = '写真を選ぶだけで背景が複雑でも人間だけ自動切り抜き！';
+
+  syncBorderControlsUI();
+  syncFaceCensorUI();
+
+  cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  cutoutCtx.imageSmoothingEnabled = true;
+  cutoutCtx.imageSmoothingQuality = 'high';
+  const baseSrc = getFighterCleanDrawable(getP1Fighter());
+  cutoutCtx.drawImage(baseSrc, 0, 0, WORK_SIZE, WORK_SIZE);
+  overlayCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  refreshLiveBorderAndStats();
+  showScreen('screen-cutout');
+}
+
+document.getElementById('btn-close-cutout').addEventListener('click', () => {
+  updateLobbyCounts();
+  showScreen(returnScreenFromCutout);
+  if (returnScreenFromCutout === 'screen-game-prep') renderGamePrepScreen();
+  if (returnScreenFromCutout === 'screen-deck') renderFullDeckScreen();
+});
+
+// Border Policy A controls
+document.getElementById('chk-live-border').addEventListener('change', () => refreshLiveBorderAndStats());
+
+document.getElementById('border-white-slider').addEventListener('input', (e) => {
+  const val = Number(e.target.value);
+  stylePrefs.whiteWidth = val;
+  saveStylePrefs(stylePrefs);
+  syncBorderControlsUI();
+  syncFaceCensorUI();
+  scheduleLiveBorderAndStats(40);
+});
+
+document.querySelectorAll('.border-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    stylePrefs.whiteWidth = Number(btn.dataset.bwidth);
+    saveStylePrefs(stylePrefs);
+    syncBorderControlsUI();
+  syncFaceCensorUI();
+    refreshLiveBorderAndStats();
+  });
+});
+
+document.querySelectorAll('.outline-mode-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    stylePrefs.outlineMode = btn.dataset.omode;
+    saveStylePrefs(stylePrefs);
+    syncBorderControlsUI();
+  syncFaceCensorUI();
+    refreshLiveBorderAndStats();
+  });
+});
+
+document.querySelectorAll('.bg-swatch').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.bg-swatch').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const vp = document.getElementById('cutout-viewport');
+    vp.classList.remove('bg-green', 'bg-dark');
+    if (btn.dataset.bg === 'green') vp.classList.add('bg-green');
+    if (btn.dataset.bg === 'dark') vp.classList.add('bg-dark');
+  });
+});
+
+function setActiveCutoutEnginePill(engineId) {
+  document.getElementById('btn-ai-human')?.classList.toggle('active-tool', engineId === 'human-ai');
+  document.getElementById('btn-ai-hd')?.classList.toggle('active-tool', engineId === 'hd-ai');
+  document.getElementById('btn-cut-passthrough')?.classList.toggle('active-tool', engineId === 'passthrough-png');
+  document.getElementById('btn-cut-chroma')?.classList.toggle('active-tool', engineId === 'chroma-key');
+  document.getElementById('ai-threshold-row')?.classList.toggle('hidden', engineId !== 'human-ai' || !currentMaskObj);
+  document.getElementById('chroma-controls-row')?.classList.toggle('hidden', engineId !== 'chroma-key');
+}
+
+async function runAutoFaceDetectOnCurrentImage(showToast = false) {
+  const det = await detectFaceRegionSmart(originalPhotoCanvas, cutoutCanvas);
+  faceCensorState.x = det.x;
+  faceCensorState.y = det.y;
+  faceCensorState.r = det.r;
+  faceCensorState.autoDetected = true;
+  syncFaceCensorUI();
+  if (showToast) {
+    showShareToast(
+      det.detectedBy === 'ai-face'
+        ? '🎯 AIが顔の位置を自動検出しました！（ドラッグで微調整もOK）'
+        : '🎯 シルエット上部から頭部位置を推定しました！丸枠をドラッグして合わせられます'
+    );
+  }
+}
+
+async function processSelectedPhoto(file) {
+  if (!file) return;
+  const status = document.getElementById('cutout-status');
+  status.textContent = '高画質（1024px）で画像を解析＆切り抜き中...';
+  try {
+    const res = await autoCutoutHuman(file, (msg) => { status.textContent = msg; });
+    originalPhotoCanvas = res.originalCanvas;
+    initialAICutCanvas = res.cutCanvas;
+    currentMaskObj = res.maskObj;
+    undoStack = [];
+    faceCensorState.autoDetected = false;
+
+    cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+    cutoutCtx.drawImage(res.cutCanvas, 0, 0);
+
+    document.getElementById('ai-mask-threshold').value = '40';
+    setActiveCutoutEnginePill(res.engine);
+    if (faceCensorState.mode !== 'none') {
+      await runAutoFaceDetectOnCurrentImage(false);
+    }
+    refreshLiveBorderAndStats();
+    status.textContent = res.engine === 'passthrough-png'
+      ? '✨ 透過PNG（VTuber立ち絵／イラスト）を無劣化でそのまま取り込みました！'
+      : '切り抜き完了！顔モザイク・GB透過・二次元AI・白フチ調整も自由に使えます';
+  } catch (_) {
+    status.textContent = '切り抜き中にエラーが発生しました。別の画像でお試しください';
+  }
+}
+
+document.getElementById('camera-input').addEventListener('change', (e) => processSelectedPhoto(e.target.files?.[0]));
+
+// =========================================================
+// 🎲 ムチャぶりお題ポーズガチャ（撮影現場が爆笑になる24種）
+// =========================================================
+const POSE_GACHA_LIST = [
+  { prompt: 'タンスの角に小指をぶつけた瞬間', nick: '小指粉砕マン' },
+  { prompt: '全力のジャンピング土下座', nick: '空中土下座王' },
+  { prompt: '空から着地したスーパーヒーロー', nick: '着地ヒーロー' },
+  { prompt: '重力に敗北した片足フラミンゴ', nick: '限界フラミンゴ' },
+  { prompt: '謎の中国拳法の最終奥義ポーズ', nick: '謎拳法の達人' },
+  { prompt: '強風で傘が裏返ったサラリーマン', nick: '暴風雨マン' },
+  { prompt: 'UFOに吸い上げられている途中の人間', nick: 'UFO誘拐中' },
+  { prompt: '寝坊して食パンくわえて曲がり角ダッシュ', nick: '遅刻ダッシュ' },
+  { prompt: '歌舞伎の全力「見得（みえ）」ポーズ', nick: '全力歌舞伎' },
+  { prompt: 'ボディービルの審査員にアピール中', nick: '仕上がってる人' },
+  { prompt: 'バナナの皮で盛大にズッコケた瞬間', nick: '芸術的ズッコケ' },
+  { prompt: '目薬を差そうとして口が半開きの人', nick: '目薬半開き' },
+  { prompt: '熱湯風呂に押されて落ちる0.2秒前', nick: '押すなよ絶対' },
+  { prompt: '昭和アイドルの決めウィンク＆ピース', nick: '昭和スター' },
+  { prompt: 'ゾンビ映画で最初に噛まれる村人A', nick: '村人ゾンビA' },
+  { prompt: '見えない壁に閉じ込められたパントマイム', nick: '見えない壁' },
+  { prompt: '推しのライブで最前列が当たったオタク', nick: '限界歓喜オタ' },
+  { prompt: '相撲の土俵入り・全力四股踏み！', nick: '破壊の四股踏み' },
+  { prompt: 'バレエの白鳥の湖（ただし顔は真顔）', nick: '真顔の白鳥' },
+  { prompt: '雷に打たれて骨が透けて見えた瞬間', nick: '感電ビリビリ' }
+];
+let currentGachaIdx = 0;
+
+document.getElementById('btn-spin-pose-gacha').addEventListener('click', () => {
+  let nextIdx = Math.floor(Math.random() * POSE_GACHA_LIST.length);
+  if (nextIdx === currentGachaIdx) nextIdx = (nextIdx + 1) % POSE_GACHA_LIST.length;
+  currentGachaIdx = nextIdx;
+  const picked = POSE_GACHA_LIST[currentGachaIdx];
+  const resEl = document.getElementById('pose-gacha-result');
+  resEl.textContent = `お題：『${picked.prompt}』`;
+  gsap.fromTo(resEl, { scale: 0.86, rotation: -2 }, { scale: 1, rotation: 0, duration: 0.34, ease: 'elastic.out(1.2, 0.45)' });
+  speakFastBrowserVoice(picked.prompt, false);
+});
+
+document.getElementById('btn-apply-gacha-name').addEventListener('click', () => {
+  const picked = POSE_GACHA_LIST[currentGachaIdx] || POSE_GACHA_LIST[0];
+  const nameInput = document.getElementById('fighter-custom-name');
+  nameInput.value = picked.nick;
+  showShareToast(`キャラ名に「${picked.nick}」をセットしました！`);
+});
+
+document.getElementById('photo-input').addEventListener('change', (e) => processSelectedPhoto(e.target.files?.[0]));
+
+let aiBusy = false;
+
+document.getElementById('btn-ai-human').addEventListener('click', async () => {
+  const status = document.getElementById('cutout-status');
+  if (!originalPhotoCanvas) {
+    status.textContent = '先に上の「写真ファイルを選択」または「カメラで撮影」から写真を読み込んでください！';
+    return;
+  }
+  if (aiBusy) return;
+  aiBusy = true;
+  try {
+    pushUndoSnapshot();
+    currentMaskObj = await segmentHumanFast(originalPhotoCanvas, (m) => { status.textContent = m; });
+    const cut = renderConfidenceMaskToCanvas(originalPhotoCanvas, currentMaskObj, Number(document.getElementById('ai-mask-threshold').value), true);
+    initialAICutCanvas = cut;
+    cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+    cutoutCtx.drawImage(cut, 0, 0);
+    setActiveCutoutEnginePill('human-ai');
+    refreshLiveBorderAndStats();
+    status.textContent = '人物特化AI＋エッジ吸着で切り抜きました！（スライダーで範囲も微調整できます）';
+  } catch (err) {
+    console.error(err);
+    status.textContent = '人物AIの読み込みに失敗しました。超高精細AIをお試しください';
+  } finally {
+    aiBusy = false;
+  }
+});
+
+document.getElementById('btn-ai-hd').addEventListener('click', async () => {
+  const status = document.getElementById('cutout-status');
+  if (!originalPhotoCanvas) {
+    status.textContent = '先に上の「写真ファイルを選択」または「カメラで撮影」から写真を読み込んでください！';
+    return;
+  }
+  if (aiBusy) return;
+  aiBusy = true;
+  const hdBtn = document.getElementById('btn-ai-hd');
+  const origLabel = hdBtn.textContent;
+  hdBtn.textContent = '超高精細AI 処理中...';
+  try {
+    pushUndoSnapshot();
+    const cut = await segmentHighDetailAI(originalPhotoCanvas, (m) => { status.textContent = m; });
+    initialAICutCanvas = cut;
+    cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+    cutoutCtx.drawImage(cut, 0, 0);
+    setActiveCutoutEnginePill('hd-ai');
+    refreshLiveBorderAndStats();
+    status.textContent = '超高精細AIで指先・足元まで切り抜き完了！';
+  } catch (err) {
+    console.error(err);
+    status.textContent = '超高精細AIの処理に失敗しました。人物AI＋消しゴムで調整してください';
+  } finally {
+    hdBtn.textContent = origLabel;
+    aiBusy = false;
+  }
+});
+
+
+// ✨ VTuber透過PNGそのまま取り込み ＆ 🟩 GB・単色クロマキー一発透過
+document.getElementById('btn-cut-passthrough').addEventListener('click', () => {
+  const status = document.getElementById('cutout-status');
+  if (!originalPhotoCanvas) {
+    status.textContent = '先に画像ファイルを選択するかカメラで撮影してください！';
+    return;
+  }
+  pushUndoSnapshot();
+  const rawCopy = document.createElement('canvas');
+  rawCopy.width = WORK_SIZE;
+  rawCopy.height = WORK_SIZE;
+  rawCopy.getContext('2d').drawImage(originalPhotoCanvas, 0, 0);
+  initialAICutCanvas = rawCopy;
+  cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  cutoutCtx.drawImage(rawCopy, 0, 0);
+  setActiveCutoutEnginePill('passthrough-png');
+  refreshLiveBorderAndStats();
+  status.textContent = '✨ AI切り抜きをスキップし、元画像の透過輪郭（VTuber立ち絵など）を100%そのまま反映しました！';
+});
+
+function applyCurrentChromaKey(recordUndo = false) {
+  if (!originalPhotoCanvas) return;
+  if (recordUndo) pushUndoSnapshot();
+  const mode = document.getElementById('chroma-color-mode').value || 'auto';
+  const tol = Number(document.getElementById('chroma-tolerance-slider').value) || 48;
+  document.getElementById('chroma-tolerance-val').textContent = String(tol);
+  const cut = applyChromaKeyCutout(originalPhotoCanvas, mode, tol);
+  initialAICutCanvas = cut;
+  cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  cutoutCtx.drawImage(cut, 0, 0);
+  setActiveCutoutEnginePill('chroma-key');
+  scheduleLiveBorderAndStats(50);
+}
+
+document.getElementById('btn-cut-chroma').addEventListener('click', () => {
+  const status = document.getElementById('cutout-status');
+  if (!originalPhotoCanvas) {
+    status.textContent = '先にグリーンバック画像やスクショを選択してください！';
+    return;
+  }
+  applyCurrentChromaKey(true);
+  status.textContent = '🟩 単色背景・グリーンバックを透過しました！（色モードと感度スライダーで微調整できます）';
+});
+document.getElementById('chroma-color-mode').addEventListener('change', () => applyCurrentChromaKey(false));
+document.getElementById('chroma-tolerance-slider').addEventListener('input', () => applyCurrentChromaKey(false));
+
+// 🙈 顔だけモザイク・目隠し（5スタイル切替 ＋ AI顔検出 ＋ スライダー）
+document.querySelectorAll('.face-censor-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const nextMode = btn.dataset.cmode || 'none';
+    const wasNone = faceCensorState.mode === 'none';
+    faceCensorState.mode = nextMode;
+    if (nextMode !== 'none' && (wasNone || !faceCensorState.autoDetected)) {
+      await runAutoFaceDetectOnCurrentImage(false);
+    }
+    syncFaceCensorUI();
+  });
+});
+
+document.getElementById('btn-detect-face-ai').addEventListener('click', async () => {
+  if (faceCensorState.mode === 'none') {
+    faceCensorState.mode = 'mosaic';
+  }
+  await runAutoFaceDetectOnCurrentImage(true);
+});
+
+document.getElementById('face-censor-size').addEventListener('input', (e) => {
+  faceCensorState.r = Number(e.target.value);
+  syncFaceCensorUI();
+});
+document.getElementById('face-censor-block').addEventListener('input', (e) => {
+  faceCensorState.blockSize = Number(e.target.value);
+  syncFaceCensorUI();
+});
+document.getElementById('face-censor-angle').addEventListener('input', (e) => {
+  faceCensorState.angleDeg = Number(e.target.value);
+  syncFaceCensorUI();
+});
+
+document.getElementById('ai-mask-threshold').addEventListener('input', (e) => {
+  if (!originalPhotoCanvas || !currentMaskObj) return;
+  const cut = renderConfidenceMaskToCanvas(originalPhotoCanvas, currentMaskObj, Number(e.target.value));
+  initialAICutCanvas = cut;
+  cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  cutoutCtx.drawImage(cut, 0, 0);
+  scheduleLiveBorderAndStats(80);
+});
+
+function getBrushSize() {
+  return Number(document.getElementById('eraser-size').value) * 1.35;
+}
+
+document.getElementById('eraser-size').addEventListener('input', (e) => {
+  document.getElementById('eraser-size-val').textContent = e.target.value;
+  renderBrushCursorOverlay();
+});
+
+function syncBrushModePills() {
+  document.getElementById('btn-mode-erase')?.classList.toggle('active-tool', brushMode === 'erase');
+  document.getElementById('btn-mode-restore')?.classList.toggle('active-tool', brushMode === 'restore');
+  document.getElementById('btn-mode-mosaic')?.classList.toggle('active-tool', brushMode === 'mosaic');
+  renderBrushCursorOverlay();
+}
+
+document.getElementById('btn-mode-erase').addEventListener('click', () => {
+  brushMode = 'erase';
+  syncBrushModePills();
+});
+
+document.getElementById('btn-mode-restore').addEventListener('click', () => {
+  if (!originalPhotoCanvas) {
+    alert('写真を選択すると、元の写真から消した部分を復元できます。');
+    return;
+  }
+  brushMode = 'restore';
+  syncBrushModePills();
+});
+
+document.getElementById('btn-mode-mosaic').addEventListener('click', () => {
+  brushMode = 'mosaic';
+  syncBrushModePills();
+  showShareToast('🟦 モザイク筆モード：隠したい顔や名札の上をなぞると部分モザイクになります！');
+});
+
+document.querySelectorAll('.shape-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.shape-btn').forEach((b) => b.classList.remove('active-tool'));
+    btn.classList.add('active-tool');
+    brushShape = btn.dataset.shape;
+    document.getElementById('bar-angle-row').classList.toggle('hidden', brushShape !== 'bar');
+    renderBrushCursorOverlay();
+  });
+});
+
+document.querySelectorAll('.angle-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.angle-btn').forEach((b) => b.classList.remove('active-tool'));
+    btn.classList.add('active-tool');
+    barAngleDeg = Number(btn.dataset.angle);
+    renderBrushCursorOverlay();
+  });
+});
+
+function traceBrushPath(ctx, x, y, shape, size, angleDeg) {
+  ctx.beginPath();
+  if (shape === 'circle') {
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+  } else if (shape === 'square') {
+    ctx.rect(x - size, y - size, size * 2, size * 2);
+  } else {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((angleDeg * Math.PI) / 180);
+    const len = size * 3.4;
+    const thick = Math.max(12, size * 0.44);
+    ctx.rect(-len / 2, -thick / 2, len, thick);
+    ctx.restore();
+  }
+}
+
+function stampBrushAt(x, y) {
+  const size = getBrushSize();
+  if (brushMode === 'erase') {
+    cutoutCtx.save();
+    cutoutCtx.globalCompositeOperation = 'destination-out';
+    if (brushShape === 'bar') {
+      cutoutCtx.translate(x, y);
+      cutoutCtx.rotate((barAngleDeg * Math.PI) / 180);
+      const len = size * 3.4;
+      const thick = Math.max(12, size * 0.44);
+      cutoutCtx.fillRect(-len / 2, -thick / 2, len, thick);
+    } else if (brushShape === 'square') {
+      cutoutCtx.fillRect(x - size, y - size, size * 2, size * 2);
+    } else {
+      cutoutCtx.beginPath();
+      cutoutCtx.arc(x, y, size, 0, Math.PI * 2);
+      cutoutCtx.fill();
+    }
+    cutoutCtx.restore();
+  } else if (brushMode === 'restore' && originalPhotoCanvas) {
+    cutoutCtx.save();
+    if (brushShape === 'bar') {
+      cutoutCtx.beginPath();
+      const rad = (barAngleDeg * Math.PI) / 180;
+      const ca = Math.cos(rad), sa = Math.sin(rad);
+      const hw = (size * 3.4) / 2, hh = Math.max(12, size * 0.44) / 2;
+      const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([px, py]) => [
+        x + px * ca - py * sa,
+        y + px * sa + py * ca
+      ]);
+      cutoutCtx.moveTo(corners[0][0], corners[0][1]);
+      corners.slice(1).forEach(([cx, cy]) => cutoutCtx.lineTo(cx, cy));
+      cutoutCtx.closePath();
+    } else {
+      traceBrushPath(cutoutCtx, x, y, brushShape, size, barAngleDeg);
+    }
+    cutoutCtx.clip();
+    cutoutCtx.drawImage(originalPhotoCanvas, 0, 0, WORK_SIZE, WORK_SIZE);
+    cutoutCtx.restore();
+  } else if (brushMode === 'mosaic') {
+    stampMosaicBrushOnCanvas(cutoutCanvas, x, y, size, faceCensorState.blockSize || 22);
+  }
+}
+
+function renderBrushCursorOverlay() {
+  overlayCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+
+  // Draw draggable Face Censor guide ring when active!
+  if (faceCensorState.mode && faceCensorState.mode !== 'none') {
+    overlayCtx.save();
+    overlayCtx.strokeStyle = '#ffe047';
+    overlayCtx.lineWidth = 5;
+    overlayCtx.setLineDash([14, 10]);
+    overlayCtx.beginPath();
+    overlayCtx.arc(faceCensorState.x, faceCensorState.y, faceCensorState.r + 4, 0, Math.PI * 2);
+    overlayCtx.stroke();
+    overlayCtx.setLineDash([]);
+    overlayCtx.fillStyle = '#1c103b';
+    overlayCtx.strokeStyle = '#ffe047';
+    overlayCtx.lineWidth = 3;
+    overlayCtx.beginPath();
+    overlayCtx.roundRect(faceCensorState.x - 66, Math.max(8, faceCensorState.y - faceCensorState.r - 36), 132, 26, 13);
+    overlayCtx.fill();
+    overlayCtx.stroke();
+    overlayCtx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
+    overlayCtx.fillStyle = '#ffe047';
+    overlayCtx.textAlign = 'center';
+    overlayCtx.fillText('🙈 ドラッグで移動', faceCensorState.x, Math.max(26, faceCensorState.y - faceCensorState.r - 18));
+    overlayCtx.restore();
+  }
+
+  if (!hoverPt.visible || draggingFaceCensor) return;
+  const size = getBrushSize();
+  const { x, y } = hoverPt;
+  const isErase = brushMode === 'erase';
+
+  overlayCtx.save();
+  if (brushShape === 'bar') {
+    overlayCtx.translate(x, y);
+    overlayCtx.rotate((barAngleDeg * Math.PI) / 180);
+    const len = size * 3.4;
+    const thick = Math.max(12, size * 0.44);
+    overlayCtx.fillStyle = isErase ? 'rgba(255, 46, 99, 0.28)' : 'rgba(34, 238, 136, 0.28)';
+    overlayCtx.fillRect(-len / 2, -thick / 2, len, thick);
+    overlayCtx.lineWidth = 7;
+    overlayCtx.strokeStyle = '#160d2e';
+    overlayCtx.strokeRect(-len / 2, -thick / 2, len, thick);
+    overlayCtx.lineWidth = 3.5;
+    overlayCtx.strokeStyle = isErase ? '#ffccd9' : '#b8ffda';
+    overlayCtx.strokeRect(-len / 2, -thick / 2, len, thick);
+  } else {
+    traceBrushPath(overlayCtx, x, y, brushShape, size, 0);
+    overlayCtx.fillStyle = isErase ? 'rgba(255, 46, 99, 0.28)' : 'rgba(34, 238, 136, 0.28)';
+    overlayCtx.fill();
+    overlayCtx.lineWidth = 7;
+    overlayCtx.strokeStyle = '#160d2e';
+    overlayCtx.stroke();
+    overlayCtx.lineWidth = 3.5;
+    overlayCtx.strokeStyle = isErase ? '#ffffff' : '#b8ffda';
+    overlayCtx.stroke();
+  }
+  overlayCtx.restore();
+
+  overlayCtx.fillStyle = '#ffe047';
+  overlayCtx.beginPath();
+  overlayCtx.arc(x, y, 4, 0, Math.PI * 2);
+  overlayCtx.fill();
+}
+
+function getCutoutCoords(e) {
+  const rect = cutoutCanvas.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: ((cx - rect.left) / rect.width) * WORK_SIZE,
+    y: ((cy - rect.top) / rect.height) * WORK_SIZE
+  };
+}
+
+function isInsideFaceCensorHandle(pt) {
+  if (!faceCensorState.mode || faceCensorState.mode === 'none') return false;
+  return Math.hypot(pt.x - faceCensorState.x, pt.y - faceCensorState.y) <= faceCensorState.r + 14;
+}
+
+function handlePointerMoveOnCutout(e) {
+  const pt = getCutoutCoords(e);
+  hoverPt = { x: pt.x, y: pt.y, visible: true };
+  if (draggingFaceCensor) {
+    faceCensorState.x = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.x)));
+    faceCensorState.y = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.y)));
+    renderLiveFaceCensorLayer();
+    renderBrushCursorOverlay();
+    return;
+  }
+  if (isDrawing && lastPt) {
+    const dist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
+    const stepSize = Math.max(6, getBrushSize() * 0.25);
+    const steps = Math.max(1, Math.ceil(dist / stepSize));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      stampBrushAt(lastPt.x + (pt.x - lastPt.x) * t, lastPt.y + (pt.y - lastPt.y) * t);
+    }
+    lastPt = pt;
+    if (faceCensorState.mode !== 'none') renderLiveFaceCensorLayer();
+  }
+  renderBrushCursorOverlay();
+}
+
+cutoutCanvas.addEventListener('mousedown', (e) => {
+  const pt = getCutoutCoords(e);
+  if (isInsideFaceCensorHandle(pt)) {
+    draggingFaceCensor = true;
+    renderBrushCursorOverlay();
+    return;
+  }
+  pushUndoSnapshot();
+  isDrawing = true;
+  lastPt = pt;
+  hoverPt = { x: pt.x, y: pt.y, visible: true };
+  stampBrushAt(pt.x, pt.y);
+  if (faceCensorState.mode !== 'none') renderLiveFaceCensorLayer();
+  renderBrushCursorOverlay();
+});
+window.addEventListener('mousemove', (e) => {
+  if (!document.getElementById('screen-cutout').classList.contains('active')) return;
+  const rect = cutoutCanvas.getBoundingClientRect();
+  const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  if (inside || isDrawing || draggingFaceCensor) {
+    handlePointerMoveOnCutout(e);
+  } else if (hoverPt.visible) {
+    hoverPt.visible = false;
+    renderBrushCursorOverlay();
+  }
+});
+window.addEventListener('mouseup', () => {
+  if (draggingFaceCensor) {
+    draggingFaceCensor = false;
+    renderBrushCursorOverlay();
+    return;
+  }
+  if (isDrawing) {
+    isDrawing = false;
+    lastPt = null;
+    refreshLiveBorderAndStats();
+  }
+});
+
+cutoutCanvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const pt = getCutoutCoords(e);
+  if (isInsideFaceCensorHandle(pt)) {
+    draggingFaceCensor = true;
+    renderBrushCursorOverlay();
+    return;
+  }
+  pushUndoSnapshot();
+  isDrawing = true;
+  lastPt = pt;
+  hoverPt = { x: pt.x, y: pt.y, visible: true };
+  stampBrushAt(pt.x, pt.y);
+  if (faceCensorState.mode !== 'none') renderLiveFaceCensorLayer();
+  renderBrushCursorOverlay();
+}, { passive: false });
+cutoutCanvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  handlePointerMoveOnCutout(e);
+}, { passive: false });
+window.addEventListener('touchend', () => {
+  if (draggingFaceCensor) {
+    draggingFaceCensor = false;
+    renderBrushCursorOverlay();
+    return;
+  }
+  if (isDrawing) {
+    isDrawing = false;
+    lastPt = null;
+    refreshLiveBorderAndStats();
+  }
+});
+
+cutoutCanvas.addEventListener('wheel', (e) => {
+  if (brushShape === 'bar') {
+    e.preventDefault();
+    barAngleDeg = (barAngleDeg + (e.deltaY > 0 ? 15 : -15) + 360) % 360;
+    renderBrushCursorOverlay();
+  }
+}, { passive: false });
+
+document.getElementById('btn-undo-cutout').addEventListener('click', () => {
+  const prev = undoStack.pop();
+  if (!prev) return;
+  cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  cutoutCtx.drawImage(prev, 0, 0);
+  refreshLiveBorderAndStats();
+});
+
+document.getElementById('btn-reset-cutout').addEventListener('click', () => {
+  pushUndoSnapshot();
+  cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  if (initialAICutCanvas) {
+    cutoutCtx.drawImage(initialAICutCanvas, 0, 0);
+  } else {
+    const baseSrc = getFighterCleanDrawable(getP1Fighter());
+    cutoutCtx.drawImage(baseSrc, 0, 0, WORK_SIZE, WORK_SIZE);
+  }
+  refreshLiveBorderAndStats();
+});
+
+document.getElementById('hurt-photo-input').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const badge = document.getElementById('hurt-photo-badge');
+  badge.textContent = '変顔AI切り抜き中...';
+  const res = await autoCutoutHuman(file);
+  hurtCutoutSource = res.cutCanvas;
+  badge.textContent = '変顔セット完了！';
+});
+
+document.getElementById('btn-save-fighter').addEventListener('click', async () => {
+  if (!document.getElementById('chk-consent').checked) {
+    alert('肖像権・著作権トラブル防止のため、確認チェックを入れてください。');
+    return;
+  }
+  // プライバシー完全保護：顔モザイク・目隠し設定時は画像ピクセルへ直接焼き込んでから保存・P2P送信！
+  const hasFaceCensor = faceCensorState.mode && faceCensorState.mode !== 'none';
+  const finalSourceCanvas = hasFaceCensor
+    ? bakeFaceCensorToNewCanvas(cutoutCanvas, faceCensorState)
+    : cutoutCanvas;
+
+  let finalHurtSource = hurtCutoutSource;
+  if (hurtCutoutSource && hasFaceCensor) {
+    const hurtDet = await detectFaceRegionSmart(hurtCutoutSource, hurtCutoutSource);
+    finalHurtSource = bakeFaceCensorToNewCanvas(hurtCutoutSource, {
+      ...faceCensorState,
+      x: hurtDet.x,
+      y: hurtDet.y,
+      r: hurtDet.r
+    });
+  }
+
+  const created = buildStickerAndStats(finalSourceCanvas, {
+    hurtSourceCanvas: finalHurtSource,
+    customTitle: document.getElementById('fighter-custom-name').value,
+    allowShare: document.getElementById('chk-allow-share').checked,
+    borderOpts: currentEditorBorderOpts()
+  });
+  if (finalSourceCanvas !== cutoutCanvas) {
+    finalSourceCanvas.width = 0; finalSourceCanvas.height = 0;
+  }
+  if (finalHurtSource && finalHurtSource !== hurtCutoutSource) {
+    finalHurtSource.width = 0; finalHurtSource.height = 0;
+  }
+  deck.unshift(created);
+  if (deck.length > 16) deck.pop();
+  p1Idx = 0;
+  detailIdx = 0;
+  await saveDeck(deck);
+  announceAction('entry_done', 'マイ人間、参戦決定！');
+
+  if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+  updateLobbyCounts();
+  showScreen(returnScreenFromCutout);
+  if (returnScreenFromCutout === 'screen-game-prep') renderGamePrepScreen();
+  if (returnScreenFromCutout === 'screen-deck') renderFullDeckScreen();
+});
+
+// =========================================================
+// ワンボタン友達招待 ＆ ルーム自動作成・共有コントローラ
+// =========================================================
+let shareModalMode = 'room'; // 'room' | 'game'
+let shareModalLockMode = null; // null (両方切替可) | 'game' (ゲーム紹介専用) | 'room' (対戦ルーム招待専用)
+let shareGameHint = null;
+
+function ensureActiveHostRoom() {
+  if (playMode !== 'multi') {
+    playMode = 'multi';
+    document.getElementById('tab-single').classList.remove('active');
+    document.getElementById('tab-multi').classList.add('active');
+    document.getElementById('multi-subbar').classList.remove('hidden');
+  }
+  if (!p2p.roomCode) {
+    p2p.createRoom(getP1Fighter(), userNames.p1);
+  }
+  syncOnlineShareLabels();
+  return p2p.roomCode;
+}
+
+function getActiveSharePayload() {
+  if (shareModalMode === 'room') {
+    const code = ensureActiveHostRoom();
+    const url = buildInviteUrl(code, shareGameHint);
+    const gameLabel = shareGameHint && GAME_INFO[shareGameHint] ? `（${GAME_INFO[shareGameHint].title}）` : '';
+    return {
+      url,
+      code,
+      title: `HUMAN TOYBOX 対戦ルーム招待【${code}】`,
+      message: `『HUMAN TOYBOX』でオンライン対戦しよう！${gameLabel}下のリンクを開くだけでルーム【${code}】に自動合流できるよ！`
+    };
+  }
+  const url = buildInviteUrl(null, null);
+  return {
+    url,
+    code: null,
+    title: '実写ポーズ切り抜きパーティ大乱闘『HUMAN TOYBOX』',
+    message: 'スマホで撮ったポーズ写真がそのまま物理バトル！『HUMAN TOYBOX（ヒューマントイボックス）』をインストール不要で今すぐ遊ぼう！'
+  };
+}
+
+function renderShareModalContent() {
+  const payload = getActiveSharePayload();
+  const tabsWrap = document.getElementById('share-type-tabs');
+  if (tabsWrap) {
+    tabsWrap.classList.toggle('hidden', Boolean(shareModalLockMode));
+  }
+  document.getElementById('tab-share-room').classList.toggle('active', shareModalMode === 'room');
+  document.getElementById('tab-share-game').classList.toggle('active', shareModalMode === 'game');
+
+  const badgeRow = document.getElementById('share-room-badge-row');
+  badgeRow.classList.toggle('hidden', shareModalMode !== 'room');
+  if (payload.code) {
+    document.getElementById('share-modal-room-code').textContent = payload.code;
+  }
+
+  document.getElementById('share-modal-title').textContent =
+    shareModalMode === 'room' ? '対戦ルーム招待（0秒自動合流）' : 'このゲームを友達にシェア！';
+
+  document.getElementById('share-modal-url-input').value = payload.url;
+  drawQrToCanvas(document.getElementById('share-qr-canvas'), payload.url);
+  return payload;
+}
+
+async function openOneClickShare({ mode = 'room', lockMode = null, gameHint = null, tryNative = true } = {}) {
+  shareModalMode = mode;
+  shareModalLockMode = lockMode;
+  shareGameHint = gameHint;
+  const payload = renderShareModalContent();
+  document.getElementById('share-modal').classList.remove('hidden');
+
+  const copied = await copyTextToClipboard(payload.url);
+  if (copied) {
+    showShareToast(
+      mode === 'room'
+        ? `ルーム【${payload.code}】の招待URLを自動コピーしました！`
+        : 'ゲームの招待URLを自動コピーしました！'
+    );
+  }
+
+  if (tryNative && isMobileSharePreferred()) {
+    try {
+      await navigator.share({
+        title: payload.title,
+        text: payload.message,
+        url: payload.url
+      });
+    } catch (_) {
+      // User closed native share sheet; modal & clipboard copy are already ready!
+    }
+  }
+}
+
+async function invokeNativeShareFromButton(payload) {
+  await copyTextToClipboard(payload.url);
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: payload.title,
+        text: payload.message,
+        url: payload.url
+      });
+      return;
+    } catch (_) {}
+  }
+  showShareToast('招待URLをコピーしました！LINEやDiscordに貼り付けて送れます');
+}
+
+// 各画面のワンボタン招待トリガー（ゲーム紹介シェア vs 対戦ルーム招待を明確に分離！）
+document.getElementById('btn-title-room-share')?.addEventListener('click', () => {
+  ensureBGM();
+  updateLobbyCounts();
+  showScreen('screen-lobby');
+  openOneClickShare({ mode: 'room', lockMode: null, gameHint: null, tryNative: true });
+});
+document.getElementById('btn-lobby-invite')?.addEventListener('click', () => {
+  // ロビー右上は「ゲーム自体の紹介シェア専用」（ルームを作らずURL＆QRを共有）
+  openOneClickShare({ mode: 'game', lockMode: 'game', gameHint: null, tryNative: true });
+});
+document.getElementById('btn-lobby-oneclick-room')?.addEventListener('click', () => {
+  // マルチプレイ内は「4桁対戦ルーム自動作成＆0秒合流招待専用」
+  openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: null, tryNative: true });
+});
+document.getElementById('btn-prep-quick-invite')?.addEventListener('click', () => {
+  openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: selectedGame, tryNative: true });
+  renderGamePrepScreen();
+});
+
+// モーダル内ボタン操作
+document.getElementById('btn-close-share-modal').addEventListener('click', () => {
+  document.getElementById('share-modal').classList.add('hidden');
+});
+document.getElementById('share-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'share-modal') {
+    document.getElementById('share-modal').classList.add('hidden');
+  }
+});
+document.getElementById('tab-share-room').addEventListener('click', async () => {
+  shareModalMode = 'room';
+  const payload = renderShareModalContent();
+  await copyTextToClipboard(payload.url);
+  showShareToast(`ルーム【${payload.code}】招待URLに切り替え＆コピーしました！`);
+});
+document.getElementById('tab-share-game').addEventListener('click', async () => {
+  shareModalMode = 'game';
+  const payload = renderShareModalContent();
+  await copyTextToClipboard(payload.url);
+  showShareToast('ゲームURLに切り替え＆コピーしました！');
+});
+document.getElementById('btn-modal-native-share').addEventListener('click', () => {
+  invokeNativeShareFromButton(getActiveSharePayload());
+});
+document.getElementById('btn-modal-line-share').addEventListener('click', () => {
+  const payload = getActiveSharePayload();
+  window.open(buildLineShareUrl(payload.message, payload.url), '_blank', 'noopener');
+});
+document.getElementById('btn-modal-discord-copy').addEventListener('click', async () => {
+  const payload = getActiveSharePayload();
+  await copyTextToClipboard(buildDiscordCopyBlock(payload.message, payload.url));
+  showShareToast('Discord用の招待文＋カード対応URLをコピーしました！そのまま貼り付けられます');
+});
+document.getElementById('btn-modal-x-share').addEventListener('click', () => {
+  const payload = getActiveSharePayload();
+  window.open(buildXShareUrl(payload.message, payload.url), '_blank', 'noopener');
+});
+document.getElementById('btn-modal-copy-url').addEventListener('click', async () => {
+  const payload = getActiveSharePayload();
+  await copyTextToClipboard(payload.url);
+  showShareToast('招待URLをコピーしました！');
+});
+
+// =========================================================
+// オンラインルーム画面イベント
+// =========================================================
+document.getElementById('btn-open-online-modal').addEventListener('click', () => {
+  returnScreenFromOnline = 'screen-lobby';
+  syncOnlineShareLabels();
+  updateToyboxWaitingRoomUI();
+  syncSafeModeUI();
+  showScreen('screen-online');
+});
+document.getElementById('btn-close-online').addEventListener('click', () => {
+  showScreen(returnScreenFromOnline);
+  if (returnScreenFromOnline === 'screen-game-prep') renderGamePrepScreen();
+});
+document.getElementById('btn-create-room').addEventListener('click', async () => {
+  const code = ensureActiveHostRoom();
+  const url = buildInviteUrl(code, selectedGame);
+  await copyTextToClipboard(url);
+  showShareToast(`ルーム【${code}】を作成し、招待URLをコピーしました！`);
+  if (isMobileSharePreferred()) {
+    invokeNativeShareFromButton({
+      url,
+      title: `HUMAN TOYBOX 対戦ルーム招待【${code}】`,
+      message: `『HUMAN TOYBOX』でオンライン対戦しよう！リンクを開くだけでルーム【${code}】に自動合流できるよ！`
+    });
+  }
+});
+document.getElementById('btn-online-native-share').addEventListener('click', () => {
+  const code = ensureActiveHostRoom();
+  const url = buildInviteUrl(code, selectedGame);
+  invokeNativeShareFromButton({
+    url,
+    title: `HUMAN TOYBOX 対戦ルーム招待【${code}】`,
+    message: `『HUMAN TOYBOX』でオンライン対戦しよう！リンクを開くだけでルーム【${code}】に自動合流できるよ！`
+  });
+});
+document.getElementById('btn-online-line-share').addEventListener('click', () => {
+  const code = ensureActiveHostRoom();
+  const url = buildInviteUrl(code, selectedGame);
+  const msg = `『HUMAN TOYBOX』でオンライン対戦しよう！リンクを開くだけでルーム【${code}】に自動合流できるよ！`;
+  window.open(buildLineShareUrl(msg, url), '_blank', 'noopener');
+});
+document.getElementById('btn-online-discord-copy').addEventListener('click', async () => {
+  const code = ensureActiveHostRoom();
+  const url = buildInviteUrl(code, selectedGame);
+  const msg = `『HUMAN TOYBOX』でオンライン対戦しよう！リンクを開くだけでルーム【${code}】に自動合流できるよ！`;
+  await copyTextToClipboard(buildDiscordCopyBlock(msg, url));
+  showShareToast(`Discord用のルーム【${code}】招待文＋URLをコピーしました！`);
+});
+document.getElementById('btn-online-x-share').addEventListener('click', () => {
+  const code = ensureActiveHostRoom();
+  const url = buildInviteUrl(code, selectedGame);
+  const msg = `実写ポーズ切り抜きパーティ『HUMAN TOYBOX』対戦募集中！リンクからルーム【${code}】へ0秒合流！`;
+  window.open(buildXShareUrl(msg, url), '_blank', 'noopener');
+});
+document.getElementById('btn-online-copy-url').addEventListener('click', async () => {
+  const code = ensureActiveHostRoom();
+  const url = buildInviteUrl(code, selectedGame);
+  await copyTextToClipboard(url);
+  showShareToast(`ルーム【${code}】の招待URLをコピーしました！`);
+});
+document.getElementById('btn-online-open-qr').addEventListener('click', () => {
+  openOneClickShare({ mode: 'room', gameHint: selectedGame, tryNative: false });
+});
+
+document.getElementById('btn-join-room').addEventListener('click', () => {
+  playMode = 'multi';
+  document.getElementById('tab-single').classList.remove('active');
+  document.getElementById('tab-multi').classList.add('active');
+  document.getElementById('multi-subbar').classList.remove('hidden');
+  p2p.joinRoom(document.getElementById('room-code-input').value, getP1Fighter(), userNames.p1);
+});
+document.getElementById('btn-steal-fighter').addEventListener('click', async () => {
+  if (!p2p.remoteFighter || p2p.remoteFighter.allowShare === false) return;
+  deck.unshift(p2p.remoteFighter);
+  if (deck.length > 16) deck.pop();
+  await saveDeck(deck);
+  updateLobbyCounts();
+  speakFastBrowserVoice('図鑑にゲット！');
+  alert(`「${p2p.remoteFighter.title}」をデッキに保存しました！`);
+});
+document.getElementById('btn-block-remote').addEventListener('click', () => {
+  if (confirm('この対戦相手を通報・切断し、今後の再入室をローカルブロックしますか？')) {
+    p2p.blockCurrentRemoteAndDisconnect();
+    document.getElementById('remote-fighter-box').classList.add('hidden');
+    syncSafeModeUI();
+    updateToyboxWaitingRoomUI();
+    showShareToast('🚫 相手を切断し、ブロックリストに登録しました（設定画面から解除可能）');
+  }
+});
+
+// =========================================================
+// バトル起動 ＆ アクション完全同期「READY... GO!!」カットイン
+// =========================================================
+let readyTimers = [];
+let confettiRaf = 0;
+
+function stopVictoryConfetti() {
+  if (confettiRaf) {
+    cancelAnimationFrame(confettiRaf);
+    confettiRaf = 0;
+  }
+  const cv = document.getElementById('confetti-canvas');
+  if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+}
+
+function startVictoryConfetti() {
+  stopVictoryConfetti();
+  const cv = document.getElementById('confetti-canvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width;
+  const H = cv.height;
+  const colors = ['#ffe047', '#ff2a5f', '#2ec4ff', '#38ef7d', '#ff9f1c', '#d48cff', '#ffffff'];
+  const pieces = [];
+
+  // Shoot 96 celebratory confetti ribbons from left & right party poppers + top rain!
+  for (let i = 0; i < 96; i++) {
+    const fromLeft = i % 3 === 0;
+    const fromRight = i % 3 === 1;
+    const x = fromLeft ? 30 : fromRight ? W - 30 : Math.random() * W;
+    const y = (fromLeft || fromRight) ? H * 0.72 : -20 - Math.random() * 180;
+    const vx = fromLeft ? (4 + Math.random() * 9) : fromRight ? -(4 + Math.random() * 9) : (Math.random() - 0.5) * 3.5;
+    const vy = (fromLeft || fromRight) ? -(8 + Math.random() * 11) : (2.2 + Math.random() * 3.8);
+    pieces.push({
+      x,
+      y,
+      vx,
+      vy,
+      w: 8 + Math.random() * 8,
+      h: 12 + Math.random() * 10,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.22,
+      tilt: Math.random() * Math.PI * 2,
+      vTilt: 0.08 + Math.random() * 0.12,
+      color: colors[i % colors.length]
+    });
+  }
+
+  const tick = () => {
+    ctx.clearRect(0, 0, W, H);
+    pieces.forEach((p) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.985;
+      p.vy = Math.min(5.2, p.vy + 0.22);
+      p.rot += p.vRot;
+      p.tilt += p.vTilt;
+
+      if (p.y > H + 24) {
+        p.y = -18;
+        p.x = Math.random() * W;
+        p.vy = 2.0 + Math.random() * 3.2;
+        p.vx = (Math.random() - 0.5) * 2.4;
+      }
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(1, Math.cos(p.tilt));
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = 'rgba(28, 16, 59, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+    confettiRaf = requestAnimationFrame(tick);
+  };
+  confettiRaf = requestAnimationFrame(tick);
+}
+
+function clearReadyTimers() {
+  readyTimers.forEach((t) => clearTimeout(t));
+  readyTimers = [];
+  stopVictoryConfetti();
+  stopVictoryLottie();
+}
+
+function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null) {
+  currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
+  if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
+    p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, ohajikiTurnMode, ohajikiHappeningOn, ohajikiChaosMode, gpCourseMode);
+  }
+  if (mode === 'grandprix') {
+    gpActive = true;
+    gpStageIdx = 0;
+    gpWins = 0;
+    launchSingleStage(getActiveGpOrder()[0]);
+  } else {
+    gpActive = false;
+    launchSingleStage(mode);
+  }
+}
+
+function launchSingleStage(stageMode) {
+  clearReadyTimers();
+  if (mcShoutRevertTimer) clearTimeout(mcShoutRevertTimer);
+  if (activeGame) activeGame.destroy();
+
+  const koOverlay = document.getElementById('ko-overlay');
+  const koText = document.getElementById('ko-text');
+  const koSub = document.getElementById('ko-sub');
+  const koAward = document.getElementById('ko-funny-award');
+  koOverlay.classList.add('hidden');
+  koSub.classList.add('hidden');
+  koAward.classList.add('hidden');
+  document.getElementById('btn-next-gp').classList.add('hidden');
+
+  const gpBadge = document.getElementById('gp-progress-badge');
+  if (gpActive) {
+    gpBadge.classList.remove('hidden');
+    gpBadge.textContent = `GP ${gpStageIdx + 1}/${getActiveGpOrder().length}`;
+  } else {
+    gpBadge.classList.add('hidden');
+  }
+
+  document.getElementById('ohajiki-controls').classList.toggle('hidden', stageMode !== 'ohajiki');
+  document.getElementById('bridge-controls').classList.toggle('hidden', stageMode !== 'bridge');
+  document.getElementById('ragdoll-controls').classList.toggle('hidden', stageMode !== 'ragdoll');
+  document.getElementById('wallhole-controls').classList.toggle('hidden', stageMode !== 'wallhole');
+
+  currentTurnGuidance = 'レディ…！';
+  document.getElementById('mc-live-bar').classList.remove('is-shouting');
+  setMcDogSpeech('レディ…！', false);
+  showScreen('screen-battle');
+
+  const canvas = document.getElementById('battle-canvas');
+  const isOnline = playMode === 'multi' && p2p.isOnline();
+  const isLocal2P = playMode === 'multi' && !isOnline;
+
+  const p1F = (!isOnline || p2p.role === 'host') ? getP1Fighter() : getP2Fighter();
+  const p2F = (!isOnline || p2p.role === 'host') ? getP2Fighter() : getP1Fighter();
+
+  const netBridge = isOnline
+    ? { role: p2p.role, send: (payload) => p2p.sendGameAction(payload) }
+    : null;
+
+  const myFighter = (isOnline && p2p.role === 'guest') ? p2F : p1F;
+
+  const applyWinLoseStyle = (won) => {
+    koText.textContent = won ? 'YOU WIN!' : 'YOU LOSE...';
+    koText.classList.toggle('is-win', Boolean(won));
+    koText.classList.toggle('is-lose', !won);
+    koOverlay.classList.toggle('win-bg', Boolean(won));
+    koOverlay.classList.toggle('lose-bg', !won);
+    stopVictoryConfetti();
+    if (won) {
+      const winnerDrawable = myFighter?.isSilhouetteMasked
+        ? null
+        : getFighterDrawable(myFighter, false);
+      const winnerImgSrc = getFighterPreviewSrcRespectingSafeMode(myFighter, false);
+      playVictoryLottie({ winnerDrawable, winnerImgSrc });
+    } else {
+      stopVictoryLottie();
+    }
+  };
+
+  const syncSpBtnUI = (spState) => {
+    const spBtn = document.getElementById('btn-ohajiki-sp');
+    const spFill = document.getElementById('sp-gauge-fill');
+    const spLbl = document.getElementById('sp-btn-label');
+    if (!spBtn || !spFill || !spLbl) return;
+    const pct = Math.max(0, Math.min(100, Math.round(spState.gauge || 0)));
+    spFill.style.width = `${pct}%`;
+    spBtn.disabled = !spState.ready;
+    spBtn.classList.toggle('is-ready', Boolean(spState.ready && !spState.armed));
+    spBtn.classList.toggle('is-armed', Boolean(spState.armed));
+    if (spState.armed) {
+      spLbl.textContent = '🔥 必殺SP ON!! (発射で炸裂)';
+    } else if (spState.ready) {
+      spLbl.textContent = '🔥 必殺SP発動!! (タップ)';
+    } else {
+      spLbl.textContent = `🔥 必殺SP ${pct}%`;
+    }
+  };
+  syncSpBtnUI({ gauge: 0, ready: false, armed: false });
+
+  // Host is always p1 in OhajikiGame, Guest is p2
+  const p1DisplayName = (!isOnline || p2p.role === 'host')
+    ? userNames.p1
+    : (p2p.remotePlayerName || 'ホスト1P');
+  const p2DisplayName = playMode === 'single'
+    ? 'CPU'
+    : isOnline
+      ? (p2p.role === 'host' ? (p2p.remotePlayerName || 'ゲスト2P') : userNames.p1)
+      : userNames.p2;
+
+  const cbs = {
+    onTurn: (msg) => {
+      currentTurnGuidance = msg;
+      setMcDogSpeech(msg, false);
+    },
+    onSpUpdate: (spState) => {
+      syncSpBtnUI(spState);
+    },
+    onFinish: (_rawTitle, didWin) => {
+      let finalWin = Boolean(didWin);
+      if (activeGame?.getMatchResultSummary) {
+        const sum = activeGame.getMatchResultSummary();
+        lastFinishedSummary = {
+          ...sum,
+          modeTitle: (stageMode === 'ohajiki' && ohajikiChaosMode !== 'standard' && CHAOS_MODES[ohajikiChaosMode])
+            ? CHAOS_MODES[ohajikiChaosMode].badge
+            : `${GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX'} 対戦結果`
+        };
+        // 通算人斬りカウンターON時、1P勝利（または100人斬り撃破数）を自動加算！
+        if (streamerStreakState.enabled) {
+          if (stageMode === 'ohajiki' && ohajikiChaosMode === 'hundred_slash') {
+            streamerStreakState.count += (sum.p1Wins || 0);
+          } else if (didWin) {
+            streamerStreakState.count += 1;
+          }
+          saveStreamerStreakState();
+          syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+        }
+      } else {
+        lastFinishedSummary = {
+          p1Name: p1DisplayName,
+          p2Name: p2DisplayName,
+          p1Wins: didWin ? 1 : 0,
+          p2Wins: didWin ? 0 : 1,
+          targetWins: 1,
+          turnMode: 'turn',
+          p1Fighter: p1F,
+          p2Fighter: p2F,
+          modeTitle: `${GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX'} 対戦結果`
+        };
+      }
+      if (gpActive) {
+        const order = getActiveGpOrder();
+        const totalStages = order.length;
+        const neededWins = Math.ceil(totalStages / 2);
+        if (didWin) gpWins++;
+        if (gpStageIdx < totalStages - 1) {
+          koSub.textContent = `GP 第${gpStageIdx + 1}/${totalStages}戦終了（現在 ${gpWins}勝）`;
+          koSub.classList.remove('hidden');
+          applyWinLoseStyle(finalWin);
+          document.getElementById('btn-next-gp').classList.remove('hidden');
+          document.getElementById('btn-rematch').classList.add('hidden');
+        } else {
+          finalWin = gpWins >= neededWins;
+          koSub.textContent = `GP 最終結果: ${totalStages}戦中 ${gpWins}勝！`;
+          koSub.classList.remove('hidden');
+          applyWinLoseStyle(finalWin);
+          document.getElementById('btn-rematch').classList.remove('hidden');
+          if (finalWin) announceAction('gp_champ', 'グランプリ総合優勝だワン！おめでとう！');
+        }
+      } else {
+        koSub.classList.add('hidden');
+        applyWinLoseStyle(finalWin);
+        document.getElementById('btn-rematch').classList.remove('hidden');
+      }
+      if (lastFinishedSummary?.funnyAward) {
+        koAward.textContent = lastFinishedSummary.funnyAward;
+        koAward.classList.remove('hidden');
+      } else {
+        koAward.classList.add('hidden');
+      }
+      koOverlay.classList.remove('hidden');
+      gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.55, ease: 'elastic.out(1.1, 0.4)' });
+    }
+  };
+
+  const gameOpts = {
+    net: netBridge,
+    isLocal2P,
+    p1Name: p1DisplayName,
+    p2Name: p2DisplayName,
+    targetWins: ohajikiTargetWins,
+    gimmickDensity: ohajikiGimmickDensity,
+    turnMode: ohajikiTurnMode,
+    happeningOn: ohajikiHappeningOn,
+    chaosMode: stageMode === 'ohajiki' ? ohajikiChaosMode : 'standard',
+    rosterPool: deck,
+    streamerCounterOn: streamerStreakState.enabled,
+    streamerStreak: streamerStreakState.count,
+    matchSeed: currentMatchSeed + (gpActive ? gpStageIdx * 101 : 0)
+  };
+  if (stageMode === 'ohajiki') {
+    activeGame = new OhajikiGame(canvas, p1F, p2F, cbs, gameOpts);
+  } else if (stageMode === 'bridge') {
+    activeGame = new KumitaisoBridgeGame(canvas, p1F, p2F, cbs, gameOpts);
+  } else if (stageMode === 'ragdoll') {
+    activeGame = new RagdollBrawlGame(canvas, p1F, p2F, cbs, gameOpts);
+  } else if (stageMode === 'wallhole') {
+    activeGame = new WallHoleGame(canvas, p1F, p2F, cbs, gameOpts);
+  } else {
+    activeGame = new FindCloneGame(canvas, p1F, p2F, cbs, gameOpts);
+  }
+  p2p.gameEventHandler = (payload) => activeGame?.onNetworkAction?.(payload);
+  activeGame.start();
+
+  const cutin = document.getElementById('ready-cutin');
+  const isOhajiki = stageMode === 'ohajiki';
+  gsap.killTweensOf(cutin);
+  cutin.innerHTML = isOhajiki
+    ? `<div class="ready-cutin-card"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>READY...</span></div>`
+    : '<div class="ready-cutin-card"><span>READY...</span></div>';
+  cutin.classList.remove('hidden');
+  gsap.fromTo(cutin, { scale: 0.45, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.34, ease: 'back.out(1.7)' });
+  announceAction('ready', isOhajiki ? 'ラウンドワン、レディ…！' : 'レディ…！');
+
+  // 1.35秒しっかり「ROUND 1 READY...」を見せてからゴング＆「FIGHT!!」へ切り替え
+  readyTimers.push(setTimeout(() => {
+    cutin.innerHTML = isOhajiki
+      ? `<div class="ready-cutin-card is-fight"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>FIGHT!!</span></div>`
+      : '<div class="ready-cutin-card is-fight"><span>GO!!</span></div>';
+    playSE('gong_start', 0.94);
+    announceAction('go', isOhajiki ? 'ファイト！バトル開始だワン！' : 'ゴーッ！バトル開始だワン！');
+    activeGame?.unlockAfterGo?.();
+    gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });
+  }, 1350));
+
+  // 「FIGHT!!」も約1.0秒余裕を持って表示してからなめらかにフェードアウト
+  readyTimers.push(setTimeout(() => {
+    gsap.to(cutin, {
+      scale: 1.15,
+      opacity: 0,
+      duration: 0.26,
+      ease: 'power2.in',
+      onComplete: () => {
+        cutin.classList.add('hidden');
+        gsap.set(cutin, { scale: 1, opacity: 1 });
+      }
+    });
+  }, 2250));
+}
+
+document.getElementById('btn-launch-match').addEventListener('click', () => startModeOrGP(selectedGame));
+document.getElementById('btn-next-gp').addEventListener('click', () => {
+  gpStageIdx++;
+  launchSingleStage(getActiveGpOrder()[gpStageIdx]);
+});
+document.getElementById('btn-rematch').addEventListener('click', () => startModeOrGP(selectedGame));
+
+document.getElementById('btn-save-result-card').addEventListener('click', async () => {
+  if (!lastFinishedSummary) return;
+  playSE('confirm_big', 0.88);
+  const ok = await generateAndDownloadResultCard(lastFinishedSummary);
+  if (ok) {
+    showShareToast('勝敗ショット記念画像を保存しました！LINEやXに貼って自慢しよう！');
+  }
+});
+
+document.getElementById('btn-ohajiki-sp').addEventListener('click', () => {
+  if (activeGame?.toggleSpArmed) {
+    activeGame.toggleSpArmed();
+  }
+});
+
+document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!activeGame?.triggerEmote) return;
+    const isOnline = playMode === 'multi' && p2p.isOnline();
+    const isLocal2P = playMode === 'multi' && !isOnline;
+    let actor = 'p1';
+    if (isOnline) {
+      actor = p2p.role === 'host' ? 'p1' : 'p2';
+    } else if (isLocal2P && activeGame.turn === 'p2') {
+      actor = 'p2';
+    }
+    activeGame.triggerEmote(actor, btn.dataset.icon, btn.dataset.text, false);
+  });
+});
+function exitBattleToPrep() {
+  clearReadyTimers();
+  if (activeGame) {
+    activeGame.destroy();
+    activeGame = null;
+  }
+  showScreen('screen-game-prep');
+  renderGamePrepScreen();
+}
+
+document.getElementById('btn-back-prep').addEventListener('click', exitBattleToPrep);
+document.getElementById('btn-exit-battle').addEventListener('click', exitBattleToPrep);
+
+
+document.getElementById('btn-battle-fullscreen').addEventListener('click', async () => {
+  const docEl = document.documentElement;
+  const isFs = document.fullscreenElement || document.webkitFullscreenElement;
+  try {
+    if (!isFs) {
+      if (docEl.requestFullscreen) {
+        await docEl.requestFullscreen();
+      } else if (docEl.webkitRequestFullscreen) {
+        docEl.webkitRequestFullscreen();
+      } else {
+        showShareToast('iPhoneはブラウザの「共有 → ホーム画面に追加」で完全全画面アプリになります！');
+      }
+    } else {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+  } catch (_) {
+    showShareToast('画面いっぱいに最適化表示中です！');
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  const btn = document.getElementById('btn-battle-fullscreen');
+  if (btn) btn.textContent = document.fullscreenElement ? '全画面解除' : '全画面';
+});
+
+document.getElementById('btn-tower-left').addEventListener('click', () => activeGame?.moveLeft?.());
+document.getElementById('btn-tower-right').addEventListener('click', () => activeGame?.moveRight?.());
+document.getElementById('btn-tower-drop').addEventListener('click', () => activeGame?.dropCurrentHuman?.());
+document.getElementById('btn-rot-left').addEventListener('click', () => activeGame?.rotateLeft?.());
+document.getElementById('btn-rot-right').addEventListener('click', () => activeGame?.rotateRight?.());
+
+document.getElementById('btn-rag-left').addEventListener('click', () => activeGame?.jumpLeft?.());
+document.getElementById('btn-rag-right').addEventListener('click', () => activeGame?.jumpRight?.());
+document.getElementById('btn-rag-harisen').addEventListener('click', () => activeGame?.harisenSlap?.());
+document.getElementById('btn-rag-kick').addEventListener('click', () => activeGame?.dropKick?.());
+
+document.getElementById('btn-wh-up').addEventListener('click', () => activeGame?.moveUp?.());
+document.getElementById('btn-wh-down').addEventListener('click', () => activeGame?.moveDown?.());
+document.getElementById('btn-wh-rotl').addEventListener('click', () => activeGame?.rotateLeft?.());
+document.getElementById('btn-wh-rotr').addEventListener('click', () => activeGame?.rotateRight?.());
+
+window.addEventListener('keydown', (e) => {
+  if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'a' || e.key === 'A') {
+    if (activeGame.moveLeft) activeGame.moveLeft();
+    else { activeGame.jumpLeft?.(); activeGame.rotateLeft?.(); }
+  }
+  if (e.key === 'd' || e.key === 'D') {
+    if (activeGame.moveRight) activeGame.moveRight();
+    else { activeGame.jumpRight?.(); activeGame.rotateRight?.(); }
+  }
+  if (e.key === 'q' || e.key === 'Q') { activeGame.rotateLeft?.(); }
+  if (e.key === 'e' || e.key === 'E') { activeGame.rotateRight?.(); }
+  if (e.key === 'w' || e.key === 'W') { activeGame.moveUp?.(); }
+  if (e.key === 's' || e.key === 'S') { activeGame.moveDown?.(); }
+  if (e.key === 'f' || e.key === 'F') { activeGame.harisenSlap?.(); }
+  if (e.key === ' ') { e.preventDefault(); activeGame.dropKick?.(); activeGame.dropCurrentHuman?.(); }
+
+  if (activeGame.isLocal2P && activeGame.local2PMove) {
+    if (e.key === 'ArrowLeft') activeGame.local2PMove('left');
+    if (e.key === 'ArrowRight') activeGame.local2PMove('right');
+    if (e.key === 'ArrowUp') activeGame.local2PMove('up');
+    if (e.key === 'ArrowDown') activeGame.local2PMove('down');
+    if (e.key === '/' || e.key === 'Shift') activeGame.local2PMove('harisen');
+    if (e.key === 'Enter') activeGame.local2PMove('kick');
+  } else {
+    if (e.key === 'ArrowLeft') { activeGame.jumpLeft?.(); activeGame.rotateLeft?.(); }
+    if (e.key === 'ArrowRight') { activeGame.jumpRight?.(); activeGame.rotateRight?.(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); activeGame.moveUp?.(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.moveDown?.(); }
+  }
+});
+
+// Boot Application (+ Auto-Join Room when opened from ?room=XXXX invite link!)
+(async () => {
+  const bootParams = new URLSearchParams(window.location.search);
+  const bootInvitedRoom = (bootParams.get('room') || '').replace(/[^0-9]/g, '').slice(0, 4);
+  if (bootInvitedRoom.length !== 4) {
+    playTitleLogoIntro();
+  }
+
+  preloadSounds();
+  preloadVictoryLottie();
+  deck = await loadSavedDeck();
+  p1Idx = 0;
+  p2Idx = Math.min(1, deck.length - 1);
+  attachSpringButtons();
+  updateLobbyCounts();
+  syncOnlineShareLabels();
+  syncSettingsModalUI();
+  syncUsernameInputsUI();
+  syncBattleStampButtonsUI();
+  syncStreamerCounterUI();
+  syncSafeModeUI();
+  updateToyboxWaitingRoomUI();
+
+  const params = bootParams;
+  const invitedRoom = bootInvitedRoom;
+  const invitedGame = params.get('game');
+
+  if (invitedRoom.length === 4) {
+    // Clean query string so reload doesn't re-join stale room
+    const cleanUrl = window.location.pathname + window.location.hash;
+    window.history.replaceState({}, '', cleanUrl);
+
+    playMode = 'multi';
+    document.getElementById('tab-single').classList.remove('active');
+    document.getElementById('tab-multi').classList.add('active');
+    document.getElementById('multi-subbar').classList.remove('hidden');
+    document.getElementById('room-code-input').value = invitedRoom;
+
+    if (invitedGame && GAME_INFO[invitedGame]) {
+      selectedGame = invitedGame;
+      returnScreenFromOnline = 'screen-game-prep';
+      renderGamePrepScreen();
+      showScreen('screen-game-prep');
+    } else {
+      returnScreenFromOnline = 'screen-lobby';
+      updateToyboxWaitingRoomUI();
+  syncSafeModeUI();
+  showScreen('screen-online');
+    }
+
+    p2p.joinRoom(invitedRoom, getP1Fighter(), userNames.p1);
+    showShareToast(`招待リンクからルーム【${invitedRoom}】へ自動合流中...！`);
+
+    // Unlock BGM on first user tap after deep-link entry
+    const unlockOnce = () => {
+      ensureBGM();
+      window.removeEventListener('pointerdown', unlockOnce);
+    };
+    window.addEventListener('pointerdown', unlockOnce);
+  }
+})();

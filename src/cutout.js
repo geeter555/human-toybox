@@ -1,0 +1,1606 @@
+import { FilesetResolver, ImageSegmenter, FaceDetector } from '@mediapipe/tasks-vision';
+
+export const WORK_SIZE = 1024;
+export const STICKER_SIZE = 768;
+
+export const DEFAULT_BORDER_OPTS = {
+  whiteWidth: 9,        // 0 (フチなし) 〜 22 (ぷっくり極太) @ 768px基準
+  outlineMode: 'thin'   // 'none' | 'thin' | 'bold'
+};
+
+export const QUIP_ICON_OPTIONS = ['💢', '🔥', '😱', '😎', '👑', '💀', '🤣', '⚡'];
+
+export const PRO_WRESTLING_PRESETS = {
+  heel: {
+    id: 'heel',
+    label: '🔥 悪役ヒール',
+    attack: '邪魔ァ！！',
+    hit: 'チッ…効かねぇ！',
+    fall: '覚えてろよ…！',
+    icon: '💢'
+  },
+  comedian: {
+    id: 'comedian',
+    label: '🤣 芸人リアクション',
+    attack: 'どけオラァ！',
+    hit: '顔だけはやめて！',
+    fall: '押すなよ！？絶対！',
+    icon: '😱'
+  },
+  king: {
+    id: 'king',
+    label: '👑 王者ドヤ系',
+    attack: 'そこをどけェ！',
+    hit: 'いいパンチだな！',
+    fall: 'まさかこの俺が…！',
+    icon: '👑'
+  },
+  listener: {
+    id: 'listener',
+    label: '📺 配信リスナー刺客',
+    attack: '配信枠もらうぜ！',
+    hit: 'ちょ待て待て！',
+    fall: 'スパチャ代返せー！',
+    icon: '🔥'
+  }
+};
+
+const RANDOM_ATTACK_QUIPS = [
+  '邪魔ァ！！', 'どけオラァ！', 'そこをどけェ！', '配信枠もらうぜ！',
+  '吹っ飛べェ！', '主役交代だ！', 'おらおらァ！', '当たり判定の暴力！'
+];
+const RANDOM_HIT_QUIPS = [
+  '痛ってぇ！？', '顔だけはやめて！', 'ちょ待て待て！', 'チッ…効かねぇ！',
+  'あばばばっ！', '反則だろ今の！', 'ぐわぁぁっ！', '聞いてないぞ！'
+];
+const RANDOM_FALL_QUIPS = [
+  '覚えてろよ…！', '押すなよ！？絶対！', 'なんで俺だけー！', 'スパチャ代返せー！',
+  'まさかこの俺が…！', 'お母さーーん！', '重力バグってる！', 'また来るからな！'
+];
+
+export function sanitizeFighterQuips(raw, seedIdx = 0) {
+  const presets = [
+    PRO_WRESTLING_PRESETS.heel,
+    PRO_WRESTLING_PRESETS.comedian,
+    PRO_WRESTLING_PRESETS.king,
+    PRO_WRESTLING_PRESETS.listener
+  ];
+  const fb = presets[Math.abs(seedIdx) % presets.length];
+  if (!raw || typeof raw !== 'object') {
+    return { attack: fb.attack, hit: fb.hit, fall: fb.fall, icon: fb.icon };
+  }
+  const cleanLine = (val, defVal) => {
+    const s = String(val ?? '').trim().slice(0, 12);
+    return s || defVal;
+  };
+  const icon = QUIP_ICON_OPTIONS.includes(raw.icon) ? raw.icon : fb.icon;
+  return {
+    attack: cleanLine(raw.attack, fb.attack),
+    hit: cleanLine(raw.hit, fb.hit),
+    fall: cleanLine(raw.fall, fb.fall),
+    icon
+  };
+}
+
+export function rollRandomFighterQuips() {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  return {
+    attack: pick(RANDOM_ATTACK_QUIPS),
+    hit: pick(RANDOM_HIT_QUIPS),
+    fall: pick(RANDOM_FALL_QUIPS),
+    icon: pick(QUIP_ICON_OPTIONS)
+  };
+}
+
+let mpSegmenter = null;
+let mpMulticlassSegmenter = null;
+let modnetCache = null;
+let mpFaceDetector = null;
+
+export function loadSavedStylePrefs() {
+  try {
+    const raw = localStorage.getItem('nb_style_prefs_v22');
+    if (!raw) return { whiteWidth: 9, outlineMode: 'thin' };
+    const p = JSON.parse(raw);
+    return {
+      whiteWidth: typeof p.whiteWidth === 'number' ? p.whiteWidth : 9,
+      outlineMode: ['none', 'thin', 'bold'].includes(p.outlineMode) ? p.outlineMode : 'thin'
+    };
+  } catch (_) {
+    return { whiteWidth: 9, outlineMode: 'thin' };
+  }
+}
+
+export function saveStylePrefs(prefs) {
+  try {
+    localStorage.setItem('nb_style_prefs_v22', JSON.stringify(prefs));
+  } catch (_) {}
+}
+
+async function getVisionFileset() {
+  return await FilesetResolver.forVisionTasks(
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
+  );
+}
+
+async function getHumanSegmenter() {
+  if (mpSegmenter) return mpSegmenter;
+  const vision = await getVisionFileset();
+  mpSegmenter = await ImageSegmenter.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+      delegate: 'GPU'
+    },
+    runningMode: 'IMAGE',
+    outputCategoryMask: false,
+    outputConfidenceMasks: true
+  });
+  return mpSegmenter;
+}
+
+async function getMulticlassHumanSegmenter() {
+  if (mpMulticlassSegmenter) return mpMulticlassSegmenter;
+  const vision = await getVisionFileset();
+  mpMulticlassSegmenter = await ImageSegmenter.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite',
+      delegate: 'GPU'
+    },
+    runningMode: 'IMAGE',
+    outputCategoryMask: false,
+    outputConfidenceMasks: true
+  });
+  return mpMulticlassSegmenter;
+}
+
+export async function getFaceDetectorAI() {
+  if (mpFaceDetector) return mpFaceDetector;
+  const vision = await getVisionFileset();
+  mpFaceDetector = await FaceDetector.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+      delegate: 'GPU'
+    },
+    runningMode: 'IMAGE',
+    minDetectionConfidence: 0.42
+  });
+  return mpFaceDetector;
+}
+
+export async function loadPhotoToHighResCanvas(file) {
+  const bitmap = await createImageBitmap(file);
+  const c = document.createElement('canvas');
+  c.width = WORK_SIZE;
+  c.height = WORK_SIZE;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const pad = WORK_SIZE * 0.88;
+  const scale = Math.min(pad / bitmap.width, pad / bitmap.height);
+  const dw = Math.max(16, Math.round(bitmap.width * scale));
+  const dh = Math.max(16, Math.round(bitmap.height * scale));
+  const dx0 = Math.round((WORK_SIZE - dw) / 2);
+  const dy0 = Math.round((WORK_SIZE - dh) / 2);
+  ctx.drawImage(bitmap, dx0, dy0, dw, dh);
+
+  // Inspect the uploaded bitmap region itself (excluding outer 6% padding) for pre-cut transparency & solid chroma key!
+  const imgData = ctx.getImageData(dx0, dy0, dw, dh).data;
+  let transCount = 0;
+  let opaqueCount = 0;
+  const stepX = Math.max(1, Math.floor(dw / 48));
+  const stepY = Math.max(1, Math.floor(dh / 48));
+  for (let y = 2; y < dh - 2; y += stepY) {
+    for (let x = 2; x < dw - 2; x += stepX) {
+      const a = imgData[(y * dw + x) * 4 + 3];
+      if (a < 45) transCount++;
+      else if (a > 210) opaqueCount++;
+    }
+  }
+  const totalSamples = Math.max(1, transCount + opaqueCount);
+  const cornerCoords = [
+    [Math.min(6, dw - 1), Math.min(6, dh - 1)],
+    [Math.max(0, dw - 7), Math.min(6, dh - 1)],
+    [Math.min(6, dw - 1), Math.max(0, dh - 7)],
+    [Math.max(0, dw - 7), Math.max(0, dh - 7)]
+  ];
+  let transparentCorners = 0;
+  const cornerRGBs = [];
+  for (const [cx, cy] of cornerCoords) {
+    const p = (cy * dw + cx) * 4;
+    if (imgData[p + 3] < 50) transparentCorners++;
+    cornerRGBs.push([imgData[p], imgData[p + 1], imgData[p + 2], imgData[p + 3]]);
+  }
+
+  // Pre-transparent VTuber PNG / illustration if >=2 inner corners are transparent and >=10% of inner area is transparent (while having real opaque content)
+  c._contentBounds = { x: dx0, y: dy0, w: dw, h: dh };
+  c._isPreTransparent = (transparentCorners >= 2 && (transCount / totalSamples) >= 0.08 && opaqueCount >= 12);
+  c._cornerRGBs = cornerRGBs;
+  return c;
+}
+
+/**
+ * VTuber・配信スクショ向け：グリーンバック（GB）／ブルーバック（BB）／単色背景のクロマキー一発透過＋緑かぶり（スピル）除去！
+ */
+export function applyChromaKeyCutout(originalCanvas, mode = 'auto', tolerance = 48) {
+  const out = document.createElement('canvas');
+  out.width = WORK_SIZE;
+  out.height = WORK_SIZE;
+  const octx = out.getContext('2d');
+  octx.drawImage(originalCanvas, 0, 0);
+
+  const bounds = originalCanvas._contentBounds || { x: 62, y: 62, w: WORK_SIZE - 124, h: WORK_SIZE - 124 };
+  const img = octx.getImageData(0, 0, WORK_SIZE, WORK_SIZE);
+  const d = img.data;
+
+  // Determine key color (kr, kg, kb)
+  let kr = 0, kg = 255, kb = 0;
+  if (mode === 'green') {
+    kr = 20; kg = 235; kb = 35;
+  } else if (mode === 'blue') {
+    kr = 20; kg = 50; kb = 235;
+  } else if (mode === 'white') {
+    kr = 248; kg = 248; kb = 248;
+  } else {
+    // 'auto': average opaque corners inside _contentBounds
+    const corners = originalCanvas._cornerRGBs || [];
+    const valid = corners.filter((c) => c[3] > 120);
+    if (valid.length > 0) {
+      kr = Math.round(valid.reduce((s, c) => s + c[0], 0) / valid.length);
+      kg = Math.round(valid.reduce((s, c) => s + c[1], 0) / valid.length);
+      kb = Math.round(valid.reduce((s, c) => s + c[2], 0) / valid.length);
+    } else {
+      const px = (bounds.y + 6) * WORK_SIZE * 4 + (bounds.x + 6) * 4;
+      kr = d[px]; kg = d[px + 1]; kb = d[px + 2];
+    }
+  }
+
+  const isGreenishKey = (kg > kr + 45 && kg > kb + 35);
+  const tolLo = Math.max(10, tolerance * 1.45);
+  const tolHi = tolLo + 38;
+
+  for (let i = 0; i < WORK_SIZE * WORK_SIZE; i++) {
+    const p = i * 4;
+    const a = d[p + 3];
+    if (a === 0) continue;
+    const r = d[p], g = d[p + 1], b = d[p + 2];
+    const dist = Math.hypot(r - kr, (g - kg) * 1.08, b - kb);
+
+    if (dist <= tolLo) {
+      d[p + 3] = 0;
+    } else if (dist < tolHi) {
+      const ratio = (dist - tolLo) / (tolHi - tolLo);
+      d[p + 3] = Math.round(a * ratio * ratio);
+      // Despill neon green halo on semi-transparent VTuber hair edges
+      if (isGreenishKey && g > Math.max(r, b)) {
+        d[p + 1] = Math.round((g * 0.35) + (Math.max(r, b) * 0.65));
+      }
+    } else if (isGreenishKey && dist < tolHi + 26 && g > Math.max(r, b) + 18) {
+      d[p + 1] = Math.round((g * 0.6) + (Math.max(r, b) * 0.4));
+    }
+  }
+
+  octx.putImageData(img, 0, 0);
+  return out;
+}
+
+/**
+ * 顔出しNG一般プレイヤー向け：AI顔検出 ＋ シルエット頭部フォールバック
+ */
+export function estimateHeadFromSilhouette(sourceCanvas) {
+  const probe = 256;
+  const cv = document.createElement('canvas');
+  cv.width = probe;
+  cv.height = probe;
+  const c = cv.getContext('2d');
+  c.drawImage(sourceCanvas, 0, 0, probe, probe);
+  const d = c.getImageData(0, 0, probe, probe).data;
+
+  let minY = probe, maxY = 0, minX = probe, maxX = 0, cnt = 0;
+  for (let y = 0; y < probe; y += 2) {
+    for (let x = 0; x < probe; x += 2) {
+      if (d[(y * probe + x) * 4 + 3] > 50) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        cnt++;
+      }
+    }
+  }
+  cv.width = 0; cv.height = 0;
+  if (cnt < 20) return { x: WORK_SIZE / 2, y: WORK_SIZE * 0.26, r: 96, detectedBy: 'default' };
+
+  // Average X in the top 22% of the silhouette (usually the head!)
+  const headBandMaxY = minY + Math.max(12, (maxY - minY) * 0.22);
+  let sumX = 0, sumY = 0, hCnt = 0;
+  for (let y = minY; y <= headBandMaxY; y += 2) {
+    for (let x = minX; x <= maxX; x += 2) {
+      if (d[(y * probe + x) * 4 + 3] > 50) {
+        sumX += x;
+        sumY += y;
+        hCnt++;
+      }
+    }
+  }
+  const scale = WORK_SIZE / probe;
+  if (hCnt > 5) {
+    const hx = (sumX / hCnt) * scale;
+    const hy = (sumY / hCnt) * scale;
+    const hr = Math.max(64, Math.min(165, (maxY - minY) * scale * 0.14));
+    return { x: Math.round(hx), y: Math.round(hy), r: Math.round(hr), detectedBy: 'silhouette' };
+  }
+  return {
+    x: Math.round(((minX + maxX) / 2) * scale),
+    y: Math.round((minY + (maxY - minY) * 0.15) * scale),
+    r: 96,
+    detectedBy: 'bbox'
+  };
+}
+
+export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
+  const target = originalCanvas || cutoutCanvas;
+  try {
+    const detector = await getFaceDetectorAI();
+    const res = detector.detect(target);
+    if (res && Array.isArray(res.detections) && res.detections.length > 0) {
+      // Pick highest confidence / largest face
+      const best = res.detections.reduce((a, b) => {
+        const areaA = (a.boundingBox?.width || 0) * (a.boundingBox?.height || 0);
+        const areaB = (b.boundingBox?.width || 0) * (b.boundingBox?.height || 0);
+        return areaB > areaA ? b : a;
+      });
+      const bb = best.boundingBox;
+      if (bb && bb.width > 16) {
+        return {
+          x: Math.round(bb.originX + bb.width / 2),
+          y: Math.round(bb.originY + bb.height * 0.46),
+          r: Math.round(Math.max(54, Math.min(220, Math.max(bb.width, bb.height) * 0.62))),
+          detectedBy: 'ai-face'
+        };
+      }
+    }
+  } catch (_) {}
+  return estimateHeadFromSilhouette(cutoutCanvas || target);
+}
+
+/**
+ * 顔だけモザイク・黒目線・サングラス・ニコニコお面の描画／ピクセル焼き込み共通レンダラ
+ */
+export function drawFaceCensorEffect(targetCtx, sourceCutCanvas, censor) {
+  if (!censor || !censor.mode || censor.mode === 'none') return;
+  const cx = Number(censor.x) || WORK_SIZE / 2;
+  const cy = Number(censor.y) || WORK_SIZE * 0.25;
+  const r = Math.max(24, Number(censor.r) || 92);
+  const angleRad = ((Number(censor.angleDeg) || 0) * Math.PI) / 180;
+  const blockPx = Math.max(8, Number(censor.blockSize) || 24);
+
+  if (censor.mode === 'mosaic') {
+    // Pixelate only the opaque character pixels inside the face circle so transparent background stays 100% clean!
+    const x0 = Math.max(0, Math.floor(cx - r));
+    const y0 = Math.max(0, Math.floor(cy - r));
+    const w = Math.min(WORK_SIZE - x0, Math.ceil(r * 2));
+    const h = Math.min(WORK_SIZE - y0, Math.ceil(r * 2));
+    if (w <= 2 || h <= 2) return;
+
+    const srcCtx = sourceCutCanvas.getContext('2d');
+    const patch = srcCtx.getImageData(x0, y0, w, h);
+    const pd = patch.data;
+
+    const outPatch = targetCtx.createImageData(w, h);
+    const od = outPatch.data;
+
+    for (let by = 0; by < h; by += blockPx) {
+      for (let bx = 0; bx < w; bx += blockPx) {
+        let sr = 0, sg = 0, sb = 0, sa = 0, cnt = 0;
+        const maxY = Math.min(h, by + blockPx);
+        const maxX = Math.min(w, bx + blockPx);
+        for (let py = by; py < maxY; py++) {
+          for (let px = bx; px < maxX; px++) {
+            const p = (py * w + px) * 4;
+            if (pd[p + 3] > 25) {
+              sr += pd[p]; sg += pd[p + 1]; sb += pd[p + 2]; sa += pd[p + 3];
+              cnt++;
+            }
+          }
+        }
+        if (cnt === 0) continue;
+        const mr = Math.round(sr / cnt);
+        const mg = Math.round(sg / cnt);
+        const mb = Math.round(sb / cnt);
+
+        for (let py = by; py < maxY; py++) {
+          for (let px = bx; px < maxX; px++) {
+            const dx = (x0 + px) - cx;
+            const dy = (y0 + py) - cy;
+            if (dx * dx + dy * dy <= r * r) {
+              const p = (py * w + px) * 4;
+              if (pd[p + 3] > 10) {
+                od[p] = mr;
+                od[p + 1] = mg;
+                od[p + 2] = mb;
+                od[p + 3] = pd[p + 3];
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = h;
+    tmp.getContext('2d').putImageData(outPatch, 0, 0);
+
+    // If writing onto cutoutCanvas itself, clear circular RGB under opaque mask first then stamp mosaic
+    if (targetCtx.canvas === sourceCutCanvas) {
+      const keepAlpha = document.createElement('canvas');
+      keepAlpha.width = w; keepAlpha.height = h;
+      keepAlpha.getContext('2d').drawImage(sourceCutCanvas, x0, y0, w, h, 0, 0, w, h);
+
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      targetCtx.clip();
+      targetCtx.clearRect(x0, y0, w, h);
+      targetCtx.drawImage(tmp, x0, y0);
+      targetCtx.restore();
+      keepAlpha.width = 0; keepAlpha.height = 0;
+    } else {
+      targetCtx.drawImage(tmp, x0, y0);
+    }
+    tmp.width = 0; tmp.height = 0;
+    return;
+  }
+
+  targetCtx.save();
+  targetCtx.translate(cx, cy);
+  targetCtx.rotate(angleRad);
+
+  if (censor.mode === 'bar') {
+    // テレビの密着取材風「極太黒目線バー」
+    const bw = r * 2.15;
+    const bh = r * 0.68;
+    targetCtx.fillStyle = '#0b0914';
+    targetCtx.strokeStyle = '#ffffff';
+    targetCtx.lineWidth = Math.max(3, r * 0.055);
+    targetCtx.beginPath();
+    targetCtx.roundRect(-bw / 2, -bh / 2, bw, bh, bh * 0.22);
+    targetCtx.fill();
+    targetCtx.stroke();
+  } else if (censor.mode === 'sunglasses') {
+    // パリピ黒サングラススタンプ
+    const gw = r * 1.02;
+    const gh = r * 0.70;
+    targetCtx.fillStyle = '#110e1c';
+    targetCtx.strokeStyle = '#ffe047';
+    targetCtx.lineWidth = Math.max(3, r * 0.06);
+    // Bridge
+    targetCtx.beginPath();
+    targetCtx.roundRect(-r * 1.15, -gh * 0.48, r * 2.30, gh * 0.22, 6);
+    targetCtx.fill();
+    // Left & Right lenses
+    for (const sx of [-r * 0.56, r * 0.56]) {
+      targetCtx.beginPath();
+      targetCtx.roundRect(sx - gw * 0.46, -gh * 0.45, gw * 0.92, gh, gh * 0.28);
+      targetCtx.fill();
+      targetCtx.stroke();
+      // Glossy diagonal shine
+      targetCtx.fillStyle = 'rgba(255,255,255,0.38)';
+      targetCtx.beginPath();
+      targetCtx.moveTo(sx - gw * 0.28, -gh * 0.34);
+      targetCtx.lineTo(sx - gw * 0.06, -gh * 0.34);
+      targetCtx.lineTo(sx - gw * 0.24, gh * 0.34);
+      targetCtx.lineTo(sx - gw * 0.38, gh * 0.34);
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.fillStyle = '#110e1c';
+    }
+  } else if (censor.mode === 'smile') {
+    // 謎のニコニコお面スタンプ
+    targetCtx.fillStyle = '#ffd60a';
+    targetCtx.strokeStyle = '#1c103b';
+    targetCtx.lineWidth = Math.max(4, r * 0.08);
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    // Cute curved eyes & big grin
+    targetCtx.fillStyle = '#1c103b';
+    for (const ex of [-r * 0.33, r * 0.33]) {
+      targetCtx.beginPath();
+      targetCtx.ellipse(ex, -r * 0.20, r * 0.11, r * 0.18, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+    targetCtx.fillStyle = '#ff5e9c';
+    for (const cxOff of [-r * 0.54, r * 0.54]) {
+      targetCtx.beginPath();
+      targetCtx.arc(cxOff, r * 0.05, r * 0.14, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+    targetCtx.strokeStyle = '#1c103b';
+    targetCtx.lineWidth = Math.max(4, r * 0.085);
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.arc(0, r * 0.06, r * 0.48, 0.22, Math.PI - 0.22);
+    targetCtx.stroke();
+  }
+  targetCtx.restore();
+}
+
+export function bakeFaceCensorToNewCanvas(cutoutCanvas, censor) {
+  const baked = document.createElement('canvas');
+  baked.width = WORK_SIZE;
+  baked.height = WORK_SIZE;
+  const bctx = baked.getContext('2d');
+  bctx.drawImage(cutoutCanvas, 0, 0);
+  if (censor && censor.mode && censor.mode !== 'none') {
+    drawFaceCensorEffect(bctx, baked, censor);
+  }
+  return baked;
+}
+
+/**
+ * 手動「部分モザイクブラシ」スタンプ（なぞった部分のアルファ輪郭を保ったままピクセルモザイク化！）
+ */
+export function stampMosaicBrushOnCanvas(canvas, cx, cy, radius, blockPx = 22) {
+  const r = Math.max(12, Math.round(radius));
+  const x0 = Math.max(0, Math.floor(cx - r));
+  const y0 = Math.max(0, Math.floor(cy - r));
+  const w = Math.min(WORK_SIZE - x0, Math.ceil(r * 2));
+  const h = Math.min(WORK_SIZE - y0, Math.ceil(r * 2));
+  if (w <= 2 || h <= 2) return;
+
+  const ctx = canvas.getContext('2d');
+  const img = ctx.getImageData(x0, y0, w, h);
+  const d = img.data;
+
+  // Align grid to global WORK_SIZE coordinates so continuous strokes lock onto a clean mosaic grid!
+  const startGX = Math.floor(x0 / blockPx) * blockPx;
+  const startGY = Math.floor(y0 / blockPx) * blockPx;
+
+  for (let gy = startGY; gy < y0 + h; gy += blockPx) {
+    for (let gx = startGX; gx < x0 + w; gx += blockPx) {
+      const bx0 = Math.max(0, gx - x0);
+      const by0 = Math.max(0, gy - y0);
+      const bx1 = Math.min(w, gx + blockPx - x0);
+      const by1 = Math.min(h, gy + blockPx - y0);
+
+      let sr = 0, sg = 0, sb = 0, cnt = 0;
+      for (let py = by0; py < by1; py++) {
+        for (let px = bx0; px < bx1; px++) {
+          const p = (py * w + px) * 4;
+          if (d[p + 3] > 20) {
+            sr += d[p]; sg += d[p + 1]; sb += d[p + 2];
+            cnt++;
+          }
+        }
+      }
+      if (cnt === 0) continue;
+      const mr = Math.round(sr / cnt);
+      const mg = Math.round(sg / cnt);
+      const mb = Math.round(sb / cnt);
+
+      for (let py = by0; py < by1; py++) {
+        for (let px = bx0; px < bx1; px++) {
+          const dx = (x0 + px) - cx;
+          const dy = (y0 + py) - cy;
+          if (dx * dx + dy * dy <= r * r) {
+            const p = (py * w + px) * 4;
+            if (d[p + 3] > 10) {
+              d[p] = mr; d[p + 1] = mg; d[p + 2] = mb;
+            }
+          }
+        }
+      }
+    }
+  }
+  ctx.putImageData(img, x0, y0);
+}
+
+const JB_OFFSETS = [
+  [-4, 0], [4, 0], [0, -4], [0, 4],
+  [-8, -8], [8, -8], [-8, 8], [8, 8],
+  [-14, 0], [14, 0], [0, -14], [0, 14],
+  [-11, -11], [11, -11], [-11, 11], [11, 11]
+];
+
+export function refineCanvasEdgesWithRGB(originalCanvas, maskedCanvas, passes = 1, sharpness = 0.34) {
+  const w = WORK_SIZE;
+  const h = WORK_SIZE;
+  const origData = originalCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const mCtx = maskedCanvas.getContext('2d');
+  const mImg = mCtx.getImageData(0, 0, w, h);
+  const mData = mImg.data;
+
+  let alpha = new Float32Array(w * h);
+  for (let i = 0; i < alpha.length; i++) {
+    alpha[i] = mData[i * 4 + 3] / 255;
+  }
+
+  const inv2SigC = 1.0 / (2.0 * 30.0 * 30.0);
+
+  for (let pass = 0; pass < passes; pass++) {
+    const nextAlpha = new Float32Array(alpha);
+    for (let y = 14; y < h - 14; y++) {
+      const rowOff = y * w;
+      for (let x = 14; x < w - 14; x++) {
+        const idx = rowOff + x;
+        const a0 = alpha[idx];
+        if (a0 <= 0.025 || a0 >= 0.975) continue;
+
+        const p4 = idx * 4;
+        const r0 = origData[p4];
+        const g0 = origData[p4 + 1];
+        const b0 = origData[p4 + 2];
+
+        let num = a0 * 0.25;
+        let den = 0.25;
+
+        for (let k = 0; k < JB_OFFSETS.length; k++) {
+          const nx = x + JB_OFFSETS[k][0];
+          const ny = y + JB_OFFSETS[k][1];
+          const nIdx = ny * w + nx;
+          const an = alpha[nIdx];
+          const np4 = nIdx * 4;
+          const dr = r0 - origData[np4];
+          const dg = g0 - origData[np4 + 1];
+          const db = b0 - origData[np4 + 2];
+          const dist2 = dr * dr + dg * dg + db * db;
+          const confBoost = (an > 0.85 || an < 0.15) ? 3.4 : 1.0;
+          const weight = Math.exp(-dist2 * inv2SigC) * confBoost;
+          num += weight * an;
+          den += weight;
+        }
+
+        let v = num / den;
+        const low = 0.5 - sharpness * 0.5;
+        v = Math.max(0, Math.min(1, (v - low) / sharpness));
+        nextAlpha[idx] = v * v * (3 - 2 * v);
+      }
+    }
+    alpha = nextAlpha;
+  }
+
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const octx = out.getContext('2d');
+  const outImg = octx.createImageData(w, h);
+  const od = outImg.data;
+  for (let i = 0; i < alpha.length; i++) {
+    const p4 = i * 4;
+    od[p4] = origData[p4];
+    od[p4 + 1] = origData[p4 + 1];
+    od[p4 + 2] = origData[p4 + 2];
+    od[p4 + 3] = Math.round(alpha[i] * 255);
+  }
+  octx.putImageData(outImg, 0, 0);
+  return out;
+}
+
+export async function segmentHumanFast(originalCanvas, onProgress) {
+  if (onProgress) onProgress('人物認識AIが人間と背景を分離しています...');
+  const segmenter = await getHumanSegmenter();
+  const result = segmenter.segment(originalCanvas);
+  const masks = result.confidenceMasks;
+  if (!masks || masks.length === 0) {
+    throw new Error('No confidence mask returned');
+  }
+
+  const m0 = masks[0];
+  const mw = m0.width;
+  const mh = m0.height;
+  const raw0 = new Float32Array(m0.getAsFloat32Array());
+
+  const corners = [raw0[0], raw0[mw - 1], raw0[(mh - 1) * mw], raw0[mh * mw - 1]];
+  const cornerAvg = (corners[0] + corners[1] + corners[2] + corners[3]) / 4;
+  const personConf = new Float32Array(mw * mh);
+  if (masks.length >= 2 && cornerAvg > 0.5) {
+    const raw1 = masks[1].getAsFloat32Array();
+    for (let i = 0; i < personConf.length; i++) personConf[i] = raw1[i];
+  } else if (cornerAvg > 0.5) {
+    for (let i = 0; i < personConf.length; i++) personConf[i] = 1.0 - raw0[i];
+  } else {
+    personConf.set(raw0);
+  }
+
+  result.close();
+  return { maskData: personConf, maskW: mw, maskH: mh };
+}
+
+export function renderConfidenceMaskToCanvas(originalCanvas, maskObj, thresholdPercent = 40, refineEdges = true) {
+  const { maskData, maskW, maskH } = maskObj;
+  const small = document.createElement('canvas');
+  small.width = maskW;
+  small.height = maskH;
+  const sctx = small.getContext('2d');
+  const simg = sctx.createImageData(maskW, maskH);
+  const sd = simg.data;
+
+  const thresh = thresholdPercent / 100;
+  const feather = 0.16;
+  for (let i = 0; i < maskData.length; i++) {
+    const c = maskData[i];
+    const alpha = Math.max(0, Math.min(1, (c - (thresh - feather * 0.5)) / feather));
+    const idx = i * 4;
+    sd[idx] = 255;
+    sd[idx + 1] = 255;
+    sd[idx + 2] = 255;
+    sd[idx + 3] = Math.round(alpha * 255);
+  }
+  sctx.putImageData(simg, 0, 0);
+
+  const out = document.createElement('canvas');
+  out.width = WORK_SIZE;
+  out.height = WORK_SIZE;
+  const octx = out.getContext('2d');
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+  octx.drawImage(originalCanvas, 0, 0, WORK_SIZE, WORK_SIZE);
+  octx.globalCompositeOperation = 'destination-in';
+  octx.drawImage(small, 0, 0, WORK_SIZE, WORK_SIZE);
+  octx.globalCompositeOperation = 'source-over';
+
+  if (refineEdges) {
+    return refineCanvasEdgesWithRGB(originalCanvas, out, 1, 0.38);
+  }
+  return out;
+}
+
+async function tryImglyCdnISNet(inputBlob, onProgress) {
+  const esmUrl = 'https://esm.sh/@imgly/background-removal@1.5.8';
+  const mod = await import(/* @vite-ignore */ esmUrl);
+  const fn = mod.removeBackground || mod.default;
+  if (typeof fn !== 'function') throw new Error('imgly esm export missing');
+
+  return await fn(inputBlob, {
+    publicPath: 'https://staticimgly.com/@imgly/background-removal-data/1.5.8/dist/',
+    model: 'isnet_fp16',
+    device: 'cpu',
+    output: { format: 'image/png', quality: 1 },
+    progress: (_key, current, total) => {
+      if (total > 0 && onProgress) {
+        const pct = Math.min(99, Math.round((current / total) * 100));
+        onProgress(`超高精細AI (IS-Net) で細部まで切り抜き中... (${pct}%)`);
+      }
+    }
+  });
+}
+
+async function tryModnetPortraitAI(originalCanvas, inputBlob, onProgress) {
+  if (onProgress) onProgress('超高精細人物マッティングAI (MODNet) を読み込み中...');
+  if (!modnetCache) {
+    const tfUrl = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.3';
+    const { AutoModel, AutoProcessor, RawImage, env } = await import(/* @vite-ignore */ tfUrl);
+    env.allowLocalModels = false;
+    const model = await AutoModel.from_pretrained('Xenova/modnet', {
+      progress_callback: (p) => {
+        if (p && typeof p.progress === 'number' && onProgress) {
+          onProgress(`超高精細AIモデル取得中... (${Math.round(p.progress)}%)`);
+        }
+      }
+    });
+    const processor = await AutoProcessor.from_pretrained('Xenova/modnet');
+    modnetCache = { model, processor, RawImage };
+  }
+
+  if (onProgress) onProgress('超高精細AIで指先・髪の毛の輪郭を推論中...');
+  const { model, processor, RawImage } = modnetCache;
+  const image = await RawImage.fromBlob(inputBlob);
+  const { pixel_values } = await processor(image);
+  const { output } = await model({ input: pixel_values });
+  const maskImg = await RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(WORK_SIZE, WORK_SIZE);
+
+  const out = document.createElement('canvas');
+  out.width = WORK_SIZE;
+  out.height = WORK_SIZE;
+  const octx = out.getContext('2d');
+  const origImg = originalCanvas.getContext('2d').getImageData(0, 0, WORK_SIZE, WORK_SIZE);
+  const od = origImg.data;
+  const md = maskImg.data;
+  const ch = maskImg.channels || 1;
+
+  for (let i = 0; i < WORK_SIZE * WORK_SIZE; i++) {
+    od[i * 4 + 3] = md[i * ch];
+  }
+  octx.putImageData(origImg, 0, 0);
+  return refineCanvasEdgesWithRGB(originalCanvas, out, 1, 0.42);
+}
+
+async function tryLocalImglyISNet(inputBlob, onProgress) {
+  const { removeBackground } = await import('@imgly/background-removal');
+  return await removeBackground(inputBlob, {
+    model: 'isnet_fp16',
+    device: 'cpu',
+    output: { format: 'image/png', quality: 1 },
+    progress: (_key, current, total) => {
+      if (total > 0 && onProgress) {
+        const pct = Math.min(99, Math.round((current / total) * 100));
+        onProgress(`超高精細AIで細部を切り抜き中... (${pct}%)`);
+      }
+    }
+  });
+}
+
+async function tryMulticlassEdgeMatting(originalCanvas, onProgress) {
+  if (onProgress) onProgress('マルチクラス人物部位AI＋高解像度エッジ吸着を実行中...');
+  const seg = await getMulticlassHumanSegmenter();
+  const res = seg.segment(originalCanvas);
+  const masks = res.confidenceMasks;
+  if (!masks || masks.length === 0) throw new Error('multiclass failed');
+
+  const bgMask = masks[0];
+  const mw = bgMask.width;
+  const mh = bgMask.height;
+  const bgArr = bgMask.getAsFloat32Array();
+  const personConf = new Float32Array(mw * mh);
+  for (let i = 0; i < personConf.length; i++) {
+    personConf[i] = Math.max(0, Math.min(1, 1.0 - bgArr[i]));
+  }
+  res.close();
+
+  const coarse = renderConfidenceMaskToCanvas(
+    originalCanvas,
+    { maskData: personConf, maskW: mw, maskH: mh },
+    44,
+    false
+  );
+  return refineCanvasEdgesWithRGB(originalCanvas, coarse, 2, 0.28);
+}
+
+function blobToWorkCanvas(resultBlob) {
+  return createImageBitmap(resultBlob).then((bmp) => {
+    const out = document.createElement('canvas');
+    out.width = WORK_SIZE;
+    out.height = WORK_SIZE;
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, 0, 0, WORK_SIZE, WORK_SIZE);
+    return out;
+  });
+}
+
+export async function segmentHighDetailAI(originalCanvas, onProgress) {
+  if (onProgress) onProgress('超高精細AIエンジンを起動しています...（初回のみモデル読込に数秒〜十数秒かかります）');
+  const inputBlob = await new Promise((res) => originalCanvas.toBlob(res, 'image/png'));
+
+  try {
+    const blob1 = await tryImglyCdnISNet(inputBlob, onProgress);
+    const c1 = await blobToWorkCanvas(blob1);
+    return refineCanvasEdgesWithRGB(originalCanvas, c1, 1, 0.45);
+  } catch (e1) {
+    console.warn('[HD Cutout] Tier 1 fallback:', e1);
+  }
+
+  try {
+    return await tryModnetPortraitAI(originalCanvas, inputBlob, onProgress);
+  } catch (e2) {
+    console.warn('[HD Cutout] Tier 2 fallback:', e2);
+  }
+
+  try {
+    const blob3 = await tryLocalImglyISNet(inputBlob, onProgress);
+    const c3 = await blobToWorkCanvas(blob3);
+    return refineCanvasEdgesWithRGB(originalCanvas, c3, 1, 0.45);
+  } catch (e3) {
+    console.warn('[HD Cutout] Tier 3 fallback:', e3);
+  }
+
+  return await tryMulticlassEdgeMatting(originalCanvas, onProgress);
+}
+
+export async function autoCutoutHuman(file, onProgress) {
+  const originalCanvas = await loadPhotoToHighResCanvas(file);
+
+  // VTuberの透過立ち絵PNG・透過イラストは実写AIで削らず、アホ毛・ケモ耳・装飾まで100%無劣化でそのまま保護！
+  if (originalCanvas._isPreTransparent) {
+    if (onProgress) onProgress('✨ 背景透過PNG（VTuber立ち絵／透過素材）を検出！装飾を削らずそのまま取り込みました！');
+    const passthrough = document.createElement('canvas');
+    passthrough.width = WORK_SIZE;
+    passthrough.height = WORK_SIZE;
+    passthrough.getContext('2d').drawImage(originalCanvas, 0, 0);
+    return { originalCanvas, cutCanvas: passthrough, maskObj: null, engine: 'passthrough-png' };
+  }
+
+  try {
+    const maskObj = await segmentHumanFast(originalCanvas, onProgress);
+    const cutCanvas = renderConfidenceMaskToCanvas(originalCanvas, maskObj, 40, true);
+    return { originalCanvas, cutCanvas, maskObj, engine: 'human-ai' };
+  } catch (_) {
+    const cutCanvas = await segmentHighDetailAI(originalCanvas, onProgress);
+    return { originalCanvas, cutCanvas, maskObj: null, engine: 'hd-ai' };
+  }
+}
+
+// =========================================================
+// 方針A：なめらかマルチリング可変ステッカー白フチ＆黒外枠描画
+// =========================================================
+function drawDilatedSilhouette(targetCtx, cleanCanvas, radiusPx, fillColor, size) {
+  if (radiusPx <= 0.4) return;
+  const layer = document.createElement('canvas');
+  layer.width = size;
+  layer.height = size;
+  const lctx = layer.getContext('2d');
+  lctx.imageSmoothingEnabled = true;
+  lctx.imageSmoothingQuality = 'high';
+
+  const rings = radiusPx > 12 ? [0.42, 0.72, 1.0] : radiusPx > 5 ? [0.55, 1.0] : [1.0];
+  for (const ratio of rings) {
+    const r = radiusPx * ratio;
+    const steps = r > 10 ? 32 : 20;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      lctx.drawImage(cleanCanvas, Math.cos(a) * r, Math.sin(a) * r);
+    }
+  }
+  lctx.drawImage(cleanCanvas, 0, 0);
+  lctx.globalCompositeOperation = 'source-in';
+  lctx.fillStyle = fillColor;
+  lctx.fillRect(0, 0, size, size);
+  lctx.globalCompositeOperation = 'source-over';
+
+  targetCtx.drawImage(layer, 0, 0);
+  layer.width = 0;
+  layer.height = 0;
+}
+
+export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borderOpts = DEFAULT_BORDER_OPTS) {
+  const clean = document.createElement('canvas');
+  clean.width = size;
+  clean.height = size;
+  const cctx = clean.getContext('2d');
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = 'high';
+  cctx.drawImage(sourceCanvas, 0, 0, size, size);
+
+  const scale = size / STICKER_SIZE;
+  const whitePx = Math.max(0, Number(borderOpts?.whiteWidth ?? 9)) * scale;
+  const outlineMode = borderOpts?.outlineMode || 'thin';
+  const darkExtraPx =
+    outlineMode === 'bold' ? 7.5 * scale :
+    outlineMode === 'thin' ? 3.6 * scale : 0;
+
+  const out = document.createElement('canvas');
+  out.width = size;
+  out.height = size;
+  const octx = out.getContext('2d');
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+
+  const totalOuterPx = whitePx + darkExtraPx;
+  if (darkExtraPx > 0.2 && totalOuterPx > 0.2) {
+    drawDilatedSilhouette(octx, clean, totalOuterPx, '#160d2e', size);
+  }
+  if (whitePx > 0.2) {
+    drawDilatedSilhouette(octx, clean, whitePx, '#ffffff', size);
+  }
+  octx.drawImage(clean, 0, 0);
+  return { out, clean };
+}
+
+export function renderLiveBorderBackdrop(sourceCanvas, backdropCanvas, borderOpts = DEFAULT_BORDER_OPTS) {
+  const bctx = backdropCanvas.getContext('2d');
+  bctx.clearRect(0, 0, backdropCanvas.width, backdropCanvas.height);
+
+  const whiteW = Math.max(0, Number(borderOpts?.whiteWidth ?? 9));
+  const outlineMode = borderOpts?.outlineMode || 'thin';
+  if (whiteW <= 0 && outlineMode === 'none') return;
+
+  const previewSize = 480;
+  const { out } = addHighResStickerBorder(sourceCanvas, previewSize, borderOpts);
+  bctx.imageSmoothingEnabled = true;
+  bctx.imageSmoothingQuality = 'high';
+  bctx.drawImage(out, 0, 0, backdropCanvas.width, backdropCanvas.height);
+  out.width = 0;
+  out.height = 0;
+}
+
+// =========================================================
+// 標準バランス（合計240ptトレードオフ型）ポーズ骨格診断エンジン
+// =========================================================
+export function analyzePoseStats(cleanSourceCanvas) {
+  const probeSize = 220;
+  const probe = document.createElement('canvas');
+  probe.width = probeSize;
+  probe.height = probeSize;
+  const pctx = probe.getContext('2d');
+  pctx.drawImage(cleanSourceCanvas, 0, 0, probeSize, probeSize);
+  const imgData = pctx.getImageData(0, 0, probeSize, probeSize).data;
+  probe.width = 0;
+  probe.height = 0;
+
+  const xs = [];
+  const ys = [];
+  let minX = probeSize, maxX = 0, minY = probeSize, maxY = 0;
+
+  for (let y = 0; y < probeSize; y += 2) {
+    for (let x = 0; x < probeSize; x += 2) {
+      if (imgData[(y * probeSize + x) * 4 + 3] > 40) {
+        xs.push(x);
+        ys.push(y);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  const count = xs.length;
+  if (count < 25) {
+    const defaultHull = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2;
+      return { x: Math.cos(a) * 0.5, y: Math.sin(a) * 0.5 };
+    });
+    return {
+      stats: { weight: 60, power: 60, speed: 60, spin: 60 },
+      total: 240,
+      autoTitle: 'バランス人間',
+      reason: '標準バランス（合計240pt）',
+      hull: defaultHull
+    };
+  }
+
+  let sumX = 0, sumY = 0;
+  for (let i = 0; i < count; i++) {
+    sumX += xs[i];
+    sumY += ys[i];
+  }
+  const cx = sumX / count;
+  const cy = sumY / count;
+
+  const areaPx = count * 4;
+  const bw = Math.max(16, maxX - minX + 2);
+  const bh = Math.max(16, maxY - minY + 2);
+  const rEq = Math.sqrt(areaPx / Math.PI);
+
+  const bboxFill = areaPx / (bw * bh);
+  const midY = (minY + maxY) * 0.5;
+  let coreHits = 0;
+  let lowerHits = 0;
+  let inertiaAcc = 0;
+
+  for (let i = 0; i < count; i++) {
+    const d = Math.hypot(xs[i] - cx, ys[i] - cy);
+    if (d <= rEq * 1.05) coreHits++;
+    if (ys[i] >= midY) lowerHits++;
+    const dn = d / Math.max(1, rEq);
+    inertiaAcc += dn * dn;
+  }
+  const coreRatio = coreHits / count;
+  const lowerMassRatio = lowerHits / count;
+  const normInertia = inertiaAcc / count;
+
+  const hull = [];
+  const hullRays = 24;
+  for (let i = 0; i < hullRays; i++) {
+    const ang = (i / hullRays) * Math.PI * 2;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    let bestR = 14;
+    for (let r = 14; r < 106; r += 3) {
+      const px = Math.round(cx + ca * r);
+      const py = Math.round(cy + sa * r);
+      if (px >= 0 && px < probeSize && py >= 0 && py < probeSize) {
+        if (imgData[(py * probeSize + px) * 4 + 3] > 40) bestR = r;
+      }
+    }
+    hull.push({ x: (ca * bestR) / 110, y: (sa * bestR) / 110 });
+  }
+
+  const statRays = 36;
+  const rNorm = new Float32Array(statRays);
+  let maxSpike = 0;
+  for (let i = 0; i < statRays; i++) {
+    const ang = (i / statRays) * Math.PI * 2;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    let bestR = 4;
+    for (let r = 4; r < 148; r += 2) {
+      const px = Math.round(cx + ca * r);
+      const py = Math.round(cy + sa * r);
+      if (px >= 0 && px < probeSize && py >= 0 && py < probeSize) {
+        if (imgData[(py * probeSize + px) * 4 + 3] > 40) bestR = r;
+      }
+    }
+    const rn = bestR / Math.max(1, rEq);
+    rNorm[i] = rn;
+    if (rn > maxSpike) maxSpike = rn;
+  }
+
+  const sortedSpikes = Array.from(rNorm).sort((a, b) => b - a);
+  const top3Spike = (sortedSpikes[0] + sortedSpikes[1] + sortedSpikes[2]) / 3;
+
+  let jaggedAcc = 0;
+  for (let i = 0; i < statRays; i++) {
+    jaggedAcc += Math.abs(rNorm[i] - rNorm[(i + 1) % statRays]);
+  }
+  const jagged = jaggedAcc / statRays;
+
+  const half = statRays / 2;
+  let asymAcc = 0;
+  for (let i = 0; i < half; i++) {
+    asymAcc += Math.abs(rNorm[i] - rNorm[i + half]);
+  }
+  const asym = asymAcc / half;
+
+  const aspect = Math.max(bw / bh, bh / bw);
+  const widthRatio = bw / bh;
+
+  const rawWeight =
+    (bboxFill - 0.25) * 120 +
+    (lowerMassRatio - 0.46) * 170 +
+    Math.min(1.25, widthRatio) * 32 +
+    (coreRatio - 0.55) * 65;
+
+  const rawPower =
+    (top3Spike - 1.30) * 58 +
+    asym * 88 +
+    (maxSpike - 1.45) * 30;
+
+  const isCannonball = Math.max(0, 0.88 - Math.abs(aspect - 1.0)) * Math.max(0, coreRatio - 0.72) * 210;
+  const slenderStream = Math.max(0, aspect - 1.25) * 62;
+  const wideDragPenalty = Math.max(0, widthRatio - 0.72) * Math.max(0, lowerMassRatio - 0.50) * 240;
+  const rawSpeed = 38 + slenderStream + isCannonball - jagged * 55 - wideDragPenalty;
+
+  const rawSpin =
+    (normInertia - 0.52) * 76 +
+    jagged * 175 -
+    Math.max(0, coreRatio - 0.75) * 60;
+
+  const raws = [rawWeight, rawPower, rawSpeed, rawSpin];
+  const mean = (raws[0] + raws[1] + raws[2] + raws[3]) / 4;
+  const variance = raws.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / 4;
+  const std = Math.max(7.0, Math.sqrt(variance));
+
+  // 標準バランス (Standard: spread 19.5, range 26..94, sum ~240)
+  const spread = 19.5;
+  const lo = 26, hi = 94;
+
+  let vals = raws.map((r) => {
+    const s = 60 + ((r - mean) / std) * spread;
+    return Math.max(lo, Math.min(hi, s));
+  });
+
+  const sum1 = vals[0] + vals[1] + vals[2] + vals[3];
+  const adj = (240 - sum1) / 4;
+  vals = vals.map((v) => Math.round(Math.max(lo, Math.min(hi, v + adj))));
+
+  const stats = {
+    weight: vals[0],
+    power: vals[1],
+    speed: vals[2],
+    spin: vals[3]
+  };
+  const total = stats.weight + stats.power + stats.speed + stats.spin;
+
+  let domIdx = 0;
+  for (let i = 1; i < 4; i++) {
+    if (vals[i] > vals[domIdx]) domIdx = i;
+  }
+
+  // バカゲー感満載の「クセ強二つ名＆バラエティ番組風ツッコミ寸評」（姿勢の数値シードから決定的に選出）
+  const seedHash = Math.abs(Math.round(vals[0] * 7 + vals[1] * 13 + vals[2] * 19 + vals[3] * 29));
+  const funnyTitlePools = [
+    ['腰に爆弾を抱える重戦車', '動かざること冷蔵庫のごとし', '重力に愛されすぎた人間', '四股踏み横綱モンスター'],
+    ['当たり判定だけ一人前', '歩く凶器（物理）', 'リーチの暴力・関節無視', 'タンスの角より痛い人間'],
+    ['絶妙にダサい音速弾丸', '空気抵抗ゼロのペラ人間', 'ブレーキ壊れた人間魚雷', '作画崩壊スピードスター'],
+    ['歩く放送事故スピナー', '手足バタバタ人間扇風機', '遠心力で脳みそシェイク', '目が回る大車輪ポーズ']
+  ];
+  const funnyReasons = [
+    '【バラエティ骨格診断】下半身の圧が異常！ちょっとやそっとじゃ吹っ飛ばないWEIGHT特化の重戦車ボディ！',
+    '【バラエティ骨格診断】突き出た手足が完全に凶器！触れた相手を無理やり弾き飛ばすPOWER特化シルエット！',
+    '【バラエティ骨格診断】無駄のない（？）シュールな流線型！摩擦を無視してカッ飛ぶSPEED特化フォルム！',
+    '【バラエティ骨格診断】手足の広がりが扇風機レベル！ぶつかるたびゴロゴロ巻き込むSPIN特化の遠心力お化け！'
+  ];
+  const pool = funnyTitlePools[domIdx] || funnyTitlePools[0];
+  const pickedTitle = pool[seedHash % pool.length];
+
+  return {
+    stats,
+    total,
+    autoTitle: pickedTitle,
+    reason: funnyReasons[domIdx],
+    hull
+  };
+}
+
+function releaseTempCanvas(cv) {
+  if (cv && typeof cv.getContext === 'function') {
+    cv.width = 0;
+    cv.height = 0;
+  }
+}
+
+export function createPersistentImage(dataUrl) {
+  if (!dataUrl) return null;
+  const img = new Image();
+  img.decoding = 'sync';
+  img.src = dataUrl;
+  return img;
+}
+
+async function decodeImageFromUrl(dataUrl) {
+  if (!dataUrl) return null;
+  const img = new Image();
+  img.src = dataUrl;
+  try {
+    await img.decode();
+  } catch (_) {
+    await new Promise((resolve) => {
+      if (img.complete) return resolve();
+      img.onload = resolve;
+      img.onerror = resolve;
+    });
+  }
+  return img;
+}
+
+export function getFighterDrawable(fighter, useHurt = false) {
+  if (!fighter) return null;
+  if (fighter.isSilhouetteMasked) {
+    return buildMysterySilhouetteCanvas(fighter);
+  }
+  if (useHurt) {
+    if (fighter.hurtImg && fighter.hurtImg.complete && fighter.hurtImg.naturalWidth > 0) {
+      return fighter.hurtImg;
+    }
+    if (fighter.hurtDataUrl && !fighter.hurtImg) {
+      fighter.hurtImg = createPersistentImage(fighter.hurtDataUrl);
+      if (fighter.hurtImg.complete && fighter.hurtImg.naturalWidth > 0) return fighter.hurtImg;
+    }
+    if (fighter.hurtCanvas && fighter.hurtCanvas.width > 0) {
+      return fighter.hurtCanvas;
+    }
+  }
+  if (fighter.img && fighter.img.complete && fighter.img.naturalWidth > 0) {
+    return fighter.img;
+  }
+  if (fighter.dataUrl && !fighter.img) {
+    fighter.img = createPersistentImage(fighter.dataUrl);
+    if (fighter.img.complete && fighter.img.naturalWidth > 0) return fighter.img;
+  }
+  if (fighter.canvas && fighter.canvas.width > 0) {
+    return fighter.canvas;
+  }
+  return fighter.img || fighter.canvas || null;
+}
+
+export function getFighterCleanDrawable(fighter) {
+  if (!fighter) return null;
+  if (fighter.cleanImg && fighter.cleanImg.complete && fighter.cleanImg.naturalWidth > 0) {
+    return fighter.cleanImg;
+  }
+  if (fighter.cleanDataUrl && !fighter.cleanImg) {
+    fighter.cleanImg = createPersistentImage(fighter.cleanDataUrl);
+    if (fighter.cleanImg.complete && fighter.cleanImg.naturalWidth > 0) return fighter.cleanImg;
+  }
+  if (fighter.cleanCanvas && fighter.cleanCanvas.width > 0) {
+    return fighter.cleanCanvas;
+  }
+  return getFighterDrawable(fighter, false);
+}
+
+function attachDecodedImageSwap(fighter, keyImg, keyCanvas, tempCanvas) {
+  const img = fighter[keyImg];
+  if (!img) return;
+  const swap = () => {
+    if (img.naturalWidth > 0) {
+      fighter[keyCanvas] = img;
+      if (tempCanvas && tempCanvas !== img) releaseTempCanvas(tempCanvas);
+    }
+  };
+  if (img.complete && img.naturalWidth > 0) {
+    swap();
+  } else {
+    img.onload = swap;
+  }
+}
+
+export function buildStickerAndStats(sourceCanvas, opts = {}) {
+  const prefs = loadSavedStylePrefs();
+  const borderOpts = opts.borderOpts || {
+    whiteWidth: prefs.whiteWidth,
+    outlineMode: prefs.outlineMode
+  };
+
+  const { out, clean } = addHighResStickerBorder(sourceCanvas, STICKER_SIZE, borderOpts);
+  const dataUrl = out.toDataURL('image/png');
+  const cleanDataUrl = clean.toDataURL('image/png');
+  const analysis = analyzePoseStats(clean);
+
+  let hurtTemp = null;
+  let hurtDataUrl = null;
+  let cleanHurtTemp = null;
+  let cleanHurtDataUrl = null;
+
+  if (opts.hurtSourceCanvas) {
+    const hRes = addHighResStickerBorder(opts.hurtSourceCanvas, STICKER_SIZE, borderOpts);
+    hurtTemp = hRes.out;
+    hurtDataUrl = hurtTemp.toDataURL('image/png');
+    cleanHurtTemp = hRes.clean;
+    cleanHurtDataUrl = cleanHurtTemp.toDataURL('image/png');
+  }
+
+  const title = (opts.customTitle && opts.customTitle.trim()) ? opts.customTitle.trim() : analysis.autoTitle;
+
+  const fighter = {
+    id: opts.id || `f_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+    img: createPersistentImage(dataUrl),
+    canvas: out,
+    dataUrl,
+    cleanImg: createPersistentImage(cleanDataUrl),
+    cleanCanvas: clean,
+    cleanDataUrl,
+    hurtImg: hurtDataUrl ? createPersistentImage(hurtDataUrl) : null,
+    hurtCanvas: hurtTemp,
+    hurtDataUrl,
+    cleanHurtImg: cleanHurtDataUrl ? createPersistentImage(cleanHurtDataUrl) : null,
+    cleanHurtCanvas: cleanHurtTemp,
+    cleanHurtDataUrl,
+    borderOpts,
+    poseReason: analysis.reason,
+    hull: analysis.hull,
+    stats: analysis.stats,
+    statsVersion: 22,
+    title,
+    quips: sanitizeFighterQuips(opts.quips, Math.floor(Math.random() * 100)),
+    allowShare: opts.allowShare !== false
+  };
+
+  attachDecodedImageSwap(fighter, 'img', 'canvas', out);
+  attachDecodedImageSwap(fighter, 'cleanImg', 'cleanCanvas', clean);
+  if (hurtTemp) attachDecodedImageSwap(fighter, 'hurtImg', 'hurtCanvas', hurtTemp);
+  if (cleanHurtTemp) attachDecodedImageSwap(fighter, 'cleanHurtImg', 'cleanHurtCanvas', cleanHurtTemp);
+
+  return fighter;
+}
+
+export function restyleExistingFighter(fighter, newBorderOpts) {
+  const borderOpts = newBorderOpts || fighter.borderOpts || DEFAULT_BORDER_OPTS;
+  const cleanSrc = getFighterCleanDrawable(fighter);
+
+  if (cleanSrc) {
+    const { out, clean } = addHighResStickerBorder(cleanSrc, STICKER_SIZE, borderOpts);
+    const nextUrl = out.toDataURL('image/png');
+    fighter.dataUrl = nextUrl;
+    fighter.img = createPersistentImage(nextUrl);
+    fighter.canvas = out;
+    attachDecodedImageSwap(fighter, 'img', 'canvas', out);
+
+    const analysis = analyzePoseStats(clean);
+    fighter.stats = analysis.stats;
+    fighter.hull = analysis.hull;
+    fighter.poseReason = analysis.reason;
+    releaseTempCanvas(clean);
+
+    const cleanHurtSrc =
+      (fighter.cleanHurtImg && fighter.cleanHurtImg.complete && fighter.cleanHurtImg.naturalWidth > 0)
+        ? fighter.cleanHurtImg
+        : fighter.cleanHurtCanvas;
+    if (cleanHurtSrc) {
+      const hRes = addHighResStickerBorder(cleanHurtSrc, STICKER_SIZE, borderOpts);
+      const nextHurtUrl = hRes.out.toDataURL('image/png');
+      fighter.hurtDataUrl = nextHurtUrl;
+      fighter.hurtImg = createPersistentImage(nextHurtUrl);
+      fighter.hurtCanvas = hRes.out;
+      attachDecodedImageSwap(fighter, 'hurtImg', 'hurtCanvas', hRes.out);
+      releaseTempCanvas(hRes.clean);
+    }
+  }
+
+  fighter.borderOpts = { ...borderOpts };
+  return fighter;
+}
+
+const POSES = [
+  {
+    title: '手足バタバタ風車',
+    draw: (ctx) => {
+      ctx.scale(3.49, 3.49);
+      ctx.fillStyle = '#ffcf99'; ctx.beginPath(); ctx.arc(110, 44, 21, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#39c5ff';
+      ctx.fillRect(92, 66, 36, 64);
+      ctx.beginPath(); ctx.moveTo(92, 72); ctx.lineTo(20, 30); ctx.lineTo(30, 48); ctx.lineTo(92, 88); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(128, 72); ctx.lineTo(200, 30); ctx.lineTo(190, 48); ctx.lineTo(128, 88); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(95, 126); ctx.lineTo(42, 202); ctx.lineTo(60, 208); ctx.lineTo(108, 130); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(125, 126); ctx.lineTo(178, 202); ctx.lineTo(160, 208); ctx.lineTo(112, 130); ctx.closePath(); ctx.fill();
+    }
+  },
+  {
+    title: '四股踏み重戦車',
+    draw: (ctx) => {
+      ctx.scale(3.49, 3.49);
+      ctx.fillStyle = '#ffcf99'; ctx.beginPath(); ctx.arc(110, 56, 23, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff6b4a';
+      ctx.beginPath(); ctx.ellipse(110, 118, 48, 42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(42, 92, 136, 24);
+      ctx.fillRect(46, 138, 38, 58);
+      ctx.fillRect(136, 138, 38, 58);
+    }
+  },
+  {
+    title: '必殺ストライカー',
+    draw: (ctx) => {
+      ctx.scale(3.49, 3.49);
+      ctx.fillStyle = '#ffcf99'; ctx.beginPath(); ctx.arc(82, 56, 21, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#6be875';
+      ctx.save(); ctx.translate(92, 110); ctx.rotate(-0.25); ctx.fillRect(-18, -32, 36, 64); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(102, 112); ctx.lineTo(212, 86); ctx.lineTo(215, 108); ctx.lineTo(104, 136); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(76, 136); ctx.lineTo(50, 178); ctx.lineTo(68, 184); ctx.lineTo(92, 142); ctx.closePath(); ctx.fill();
+    }
+  }
+];
+
+export function generateSamplePoseCanvas(index = 0) {
+  const pose = POSES[index % POSES.length];
+  const raw = document.createElement('canvas');
+  raw.width = STICKER_SIZE;
+  raw.height = STICKER_SIZE;
+  const rctx = raw.getContext('2d');
+  rctx.save();
+  pose.draw(rctx);
+  rctx.fillStyle = '#160d2e';
+  rctx.beginPath(); rctx.arc(103, 48, 3.5, 0, Math.PI * 2); rctx.arc(117, 48, 3.5, 0, Math.PI * 2); rctx.fill();
+  rctx.restore();
+  const samplePresetOrder = [PRO_WRESTLING_PRESETS.heel, PRO_WRESTLING_PRESETS.king, PRO_WRESTLING_PRESETS.comedian];
+  const built = buildStickerAndStats(raw, { customTitle: pose.title, quips: samplePresetOrder[index % samplePresetOrder.length] });
+  releaseTempCanvas(raw);
+  return built;
+}
+
+export async function deserializeFighter(obj) {
+  const [img, cleanImg, hurtImg, cleanHurtImg] = await Promise.all([
+    decodeImageFromUrl(obj.dataUrl),
+    obj.cleanDataUrl ? decodeImageFromUrl(obj.cleanDataUrl) : Promise.resolve(null),
+    obj.hurtDataUrl ? decodeImageFromUrl(obj.hurtDataUrl) : Promise.resolve(null),
+    obj.cleanHurtDataUrl ? decodeImageFromUrl(obj.cleanHurtDataUrl) : Promise.resolve(null)
+  ]);
+
+  let stats = obj.stats;
+  let hull = obj.hull;
+  let poseReason = obj.poseReason;
+  let autoTitle = obj.title;
+
+  if (obj.statsVersion !== 22 || !stats || !Array.isArray(hull) || hull.length < 3 || !poseReason) {
+    const analysis = analyzePoseStats(cleanImg || img);
+    if (obj.statsVersion !== 22 || !stats) stats = analysis.stats;
+    if (!Array.isArray(hull) || hull.length < 3) hull = analysis.hull;
+    if (!poseReason) poseReason = analysis.reason;
+    if (!autoTitle) autoTitle = analysis.autoTitle;
+  }
+
+  return {
+    id: obj.id || `f_${Date.now()}`,
+    img,
+    canvas: img,
+    dataUrl: obj.dataUrl,
+    cleanImg,
+    cleanCanvas: cleanImg,
+    cleanDataUrl: obj.cleanDataUrl || null,
+    hurtImg,
+    hurtCanvas: hurtImg,
+    hurtDataUrl: obj.hurtDataUrl || null,
+    cleanHurtImg,
+    cleanHurtCanvas: cleanHurtImg,
+    cleanHurtDataUrl: obj.cleanHurtDataUrl || null,
+    borderOpts: obj.borderOpts || { ...DEFAULT_BORDER_OPTS },
+    poseReason: poseReason || 'ポーズ骨格から自動計算（標準バランス・合計240pt基準）',
+    hull,
+    stats,
+    statsVersion: 22,
+    title: autoTitle || 'マイ人間',
+    quips: sanitizeFighterQuips(obj.quips, (stats?.power || 60) + (stats?.spin || 60)),
+    allowShare: obj.allowShare !== false
+  };
+}
+
+export function getFighterInkStamp(fighter) {
+  if (!fighter) return null;
+  if (fighter._inkStampCanvas && fighter._inkStampCanvas.width > 0) {
+    return fighter._inkStampCanvas;
+  }
+  const src = getFighterCleanDrawable(fighter) || getFighterDrawable(fighter, false);
+  if (!src) return null;
+  const sw = src.naturalWidth || src.width || 0;
+  if (sw <= 0) return null;
+
+  const sz = 144;
+  const cv = document.createElement('canvas');
+  cv.width = sz;
+  cv.height = sz;
+  const c = cv.getContext('2d');
+  c.drawImage(src, 0, 0, sz, sz);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = '#2b2347'; // 魚拓・墨スタンプ風カラー
+  c.fillRect(0, 0, sz, sz);
+  c.globalCompositeOperation = 'source-over';
+  fighter._inkStampCanvas = cv;
+  return cv;
+}
+
+export function buildMysterySilhouetteCanvas(fighter) {
+  if (!fighter) return null;
+  if (fighter._silhouetteImg && fighter._silhouetteImg.complete && fighter._silhouetteImg.naturalWidth > 0) {
+    return fighter._silhouetteImg;
+  }
+  if (fighter._silhouetteCanvas && fighter._silhouetteCanvas.width > 0) {
+    return fighter._silhouetteCanvas;
+  }
+  const baseSrc = fighter.img || fighter.canvas;
+  if (!baseSrc) return null;
+  const sw = baseSrc.naturalWidth || baseSrc.width || 0;
+  if (sw <= 0) return null;
+
+  const sz = 384;
+  const shape = document.createElement('canvas');
+  shape.width = sz;
+  shape.height = sz;
+  const sctx = shape.getContext('2d');
+  sctx.drawImage(baseSrc, 0, 0, sz, sz);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = '#1c103b';
+  sctx.fillRect(0, 0, sz, sz);
+  sctx.globalCompositeOperation = 'source-over';
+
+  const out = document.createElement('canvas');
+  out.width = sz;
+  out.height = sz;
+  const octx = out.getContext('2d');
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    octx.drawImage(shape, Math.cos(a) * 8, Math.sin(a) * 8);
+  }
+  octx.globalCompositeOperation = 'source-in';
+  octx.fillStyle = '#ffe047';
+  octx.fillRect(0, 0, sz, sz);
+  octx.globalCompositeOperation = 'source-over';
+  octx.drawImage(shape, 0, 0);
+
+  octx.font = 'bold 126px Lilita One, sans-serif';
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
+  octx.strokeStyle = '#1c103b';
+  octx.lineWidth = 12;
+  octx.fillStyle = '#ffe047';
+  octx.strokeText('?', sz / 2, sz / 2 + 6);
+  octx.fillText('?', sz / 2, sz / 2 + 6);
+
+  shape.width = 0;
+  shape.height = 0;
+
+  const silUrl = out.toDataURL('image/png');
+  fighter._silhouetteDataUrl = silUrl;
+  fighter._silhouetteCanvas = out;
+  const silImg = createPersistentImage(silUrl);
+  silImg.onload = () => {
+    if (silImg.naturalWidth > 0) {
+      fighter._silhouetteImg = silImg;
+      out.width = 0;
+      out.height = 0;
+    }
+  };
+  return fighter._silhouetteImg || out;
+}
+
+export function getFighterSilhouetteDataUrl(fighter) {
+  if (!fighter) return '';
+  if (!fighter._silhouetteDataUrl) {
+    buildMysterySilhouetteCanvas(fighter);
+  }
+  return fighter._silhouetteDataUrl || '';
+}
+
+export function computeFighterFingerprint(dataUrl = '') {
+  const s = String(dataUrl || '');
+  let h = 2166136261;
+  const step = Math.max(1, Math.floor(s.length / 240));
+  for (let i = 0; i < s.length; i += step) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `fp_${(h >>> 0).toString(16)}_${s.length}`;
+}

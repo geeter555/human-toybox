@@ -1,0 +1,8 @@
+{
+  "appId": "com.ningenbattle.party",
+  "appName": "HUMAN TOYBOX",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

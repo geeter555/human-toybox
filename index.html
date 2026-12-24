@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="ja" prefix="og: https://ogp.me/ns#">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HUMAN TOYBOX（ヒューマントイボックス）｜実写ポーズ切り抜きパーティ大乱闘！</title>
+  <meta name="description" content="スマホで撮った全身ポーズ写真の輪郭がそのまま物理当たり判定と能力値に！インストール不要・ワンタップ招待で友達と今すぐオンライン大乱闘！" />
+  <meta name="theme-color" content="#ff9f1c" />
+
+  <!-- Open Graph / LINE・Discord・Facebook リッチカード設定 -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="HUMAN TOYBOX（ヒューマントイボックス）" />
+  <meta property="og:locale" content="ja_JP" />
+  <meta property="og:url" content="https://human-battle-party.netlify.app/" />
+  <meta property="og:title" content="HUMAN TOYBOX｜実写ポーズ切り抜きパーティ大乱闘！" />
+  <meta property="og:description" content="お前の全力ポーズが最強の武器になる！写真を2秒でAI切り抜き＆物理演算で激突。リンクを開くだけで0秒オンライン対戦！" />
+  <meta property="og:image" content="https://human-battle-party.netlify.app/ogp.jpg?v=27" />
+  <meta property="og:image:secure_url" content="https://human-battle-party.netlify.app/ogp.jpg?v=27" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="HUMAN TOYBOX（ヒューマントイボックス） - 実写ポーズ切り抜きパーティ大乱闘" />
+
+  <!-- X (Twitter) 大型サマリーカード設定 -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HUMAN TOYBOX｜実写ポーズ切り抜きパーティ大乱闘！" />
+  <meta name="twitter:description" content="スマホで撮った全身ポーズ写真がそのまま物理演算で激突！インストール不要・リンクを開くだけで今すぐ友達とオンライン対戦！" />
+  <meta name="twitter:image" content="https://human-battle-party.netlify.app/ogp.jpg?v=27" />
+  <meta name="twitter:image:alt" content="HUMAN TOYBOX（ヒューマントイボックス） - 実写ポーズ切り抜きパーティ大乱闘" />
+
+  <!-- PWA / アイコン設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="HUMAN TOYBOX" />
+  <link rel="canonical" href="https://human-battle-party.netlify.app/" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Lilita+One&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+
+    <!-- =================================================================
+         ① タイトル画面 (#screen-title)
+         ================================================================= -->
+    <section id="screen-title" class="screen active">
+      <div class="title-stage">
+        <div class="title-top-tools">
+          <span class="brand-badge">Ver.3.8</span>
+          <div class="top-right-pills">
+            <button id="btn-title-settings" class="mini-pill settings-gear-btn"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+          </div>
+        </div>
+
+        <div class="title-center-hero">
+          <p class="title-catch">＼ 実写ポーズ切り抜きパーティ大乱闘 ／</p>
+
+          <div class="title-hero-lockup">
+            <div class="title-sunburst" aria-hidden="true"></div>
+            <div class="title-halo-ring" aria-hidden="true"></div>
+            <span class="title-sparkle sp-1" aria-hidden="true">✦</span>
+            <span class="title-sparkle sp-2" aria-hidden="true">★</span>
+            <span class="title-sparkle sp-3" aria-hidden="true">✦</span>
+            <span class="title-sparkle sp-4" aria-hidden="true">★</span>
+            <div id="title-logo-stage" class="title-logo-stage" role="img" aria-label="HUMAN TOYBOX（ヒューマントイボックス）">
+              <img src="/assets/ui/logo_title.png" alt="HUMAN TOYBOX" class="title-logo-fallback" />
+
+              <!-- Layer 1-2: Behind-text bursts & wind-up key -->
+              <img src="/assets/ui/logo_parts/burst_left.png" alt="" class="logo-part" data-logo-part="burst_left" decoding="async" />
+              <img src="/assets/ui/logo_parts/burst_right.png" alt="" class="logo-part" data-logo-part="burst_right" decoding="async" />
+              <img src="/assets/ui/logo_parts/windup.png" alt="" class="logo-part" data-logo-part="windup" decoding="async" />
+
+              <!-- Layer 3: Outer stars, confetti & comic motion lines -->
+              <img src="/assets/ui/logo_parts/deco_top_left.png" alt="" class="logo-part" data-logo-part="deco_top_left" decoding="async" />
+              <img src="/assets/ui/logo_parts/deco_top_right.png" alt="" class="logo-part" data-logo-part="deco_top_right" decoding="async" />
+              <img src="/assets/ui/logo_parts/deco_left.png" alt="" class="logo-part" data-logo-part="deco_left" decoding="async" />
+              <img src="/assets/ui/logo_parts/deco_right.png" alt="" class="logo-part" data-logo-part="deco_right" decoding="async" />
+
+              <!-- Layer 4-9: Main 3D Typography (HUMAN + TOYBOX) & Ribbon -->
+              <div class="logo-breath-group">
+                <img src="/assets/ui/logo_parts/human_n.png" alt="" class="logo-part" data-logo-part="human_n" decoding="async" />
+                <img src="/assets/ui/logo_parts/human_m.png" alt="" class="logo-part" data-logo-part="human_m" decoding="async" />
+                <img src="/assets/ui/logo_parts/human_u.png" alt="" class="logo-part" data-logo-part="human_u" decoding="async" />
+                <img src="/assets/ui/logo_parts/human_a.png" alt="" class="logo-part" data-logo-part="human_a" decoding="async" />
+                <img src="/assets/ui/logo_parts/human_h.png" alt="" class="logo-part" data-logo-part="human_h" decoding="async" />
+
+                <img src="/assets/ui/logo_parts/deco_center_star.png" alt="" class="logo-part" data-logo-part="deco_center_star" decoding="async" />
+
+                <img src="/assets/ui/logo_parts/toybox_t.png" alt="" class="logo-part" data-logo-part="toybox_t" decoding="async" />
+                <img src="/assets/ui/logo_parts/toybox_y.png" alt="" class="logo-part" data-logo-part="toybox_y" decoding="async" />
+                <img src="/assets/ui/logo_parts/toybox_o2.png" alt="" class="logo-part" data-logo-part="toybox_o2" decoding="async" />
+                <img src="/assets/ui/logo_parts/toybox_o1.png" alt="" class="logo-part" data-logo-part="toybox_o1" decoding="async" />
+                <img src="/assets/ui/logo_parts/toybox_b.png" alt="" class="logo-part" data-logo-part="toybox_b" decoding="async" />
+                <img src="/assets/ui/logo_parts/toybox_x.png" alt="" class="logo-part" data-logo-part="toybox_x" decoding="async" />
+
+                <img src="/assets/ui/logo_parts/ribbon.png" alt="" class="logo-part" data-logo-part="ribbon" decoding="async" />
+              </div>
+
+              <!-- Layer 10: 5 Live-Action Human Stickers -->
+              <img src="/assets/ui/logo_parts/human_1.png" alt="" class="logo-part" data-logo-part="human_1" decoding="async" />
+              <img src="/assets/ui/logo_parts/human_2.png" alt="" class="logo-part" data-logo-part="human_2" decoding="async" />
+              <img src="/assets/ui/logo_parts/human_3.png" alt="" class="logo-part" data-logo-part="human_3" decoding="async" />
+              <img src="/assets/ui/logo_parts/human_4.png" alt="" class="logo-part" data-logo-part="human_4" decoding="async" />
+              <img src="/assets/ui/logo_parts/human_5.png" alt="" class="logo-part" data-logo-part="human_5" decoding="async" />
+            </div>
+          </div>
+
+          <div class="title-cta-stack">
+            <button id="btn-enter-lobby" class="img-btn btn-orange title-start-btn">
+              <span id="title-start-btn-txt">ゲームスタート！</span>
+            </button>
+            <div class="title-sub-btn-row">
+              <button id="btn-title-guide" class="img-btn btn-green title-sub-half-btn">
+                <span>ゲーム概要＆遊び方ガイド 📖</span>
+              </button>
+              <button id="btn-title-room-share" class="img-btn btn-blue title-sub-half-btn">
+                <span>ワンボタン友達招待＆ルーム作成 🔗</span>
+              </button>
+            </div>
+          </div>
+          <p class="title-note"><a href="/privacy.html" target="_blank">利用規約・プライバシーポリシー</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         ② ロビー画面 (#screen-lobby) ※人間キャラは表示せずスッキリ整理！
+         ================================================================= -->
+    <section id="screen-lobby" class="screen">
+      <header class="top-bar lobby-top-bar">
+        <button id="btn-back-title" class="img-btn btn-pink"><span>タイトルへ</span></button>
+        <div class="lobby-mc-showcase">
+          <div class="lobby-mc-avatar-wrap">
+            <img id="lobby-mc-avatar" src="/assets/ui/mc_referee.png" alt="司会ワンコ" class="lobby-mc-big" />
+          </div>
+          <div class="lobby-mc-speech-bubble">
+            <span id="lobby-mc-speech">モードとアソビをえらぶワン！</span>
+          </div>
+        </div>
+        <div class="top-right-pills">
+          <button id="btn-lobby-guide" class="mini-pill guide-top-pill">ゲーム概要・遊び方 📖</button>
+          <button id="btn-lobby-invite" class="mini-pill invite-pill" title="ゲームURLをSNSやQRで友達に紹介">ゲームをシェア 🔗</button>
+          <button id="btn-lobby-settings" class="mini-pill settings-gear-btn"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+        </div>
+      </header>
+
+      <!-- プレイヤーネーム設定バー（最大6文字・自動保存＆通信同期） -->
+      <div class="username-quick-bar">
+        <label for="lobby-p1-username" class="uname-badge">あなたのネーム（最大6文字）</label>
+        <input type="text" id="lobby-p1-username" class="uname-input" maxlength="6" placeholder="プレイヤー1" />
+        <span class="uname-hint">※対戦画面・頭上・オンライン相手に反映されます</span>
+      </div>
+
+      <!-- シングルプレイ / マルチプレイ 切替バー -->
+      <div class="playmode-switcher-wrap">
+        <div class="playmode-tabs" role="tablist">
+          <button id="tab-single" class="playmode-tab active" data-playmode="single">
+            <svg viewBox="0 0 24 24" class="tab-svg"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+            <div class="tab-txt">
+              <strong>シングルプレイ</strong>
+              <small>ひとりでCPUと対戦・記録に挑戦</small>
+            </div>
+          </button>
+          <button id="tab-multi" class="playmode-tab" data-playmode="multi">
+            <svg viewBox="0 0 24 24" class="tab-svg"><circle cx="8" cy="8" r="3.5"/><circle cx="16.5" cy="9" r="3"/><path d="M2 20c0-3.5 2.7-6.5 6-6.5s6 3 6 6.5"/><path d="M13 20c.3-2.7 2.2-5 4.8-5 2.5 0 4.2 2.2 4.2 5"/></svg>
+            <div class="tab-txt">
+              <strong>マルチプレイ</strong>
+              <small>4桁ルーム通信 / 2人でワイワイ対戦</small>
+            </div>
+          </button>
+        </div>
+
+        <!-- マルチプレイ選択時のみ開くワンボタン招待＆ルーム設定バー -->
+        <div id="multi-subbar" class="multi-subbar hidden">
+          <span id="multi-room-status" class="multi-status-dot">マルチ設定：ワンボタン招待リンクで友達が0秒で自動合流！</span>
+          <div class="multi-action-btns">
+            <button id="btn-lobby-oneclick-room" class="img-btn btn-orange">
+              <span id="lobby-oneclick-room-txt">ワンボタンでルーム招待を送る！</span>
+            </button>
+            <button id="btn-open-online-modal" class="img-btn btn-purple">
+              <span id="online-room-btn-txt">4桁番号入力 / 設定</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- アソビ一覧（全5種目＋人間グランプリ！クリックすると各遊び専用画面③へ遷移） -->
+      <div class="lobby-games-grid lobby-games-grid-6">
+        <button class="lobby-game-card" data-game="ohajiki">
+          <div class="card-thumb-wrap">
+            <img src="/assets/cards/card_ohajiki.jpg" alt="実写おはじきスマッシュ" />
+            <span class="card-number">GAME 01</span>
+          </div>
+          <div class="card-body">
+            <strong>実写おはじきスマッシュ</strong>
+            <small>ポーズの輪郭そのままゴロゴロ回転！壁を割って相手を場外へ弾き飛ばせ！</small>
+          </div>
+        </button>
+
+        <button class="lobby-game-card" data-game="bridge">
+          <div class="card-thumb-wrap">
+            <img src="/assets/cards/card_bridge.jpg" alt="実写人間タワーバトル" />
+            <span class="card-number">GAME 02</span>
+          </div>
+          <div class="card-body">
+            <strong>実写人間タワーバトル</strong>
+            <small>交互に人間を回転投下して積み上げろ！股や腕を引っかけて崩した方が負け！</small>
+          </div>
+        </button>
+
+        <button class="lobby-game-card" data-game="ragdoll">
+          <div class="card-thumb-wrap">
+            <img src="/assets/cards/card_ragdoll.jpg" alt="真顔ハリセン大乱闘" />
+            <span class="card-number">GAME 03</span>
+          </div>
+          <div class="card-body">
+            <strong>真顔ハリセン大乱闘</strong>
+            <small>ゴム腕で伸びる巨大ハリセン「スパーン!!」＆顔面ドロップキック決戦！</small>
+          </div>
+        </button>
+
+        <button class="lobby-game-card" data-game="wallhole">
+          <div class="card-thumb-wrap">
+            <img src="/assets/cards/card_wallhole.jpg" alt="カベ穴シルエット抜け" />
+            <span class="card-number">GAME 04</span>
+          </div>
+          <div class="card-body">
+            <strong>カベ穴シルエット抜け</strong>
+            <small>迫るカベの隙間にポーズを回転フィット！引っかかると顔面魚拓クラッシュ！</small>
+          </div>
+        </button>
+
+        <button class="lobby-game-card" data-game="findclone">
+          <div class="card-thumb-wrap">
+            <img src="/assets/cards/card_findclone.jpg" alt="増殖！ニセモノ人間さがし" />
+            <span class="card-number">GAME 05</span>
+          </div>
+          <div class="card-body">
+            <strong>増殖！ニセモノ人間さがし</strong>
+            <small>逆さま・鏡反転・変顔ニセモノ大群衆から「たった1人の本物」を早押し捕獲！</small>
+          </div>
+        </button>
+
+        <button class="lobby-game-card gp-special" data-game="grandprix">
+          <div class="card-thumb-wrap">
+            <img src="/assets/cards/card_gp.jpg" alt="人間グランプリ" />
+            <span class="card-number gp-num">PARTY GP</span>
+          </div>
+          <div class="card-body">
+            <strong>人間グランプリ（3種 / 5種ツアー）</strong>
+            <small>多彩なバカゲー種目を連戦して総合チャンピオンを決めるパーティツアー！</small>
+          </div>
+        </button>
+      </div>
+
+      <!-- ロビー下部ドック（写真から人間を作る ＆ カスタマイズボタン） -->
+      <footer class="lobby-bottom-dock">
+        <button id="btn-lobby-cutout" class="img-btn btn-blue dock-btn">
+          <svg viewBox="0 0 24 24" class="btn-svg"><path d="M9 4l1.5 2H14l1.5-2H19a3 3 0 013 3v11a3 3 0 01-3 3H5a3 3 0 01-3-3V7a3 3 0 013-3h4z"/><circle cx="12" cy="12.5" r="4"/></svg>
+          <span>写真から人間を作る</span>
+        </button>
+        <button id="btn-lobby-customize" class="img-btn btn-green dock-btn">
+          <svg viewBox="0 0 24 24" class="btn-svg"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="10" cy="18" r="2.2"/></svg>
+          <span>カスタマイズ</span>
+        </button>
+      </footer>
+    </section>
+
+    <!-- =================================================================
+         ③ 各遊び専用画面 (#screen-game-prep) ※マリオパーティ風ルール解説＋人間選択！
+         ================================================================= -->
+    <section id="screen-game-prep" class="screen">
+      <header class="top-bar">
+        <button id="btn-prep-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
+        <div id="prep-playmode-badge" class="brand-badge">シングルプレイ（VS CPU）</div>
+        <div class="top-right-pills">
+          <button id="btn-prep-quick-invite" class="mini-pill invite-pill">この遊びに友達を招待 🔗</button>
+          <button id="btn-prep-online" class="mini-pill hidden">4桁番号入力</button>
+          <button id="btn-prep-settings" class="mini-pill settings-gear-btn"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+        </div>
+      </header>
+
+      <div class="mp-prep-banner">
+        <span id="prep-game-num" class="mp-num-pill">GAME 01</span>
+        <h2 id="prep-game-title" class="mp-game-title">実写おはじきスマッシュ</h2>
+      </div>
+
+      <div class="mp-prep-layout">
+        <!-- 左パネル：マリオパーティ風「あそびかた＆操作ガイド」 -->
+        <div class="card-panel mp-rule-panel">
+          <div class="mp-preview-frame">
+            <img id="prep-game-img" src="/assets/cards/card_ohajiki.jpg" alt="ゲームプレビュー" />
+          </div>
+
+          <div class="mp-info-block">
+            <div class="mp-label">勝利ルール</div>
+            <p id="prep-rule-text" class="mp-desc">外周のクッション壁を壊して穴を開け、ダメージ％を溜めた相手を場外へ3回弾き飛ばしたら勝利！</p>
+          </div>
+
+          <!-- おはじきスマッシュ専用：スッキリ2段階UI（シンプル / カオス切替 ＋ 詳細折りたたみアコーディオン） -->
+          <div id="ohajiki-rule-picker" class="mp-info-block">
+            <div class="mp-label">① 遊び方スタイル（ワンタップ切替）</div>
+            <div class="style-tier-tabs">
+              <button id="btn-tier-normal" class="mini-pill tier-tab-btn active-tool" type="button">🎯 ふつうに遊ぶ<small>すぐ遊べる標準ルール</small></button>
+              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">🔥 カオス・配信企画<small>一撃必殺・レイド・100人斬</small></button>
+            </div>
+
+            <div id="chaos-drawer-panel" class="chaos-drawer-panel hidden">
+              <div class="chaos-mode-grid">
+                <button class="mini-pill chaos-opt-btn" data-chaos="one_hit">💥 全員超吹っ飛び<small>開幕300%一撃必殺</small></button>
+                <button class="mini-pill chaos-opt-btn" data-chaos="gimmick_hell">⚡ ギミック地獄<small>罠18個＋毎手アイテム</small></button>
+                <button class="mini-pill chaos-opt-btn" data-chaos="boss_raid">👹 配信者ボスレイド<small>巨大1P vs 複数軍団</small></button>
+                <button class="mini-pill chaos-opt-btn" data-chaos="hundred_slash">🔥 100人斬り耐久<small>連続乱入サバイバル</small></button>
+                <button class="mini-pill chaos-opt-btn chaos-wide-btn active-tool" data-chaos="standard">🎯 標準バランスに戻す</button>
+              </div>
+              <div id="chaos-mode-desc" class="chaos-desc-banner">ターン方式・勝利数・罠ギミック量を自由に組み合わせて遊べる標準バトル！</div>
+
+              <div class="streamer-counter-bar">
+                <button id="btn-toggle-streamer-counter" class="mini-pill">📺 通算人斬り表示: OFF</button>
+                <div class="streamer-counter-ctrl">
+                  <span>現在 <b id="streamer-streak-val">0</b> 人斬り</span>
+                  <button id="btn-streak-minus" class="mini-pill streak-step-btn" title="1減らす">－</button>
+                  <button id="btn-streak-plus" class="mini-pill streak-step-btn" title="1増やす">＋</button>
+                  <button id="btn-streak-reset" class="mini-pill danger-pill streak-step-btn" title="0にリセット">リセット</button>
+                </div>
+              </div>
+            </div>
+
+            <details id="ohajiki-detail-accordion" class="rule-accordion">
+              <summary class="rule-accordion-summary">
+                <span class="rule-acc-title">ルールを細かく変える</span>
+                <b id="rule-summary-chip" class="rule-summary-chip">交互 / ★3勝 / 罠:普通 / ハプニングON</b>
+              </summary>
+              <div class="rule-accordion-body">
+                <div class="mp-label">ショット方式（ターンルール）</div>
+                <div class="turnmode-rule-btns" style="margin-bottom:8px;">
+                  <button class="mini-pill turnmode-opt-btn active-tool" data-turnmode="turn">🎯 交互ターン制<small>じっくり狙い撃ち</small></button>
+                  <button class="mini-pill turnmode-opt-btn" data-turnmode="simul">⚡ 同時発射！<small>待ち0秒・空中激突</small></button>
+                </div>
+
+                <div id="win-rule-subblock">
+                  <div id="win-rule-label" class="mp-label">勝利条件（場外決着）</div>
+                  <div class="stock-rule-btns">
+                    <button class="mini-pill win-opt-btn" data-wins="1">★1勝<small>一発勝負</small></button>
+                    <button class="mini-pill win-opt-btn" data-wins="2">★2勝<small>サクッと</small></button>
+                    <button class="mini-pill win-opt-btn active-tool" data-wins="3">★3勝<small>おすすめ</small></button>
+                    <button class="mini-pill win-opt-btn" data-wins="4">★4勝<small>じっくり</small></button>
+                    <button class="mini-pill win-opt-btn" data-wins="5">★5勝<small>タイトル戦</small></button>
+                  </div>
+                </div>
+
+                <div id="density-rule-subblock">
+                  <div class="mp-label" style="margin-top:8px;">ステージギミック量</div>
+                  <div class="density-rule-btns">
+                    <button class="mini-pill density-opt-btn" data-density="low">少（5個）<small>星2・柱2・床1</small></button>
+                    <button class="mini-pill density-opt-btn active-tool" data-density="normal">普通（8個）<small>星3・柱2・床2・扇1</small></button>
+                    <button class="mini-pill density-opt-btn" data-density="high">多（12個）<small>星4・柱3・床2・扇3</small></button>
+                  </div>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">🎲 ハプニングラウンド（2R目以降）</div>
+                <div class="turnmode-rule-btns">
+                  <button class="mini-pill happening-opt-btn active-tool" data-happening="on">🎲 ハプニング ON<small>氷床・巨大・超反発</small></button>
+                  <button class="mini-pill happening-opt-btn" data-happening="off">🎯 ハプニング OFF<small>毎ラウンド通常床</small></button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div id="gp-rule-picker" class="mp-info-block hidden">
+            <div class="mp-label">🏆 グランプリ連戦コース選択</div>
+            <div class="turnmode-rule-btns">
+              <button class="mini-pill gp-course-btn active-tool" data-gpcourse="3">⚡ 厳選3種目ツアー<small>おはじき→タワー→ニセモノ探し</small></button>
+              <button class="mini-pill gp-course-btn" data-gpcourse="5">👑 全5種目フル制覇！<small>全5ゲーム通しで真の王者決定</small></button>
+            </div>
+          </div>
+
+          <div class="mp-info-block">
+            <div class="mp-label">操作方法</div>
+            <div id="prep-controls-list" class="mp-controls-list"></div>
+          </div>
+
+          <div class="mp-tip-bar">
+            <strong>攻略のコツ：</strong><span id="prep-tip-text">ダメージ85%以上でヒビ割れたクッション壁に叩きつけると、壁を突き破って場外KOが決まるぞ！</span>
+          </div>
+        </div>
+
+        <!-- 右パネル：デッキから使う人間を選ぶ ＆ 遊び開始ボタン -->
+        <div class="card-panel mp-select-panel">
+          <div class="mp-vs-header">
+            <span>出場する人間をデッキからえらぶ</span>
+            <div id="prep-slot-tabs" class="slot-tabs">
+              <button id="slot-tab-p1" class="slot-tab active">1P（あなた）選択中</button>
+              <button id="slot-tab-p2" class="slot-tab">対戦相手（CPU/2P）変更</button>
+            </div>
+          </div>
+
+          <!-- 1P vs 2P/CPU 高画質プレビュー ＋ ネーム編集（最大6文字） ＋ 4能力グラフ表示 -->
+          <div class="mp-matchup-stage">
+            <div id="matchup-box-p1" class="matchup-fighter active-slot">
+              <div class="matchup-top-tags">
+                <input type="text" id="prep-p1-username" class="card-uname-input p1-uname" maxlength="6" placeholder="プレイヤー1" title="あなたのネーム（最大6文字）" />
+                <span id="prep-p1-total" class="total-chip mini-total-chip">TOTAL 240</span>
+              </div>
+              <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img" alt="1P人間プレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
+              <strong id="prep-p1-name" class="matchup-name-chip">手足バタバタ風車</strong>
+              <div id="prep-p1-quip-tag" class="prep-quip-chip">💢「邪魔ァ！！」</div>
+              <div class="stats-grid prep-fighter-graph">
+                <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p1-bar-weight"></i></div><b id="p1-val-weight">60</b></div>
+                <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="p1-bar-power"></i></div><b id="p1-val-power">60</b></div>
+                <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="p1-bar-speed"></i></div><b id="p1-val-speed">60</b></div>
+                <div class="stat-row stat-row-num"><span>SPIN</span><div class="bar"><i id="p1-bar-spin"></i></div><b id="p1-val-spin">60</b></div>
+              </div>
+            </div>
+
+            <div class="vs-medallion">VS</div>
+
+            <div id="matchup-box-p2" class="matchup-fighter">
+              <div class="matchup-top-tags">
+                <span id="prep-p2-tag" class="p-tag p2-tag">CPU</span>
+                <input type="text" id="prep-p2-username" class="card-uname-input p2-uname hidden" maxlength="6" placeholder="プレイヤー2" title="2Pのネーム（最大6文字）" />
+                <span id="prep-p2-total" class="total-chip mini-total-chip">TOTAL 240</span>
+              </div>
+              <div class="poke-avatar-wrap" id="prep-poke-p2" title="タップでつつく！"><img id="prep-p2-img" class="fighter-preview-img" alt="2P人間プレビュー" draggable="false" /><span id="prep-bubble-p2" class="poke-pop-bubble hidden"></span></div>
+              <strong id="prep-p2-name" class="matchup-name-chip">四股踏み重戦車</strong>
+              <div id="prep-p2-quip-tag" class="prep-quip-chip">👑「そこをどけェ！」</div>
+              <div class="stats-grid prep-fighter-graph">
+                <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p2-bar-weight"></i></div><b id="p2-val-weight">60</b></div>
+                <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="p2-bar-power"></i></div><b id="p2-val-power">60</b></div>
+                <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="p2-bar-speed"></i></div><b id="p2-val-speed">60</b></div>
+                <div class="stat-row stat-row-num"><span>SPIN</span><div class="bar"><i id="p2-bar-spin"></i></div><b id="p2-val-spin">60</b></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- デッキ一覧からの選択グリッド -->
+          <div class="prep-deck-picker">
+            <div class="picker-top">
+              <span>マイ人間デッキ（タップでセット）</span>
+              <button id="btn-prep-make-new" class="mini-pill">＋写真から新規作成</button>
+            </div>
+            <div id="prep-deck-grid" class="prep-deck-grid"></div>
+          </div>
+
+          <button id="btn-launch-match" class="img-btn btn-orange btn-large mp-start-btn">
+            <span>遊び開始！（バトルスタート）</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         デッキ一覧（人間図鑑・管理・白フチ変更・配信パック共有）画面 (#screen-deck)
+         ================================================================= -->
+    <section id="screen-deck" class="screen">
+      <header class="top-bar">
+        <button id="btn-deck-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
+        <div class="lobby-heading">マイ人間デッキ一覧（高画質図鑑＆フチ変更）</div>
+        <button id="btn-deck-add-photo" class="img-btn btn-blue"><span>＋写真から人間を作る</span></button>
+      </header>
+
+      <div class="deck-manager-layout">
+        <!-- 左：全キャラ一覧グリッド -->
+        <div class="card-panel">
+          <div class="deck-panel-head">
+            <strong>登録済みの人間（最大16体・HD保存）</strong>
+            <div class="pack-mini-btns">
+              <button id="btn-export-deck" class="mini-pill">配信パック保存</button>
+              <label class="mini-pill" style="cursor:pointer;">
+                <input type="file" id="pack-import-input" accept=".json" hidden />
+                <span>パック読込</span>
+              </label>
+            </div>
+          </div>
+          <div id="full-deck-grid" class="full-deck-grid"></div>
+        </div>
+
+        <!-- 右：選択中キャラの高画質詳細・白フチ変更・名前変更・削除 -->
+        <div class="card-panel">
+          <div class="fighter-header">
+            <span id="detail-fighter-title" class="title-chip">手足バタバタ風車</span>
+            <button id="btn-toggle-hurt-preview" class="mini-pill">ダメージ顔を見る</button>
+          </div>
+          <div class="detail-stage">
+            <img id="detail-fighter-img" class="detail-fighter-img" alt="人間詳細プレビュー" draggable="false" />
+          </div>
+
+          <div id="detail-pose-reason" class="pose-reason-note">ポーズ骨格から自動計算（標準バランス・合計240pt基準）</div>
+
+          <div class="stats-grid">
+            <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="d-bar-weight"></i></div><b id="d-val-weight">60</b></div>
+            <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="d-bar-power"></i></div><b id="d-val-power">60</b></div>
+            <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="d-bar-speed"></i></div><b id="d-val-speed">60</b></div>
+            <div class="stat-row stat-row-num"><span>SPIN</span><div class="bar"><i id="d-bar-spin"></i></div><b id="d-val-spin">60</b></div>
+          </div>
+
+          <!-- 方針A：作成済みキャラの白フチ太さ・黒枠あとから変更ボックス -->
+          <div class="deck-restyle-box">
+            <div class="restyle-row">
+              <span>白フチ太さ</span>
+              <input type="range" id="deck-border-slider" min="0" max="22" value="9" />
+              <b id="deck-border-val">9</b>
+            </div>
+            <div class="restyle-row">
+              <span>黒外枠</span>
+              <select id="deck-outline-select" class="mini-select">
+                <option value="none">なし（白フチのみ）</option>
+                <option value="thin" selected>すっきり細め</option>
+                <option value="bold">マンガ風太め</option>
+              </select>
+              <button id="btn-deck-apply-border" class="mini-pill active-tool">この人間にフチ反映</button>
+            </div>
+          </div>
+
+          <!-- 💬 衝突・落下時の「一言吹き出し（プロレス演出）」設定ボックス -->
+          <div class="deck-quips-box">
+            <div class="deck-quips-head">
+              <strong>💬 プロレス一言吹き出し設定（最大12文字）</strong>
+              <select id="deck-quip-icon" class="mini-select" title="吹き出し顔アイコンバッジ">
+                <option value="💢">💢 怒り</option>
+                <option value="🔥">🔥 熱血</option>
+                <option value="😱">😱 絶叫</option>
+                <option value="😎">😎 ドヤ</option>
+                <option value="👑">👑 王者</option>
+                <option value="💀">💀 怨念</option>
+                <option value="🤣">🤣 爆笑</option>
+                <option value="⚡">⚡ 電撃</option>
+              </select>
+            </div>
+
+            <div class="quip-preset-pills">
+              <button class="mini-pill quip-preset-btn" data-qpreset="heel">🔥悪役</button>
+              <button class="mini-pill quip-preset-btn" data-qpreset="comedian">🤣芸人</button>
+              <button class="mini-pill quip-preset-btn" data-qpreset="king">👑王者</button>
+              <button class="mini-pill quip-preset-btn" data-qpreset="listener">📺刺客</button>
+              <button id="btn-deck-random-quips" class="mini-pill">🎲ガチャ</button>
+            </div>
+
+            <div class="quip-input-row">
+              <span class="quip-tag atk-qtag">激突時</span>
+              <input type="text" id="deck-quip-attack" maxlength="12" placeholder="例: 邪魔ァ！！" />
+            </div>
+            <div class="quip-input-row">
+              <span class="quip-tag hit-qtag">被弾時</span>
+              <input type="text" id="deck-quip-hit" maxlength="12" placeholder="例: 痛ってぇ！？" />
+            </div>
+            <div class="quip-input-row">
+              <span class="quip-tag fall-qtag">落下時</span>
+              <input type="text" id="deck-quip-fall" maxlength="12" placeholder="例: 覚えてろよ…！" />
+            </div>
+
+            <button id="btn-deck-save-quips" class="mini-pill active-tool quip-save-btn">💬 この人間に吹き出しセリフを保存！</button>
+          </div>
+
+          <div class="detail-edit-row">
+            <input type="text" id="detail-rename-input" maxlength="12" placeholder="名前を変更" />
+            <button id="btn-detail-rename" class="mini-pill">名前保存</button>
+            <button id="btn-detail-delete" class="mini-pill danger-pill">通報 / 削除</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         対戦スタンプ編集画面 (#screen-stamps) ※4つのリアクションスタンプを自由に編集！
+         ================================================================= -->
+    <section id="screen-stamps" class="screen">
+      <header class="top-bar">
+        <button id="btn-stamps-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
+        <div class="lobby-heading">対戦スタンプ編集（全4枠・自由カスタム）</div>
+        <button id="btn-stamps-reset" class="mini-pill danger-pill">初期スタンプに戻す</button>
+      </header>
+
+      <div class="card-panel stamp-editor-panel">
+        <div class="stamp-editor-lead">
+          <strong>💬 バトル画面で押せる4つのスタンプを好きな文言・アイコンに編集できます！</strong>
+          <small>最大8文字まで入力OK。保存すると対戦画面とオンライン相手の画面にもそのまま表示されます。</small>
+        </div>
+
+        <div id="stamp-editor-grid" class="stamp-editor-grid"></div>
+
+        <div class="stamp-editor-footer">
+          <button id="btn-stamps-save" class="img-btn btn-orange btn-large">
+            <span>このスタンプ設定を保存する！</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         高画質AI切り抜き＆白フチ自由調整＆リアルタイム性能診断画面 (#screen-cutout)
+         ================================================================= -->
+    <section id="screen-cutout" class="screen">
+      <header class="top-bar">
+        <button id="btn-close-cutout" class="img-btn btn-pink"><span>もどる</span></button>
+        <div id="cutout-status" class="brand-badge">写真を選ぶだけで背景が複雑でも人間だけ自動切り抜き！</div>
+      </header>
+
+      <div class="cutout-work-layout">
+        <!-- 左：1024px HD キャンバス（背面ライブ白フチ ＋ 本体 ＋ 消しゴム範囲枠）＆ ポーズ診断 -->
+        <div class="cutout-stage-col">
+          <div id="cutout-viewport" class="cutout-canvas-wrap">
+            <canvas id="cutout-border-canvas" width="1024" height="1024"></canvas>
+            <canvas id="cutout-canvas" width="1024" height="1024"></canvas>
+            <canvas id="cutout-censor-canvas" width="1024" height="1024"></canvas>
+            <canvas id="cutout-overlay-canvas" width="1024" height="1024"></canvas>
+          </div>
+          <div class="bg-checker-bar">
+            <span>確認背景：</span>
+            <button class="bg-swatch active" data-bg="checker">透過チェック</button>
+            <button class="bg-swatch" data-bg="green">グリーン</button>
+            <button class="bg-swatch" data-bg="dark">ダーク</button>
+            <label class="border-preview-chk">
+              <input type="checkbox" id="chk-live-border" checked />
+              <span>フチ表示</span>
+            </label>
+          </div>
+
+          <!-- 標準バランスのリアルタイムポーズ骨格診断プレビュー -->
+          <div class="live-stat-card">
+            <div class="live-stat-head">
+              <span id="live-pose-title" class="title-chip">手足バタバタ風車</span>
+              <span id="live-stat-total" class="total-chip">TOTAL 240</span>
+            </div>
+            <div id="live-pose-reason" class="live-reason-txt">ポーズのシルエット比率から標準バランスで自動計算中</div>
+            <div class="stats-grid compact-stats">
+              <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="c-bar-weight"></i></div><b id="c-val-weight">60</b></div>
+              <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="c-bar-power"></i></div><b id="c-val-power">60</b></div>
+              <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="c-bar-speed"></i></div><b id="c-val-speed">60</b></div>
+              <div class="stat-row stat-row-num"><span>SPIN</span><div class="bar"><i id="c-bar-spin"></i></div><b id="c-val-spin">60</b></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右：写真読込・AI切り抜き・消しゴム・方針A白フチスライダー -->
+        <div class="cutout-tools-col">
+          <div class="photo-okng-guide">
+            <div class="okng-col ok-col">
+              <strong>◎ OKな写真</strong>
+              <small>自分・許可済みの友達・自分のVTuber立ち絵／3Dアバター！</small>
+            </div>
+            <div class="okng-col ng-col">
+              <strong>✕ NGな写真</strong>
+              <small>芸能人・アニメ画像・無断撮影・名札や露出</small>
+            </div>
+          </div>
+
+          <div class="capture-btn-grid capture-btn-grid-3">
+            <button id="btn-open-timer-cam" type="button" class="img-btn btn-green">
+              <span>⏱ 3秒タイマー撮影（離れて全身自由ポーズ！）</span>
+            </button>
+            <label class="img-btn btn-orange file-label">
+              <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
+              <span>標準カメラ起動</span>
+            </label>
+            <label class="img-btn btn-blue file-label">
+              <input type="file" id="photo-input" accept="image/*" hidden />
+              <span>写真ファイル選択</span>
+            </label>
+          </div>
+
+          <!-- ① バカゲー撮影支援：ムチャぶりお題ポーズガチャ！ -->
+          <div class="tool-box pose-gacha-box">
+            <div class="pose-gacha-head">
+              <span class="tool-box-title" style="border:none;padding:0;">🎲 ポーズに迷ったら！ムチャぶりお題ガチャ</span>
+              <button id="btn-spin-pose-gacha" class="mini-pill active-tool">お題を回す 🎲</button>
+            </div>
+            <div id="pose-gacha-result" class="pose-gacha-result">お題：『タンスの角に小指をぶつけた瞬間』</div>
+            <div class="pose-gacha-sub">
+              <small>友達にこのお題を出して全力ポーズを撮らせよう！</small>
+              <button id="btn-apply-gacha-name" class="mini-pill">このお題風の名前にする</button>
+            </div>
+          </div>
+
+          <!-- 実写 ＆ VTuber・二次元アバター完全対応！切り抜きエンジン切替 -->
+          <div class="tool-box vtuber-ready-box">
+            <div class="tool-box-title">✨ 切り抜きモード（実写 ／ VTuber透過立ち絵 ／ GBクロマキー対応）</div>
+            <div class="ai-mode-btns ai-mode-btns-4">
+              <button id="btn-ai-human" type="button" class="mini-pill active-tool">🧑 実写人物AI（高速）</button>
+              <button id="btn-ai-hd" type="button" class="mini-pill">🎨 二次元・高精細AI</button>
+              <button id="btn-cut-passthrough" type="button" class="mini-pill">✨ 透過PNGそのまま</button>
+              <button id="btn-cut-chroma" type="button" class="mini-pill">🟩 GB・単色背景透過</button>
+            </div>
+            <div id="ai-threshold-row" class="slider-inline hidden">
+              <span>AI人物判定の広さ</span>
+              <input type="range" id="ai-mask-threshold" min="15" max="75" value="40" />
+            </div>
+            <div id="chroma-controls-row" class="chroma-controls-row hidden">
+              <select id="chroma-color-mode" class="mini-select" title="透過する背景色">
+                <option value="auto">自動（四隅の色）</option>
+                <option value="green">グリーンバック(GB)</option>
+                <option value="blue">ブルーバック(BB)</option>
+                <option value="white">白背景</option>
+              </select>
+              <span class="chroma-lbl">透過感度</span>
+              <input type="range" id="chroma-tolerance-slider" min="15" max="95" value="48" />
+              <b id="chroma-tolerance-val">48</b>
+            </div>
+          </div>
+
+          <!-- 🙈 顔出しNGの一般人向け：顔だけモザイク・目隠し機能（任意ON/OFF・保存時ピクセル焼き込み） -->
+          <div class="tool-box face-censor-box">
+            <div class="face-censor-head">
+              <span class="tool-box-title" style="border:none;padding:0;">🙈 顔だけモザイク・目隠し（任意・顔出しNGでも安心！）</span>
+              <button id="btn-detect-face-ai" type="button" class="mini-pill">🎯 顔位置を自動検出</button>
+            </div>
+            <div class="face-censor-pills">
+              <button type="button" class="mini-pill face-censor-btn active-tool" data-cmode="none">OFF（素顔）</button>
+              <button type="button" class="mini-pill face-censor-btn" data-cmode="mosaic">🟦 モザイク</button>
+              <button type="button" class="mini-pill face-censor-btn" data-cmode="bar">🕶️ 黒目線</button>
+              <button type="button" class="mini-pill face-censor-btn" data-cmode="sunglasses">😎 グラサン</button>
+              <button type="button" class="mini-pill face-censor-btn" data-cmode="smile">😊 お面</button>
+            </div>
+            <div id="face-censor-controls" class="face-censor-controls hidden">
+              <div class="slider-inline">
+                <span>サイズ</span>
+                <input type="range" id="face-censor-size" min="36" max="240" value="96" />
+                <b id="face-censor-size-val">96</b>
+              </div>
+              <div id="face-mosaic-coarse-row" class="slider-inline">
+                <span>モザイク粗さ</span>
+                <input type="range" id="face-censor-block" min="10" max="48" value="24" />
+                <b id="face-censor-block-val">24</b>
+              </div>
+              <div id="face-angle-row" class="slider-inline hidden">
+                <span>傾き角度</span>
+                <input type="range" id="face-censor-angle" min="-75" max="75" value="0" />
+                <b id="face-censor-angle-val">0°</b>
+              </div>
+              <small class="face-drag-hint">💡 左のプレビュー上の黄色い丸枠を直接ドラッグして顔の位置へ動かせます（保存時に画像へ直接焼き込まれます）</small>
+            </div>
+          </div>
+
+          <!-- 消しゴム / 復元ブラシ / 部分モザイクブラシ ＆ 形（丸・四角・棒）切替 -->
+          <div class="tool-box">
+            <div class="tool-box-title">手動仕上げツール（消しゴム・復元・部分モザイクブラシ）</div>
+            <div class="brush-mode-row">
+              <button id="btn-mode-erase" type="button" class="mini-pill active-tool">消しゴム</button>
+              <button id="btn-mode-restore" type="button" class="mini-pill">復元ブラシ</button>
+              <button id="btn-mode-mosaic" type="button" class="mini-pill">🟦 モザイク筆</button>
+              <button id="btn-undo-cutout" type="button" class="mini-pill">戻す ↩</button>
+              <button id="btn-reset-cutout" type="button" class="mini-pill">リセット</button>
+            </div>
+
+            <div class="shape-picker-row">
+              <span>形：</span>
+              <button class="shape-btn active-tool" data-shape="circle">● 丸</button>
+              <button class="shape-btn" data-shape="square">■ 四角</button>
+              <button class="shape-btn" data-shape="bar">▬ 棒</button>
+            </div>
+
+            <div id="bar-angle-row" class="shape-picker-row hidden">
+              <span>棒の向き：</span>
+              <button class="angle-btn active-tool" data-angle="0">横 ▬</button>
+              <button class="angle-btn" data-angle="90">縦 ▮</button>
+              <button class="angle-btn" data-angle="45">斜め ╲</button>
+              <button class="angle-btn" data-angle="135">斜め ╱</button>
+            </div>
+
+            <div class="slider-inline">
+              <span>ブラシ太さ</span>
+              <input type="range" id="eraser-size" min="10" max="110" value="42" />
+              <span id="eraser-size-val">42</span>
+            </div>
+          </div>
+
+          <!-- 方針A：ステッカー白フチの太さ＆黒外枠スライダー（リアルタイムプレビュー対応） -->
+          <div class="tool-box highlight-tool-box">
+            <div class="tool-box-title">ステッカー白フチの太さ・外枠デザイン調整</div>
+
+            <div class="slider-inline">
+              <span>白フチ太さ</span>
+              <input type="range" id="border-white-slider" min="0" max="22" value="9" />
+              <b id="border-white-val">9</b>
+            </div>
+
+            <div class="shape-picker-row">
+              <span>ワンタップ太さ：</span>
+              <button class="mini-pill border-preset-btn" data-bwidth="0">フチなし(0)</button>
+              <button class="mini-pill border-preset-btn" data-bwidth="5">細め(5)</button>
+              <button class="mini-pill border-preset-btn active-tool" data-bwidth="9">標準(9)</button>
+              <button class="mini-pill border-preset-btn" data-bwidth="16">太め(16)</button>
+            </div>
+
+            <div class="shape-picker-row">
+              <span>外側の黒フチ：</span>
+              <button class="mini-pill outline-mode-btn" data-omode="none">なし（白のみ）</button>
+              <button class="mini-pill outline-mode-btn active-tool" data-omode="thin">すっきり細め</button>
+              <button class="mini-pill outline-mode-btn" data-omode="bold">マンガ風太め</button>
+            </div>
+          </div>
+
+          <!-- ダメージ変顔＆名前＆登録 -->
+          <div class="tool-box">
+            <div class="hurt-and-name">
+              <label class="mini-pill" style="cursor:pointer;">
+                <input type="file" id="hurt-photo-input" accept="image/*" hidden />
+                <span>＋ぶつかった時の変顔写真（任意）</span>
+              </label>
+              <span id="hurt-photo-badge" class="hurt-badge">自動マンガ変顔</span>
+            </div>
+            <input type="text" id="fighter-custom-name" maxlength="12" placeholder="キャラ名（空欄ならポーズから自動命名）" />
+            <label class="consent-line">
+              <input type="checkbox" id="chk-allow-share" checked />
+              <span>オンライン対戦相手がこの人間を図鑑に保存して使うことを許可</span>
+            </label>
+            <label class="consent-line">
+              <input type="checkbox" id="chk-consent" checked />
+              <span>自分自身または許可を得た写真です（無断使用・著名人画像は禁止）</span>
+            </label>
+          </div>
+
+          <button id="btn-save-fighter" class="img-btn btn-green btn-large">
+            <span>この白フチ＆性能でデッキに保存！</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         4桁ルームP2Pオンライン通信モーダル画面 (#screen-online)
+         ================================================================= -->
+    <section id="screen-online" class="screen">
+      <header class="top-bar">
+        <button id="btn-close-online" class="img-btn btn-pink"><span>もどる</span></button>
+        <div class="brand-badge">マルチプレイ：ワンボタン招待 ＆ 4桁ルーム通信</div>
+      </header>
+
+      <div class="online-single-wrap card-panel">
+        <h3>離れた友達・視聴者とワンタップ招待でオンライン対戦！</h3>
+
+        <div class="stream-consent-banner">
+          📺 <strong>ルーム参加・配信同意：</strong>オンラインルームではあなたのキャラ画像・ネーム・一言セリフが相手の画面に表示され、実況配信やSNS記念画像に映る場合があります（<a href="/privacy.html" target="_blank">利用規約・画像ガイドライン</a>）。
+        </div>
+
+        <div class="streamer-safe-bar">
+          <div class="safe-bar-left">
+            <strong>🛡️ 配信者セーフモード（シルエット保護）</strong>
+            <small>ONにすると、合流した相手を最初は「黒塗り？シルエット」で表示し、不適切画像テロを防ぎます！</small>
+          </div>
+          <button id="btn-toggle-safe-mode" class="mini-pill">セーフモード: OFF</button>
+        </div>
+
+        <div class="room-box">
+          <button id="btn-create-room" class="img-btn btn-orange btn-large">
+            <span>ルームを作ってワンボタン招待！（ホスト1P）</span>
+          </button>
+
+          <div id="active-room-share-card" class="active-room-share-card hidden">
+            <div class="room-code-big-row">
+              <span>待機中のルーム番号</span>
+              <strong id="online-active-code" class="room-code-digits">----</strong>
+            </div>
+            <div class="quick-share-grid">
+              <button id="btn-online-native-share" class="img-btn btn-orange">
+                <span>スマホ共有シートで送る</span>
+              </button>
+              <button id="btn-online-line-share" class="img-btn btn-green">
+                <span>LINEでカード招待送信</span>
+              </button>
+              <button id="btn-online-discord-copy" class="img-btn btn-purple">
+                <span>Discord用に招待文コピー</span>
+              </button>
+              <button id="btn-online-x-share" class="img-btn btn-blue">
+                <span>X（Twitter）で募集ポスト</span>
+              </button>
+            </div>
+            <div class="quick-url-copy-row">
+              <input type="text" id="online-invite-url-input" readonly />
+              <button id="btn-online-copy-url" class="mini-pill active-tool">リンクをコピー</button>
+              <button id="btn-online-open-qr" class="mini-pill">QRコード表示</button>
+            </div>
+          </div>
+
+          <div class="or-divider">または相手から聞いた4桁番号を手入力して参加</div>
+          <div class="join-row">
+            <input type="text" id="room-code-input" maxlength="4" inputmode="numeric" placeholder="4桁番号 (例: 4649)" />
+            <button id="btn-join-room" class="img-btn btn-purple"><span>番号で参加（2P）</span></button>
+          </div>
+        </div>
+
+        <div id="p2p-status-box" class="status-callout">未接続（同じ端末での2P対戦、またはワンボタン招待でオンライン対戦）</div>
+
+        <div class="toybox-waiting-room">
+          <div class="toybox-head">
+            <strong>🎪 触れる控え室（キャラをタップしてつつくと跳ねて喋るぞ！）</strong>
+            <small>相手とリアルタイム連動</small>
+          </div>
+          <div class="toybox-stage">
+            <button type="button" id="toybox-p1-actor" class="toybox-actor">
+              <span id="toybox-p1-bubble" class="poke-pop-bubble hidden"></span>
+              <img id="toybox-p1-img" alt="自分の人間" draggable="false" />
+              <b id="toybox-p1-label">あなた</b>
+            </button>
+
+            <div class="toybox-center-vs">⚡</div>
+
+            <button type="button" id="toybox-p2-actor" class="toybox-actor is-waiting">
+              <span id="toybox-p2-bubble" class="poke-pop-bubble hidden"></span>
+              <img id="toybox-p2-img" src="/assets/ui/mc_referee.png" alt="相手の人間" draggable="false" />
+              <b id="toybox-p2-label">相手を待機中...</b>
+            </button>
+          </div>
+        </div>
+
+        <div id="remote-fighter-box" class="remote-fighter-box hidden">
+          <img id="remote-fighter-img" class="remote-fighter-img" alt="相手の人間" draggable="false" />
+          <div class="remote-meta">
+            <strong id="remote-fighter-name">相手の人間</strong>
+            <small id="remote-safe-status-note">オンライン合流完了！ロビーまたは遊び画面からスタートすると同時に対戦が始まります</small>
+
+            <div id="safe-approval-bar" class="safe-approval-bar hidden">
+              <button id="btn-peek-remote-photo" class="mini-pill">👁 手元で小さく確認</button>
+              <img id="safe-peek-thumb" class="safe-peek-thumb hidden" alt="手元確認サムネイル" />
+              <button id="btn-approve-remote-photo" class="mini-pill active-tool">✅ 実写を解禁OK</button>
+            </div>
+
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+              <button id="btn-force-sample-remote" class="mini-pill">🔄 サンプル人間に強制変更</button>
+              <button id="btn-steal-fighter" class="mini-pill">この人間を自分のデッキに保存！</button>
+              <button id="btn-block-remote" class="mini-pill danger-pill">🚫 通報・切断・ブロック</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         バトル本編画面 (#screen-battle) ※1080x1080 高解像度描画 ＋ READY/GO演出
+         ================================================================= -->
+    <section id="screen-battle" class="screen">
+      <header class="battle-top-bar">
+        <button id="btn-exit-battle" class="mini-pill battle-nav-btn">← もどる</button>
+
+        <!-- ⑦ 実況連動！司会ワンコのリアルタイム吹き出しバー -->
+        <div id="mc-live-bar" class="mc-live-bar">
+          <div class="mc-avatar-ring">
+            <img id="mc-live-avatar" src="/assets/ui/mc_referee.png" alt="司会ワンコ" class="mc-live-avatar" />
+          </div>
+          <div id="mc-live-bubble" class="mc-live-bubble">
+            <span id="gp-progress-badge" class="gp-inline-tag hidden">GP 1/3</span>
+            <span id="mc-live-speech">レディ…！</span>
+          </div>
+        </div>
+
+        <div class="battle-right-tools">
+          <button id="btn-battle-fullscreen" class="mini-pill battle-nav-btn" title="全画面切替">全画面</button>
+          <button id="btn-battle-settings" class="mini-pill battle-nav-btn settings-gear-btn" title="設定"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>設定</span></button>
+        </div>
+      </header>
+
+      <div class="arena-wrap">
+        <div id="battle-stage-box" class="canvas-stage-box">
+          <canvas id="battle-canvas" width="1080" height="1080"></canvas>
+          <!-- アクション完全同期の READY -> GO!! カットイン -->
+          <div id="ready-cutin" class="ready-cutin hidden">READY...</div>
+
+          <!-- ⑧ 決着オーバーレイ：YOU WIN! (3連Lottie演出：全面紙吹雪＋頭上王冠＋残るトロフィー) / YOU LOSE... (青系) -->
+          <div id="ko-overlay" class="ko-overlay hidden">
+            <div id="lottie-confetti" class="lottie-confetti-bg" aria-hidden="true"></div>
+            <canvas id="confetti-canvas" class="confetti-canvas hidden" width="720" height="720"></canvas>
+            <div id="ko-sub" class="ko-sub hidden"></div>
+            <div id="ko-text" class="ko-title is-win">YOU WIN!</div>
+            <div id="ko-winner-stage" class="ko-winner-stage hidden">
+              <div class="ko-winner-avatar-wrap">
+                <img id="ko-winner-img" class="ko-winner-img" alt="Winner Fighter" />
+                <div id="lottie-crown" class="lottie-crown-on-head" aria-hidden="true"></div>
+              </div>
+              <div class="ko-trophy-slot">
+                <div id="lottie-trophy" class="lottie-trophy-pop" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div id="ko-funny-award" class="ko-funny-award hidden">🏆 本日のバラエティMVP称号</div>
+            <div class="ko-btn-row">
+              <button id="btn-next-gp" class="img-btn btn-gold hidden"><span>次の種目へ進む！</span></button>
+              <button id="btn-rematch" class="img-btn btn-orange"><span>もう1回あそぶ！</span></button>
+              <button id="btn-save-result-card" class="img-btn btn-green"><span>勝敗ショット保存 📷</span></button>
+              <button id="btn-back-prep" class="img-btn btn-blue"><span>ルール・キャラ選択へ</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- GAME 1: おはじきスマッシュ専用「一発逆転SPショット ＆ ワンタップ応援・煽りスタンプ」バー -->
+        <div id="ohajiki-controls" class="ohajiki-action-dock">
+          <button id="btn-ohajiki-sp" class="sp-smash-btn" disabled>
+            <i id="sp-gauge-fill" class="sp-gauge-fill" style="width:0%"></i>
+            <span id="sp-btn-label" class="sp-btn-label">🔥 必殺SP 0%</span>
+          </button>
+          <div class="emote-stamp-row" aria-label="リアクションスタンプ">
+            <button class="mini-pill emote-stamp-btn" data-icon="👍" data-text="ナイス!">👍<span>ナイス</span></button>
+            <button class="mini-pill emote-stamp-btn" data-icon="😱" data-text="やばい!">😱<span>やばい</span></button>
+            <button class="mini-pill emote-stamp-btn" data-icon="🔥" data-text="いくぞ!">🔥<span>いくぞ</span></button>
+            <button class="mini-pill emote-stamp-btn" data-icon="🤣" data-text="ワロタ!">🤣<span>ワロタ</span></button>
+          </div>
+        </div>
+
+        <!-- GAME 2: 実写人間タワーバトル操作バー -->
+        <div id="bridge-controls" class="sub-controls hidden">
+          <button id="btn-tower-left" class="mini-pill">← 左へ</button>
+          <button id="btn-rot-left" class="img-btn btn-blue"><span>左回転 ↺</span></button>
+          <button id="btn-tower-drop" class="img-btn btn-orange"><span>人間を投下！ ▼</span></button>
+          <button id="btn-rot-right" class="img-btn btn-blue"><span>右回転 ↻</span></button>
+          <button id="btn-tower-right" class="mini-pill">右へ →</button>
+        </div>
+
+        <!-- GAME 3: 真顔ハリセン大乱闘操作バー -->
+        <div id="ragdoll-controls" class="sub-controls hidden">
+          <button id="btn-rag-left" class="img-btn btn-blue"><span>← 左ジャンプ</span></button>
+          <button id="btn-rag-harisen" class="img-btn btn-pink"><span>💥 巨大ハリセン！</span></button>
+          <button id="btn-rag-kick" class="img-btn btn-orange"><span>🦵 ドロップキック！</span></button>
+          <button id="btn-rag-right" class="img-btn btn-blue"><span>右ジャンプ →</span></button>
+        </div>
+
+        <!-- GAME 4: カベ穴シルエット抜け操作バー -->
+        <div id="wallhole-controls" class="sub-controls hidden">
+          <button id="btn-wh-up" class="img-btn btn-blue"><span>▲ 上へ</span></button>
+          <button id="btn-wh-rotl" class="img-btn btn-purple"><span>↺ 左回転</span></button>
+          <span class="ctrl-hint">画面ドラッグでも回転＆上下スライドOK！</span>
+          <button id="btn-wh-rotr" class="img-btn btn-purple"><span>右回転 ↻</span></button>
+          <button id="btn-wh-down" class="img-btn btn-blue"><span>▼ 下へ</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         タイトル画面「ゲーム概要・3大目玉 ＆ 遊び方ガイド」ポップアップ (#guide-modal)
+         ================================================================= -->
+    <div id="guide-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-heading">
+      <div class="share-modal-card guide-modal-card">
+        <div class="share-modal-head guide-modal-head">
+          <strong id="guide-modal-heading">📖 『HUMAN TOYBOX』ゲーム概要 ＆ 遊び方ガイド</strong>
+          <button id="btn-close-guide-modal" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+
+        <!-- ゲーム概要ヒーローバナー -->
+        <div class="guide-hero-banner">
+          <span class="guide-hero-chip">アプリ不要・登録不要・スマホ＆PCブラウザで即対戦！</span>
+          <h3>キミの「全力ポーズ写真」がそのまま物理演算で大激突！</h3>
+          <p>カメラや写真フォルダの画像を選ぶだけで、AIがたった2秒で人物だけを高精細に切り抜き！<strong>ポーズの輪郭そのものが当たり判定と4つの能力値</strong>になり、土俵の上をゴロゴロ回転しながらぶつかり合う実写パーティ大乱闘ゲームです。</p>
+        </div>
+
+        <!-- 3大目玉ポイント -->
+        <div class="guide-section-title">✨ ここがアツい！『HUMAN TOYBOX』3大目玉ポイント</div>
+        <div class="guide-highlights-grid">
+          <div class="guide-highlight-card">
+            <div class="guide-hl-badge hl-pink">目玉 01</div>
+            <strong>ポーズの輪郭＝当たり判定＆性能！</strong>
+            <p>手足を大きく広げれば「回転・リーチ特化」、四股を踏めば「重戦車パワー型」に骨格から自動診断！ステッカー風の白フチ調整や、ぶつかった瞬間に切り替わる<strong>「ダメージ変顔写真」</strong>も設定できます。</p>
+          </div>
+
+          <div class="guide-highlight-card">
+            <div class="guide-hl-badge hl-orange">目玉 02</div>
+            <strong>駆け引き満載のおはじき大乱闘！</strong>
+            <p>画面のどこを引っ張っても狙える快適スリング＆反射予測ガイド搭載！ランダムギミック、被弾で溜まる一発逆転<strong>「🔥必殺SPショット」</strong>、待ち時間ゼロの<strong>「⚡せーので同時発射！」</strong>、全3種目グランプリも収録！</p>
+          </div>
+
+          <div class="guide-highlight-card">
+            <div class="guide-hl-badge hl-blue">目玉 03</div>
+            <strong>招待リンク1タップで0秒オンライン合流！</strong>
+            <p>面倒なID登録やルーム番号の手入力は一切不要！LINE・Discord・XやQRコードで招待URLを送るだけで友達が自動合流。決着後は<strong>「勝者ポーズ vs 敗者変顔」の記念ショット画像</strong>も保存できます！</p>
+          </div>
+        </div>
+
+        <!-- 収録モードビジュアルチラ見せ -->
+        <div class="guide-modes-strip">
+          <div class="guide-mode-mini">
+            <img src="/assets/cards/card_ohajiki.jpg" alt="実写おはじきスマッシュ" />
+            <span>① 実写おはじきスマッシュ</span>
+          </div>
+          <div class="guide-mode-mini">
+            <img src="/assets/cards/card_bridge.jpg" alt="実写組体操ブリッジ" />
+            <span>② 実写人間タワーバトル</span>
+          </div>
+          <div class="guide-mode-mini">
+            <img src="/assets/cards/card_ragdoll.jpg" alt="ペラ人間ラグドール乱闘" />
+            <span>③ ハリセン乱闘＋カベ穴＋ニセモノ探し（全5種！）</span>
+          </div>
+        </div>
+
+        <!-- かんたん3ステップの遊び方 -->
+        <div class="guide-section-title">🎮 はじめてでも10秒でわかる！かんたん3ステップ</div>
+        <div class="guide-steps-list">
+          <div class="guide-step-row">
+            <span class="guide-step-num">STEP 1</span>
+            <div>
+              <strong>マイ人間を用意しよう（サンプル人間ですぐ遊ぶのもOK！）</strong>
+              <small>最初から3体のサンプル人間がデッキに入っているので0秒で試合可能！「写真から人間を作る」を押せば自分の写真から新ファイターを作れます。</small>
+            </div>
+          </div>
+          <div class="guide-step-row">
+            <span class="guide-step-num">STEP 2</span>
+            <div>
+              <strong>プレイスタイル＆ルールをえらぼう</strong>
+              <small>「シングル（VS CPU）」「同じ端末で2P対戦」「ワンボタン招待オンライン対戦」から選び、勝利ラウンド数（★1〜5勝）やショット方式を決めます。</small>
+            </div>
+          </div>
+          <div class="guide-step-row">
+            <span class="guide-step-num">STEP 3</span>
+            <div>
+              <strong>引っ張って発射！壁を壊して相手を場外へ弾き飛ばせ！</strong>
+              <small>画面の好きな場所を引いて離すだけ（元の位置に戻せばキャンセル）。外周クッション壁を割って穴へ撃墜し、先に目標勝利数を取った方がWIN！</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-footer-ctas">
+          <button id="btn-guide-make-human" class="img-btn btn-blue guide-cta-sub">
+            <span>先に写真から人間を作る 📸</span>
+          </button>
+          <button id="btn-guide-start-now" class="img-btn btn-orange guide-cta-main">
+            <span>さっそくゲームスタート！ 🔥</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================
+         ワンボタン友達招待 ＆ ルーム共有ポップアップ（QR・LINE・スマホ共有・自動コピー）
+         ================================================================= -->
+    <div id="share-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="share-modal-card">
+        <div class="share-modal-head">
+          <strong id="share-modal-title">友達を『HUMAN TOYBOX』に招待！</strong>
+          <button id="btn-close-share-modal" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+
+        <!-- 切替タブ：①対戦ルーム招待 ／ ②ゲームURLシェア（用途固定時は自動でスッキリ非表示） -->
+        <div id="share-type-tabs" class="share-type-tabs">
+          <button id="tab-share-room" class="share-type-tab active">対戦ルームに呼ぶ（0秒自動合流）</button>
+          <button id="tab-share-game" class="share-type-tab">ゲームURLだけを教える</button>
+        </div>
+
+        <div id="share-room-badge-row" class="share-room-badge-row">
+          <span>自動合流ルーム番号：</span>
+          <b id="share-modal-room-code">----</b>
+          <small>（相手は番号入力なしで繋がります！）</small>
+        </div>
+
+        <div class="share-qr-box">
+          <canvas id="share-qr-canvas" width="240" height="240"></canvas>
+          <small>近くにいる友達はスマホ標準カメラでQRをかざすだけで起動！</small>
+        </div>
+
+        <div class="ogp-mini-preview">
+          <img src="/ogp.jpg" alt="SNSカードプレビュー" class="ogp-mini-thumb" />
+          <div class="ogp-mini-meta">
+            <small>LINE・Discord・X プレビュー対応済</small>
+            <strong>HUMAN TOYBOX｜実写ポーズ切り抜き大乱闘！</strong>
+          </div>
+        </div>
+
+        <div class="share-primary-actions">
+          <button id="btn-modal-native-share" class="img-btn btn-orange">
+            <span>スマホ共有シート</span>
+          </button>
+          <button id="btn-modal-line-share" class="img-btn btn-green">
+            <span>LINEで送信</span>
+          </button>
+          <button id="btn-modal-discord-copy" class="img-btn btn-purple">
+            <span>Discord用コピー</span>
+          </button>
+          <button id="btn-modal-x-share" class="img-btn btn-blue">
+            <span>Xでポスト</span>
+          </button>
+        </div>
+
+        <div class="quick-url-copy-row">
+          <input type="text" id="share-modal-url-input" readonly />
+          <button id="btn-modal-copy-url" class="mini-pill active-tool">URLコピー</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================
+         歯車「設定」モーダル（BGM/SE/実況ボリュームスライダー・画面揺れ・自動保存）
+         ================================================================= -->
+    <div id="settings-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="share-modal-card settings-modal-card">
+        <div class="share-modal-head">
+          <strong class="settings-title-with-gear"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>ゲーム設定（自動保存）</span></strong>
+          <button id="btn-close-settings-modal" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+
+        <!-- ① サウンド音量設定（個別スライダー） -->
+        <div class="settings-group">
+          <div class="settings-group-head">
+            <span>サウンド・音量バランス</span>
+            <button id="btn-settings-mute" class="mini-pill active-tool">全体サウンド: ON</button>
+          </div>
+
+          <div class="vol-slider-row">
+            <span class="vol-label">BGM 音量</span>
+            <input type="range" id="slider-bgm-vol" min="0" max="100" value="60" />
+            <b id="val-bgm-vol">60%</b>
+          </div>
+
+          <div class="vol-slider-row">
+            <span class="vol-label">SE（効果音）</span>
+            <input type="range" id="slider-se-vol" min="0" max="100" value="85" />
+            <b id="val-se-vol">85%</b>
+          </div>
+
+          <div class="vol-slider-row">
+            <span class="vol-label">実況ボイス</span>
+            <input type="range" id="slider-voice-vol" min="0" max="100" value="90" />
+            <b id="val-voice-vol">90%</b>
+          </div>
+
+          <div class="settings-sub-actions">
+            <button id="btn-test-se" class="mini-pill">効果音テスト 🔔</button>
+            <button id="btn-test-voice" class="mini-pill">実況ボイステスト 🎤</button>
+          </div>
+        </div>
+
+        <!-- ② 画面演出 ＆ 配信安全設定 -->
+        <div class="settings-group">
+          <div class="settings-inline-toggle">
+            <span>激突・KO時の画面揺れ（シェイク演出）</span>
+            <button id="btn-settings-shake" class="mini-pill active-tool">ON</button>
+          </div>
+          <div class="settings-inline-toggle" style="margin-top:8px;">
+            <span>🛡️ 配信者セーフモード（オンライン相手をシルエット保護）</span>
+            <button id="btn-settings-safemode" class="mini-pill">OFF</button>
+          </div>
+          <div class="settings-inline-toggle" style="margin-top:8px;">
+            <span>🚫 ブロック済みユーザー（現在 <b id="blocked-count-label">0</b> 件）</span>
+            <button id="btn-clear-blocklist" class="mini-pill">ブロック全解除</button>
+          </div>
+        </div>
+
+        <!-- ③ サウンド・素材クレジット表記（実況配信・公開安心仕様） -->
+        <div class="settings-group credits-group">
+          <div class="settings-group-head">
+            <span>サウンド・素材クレジット</span>
+          </div>
+          <ul class="credits-list">
+            <li><b>BGM：</b>OpenTracks（旧 DOVA-SYNDROME）<br>「どうぶつ大運動会」 作曲：MAKOOTO</li>
+            <li><b>効果音（SE）：</b>効果音ラボ（Sound Effect Lab）</li>
+            <li><b>実況ボイス連携：</b>Web Speech API / VOICEVOX 対応</li>
+          </ul>
+        </div>
+
+        <div class="settings-footer-btns">
+          <button id="btn-settings-reset" class="mini-pill">初期値に戻す</button>
+          <button id="btn-settings-done" class="img-btn btn-orange settings-done-btn"><span>設定を保存して閉じる</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3秒セルフタイマー内蔵ライブカメラモーダル（ポーズ枠なし・完全自由発想仕様！） -->
+    <div id="selfie-timer-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="share-modal-card selfie-modal-card">
+        <div class="share-modal-head">
+          <strong>📸 3秒タイマー自由ポーズ撮影（型枠なし・全身フリー！）</strong>
+          <button id="btn-close-timer-cam" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <p class="selfie-sub-note">型枠なしのフリー撮影！PCの<strong>OBS仮想カメラ / VTube Studio</strong>を選んでVアバターもそのまま撮影できます！</p>
+        <div class="selfie-device-bar">
+          <select id="selfie-camera-select" class="mini-select selfie-cam-select" title="カメラ機器・仮想カメラを選択">
+            <option value="">📷 カメラ機器を自動選択中...</option>
+          </select>
+          <button id="btn-toggle-mirror-cam" type="button" class="mini-pill active-tool">🔄 左右反転: ON</button>
+          <button id="btn-flip-timer-cam" type="button" class="mini-pill">🔄 前後切替</button>
+        </div>
+        <div class="selfie-video-wrap">
+          <video id="selfie-live-video" autoplay playsinline muted></video>
+          <div id="selfie-countdown-num" class="selfie-countdown-num hidden">3</div>
+          <div id="selfie-shutter-flash" class="selfie-shutter-flash hidden"></div>
+        </div>
+        <div class="selfie-ctrl-row">
+          <button id="btn-start-3sec-shutter" type="button" class="img-btn btn-orange selfie-shutter-btn">
+            <span>⏱ 3秒カウントで撮影スタート！</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ロビー「カスタマイズ」選択ポップアップ (#customize-modal) -->
+    <div id="customize-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="customize-modal-title">
+      <div class="share-modal-card customize-modal-card">
+        <div class="share-modal-head">
+          <strong id="customize-modal-title">カスタマイズメニュー</strong>
+          <button id="btn-close-customize-modal" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <p class="customize-modal-lead">編集したい項目をえらんでください</p>
+        <div class="customize-link-grid">
+          <button id="btn-custom-open-deck" type="button" class="customize-link-card">
+            <span class="customize-link-badge badge-deck">DECK</span>
+            <strong>マイ人間デッキ一覧（<b id="lobby-deck-count">3</b>体）</strong>
+            <small>登録キャラの確認・白フチ変更・プロレス一言セリフ・パック共有</small>
+          </button>
+          <button id="btn-custom-open-stamps" type="button" class="customize-link-card">
+            <span class="customize-link-badge badge-stamp">STAMP</span>
+            <strong>対戦スタンプ編集（全4枠）</strong>
+            <small>対戦画面で送る応援・ツッコミスタンプのアイコンと文言を自由編集</small>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- コピー完了＆合流通知トースト -->
+    <div id="share-toast" class="share-toast hidden">招待リンクをコピーしました！</div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
