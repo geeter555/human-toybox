@@ -212,7 +212,7 @@ let selectedGame = 'ohajiki';
 let ohajikiTargetWins = 3;
 let ohajikiGimmickDensity = 'normal';
 let ohajikiTurnMode = 'turn'; // 'turn' | 'simul'
-let ohajikiHappeningOn = true;
+let ohajikiHappeningOn = false;
 let ohajikiChaosMode = 'standard';
 let ohajikiStyleTier = 'normal';
 let gpCourseMode = '3';
@@ -448,32 +448,57 @@ let currentMatchSeed = 123456;
 let currentTurnGuidance = 'レディ…！';
 let mcShoutRevertTimer = null;
 
-// ⑦ 実況音声とリアルタイム連動して司会ワンコが吹き出しで喋る仕組み
-function setMcDogSpeech(text, isActionShout = false) {
-  const speechEl = document.getElementById('mc-live-speech');
-  const barEl = document.getElementById('mc-live-bar');
-  const avatarEl = document.getElementById('mc-live-avatar');
-  if (!speechEl || !barEl) return;
+// 試合中の盛り上がる瞬間だけ画面上部にポップする「暑苦しい熱血実況吹き出し」
+function toHotBloodedShout(raw) {
+  return String(raw || '')
+    .replace(/だワン！+/g, 'だァァ!!')
+    .replace(/だワン/g, 'だァァ!!')
+    .replace(/するワン！*/g, 'するぞォォ!!')
+    .replace(/来るワン！*/g, '来るぞォォ!!')
+    .replace(/いくワン！*/g, 'いくぞォォ!!')
+    .replace(/ワン！？/g, 'ぞォォ!?')
+    .replace(/ワン\.\.\./g, 'ァァ…!!')
+    .replace(/ワン！*/g, 'ぞォォ!!')
+    .trim();
+}
 
-  speechEl.textContent = text;
+function setMcDogSpeech(text, isActionShout = false) {
+  const turnPill = document.getElementById('battle-turn-pill');
+  const popEl = document.getElementById('hot-commentary-pop');
+  const popText = document.getElementById('hot-commentary-text');
+
   if (isActionShout) {
-    barEl.classList.add('is-shouting');
-    if (avatarEl) {
-      gsap.fromTo(avatarEl, { scale: 1.24, rotation: -10 }, { scale: 1, rotation: 0, duration: 0.34, ease: 'back.out(2)' });
-    }
+    if (!popEl || !popText) return;
+    const fiery = toHotBloodedShout(text);
+    if (!fiery) return;
+    popText.textContent = fiery;
+    popEl.classList.remove('hidden');
+    gsap.killTweensOf(popEl);
+    gsap.fromTo(
+      popEl,
+      { y: -22, scale: 0.72, opacity: 0, rotation: -2.5 },
+      { y: 0, scale: 1, opacity: 1, rotation: 0, duration: 0.28, ease: 'back.out(2.2)' }
+    );
     if (mcShoutRevertTimer) clearTimeout(mcShoutRevertTimer);
     mcShoutRevertTimer = setTimeout(() => {
-      barEl.classList.remove('is-shouting');
-      if (activeGame && !activeGame.finished && currentTurnGuidance) {
-        speechEl.textContent = currentTurnGuidance;
-      }
-    }, 1650);
+      gsap.to(popEl, {
+        y: -14,
+        opacity: 0,
+        duration: 0.22,
+        ease: 'power2.in',
+        onComplete: () => {
+          popEl.classList.add('hidden');
+          gsap.set(popEl, { y: 0, opacity: 1, scale: 1 });
+        }
+      });
+    }, 1850);
   } else {
-    if (!barEl.classList.contains('is-shouting')) {
-      speechEl.textContent = text;
-      if (avatarEl) {
-        gsap.fromTo(avatarEl, { y: -4 }, { y: 0, duration: 0.22, ease: 'power2.out' });
-      }
+    if (turnPill) {
+      turnPill.textContent = String(text || 'HUMAN TOYBOX')
+        .replace(/^[🎯⚡🏗️💥🧱🔍⚔️🔥✨👑]+\s*/, '')
+        .replace(/だワン！*/g, '！')
+        .replace(/するワン！*/g, 'しよう！')
+        .replace(/ワン！*/g, '！');
     }
   }
 }
@@ -487,13 +512,8 @@ setVoiceSubtitleListener((spokenText) => {
 // =========================================================
 // Sound & Screen Transitions
 // =========================================================
-function setLobbyDogSpeech(text) {
-  const el = document.getElementById('lobby-mc-speech');
-  const dog = document.getElementById('lobby-mc-avatar');
-  if (el) el.textContent = text;
-  if (dog) {
-    gsap.fromTo(dog, { scale: 1.15, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.32, ease: 'back.out(2)' });
-  }
+function setLobbyDogSpeech(_text) {
+  // ロビーの司会犬は撤去済み（互換用no-op）
 }
 
 function syncRuleButtonsUI() {
@@ -3137,7 +3157,11 @@ function launchSingleStage(stageMode) {
   const stageBox = document.getElementById('battle-stage-box');
   if (stageBox) {
     stageBox.classList.toggle('has-sub-controls', stageMode === 'bridge' || stageMode === 'ragdoll' || stageMode === 'wallhole');
+    stageBox.classList.toggle('has-ohajiki-stack', stageMode === 'ohajiki');
   }
+
+  const hotPop = document.getElementById('hot-commentary-pop');
+  if (hotPop) hotPop.classList.add('hidden');
 
   const gpBadge = document.getElementById('gp-progress-badge');
   if (gpActive) {
@@ -3152,9 +3176,8 @@ function launchSingleStage(stageMode) {
   document.getElementById('ragdoll-controls').classList.toggle('hidden', stageMode !== 'ragdoll');
   document.getElementById('wallhole-controls').classList.toggle('hidden', stageMode !== 'wallhole');
 
-  currentTurnGuidance = 'レディ…！';
-  document.getElementById('mc-live-bar').classList.remove('is-shouting');
-  setMcDogSpeech('レディ…！', false);
+  currentTurnGuidance = GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX';
+  setMcDogSpeech(currentTurnGuidance, false);
   showScreen('screen-battle');
 
   const canvas = document.getElementById('battle-canvas');
@@ -3199,11 +3222,11 @@ function launchSingleStage(stageMode) {
     spBtn.classList.toggle('is-ready', Boolean(spState.ready && !spState.armed));
     spBtn.classList.toggle('is-armed', Boolean(spState.armed));
     if (spState.armed) {
-      spLbl.textContent = '🔥 必殺SP ON!! (発射で炸裂)';
+      spLbl.textContent = '必殺SP ON!!（発射で全ギミック粉砕）';
     } else if (spState.ready) {
-      spLbl.textContent = '🔥 必殺SP発動!! (タップ)';
+      spLbl.textContent = '必殺SP 発動!!（タップしてセット）';
     } else {
-      spLbl.textContent = `🔥 必殺SP ${pct}%`;
+      spLbl.textContent = `必殺SP ${pct}%`;
     }
   };
   syncSpBtnUI({ gauge: 0, ready: false, armed: false });

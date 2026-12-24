@@ -109,7 +109,7 @@ export const GIMMICK_PRESETS = {
 };
 
 const ITEM_TYPES = [
-  { id: 'big', tag: '巨大化 UP!', color: '#ff5429', rim: '#ffe047', badgeBg: '#fff3e0' },
+  { id: 'big', tag: 'どすこい太り!', color: '#ff5429', rim: '#ffe047', badgeBg: '#fff3e0' },
   { id: 'bunshin', tag: '分身の術!', color: '#9b5de5', rim: '#ffe047', badgeBg: '#f5ebff' },
   { id: 'turbo', tag: '超スピード!', color: '#00b4ff', rim: '#ffe047', badgeBg: '#e6f9ff' },
   { id: 'heal', tag: '回復 -35%', color: '#1fd173', rim: '#ffffff', badgeBg: '#e9fff2' }
@@ -247,6 +247,8 @@ export class OhajikiGame {
     this.bumpers = [];
     this.miniPillars = [];
     this.dashPads = [];
+    this.flyingDestroyedProps = [];
+    this.spMaxCutin = null;
     this.harisens = [];
 
     this.hitFlashImg = new Image(); this.hitFlashImg.src = '/assets/ui/hit_flash.png';
@@ -315,9 +317,13 @@ export class OhajikiGame {
 
   refreshBodyPhysicsForHappening(body) {
     if (!body) return;
+    const isFat = (body.bigTurns || 0) > 0;
     const baseDrag = 0.024 - ((body.fighter.stats.speed || 60) / 100) * 0.010;
-    body.frictionAir = baseDrag * (this.activeHappening?.id === 'ice_floor' ? 0.38 : 1.0);
-    body.restitution = this.activeHappening?.id === 'hyper_pinball' ? 1.04 : 0.91;
+    body.frictionAir = baseDrag * (this.activeHappening?.id === 'ice_floor' ? 0.38 : 1.0) * (isFat ? 1.18 : 1.0);
+    // 太り中は跳ね返り（反発）を大幅に弱くしてドシッと鈍い動きにする
+    body.restitution = isFat
+      ? 0.34
+      : (this.activeHappening?.id === 'hyper_pinball' ? 1.04 : 0.91);
   }
 
   triggerJellySquash(body, worldImpactAng, power = 0.8) {
@@ -457,9 +463,17 @@ export class OhajikiGame {
     body.spGauge = Math.max(0, Math.min(100, Math.round(prev + gain)));
     const actorLabel = body === this.p1 ? 'p1' : 'p2';
     if (prev < 100 && body.spGauge >= 100) {
+      const now = performance.now();
+      this.spMaxCutin = {
+        born: now,
+        dur: 980,
+        ownerName: this.getPlayerDisplayTag(actorLabel),
+        label: actorLabel
+      };
+      this.spawnBurst(body.position.x, body.position.y, '#ffe047', 22);
       if (this.isLocal2P || actorLabel === this.myLabel) {
-        playSE('confirm_big', 0.85);
-        announceAction('sp_ready', `${this.getPlayerDisplayTag(actorLabel)}、必殺SPゲージ満タンだワン！`, { minGapMs: 800 });
+        playSE('confirm_big', 0.92);
+        announceAction('sp_ready', `${this.getPlayerDisplayTag(actorLabel)}、必殺SP MAXだァァ!! ぶちかませ!!`, { minGapMs: 700 });
       }
     }
     this.notifySpUI();
@@ -495,7 +509,7 @@ export class OhajikiGame {
     playSE(b.spArmed ? 'confirm_big' : 'cancel', 0.88);
     if (b.spArmed) {
       this.spawnBurst(b.position.x, b.position.y, '#ffe047', 14);
-      this.addPopup('🔥 必殺SPセット!!', b.position.x, b.position.y - 24, '#ff2a5f');
+      this.addPopup('必殺SPセット!!', b.position.x, b.position.y - 24, '#ff2a5f');
     }
     this.notifySpUI();
     return b.spArmed;
@@ -682,6 +696,8 @@ export class OhajikiGame {
     this.bumpers = [];
     this.miniPillars = [];
     this.dashPads = [];
+    this.flyingDestroyedProps = [];
+    this.spMaxCutin = null;
     this.harisens = [];
   }
 
@@ -784,18 +800,22 @@ export class OhajikiGame {
 
     wall.lastHitAt = now;
     const heavyBreak = isSp || this.chaosMode === 'one_hit' || (fighterBody && fighterBody.damage >= 90 && speed >= 14.0);
-    wall.hp -= heavyBreak ? 2 : 1;
+    wall.hp -= isSp ? 99 : (heavyBreak ? 2 : 1);
 
     if (wall.hp <= 0) {
       wall.hp = 0;
       wall.repairTurns = this.climaxTriggered ? 0 : 2;
       Matter.Composite.remove(this.engine.world, wall);
-      playSE('wall_break', 0.96);
-      announceAction('wall_break', 'クッション破壊！2ターンで修復するワン！', { minGapMs: 900 });
-      this.shake = 15;
-      this.spawnBurst(wall.position.x, wall.position.y, wall.baseColor, 16);
-      this.spawnHitFlash(wall.position.x, wall.position.y, 128, '#ff477e');
-      this.addPopup(this.climaxTriggered ? '壁粉砕!!' : '壁破壊! (2T後に修復)', wall.position.x, wall.position.y, '#ff477e');
+      if (isSp) {
+        this.smashPropOut('wall', wall.position.x, wall.position.y, Math.cos(wall.theta) * 28, Math.sin(wall.theta) * 28, 36, wall.angle);
+      } else {
+        playSE('wall_break', 0.96);
+        this.shake = 15;
+        this.spawnBurst(wall.position.x, wall.position.y, wall.baseColor, 16);
+        this.spawnHitFlash(wall.position.x, wall.position.y, 128, '#ff477e');
+        this.addPopup(this.climaxTriggered ? '壁粉砕!!' : '壁破壊! (2T後に修復)', wall.position.x, wall.position.y, '#ff477e');
+      }
+      announceAction('wall_break', 'うおおお!! クッション壁をブチ抜いたァァ!!', { minGapMs: 900 });
 
       if (heavyBreak && fighterBody) {
         const outX = Math.cos(wall.theta);
@@ -880,6 +900,23 @@ export class OhajikiGame {
           const isAFighter = rootA.label === 'p1' || rootA.label === 'p2' || rootA.label === 'clone';
           const gim = isAFighter ? rootB : rootA;
           const actor = isAFighter ? rootA : rootB;
+
+          // 必殺ショット中は設置物（星バンパー・柱）を一撃粉砕して画面外へ吹っ飛ばす！
+          if (actor && actor.spActiveShot && (gim.label === 'bumper' || gim.label === 'mini_pillar')) {
+            const gx = gim.position.x;
+            const gy = gim.position.y;
+            const flyAng = Math.atan2(gy - actor.position.y, gx - actor.position.x) + (Math.random() - 0.5) * 0.35;
+            this.smashPropOut(gim.label, gx, gy, Math.cos(flyAng) * 28, Math.sin(flyAng) * 28, gim.circleRadius || 28);
+            try { Matter.Composite.remove(this.engine.world, gim); } catch (_) {}
+            this.bumpers = this.bumpers.filter((x) => x !== gim);
+            this.miniPillars = this.miniPillars.filter((x) => x !== gim);
+            // 設置物破壊で止まらず突き抜ける
+            const aSpd = Math.max(16, Matter.Body.getSpeed(actor));
+            const aAng = Math.atan2(actor.velocity.y, actor.velocity.x);
+            Matter.Body.setVelocity(actor, { x: Math.cos(aAng) * aSpd * 0.96, y: Math.sin(aAng) * aSpd * 0.96 });
+            return;
+          }
+
           gim.bounceAt = now;
           if (actor && actor.position && gim && gim.position) {
             this.triggerJellySquash(
@@ -890,7 +927,7 @@ export class OhajikiGame {
           }
           playSE('bumper', 0.76);
           if (labels.includes('bumper')) {
-            announceAction('bumper', 'ボヨンと大反射だワン！', { minGapMs: 950 });
+            announceAction('bumper', 'ボヨンと大反射!! 角度がエグい!!', { minGapMs: 950 });
           }
           this.shake = 6;
           const mx = (rootA.position.x + rootB.position.x) / 2;
@@ -1083,13 +1120,42 @@ export class OhajikiGame {
     });
   }
 
+  smashPropOut(kind, x, y, vx, vy, r = 30, angle = 0) {
+    const now = performance.now();
+    this.flyingDestroyedProps.push({
+      kind,
+      x,
+      y,
+      vx,
+      vy,
+      r,
+      angle,
+      vRot: (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.22),
+      born: now,
+      dur: 680
+    });
+    playSE('wall_break', 0.94);
+    this.shake = Math.max(this.shake, 16);
+    this.spawnHitFlash(x, y, 160, '#ffe047');
+    this.spawnBurst(x, y, '#ff6a00', 18);
+    this.addPopup('ギミック粉砕!!', x, y - 16, '#ff2a5f');
+  }
+
   checkDashPads(now) {
     if (!this.dashPads.length) return;
     for (const b of [this.p1, this.p2]) {
       const spd = Matter.Body.getSpeed(b);
-      if (spd < 1.2 || now - (b.lastDashAt || 0) < 480) continue;
-      for (const pad of this.dashPads) {
-        if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 22) {
+      if (spd < 1.2) continue;
+      for (let i = this.dashPads.length - 1; i >= 0; i--) {
+        const pad = this.dashPads[i];
+        if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 24) {
+          if (b.spActiveShot) {
+            const flyAng = Math.atan2(pad.y - b.position.y, pad.x - b.position.x);
+            this.smashPropOut('dash_pad', pad.x, pad.y, Math.cos(flyAng) * 30, Math.sin(flyAng) * 30, pad.r, pad.angle);
+            this.dashPads.splice(i, 1);
+            continue;
+          }
+          if (now - (b.lastDashAt || 0) < 480) continue;
           b.lastDashAt = now;
           pad.boostAt = now;
           const moveAng = Math.atan2(b.velocity.y, b.velocity.x);
@@ -1102,7 +1168,7 @@ export class OhajikiGame {
             y: (vy / vLen) * boostSpd
           });
           playSE('confirm_big', 0.82);
-          announceAction('dash_boost', 'ダッシュ床で急加速だワン！', { minGapMs: 850 });
+          announceAction('dash_boost', 'ダッシュ床で爆速ブースト!!', { minGapMs: 850 });
           this.spawnBurst(pad.x, pad.y, '#00e5ff', 14);
           this.spawnSmokePuff(pad.x, pad.y, 118);
           this.shockRings.push({ x: pad.x, y: pad.y, maxR: 78, color: '#00e5ff', born: now, dur: 280 });
@@ -1120,11 +1186,18 @@ export class OhajikiGame {
       if (!b) continue;
       const spd = Matter.Body.getSpeed(b);
 
-      // 巨大ハリセン張り飛ばし判定
-      if (spd > 0.6 && now - (b.lastHarisenAt || 0) > 680) {
-        for (const hr of this.harisens) {
-          if (now - (hr.swingAt || 0) < 550) continue;
-          if (Math.hypot(b.position.x - hr.x, b.position.y - hr.y) < hr.r + 24) {
+      // 巨大ハリセン張り飛ばし判定（必殺ショット中はハリセンを粉砕して吹っ飛ばす！）
+      if (spd > 0.6) {
+        for (let i = this.harisens.length - 1; i >= 0; i--) {
+          const hr = this.harisens[i];
+          if (Math.hypot(b.position.x - hr.x, b.position.y - hr.y) < hr.r + 26) {
+            if (b.spActiveShot) {
+              const flyAng = Math.atan2(hr.y - b.position.y, hr.x - b.position.x);
+              this.smashPropOut('harisen', hr.x, hr.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, hr.r, hr.angle || 0);
+              this.harisens.splice(i, 1);
+              continue;
+            }
+            if (now - (b.lastHarisenAt || 0) <= 680 || now - (hr.swingAt || 0) < 550) continue;
             hr.swingAt = now;
             b.lastHarisenAt = now;
             this.fighterTouchedDuringTurn = true;
@@ -1145,9 +1218,9 @@ export class OhajikiGame {
             }
             this.shake = 16;
             playSE('harisen', 1.0);
-            announceAction('harisen_hit', '巨大ハリセンでスパーンと張り飛ばされたワン！！', { minGapMs: 700 });
+            announceAction('harisen_hit', '巨大ハリセン炸裂ゥゥ!! 容赦ないスパーン!!', { minGapMs: 700 });
             this.spawnHitFlash(b.position.x, b.position.y, 148, '#ffe047');
-            this.addPopup('💥 ハリセン!! +12%', hr.x, hr.y - 16, '#ff2a5f');
+            this.addPopup('ハリセン!! +12%', hr.x, hr.y - 16, '#ff2a5f');
             break;
           }
         }
@@ -1276,9 +1349,11 @@ export class OhajikiGame {
 
         if (pickedId === 'big') {
           b.bigTurns = 2;
-          this.applyFighterScale(label, 1.34);
-          announceAction('item_get', '巨大化アイテム発動！パワーアップだワン！', { minGapMs: 550 });
-          this.addPopup('巨大化 BIG!!', px, py, '#ff5429');
+          this.applyFighterScale(label, 1.18);
+          const refreshed = label === 'p1' ? this.p1 : this.p2;
+          this.refreshBodyPhysicsForHappening(refreshed);
+          announceAction('item_get', 'どすこい太り化!! 体重ドーンで跳ね返り激減だァ!!', { minGapMs: 550 });
+          this.addPopup('どすこい太り化!! 低反発!', px, py, '#ff5429');
         } else if (pickedId === 'turbo') {
           b.turboReady = true;
           announceAction('item_get', 'スピードアイテム獲得！次の発射が超加速だワン！', { minGapMs: 550 });
@@ -2483,6 +2558,35 @@ export class OhajikiGame {
       });
     }
 
+    // 必殺ショット中はどんなに強く打っても崖に落ちず、崖際でググッと踏みとどまる！
+    const cliffGripR = Math.max(120, this.currentRingOutRadius - 30);
+    for (const b of [this.p1, this.p2]) {
+      if (!b || !b.spActiveShot) continue;
+      const dx = b.position.x - CENTER;
+      const dy = b.position.y - ARENA_Y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > cliffGripR) {
+        const ang = Math.atan2(dy, dx);
+        const gx = CENTER + Math.cos(ang) * cliffGripR;
+        const gy = ARENA_Y + Math.sin(ang) * cliffGripR;
+        Matter.Body.setPosition(b, { x: gx, y: gy });
+        // 跳ね返らず、崖際で急ブレーキ＆踏みとどまり！
+        Matter.Body.setVelocity(b, {
+          x: -Math.cos(ang) * 0.45,
+          y: -Math.sin(ang) * 0.45
+        });
+        Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.25);
+        if (now - (b.lastCliffGripAt || 0) > 450) {
+          b.lastCliffGripAt = now;
+          playSE('glue', 0.85);
+          this.spawnSmokePuff(gx, gy, 110);
+          this.spawnBurst(gx, gy, '#ffe047', 12);
+          this.addPopup('崖際踏ん張り!!', gx, gy - 22, '#ff6a00');
+          announceAction('danger', 'うおお!! 必殺の気合いで崖際を踏みとどまったァァ!!', { minGapMs: 700 });
+        }
+      }
+    }
+
     const d1 = Math.hypot(this.p1.position.x - CENTER, this.p1.position.y - ARENA_Y);
     const d2 = Math.hypot(this.p2.position.x - CENTER, this.p2.position.y - ARENA_Y);
 
@@ -2498,6 +2602,8 @@ export class OhajikiGame {
       const nat2 = this.getNaturalBaseScale('p2');
       if (this.p1.bigTurns <= 0 && Math.abs((this.p1.scaleMult || 1) - nat1) > 0.05) this.applyFighterScale('p1', nat1);
       if (this.p2.bigTurns <= 0 && Math.abs((this.p2.scaleMult || 1) - nat2) > 0.05) this.applyFighterScale('p2', nat2);
+      this.refreshBodyPhysicsForHappening(this.p1);
+      this.refreshBodyPhysicsForHappening(this.p2);
       // 分身ダミーの寿命ターン経過
       this.clones = this.clones.filter((cl) => {
         cl.turnsLeft = (cl.turnsLeft || 1) - 1;
@@ -3328,17 +3434,37 @@ export class OhajikiGame {
     const dispP2Wins = hideNewScoreYet ? this.koSequence.prevP2Wins : this.p2Wins;
 
     const drawPlayerCard = (x, isLeft, nameStr, wins, themeCol, badgeCol, body) => {
+      const spVal = Math.max(0, Math.min(100, Math.round(body?.spGauge || 0)));
+      const isSpMax = spVal >= 100;
+      const nowMs = performance.now();
+
       ctx.save();
-      ctx.fillStyle = (isRaid && isLeft) ? '#fff7d6' : 'rgba(255, 255, 255, 0.96)';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.roundRect(x, 8, 304, 66, 18); ctx.fill(); ctx.stroke();
+      // SP MAX時はスコアカード枠ごと虹色・金色にゴージャス発光！
+      if (isSpMax) {
+        const hueShift = (nowMs * 0.22) % 360;
+        const glowGrad = ctx.createLinearGradient(x, 8, x + 304, 92);
+        glowGrad.addColorStop(0, `hsl(${hueShift}, 100%, 58%)`);
+        glowGrad.addColorStop(0.5, '#ffe047');
+        glowGrad.addColorStop(1, `hsl(${(hueShift + 110) % 360}, 100%, 58%)`);
+        ctx.shadowColor = '#ffd000';
+        ctx.shadowBlur = 18 + Math.sin(nowMs * 0.015) * 6;
+        ctx.fillStyle = '#fffdf0';
+        ctx.strokeStyle = glowGrad;
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.roundRect(x, 8, 304, 84, 18); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = (isRaid && isLeft) ? '#fff7d6' : 'rgba(255, 255, 255, 0.96)';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(x, 8, 304, 84, 18); ctx.fill(); ctx.stroke();
+      }
 
       const scoreBoxX = x + 198;
       ctx.fillStyle = badgeCol;
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 2.8;
-      ctx.beginPath(); ctx.roundRect(scoreBoxX, 14, 96, 54, 14); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(scoreBoxX, 13, 96, 52, 13); ctx.fill(); ctx.stroke();
 
       if (is100) {
         if (isLeft) {
@@ -3433,22 +3559,58 @@ export class OhajikiGame {
       if (this.turnMode === 'simul' && this.turn === 'simul_aim' && this.pendingShots[actorKey]) {
         statusTxt = 'ロックOK!';
       } else if (body.spArmed) {
-        statusTxt = '🔥必殺SP!';
+        statusTxt = '必殺準備!';
       } else if (body.turboReady) {
-        statusTxt = '⚡加速!';
+        statusTxt = '加速中!';
       } else if (body.bigTurns > 0 && !isRaid) {
-        statusTxt = '👑巨大!';
+        statusTxt = 'どすこい!';
       }
       if (statusTxt) {
         ctx.fillStyle = '#ffe047';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.roundRect(x + 122, 12, 70, 20, 10); ctx.fill(); ctx.stroke();
-        ctx.font = 'bold 10.5px "Mochiy Pop One", sans-serif';
+        ctx.font = 'bold 10.5px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = '#1c103b';
         ctx.textAlign = 'center';
         ctx.fillText(statusTxt, x + 157, 26, 64);
       }
+
+      // スマブラ風：スコアカード下端に常設SPゲージバー（1P/2P双方の溜まり具合が一目瞭然！）
+      const barX = x + 14;
+      const barY = 70;
+      const barW = 276;
+      const barH = 15;
+      ctx.fillStyle = '#dce6f5';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 8); ctx.fill(); ctx.stroke();
+
+      if (spVal > 0) {
+        const fillW = Math.max(10, Math.round((barW - 4) * (spVal / 100)));
+        const spGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+        if (isSpMax) {
+          const h0 = (nowMs * 0.25) % 360;
+          spGrad.addColorStop(0, `hsl(${h0}, 100%, 55%)`);
+          spGrad.addColorStop(0.5, '#ffe047');
+          spGrad.addColorStop(1, '#ff2a5f');
+        } else {
+          spGrad.addColorStop(0, '#ffb703');
+          spGrad.addColorStop(1, '#ff477e');
+        }
+        ctx.fillStyle = spGrad;
+        ctx.beginPath(); ctx.roundRect(barX + 2, barY + 2, fillW, barH - 4, 6); ctx.fill();
+      }
+      ctx.font = '900 12.5px "M PLUS Rounded 1c", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isSpMax ? '#ffffff' : '#1c103b';
+      if (isSpMax) {
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
+        ctx.strokeText('SP MAX!! 必殺発動OK', barX + barW / 2, barY + 12);
+      }
+      ctx.fillText(isSpMax ? 'SP MAX!! 必殺発動OK' : `SP ${spVal}%`, barX + barW / 2, barY + 12);
+
       ctx.restore();
     };
 
@@ -3650,7 +3812,7 @@ export class OhajikiGame {
       const floatY = Math.sin(age * 0.01) * 4;
 
       const bx = Math.max(92, Math.min(STAGE_SIZE - 92, b.position.x));
-      const by = Math.max(130, b.position.y - 96 + floatY);
+      const by = Math.max(122, b.position.y - 118 + floatY);
 
       ctx.save();
       ctx.translate(bx, by);
@@ -3661,12 +3823,94 @@ export class OhajikiGame {
       ctx.lineWidth = 4;
       ctx.beginPath(); ctx.roundRect(-72, -24, 144, 44, 22); ctx.fill(); ctx.stroke();
 
-      ctx.font = 'bold 17px "Mochiy Pop One", sans-serif';
+      ctx.font = '900 17px "M PLUS Rounded 1c", "Mochiy Pop One", sans-serif';
       ctx.fillStyle = '#1c103b';
       ctx.textAlign = 'center';
-      ctx.fillText(`${em.icon} ${em.text}`, 0, 5, 130);
+      // 吹き出しには文章のみ表示（マークはボタン側の識別用）
+      ctx.fillText(em.text, 0, 6, 130);
       ctx.restore();
     });
+  }
+
+  drawFlyingDestroyedProps(ctx, now) {
+    if (!this.flyingDestroyedProps?.length) return;
+    this.flyingDestroyedProps = this.flyingDestroyedProps.filter((fp) => now - fp.born < fp.dur);
+    this.flyingDestroyedProps.forEach((fp) => {
+      const p = (now - fp.born) / fp.dur;
+      fp.x += fp.vx;
+      fp.y += fp.vy;
+      fp.angle += fp.vRot;
+      const sc = 1 + p * 0.45;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
+      ctx.translate(fp.x, fp.y);
+      ctx.rotate(fp.angle);
+      ctx.scale(sc, sc);
+      if (fp.kind === 'bumper' && this.bumperImg.complete && this.bumperImg.naturalWidth > 0) {
+        ctx.drawImage(this.bumperImg, -36, -36, 72, 72);
+      } else if (fp.kind === 'mini_pillar' && this.pillarImg.complete && this.pillarImg.naturalWidth > 0) {
+        ctx.drawImage(this.pillarImg, -26, -26, 52, 52);
+      } else if (fp.kind === 'dash_pad' && this.dashPadImg.complete && this.dashPadImg.naturalWidth > 0) {
+        ctx.drawImage(this.dashPadImg, -40, -40, 80, 80);
+      } else if (fp.kind === 'wall') {
+        ctx.fillStyle = '#60a5fa';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(-64, -14, 128, 28, 12); ctx.fill(); ctx.stroke();
+      } else {
+        // ハリセンやその他設置物の吹っ飛び表示
+        ctx.fillStyle = '#fffdf5';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-24, -10); ctx.lineTo(34, -26); ctx.lineTo(34, 26); ctx.lineTo(-24, 10);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  drawSpMaxCutin(ctx, now) {
+    if (!this.spMaxCutin) return;
+    const elapsed = now - this.spMaxCutin.born;
+    if (elapsed > this.spMaxCutin.dur) {
+      this.spMaxCutin = null;
+      return;
+    }
+    const p = elapsed / this.spMaxCutin.dur;
+    const alpha = p < 0.14 ? p / 0.14 : p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
+    const slideX = p < 0.16 ? (1 - easeOutBack(p / 0.16)) * -180 : 0;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(CENTER + slideX, ARENA_Y - 14);
+
+    // 細身のゴールデン光帯（視界を塞がない軽量カットイン）
+    const bandGrad = ctx.createLinearGradient(-340, 0, 340, 0);
+    bandGrad.addColorStop(0, 'rgba(255, 190, 0, 0)');
+    bandGrad.addColorStop(0.2, 'rgba(28, 16, 59, 0.92)');
+    bandGrad.addColorStop(0.5, 'rgba(255, 70, 0, 0.96)');
+    bandGrad.addColorStop(0.8, 'rgba(28, 16, 59, 0.92)');
+    bandGrad.addColorStop(1, 'rgba(255, 190, 0, 0)');
+    ctx.fillStyle = bandGrad;
+    ctx.fillRect(-350, -34, 700, 68);
+
+    ctx.strokeStyle = '#ffe047';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-300, -34); ctx.lineTo(300, -34);
+    ctx.moveTo(-300, 34); ctx.lineTo(300, 34);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = '900 34px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif';
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = 8;
+    ctx.fillStyle = '#ffe047';
+    const labelTxt = `${this.spMaxCutin.ownerName} 必殺SP MAX!!`;
+    ctx.strokeText(labelTxt, 0, 12, 620);
+    ctx.fillText(labelTxt, 0, 12, 620);
+    ctx.restore();
   }
 
   drawFinishZoomSpeedLines(ctx, now) {
@@ -4116,16 +4360,33 @@ export class OhajikiGame {
           ctx.restore();
         }
 
-        // 必殺SPオーラ または スピードバフリング
-        if (b.spArmed || b.spActiveShot) {
+        // 必殺SP 100%満タン時：土俵上のキャラが金色に光る！（発動セット・発射中は赤金MAX発光）
+        const isSpFull = (b.spGauge || 0) >= 100;
+        if (b.spArmed || b.spActiveShot || isSpFull) {
           ctx.save();
-          ctx.strokeStyle = '#ff2442';
-          ctx.fillStyle = 'rgba(255, 215, 0, 0.24)';
-          ctx.lineWidth = 5;
-          const auraR = Math.max(6, drawHalf * (1.02 + 0.08 * Math.sin(now * 0.02)));
+          const pulse = 1.0 + 0.09 * Math.sin(now * 0.018);
+          const auraR = Math.max(8, drawHalf * 1.08 * pulse);
+          const gGrad = ctx.createRadialGradient(
+            b.position.x, b.position.y + dropOffsetY, auraR * 0.15,
+            b.position.x, b.position.y + dropOffsetY, auraR
+          );
+          if (b.spArmed || b.spActiveShot) {
+            gGrad.addColorStop(0, 'rgba(255, 240, 120, 0.55)');
+            gGrad.addColorStop(0.7, 'rgba(255, 90, 0, 0.34)');
+            gGrad.addColorStop(1, 'rgba(255, 36, 66, 0)');
+          } else {
+            gGrad.addColorStop(0, 'rgba(255, 245, 140, 0.52)');
+            gGrad.addColorStop(0.68, 'rgba(255, 200, 0, 0.28)');
+            gGrad.addColorStop(1, 'rgba(255, 200, 0, 0)');
+          }
+          ctx.fillStyle = gGrad;
           ctx.beginPath();
           ctx.arc(b.position.x, b.position.y + dropOffsetY, auraR, 0, Math.PI * 2);
           ctx.fill();
+          ctx.strokeStyle = (b.spArmed || b.spActiveShot) ? '#ff2442' : '#ffd000';
+          ctx.lineWidth = (b.spArmed || b.spActiveShot) ? 4.5 : 3;
+          ctx.beginPath();
+          ctx.arc(b.position.x, b.position.y + dropOffsetY, Math.max(6, drawHalf * 0.96 * pulse), 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         } else if (b.turboReady) {
@@ -4155,25 +4416,8 @@ export class OhajikiGame {
           ctx.restore();
         }
 
-        // 巨大化中のありがたい金色後光（ハロー）＆バルーン呼吸膨張！
-        const isGiant = b.bigTurns > 0 || this.activeHappening?.id === 'big_everyone' || (this.chaosMode === 'boss_raid' && idx === 0);
-        if (isGiant) {
-          ctx.save();
-          ctx.translate(b.position.x, b.position.y + dropOffsetY);
-          ctx.rotate(now * 0.0022);
-          ctx.strokeStyle = 'rgba(255, 195, 0, 0.75)';
-          ctx.fillStyle = 'rgba(255, 235, 95, 0.24)';
-          ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(0, 0, drawHalf * 1.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          for (let r = 0; r < 12; r++) {
-            const ra = (r * Math.PI * 2) / 12;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ra) * drawHalf * 0.9, Math.sin(ra) * drawHalf * 0.9);
-            ctx.lineTo(Math.cos(ra) * drawHalf * 1.24, Math.sin(ra) * drawHalf * 1.24);
-            ctx.stroke();
-          }
-          ctx.restore();
-        }
+        // 太り化中（どすこい状態）：金色の枠は表示せず、人間そのものが横幅ドーンと太って見えるコミカル変形！
+        const isFatBody = b.bigTurns > 0 || this.activeHappening?.id === 'big_everyone';
 
         // ① 顔面ペシャンコ＆ビヨーン弾力変形 ＋ 被弾マンガ落書き（特大タンコブ・鼻血・ぐるぐる目）
         ctx.save();
@@ -4186,12 +4430,13 @@ export class OhajikiGame {
           ctx.rotate(b.squashAng || 0);
           ctx.scale(Math.max(0.42, 1 - wave * 0.52), Math.max(0.42, 1 + wave * 0.58));
           ctx.rotate(-(b.squashAng || 0));
-        } else if (isGiant) {
-          const wob = Math.sin(now * 0.013) * 0.055;
-          ctx.scale(1 + wob, 1 - wob * 0.85);
         }
 
         ctx.rotate(b.angle);
+        if (isFatBody) {
+          const wob = Math.sin(now * 0.011) * 0.045;
+          ctx.scale(1.52 + wob, 0.96 - wob * 0.5);
+        }
         const isHurt = now < b.hurtUntil;
         const hasCustomHurt = Boolean(b.fighter.hurtDataUrl || b.fighter.hurtImg || b.fighter.hurtCanvas);
         const sprite = getFighterDrawable(b.fighter, isHurt && hasCustomHurt);
@@ -4376,7 +4621,9 @@ export class OhajikiGame {
       });
 
       this.drawProQuipBalloons(ctx, now);
-      this.drawEmoteBalloons(ctx, now);
+      this.drawFlyingDestroyedProps(ctx, now);
+    this.drawEmoteBalloons(ctx, now);
+    this.drawSpMaxCutin(ctx, now);
       this.drawFinishZoomSpeedLines(ctx, now);
 
       // カメラズーム／シェイク座標系を閉じてから、画面固定のHUD＆ラウンド演出を重ねる
