@@ -268,6 +268,7 @@ export class OhajikiGame {
     this.miracleBeams = [];
     this.spMaxCutin = null;
     this.turnCutin = null;
+    this.turnInputUnlockAt = 0;
     this.harisens = [];
 
     this.hitFlashImg = new Image(); this.hitFlashImg.src = '/assets/ui/hit_flash.png';
@@ -771,6 +772,7 @@ export class OhajikiGame {
     this.miracleBeams = [];
     this.spMaxCutin = null;
     this.turnCutin = null;
+    this.turnInputUnlockAt = 0;
     this.harisens = [];
   }
 
@@ -1866,6 +1868,7 @@ export class OhajikiGame {
   }
 
   controllableBody() {
+    if (performance.now() < (this.turnInputUnlockAt || 0)) return null;
     if (this.turnMode === 'simul') {
       if (this.turn !== 'simul_aim') return null;
       if (this.isLocal2P) {
@@ -2312,6 +2315,7 @@ export class OhajikiGame {
 
   updateShotTimer(dtSec) {
     if (this.shotTimer === null || this.readyLocked || this.finished || this.koSequence) return;
+    if (performance.now() < (this.turnInputUnlockAt || 0)) return;
     this.shotTimer = Math.max(0, this.shotTimer - dtSec);
 
     if (!this.hurryWarned && this.shotTimer <= 3.0 && this.shotTimer > 0) {
@@ -2392,12 +2396,15 @@ export class OhajikiGame {
   triggerTurnCutin(turnLabel) {
     if (this.turnMode !== 'turn') return;
     if (turnLabel !== 'p1' && turnLabel !== 'p2') return;
+    const now = performance.now();
     this.turnCutin = {
-      born: performance.now(),
-      dur: 1020,
+      born: now,
+      dur: 1080,
       label: turnLabel,
       name: this.getPlayerDisplayTag(turnLabel)
     };
+    // 「〇〇 のターン！」を見せてから実際に操作できるまで約0.78秒の猶予を設ける
+    this.turnInputUnlockAt = now + 780;
   }
 
   unlockAfterGo() {
@@ -2853,7 +2860,7 @@ export class OhajikiGame {
         setTimeout(() => {
           if (this.finished || !this.running || this.koSequence) return;
           this.computeSmartCpuShot();
-        }, 520);
+        }, 1120);
       }
     }
   }
@@ -3023,7 +3030,7 @@ export class OhajikiGame {
         setTimeout(() => {
           if (this.finished || !this.running || this.koSequence) return;
           this.computeSmartCpuShot();
-        }, 420);
+        }, 1120);
       }
     }
   }
@@ -4007,28 +4014,31 @@ export class OhajikiGame {
         ctx.restore();
       }
 
-      // 5. 斜めメタリックSPゲージ溝の中へレインボー光沢SPバーを描画！
-      const gLeft = isLeft ? (wx + ww * 0.354) : (wx + ww * 0.132);
-      const gRight = isLeft ? (wx + ww * 0.868) : (wx + ww * 0.646);
-      const gTop = wy + wh * 0.618;
-      const gBot = wy + wh * 0.798;
-      const gW = gRight - gLeft;
+      // 5. 斜めメタリックSPゲージ溝（ピクセル実測4隅に完全一致させてズレゼロ！）
+      const gTop = wy + wh * 0.628;
+      const gBot = wy + wh * 0.748;
       const gH = gBot - gTop;
-      const skewDx = isLeft ? 7.5 : -7.5;
+      const xTL = isLeft ? (wx + ww * 0.358) : (wx + ww * 0.108);
+      const xTR = isLeft ? (wx + ww * 0.892) : (wx + ww * 0.642);
+      const xBR = isLeft ? (wx + ww * 0.870) : (wx + ww * 0.657);
+      const xBL = isLeft ? (wx + ww * 0.343) : (wx + ww * 0.130);
+      const minX = Math.min(xTL, xBL);
+      const maxX = Math.max(xTR, xBR);
+      const spanW = maxX - minX;
 
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(gLeft + skewDx, gTop);
-      ctx.lineTo(gRight + skewDx, gTop);
-      ctx.lineTo(gRight, gBot);
-      ctx.lineTo(gLeft, gBot);
+      ctx.moveTo(xTL, gTop);
+      ctx.lineTo(xTR, gTop);
+      ctx.lineTo(xBR, gBot);
+      ctx.lineTo(xBL, gBot);
       ctx.closePath();
       ctx.clip();
 
       if (spVal > 0) {
-        const fillPx = Math.max(8, (gW + Math.abs(skewDx)) * (spVal / 100));
-        const fillStartX = isLeft ? gLeft : (gRight + Math.abs(skewDx) - fillPx);
-        const spGrad = ctx.createLinearGradient(gLeft, gTop, gRight, gTop);
+        const fillPx = Math.max(6, spanW * (spVal / 100));
+        const fillStartX = isLeft ? minX : (maxX - fillPx);
+        const spGrad = ctx.createLinearGradient(minX, gTop, maxX, gTop);
         if (isSpMax) {
           const shift = (nowMs * 0.25) % 360;
           spGrad.addColorStop(0, `hsl(${shift}, 100%, 58%)`);
@@ -4048,14 +4058,14 @@ export class OhajikiGame {
           spGrad.addColorStop(1, '#ff3864');
         }
         ctx.fillStyle = spGrad;
-        ctx.fillRect(fillStartX - 4, gTop, fillPx + 8, gH);
+        ctx.fillRect(fillStartX, gTop, fillPx, gH);
 
         ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-        ctx.fillRect(fillStartX - 4, gTop + 1.5, fillPx + 8, gH * 0.36);
+        ctx.fillRect(fillStartX, gTop + 1, fillPx, gH * 0.36);
       }
 
       // ゲージ内SPテキスト（高コントラスト完全中央揃え）
-      ctx.font = '900 11px "M PLUS Rounded 1c", sans-serif';
+      ctx.font = '900 10.5px "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const useSuffix = this.spMaxUses < 50 ? ` (残${spRem}/${this.spMaxUses})` : '';
@@ -4064,13 +4074,13 @@ export class OhajikiGame {
         : isSpMax
           ? `SP MAX!! 必殺OK`
           : `SP ${spVal}%${useSuffix}`;
-      const txtCx = (gLeft + gRight) / 2 + skewDx * 0.45;
-      const txtCy = gTop + gH / 2 - 1;
-      ctx.lineWidth = 3.6;
+      const txtCx = (xTL + xTR + xBL + xBR) / 4;
+      const txtCy = gTop + gH / 2;
+      ctx.lineWidth = 3.2;
       ctx.strokeStyle = '#1c103b';
-      ctx.strokeText(spBarTxt, txtCx, txtCy, gW - 10);
+      ctx.strokeText(spBarTxt, txtCx, txtCy, spanW - 14);
       ctx.fillStyle = spExhausted ? '#cbd5e1' : (isSpMax ? '#ffe047' : '#ffffff');
-      ctx.fillText(spBarTxt, txtCx, txtCy, gW - 10);
+      ctx.fillText(spBarTxt, txtCx, txtCy, spanW - 14);
       ctx.restore();
 
       ctx.restore();

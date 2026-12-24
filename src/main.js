@@ -3360,12 +3360,8 @@ function launchSingleStage(stageMode) {
           }
         }
 
-        if (lastFinishedSummary?.funnyAward) {
-          koAward.textContent = lastFinishedSummary.funnyAward;
-          koAward.classList.remove('hidden');
-        } else {
-          koAward.classList.add('hidden');
-        }
+        // 一言評価（芸術的自爆王など）は表示せずスッキリさせる
+        koAward.classList.add('hidden');
         koOverlay.classList.remove('hidden');
         gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.52, ease: 'elastic.out(1.1, 0.4)' });
       };

@@ -2068,18 +2068,19 @@ body.in-battle-mode #app {
 
 /* ================= v3.6 本格パーティゲームUI・3階層フォント・9スライス立体枠・顔モザイク・VTuber対応 ================= */
 :root {
-  --font-heading: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
+  --font-heading: 'Lilita One', 'Dela Gothic One', 'M PLUS Rounded 1c', sans-serif;
   --font-btn: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
   --font-impact: 'Luckiest Guy', 'Potta One', sans-serif;
   --font-commentary: 'RocknRoll One', 'M PLUS Rounded 1c', sans-serif;
   --font-pop: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
   --font-ui-body: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif;
-  --font-num: 'Lilita One', 'Reggae One', sans-serif;
+  --font-num: 'Lilita One', 'Dela Gothic One', sans-serif;
 }
 
-/* ① 書体の4階層化：
+/* ① 書体の役割別統一：
    - 必殺・KO：Luckiest Guy × Potta One（必殺SP MAX!!は Reggae One）
-   - 見出し＆ボタン：Reggae One
+   - 大見出し（②）：Lilita One × Dela Gothic One
+   - ボタン・モードタブ見出し：Reggae One
    - 実況：RocknRoll One
    - 説明文：M PLUS Rounded 1c */
 .ko-title,
@@ -2096,9 +2097,12 @@ body.in-battle-mode #app {
 .modal-box h2,
 .modal-box h3,
 .lobby-game-card strong,
-.playmode-tab strong,
 .mp-label {
   font-family: var(--font-heading) !important;
+  letter-spacing: 0.03em;
+}
+.playmode-tab strong {
+  font-family: var(--font-btn) !important;
   letter-spacing: 0.03em;
 }
 
@@ -3933,17 +3937,17 @@ input, select, button {
   text-align: center;
 }
 
-/* おはじき下部：必殺SPボタン枠（上段）とスタンプ枠（下段）を明確に2段分離 */
+/* おはじき下部：必殺SPボタン枠（上段）とスタンプ枠（下段）を明確に2段分離（余白を広げて押しやすく！） */
 .canvas-stage-box.has-ohajiki-stack {
-  width: min(94vw, calc(100dvh - 208px), 660px);
-  height: min(94vw, calc(100dvh - 208px), 660px);
+  width: min(94vw, calc(100dvh - 220px), 650px);
+  height: min(94vw, calc(100dvh - 220px), 650px);
 }
 .ohajiki-controls-stack {
   width: min(96vw, 690px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 14px;
 }
 .ohajiki-sp-dock {
   width: 100%;
@@ -4335,18 +4339,57 @@ html, body {
   text-shadow: 0 2.5px 0 #1c103b;
 }
 
-/* 5. リザルト決着文字（Luckiest Guy × Potta One でアメコミバカゲーKO演出！） */
-.ko-title {
+/* 5. リザルト決着画面（大きく見やすいタイトル＋十分な余白＋コンパクト文字幅ボタン＋『もう1回』強調！） */
+.ko-overlay {
+  gap: 18px !important;
+  padding: 20px 16px !important;
+}
+.ko-title,
+.ko-overlay.win-bg .ko-title,
+.ko-overlay.lose-bg .ko-title {
   font-family: var(--font-impact) !important;
+  font-size: clamp(2.9rem, 7.6vw, 4.6rem) !important;
+  line-height: 1.08 !important;
+  margin: 0 0 18px !important;
   paint-order: stroke fill;
-  -webkit-text-stroke: 6px #1c103b;
-  text-shadow: 0 6px 0 #1c103b;
+  -webkit-text-stroke: 8px #1c103b;
+  text-shadow: 0 7px 0 #1c103b;
+}
+.ko-funny-award {
+  display: none !important;
 }
 .ko-new-record {
   font-family: var(--font-heading) !important;
   transform: skewX(-6deg);
   border: 3px solid #1c103b !important;
   box-shadow: 0 4px 0 #1c103b;
+  margin-bottom: 4px;
+}
+.ko-btn-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+  column-gap: 14px !important;
+  row-gap: 12px !important;
+  width: min(94%, 520px) !important;
+  max-width: 94% !important;
+  margin-top: 12px !important;
+}
+.ko-btn-row .img-btn {
+  width: fit-content !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  min-height: 40px !important;
+  padding: 8px 18px 9px !important;
+  font-size: 0.84rem !important;
+}
+.ko-btn-row #btn-rematch:not(.hidden),
+.ko-btn-row #btn-next-gp:not(.hidden) {
+  min-height: 50px !important;
+  padding: 11px 32px 12px !important;
+  font-size: 1.06rem !important;
+  margin: 0 24% 4px !important;
 }
 
 /* 6. おはじきスマッシュ：参考画像再現！文字幅フィット中央配置・黒黄トラ柄アーケード台座＋立体3D光沢プラスチックSPECIALボタン */
@@ -4468,7 +4511,7 @@ html, body {
   text-shadow: 0 3px 0 #1c103b;
 }
 
-/* 下段スタンプ枠：押しやすい正方形ボタンを中央へスッキリ配置！ */
+/* 下段スタンプ枠：必殺ボタンから離し、正方形ボタン同士の間隔もゆったり確保！ */
 .ohajiki-stamp-dock {
   width: fit-content !important;
   max-width: 100%;
@@ -4476,14 +4519,14 @@ html, body {
   background: #fffdf2 !important;
   border: 3.5px solid #1c103b !important;
   border-radius: 18px !important;
-  padding: 6px 10px !important;
+  padding: 8px 14px !important;
   box-shadow: 0 4px 0 #1c103b !important;
   transform: none !important;
 }
 .ohajiki-stamp-dock .emote-stamp-row {
   width: auto !important;
   justify-content: center;
-  gap: 10px !important;
+  gap: 16px !important;
 }
 .ohajiki-stamp-dock .emote-stamp-btn {
   flex: 0 0 58px !important;
@@ -4514,6 +4557,33 @@ html, body {
 }
 
 @media (max-width: 640px) {
+  .ko-title,
+  .ko-overlay.win-bg .ko-title,
+  .ko-overlay.lose-bg .ko-title {
+    font-size: clamp(2.35rem, 11vw, 3.2rem) !important;
+    margin-bottom: 14px !important;
+    -webkit-text-stroke: 6px #1c103b;
+  }
+  .ko-btn-row {
+    column-gap: 10px !important;
+    row-gap: 10px !important;
+    margin-top: 8px !important;
+  }
+  .ko-btn-row .img-btn {
+    padding: 7px 12px 8px !important;
+    font-size: 0.74rem !important;
+    min-height: 36px !important;
+  }
+  .ko-btn-row #btn-rematch:not(.hidden),
+  .ko-btn-row #btn-next-gp:not(.hidden) {
+    padding: 9px 24px 10px !important;
+    font-size: 0.92rem !important;
+    min-height: 44px !important;
+    margin: 0 18% 2px !important;
+  }
+  .ohajiki-controls-stack {
+    gap: 12px;
+  }
   .img-btn {
     transform: skewX(-2.5deg);
     border-width: 3.5px !important;
@@ -4557,12 +4627,12 @@ html, body {
     height: 16px;
   }
   .ohajiki-stamp-dock {
-    padding: 5px 8px !important;
+    padding: 7px 12px !important;
     border-width: 2.5px !important;
     border-radius: 15px !important;
   }
   .ohajiki-stamp-dock .emote-stamp-row {
-    gap: 8px !important;
+    gap: 14px !important;
   }
   .ohajiki-stamp-dock .emote-stamp-btn {
     flex: 0 0 54px !important;
@@ -4576,7 +4646,7 @@ html, body {
     max-width: 48px;
   }
   .canvas-stage-box.has-ohajiki-stack {
-    width: min(95vw, calc(100dvh - 204px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
-    height: min(95vw, calc(100dvh - 204px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    width: min(95vw, calc(100dvh - 216px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(95vw, calc(100dvh - 216px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
 }
