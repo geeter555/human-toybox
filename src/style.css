@@ -2070,7 +2070,7 @@ body.in-battle-mode #app {
 :root {
   --font-heading: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
   --font-btn: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
-  --font-impact: 'Rampart One', 'Reggae One', sans-serif;
+  --font-impact: 'Luckiest Guy', 'Potta One', sans-serif;
   --font-commentary: 'RocknRoll One', 'M PLUS Rounded 1c', sans-serif;
   --font-pop: 'Reggae One', 'M PLUS Rounded 1c', sans-serif;
   --font-ui-body: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif;
@@ -2078,7 +2078,7 @@ body.in-battle-mode #app {
 }
 
 /* ① 書体の4階層化：
-   - 必殺・KO：Rampart One
+   - 必殺・KO：Luckiest Guy × Potta One（必殺SP MAX!!は Reggae One）
    - 見出し＆ボタン：Reggae One
    - 実況：RocknRoll One
    - 説明文：M PLUS Rounded 1c */
@@ -4142,7 +4142,7 @@ input, select, button {
 
 /* =========================================================================
    v4.1 全体UI「バカゲー全開おもちゃ箱コミック」刷新
-   - 4書体統一（見出し＆ボタン: Reggae One / 必殺・KO: Rampart One / 実況: RocknRoll One / 説明文: M PLUS Rounded 1c）
+   - 4書体統一（見出し＆ボタン: Reggae One / KO・演出: Luckiest Guy × Potta One / 実況: RocknRoll One / 説明文: M PLUS Rounded 1c）
    - game-icons.net SVG統一アイコン（.gi-icon）
    - 斜めコミック立体ボタン（.img-btn）
    - おはじき黒黄トラ柄SPボタン（.sp-hazard-frame）
@@ -4335,7 +4335,7 @@ html, body {
   text-shadow: 0 2.5px 0 #1c103b;
 }
 
-/* 5. リザルト決着文字（Rampart Oneでド派手バカゲーKO演出！） */
+/* 5. リザルト決着文字（Luckiest Guy × Potta One でアメコミバカゲーKO演出！） */
 .ko-title {
   font-family: var(--font-impact) !important;
   paint-order: stroke fill;

@@ -4574,7 +4574,7 @@ export class OhajikiGame {
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = '400 38px "Rampart One", "Reggae One", sans-serif';
+    ctx.font = '400 36px "Reggae One", "M PLUS Rounded 1c", sans-serif';
     ctx.strokeStyle = '#1c103b';
     ctx.lineWidth = 8;
     ctx.fillStyle = '#ffe047';
@@ -4771,8 +4771,8 @@ export class OhajikiGame {
       ctx.strokeText(`${seq.fallenTag} 場外!!`, 0, -96, 620);
       ctx.fillText(`${seq.fallenTag} 場外!!`, 0, -96, 620);
 
-      // 2行目：誰が勝ったか（必殺・KOフォント Rampart One で大きく強調）
-      ctx.font = '400 54px "Rampart One", "Reggae One", sans-serif';
+      // 2行目：誰が勝ったか（KOフォント Luckiest Guy × Potta One で大きく強調）
+      ctx.font = '400 54px "Luckiest Guy", "Potta One", sans-serif';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 11;
       ctx.fillStyle = '#ffe047';
@@ -4896,8 +4896,8 @@ export class OhajikiGame {
 
       const mainHeadline = isFightBeat ? 'FIGHT!!' : `ROUND ${this.currentRound}`;
       ctx.font = isFightBeat
-        ? '400 92px "Rampart One", "Reggae One", sans-serif'
-        : '400 80px "Rampart One", "Reggae One", sans-serif';
+        ? '400 92px "Luckiest Guy", "Potta One", sans-serif'
+        : '400 80px "Luckiest Guy", "Potta One", sans-serif';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 13;
       ctx.fillStyle = isFightBeat ? '#ffe047' : '#ffffff';
