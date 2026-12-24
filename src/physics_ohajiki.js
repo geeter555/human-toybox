@@ -1151,20 +1151,24 @@ export class OhajikiGame {
           playSE(isHeavySmash ? 'hit_heavy' : 'hit', 1.0);
 
           if (isMatchPointBlow) {
-            // ① ズームですぐ寄る(170ms) ⇒ ② 寄ったらスローモーション演出(780ms) ⇒ ③ スロー解除＆引き戻し(430ms)
+            // スマブラ風フィニッシュズーム：①すぐ寄る(110ms) ⇒ ②ド派手演出＆完全静止(700ms) ⇒ ③静止解除＆引き戻し(370ms)
+            const zoomInMs = 110;
+            const freezeMs = 700;
+            const releaseMs = 370;
             this.finishZoom = {
               x: midX,
               y: midY,
-              targetBody: defender,
+              impactAng: Math.atan2(ny, nx),
               startAt: now,
-              zoomInMs: 170,
-              slowHoldMs: 780,
-              releaseMs: 430,
-              dur: 170 + 780 + 430,
-              accentCol: isSpHit ? '#ff2a5f' : '#ff3864'
+              zoomInMs,
+              freezeMs,
+              releaseMs,
+              dur: zoomInMs + freezeMs + releaseMs,
+              accentCol: isSpHit ? '#ff0044' : '#ff2442'
             };
-            this.hitStopUntil = now + 115;
-            this.shake = 28;
+            // 寄る〜静止フェーズ中は物理を完全静止させ、解除と同時にフル速度で豪快に吹っ飛ばす！
+            this.hitStopUntil = now + zoomInMs + freezeMs;
+            this.shake = 22;
             announceAction('finish_blow', 'うおおお!! 決定的瞬間!! 渾身のフィニッシュブローだァァ!!', { minGapMs: 300 });
           } else if (isSpHit) {
             this.hitStopUntil = now + 115;
@@ -2266,45 +2270,34 @@ export class OhajikiGame {
         this.updateShotTimer(frameDelta / 1000);
       }
 
-      if (!this.readyLocked && !this.finished && !this.koSequence && realNow > this.hitStopUntil) {
-        // ズーム演出中はスローモーション倍率を適用（急接近⇒スロー演出⇒滑らかにスロー解除）
-        let timeScale = 1.0;
-        if (this.finishZoom) {
-          const ze = realNow - this.finishZoom.startAt;
-          const inMs = this.finishZoom.zoomInMs || 170;
-          const holdMs = this.finishZoom.slowHoldMs || 780;
-          const relMs = this.finishZoom.releaseMs || 430;
-          if (ze >= 0 && ze < inMs) {
-            timeScale = 0.28;
-          } else if (ze >= inMs && ze < inMs + holdMs) {
-            timeScale = 0.20;
-          } else if (ze >= inMs + holdMs && ze < inMs + holdMs + relMs) {
-            const rp = (ze - (inMs + holdMs)) / relMs;
-            timeScale = 0.20 + 0.80 * (rp * rp);
+      if (!this.readyLocked && !this.finished && !this.koSequence) {
+        if (realNow <= this.hitStopUntil) {
+          // 静止演出（ヒットストップ／フィニッシュズーム静止）中は物理をピタッと止め、解除直後の飛びを防止
+          this.physicsAccum = 0;
+        } else {
+          this.physicsAccum += frameDelta;
+          let subSteps = 0;
+          while (this.physicsAccum >= FIXED_DT && subSteps < 3) {
+            Matter.Engine.update(this.engine, FIXED_DT);
+            this.checkSpGimmickSmash(realNow);
+            if (this.pendingBodyRemovals.length > 0) {
+              const toRem = this.pendingBodyRemovals.splice(0);
+              toRem.forEach((rmBody) => {
+                try { Matter.Composite.remove(this.engine.world, rmBody); } catch (_) {}
+              });
+            }
+            this.matchStats.p1.spinsRad += Math.abs(this.p1.angularVelocity) * (FIXED_DT / 1000) * 60 * 0.0167;
+            this.matchStats.p2.spinsRad += Math.abs(this.p2.angularVelocity) * (FIXED_DT / 1000) * 60 * 0.0167;
+            this.applyQuickBrakingIfSlow(realNow);
+            this.updateFighterTrails(realNow);
+            this.checkDashPads(realNow);
+            this.checkHarisens(realNow);
+            this.checkItemPickup();
+            this.checkLogic(realNow);
+            this.physicsAccum -= FIXED_DT;
+            subSteps++;
+            if (this.finished || this.koSequence) break;
           }
-        }
-        this.physicsAccum += frameDelta * timeScale;
-        let subSteps = 0;
-        while (this.physicsAccum >= FIXED_DT && subSteps < 3) {
-          Matter.Engine.update(this.engine, FIXED_DT);
-          this.checkSpGimmickSmash(realNow);
-          if (this.pendingBodyRemovals.length > 0) {
-            const toRem = this.pendingBodyRemovals.splice(0);
-            toRem.forEach((rmBody) => {
-              try { Matter.Composite.remove(this.engine.world, rmBody); } catch (_) {}
-            });
-          }
-          this.matchStats.p1.spinsRad += Math.abs(this.p1.angularVelocity) * (FIXED_DT / 1000) * 60 * 0.0167;
-          this.matchStats.p2.spinsRad += Math.abs(this.p2.angularVelocity) * (FIXED_DT / 1000) * 60 * 0.0167;
-          this.applyQuickBrakingIfSlow(realNow);
-          this.updateFighterTrails(realNow);
-          this.checkDashPads(realNow);
-          this.checkHarisens(realNow);
-          this.checkItemPickup();
-          this.checkLogic(realNow);
-          this.physicsAccum -= FIXED_DT;
-          subSteps++;
-          if (this.finished || this.koSequence) break;
         }
       }
       this.render();
@@ -4276,77 +4269,112 @@ export class OhajikiGame {
       if (elapsed > this.finishZoom.dur) this.finishZoom = null;
       return;
     }
-    const inMs = this.finishZoom.zoomInMs || 170;
-    const holdMs = this.finishZoom.slowHoldMs || 780;
-    const relMs = this.finishZoom.releaseMs || 430;
+    const inMs = this.finishZoom.zoomInMs || 110;
+    const freezeMs = this.finishZoom.freezeMs || 700;
+    const relMs = this.finishZoom.releaseMs || 370;
+    const freezeEnd = inMs + freezeMs;
 
-    // 強度カーブ：急接近でMAX→スロー中は派手に維持→スロー解除で滑らかにフェードアウト
+    // 強度カーブ：瞬時にMAX⇒静止中はド派手に維持⇒解除とともにスッと引く
     let intensity = 1.0;
     if (elapsed < inMs) {
       intensity = Math.min(1, elapsed / inMs);
-    } else if (elapsed > inMs + holdMs) {
-      intensity = Math.max(0, 1 - (elapsed - (inMs + holdMs)) / relMs);
+    } else if (elapsed > freezeEnd) {
+      const rp = Math.min(1, (elapsed - freezeEnd) / relMs);
+      intensity = Math.max(0, 1 - rp * rp);
     }
     const p = elapsed / this.finishZoom.dur;
-    const accentCol = this.finishZoom.accentCol || '#ff2a5f';
+    const accentCol = this.finishZoom.accentCol || '#ff2442';
+    const impactAng = this.finishZoom.impactAng || 0;
 
     ctx.save();
 
-    // ① 激突直後の強烈な白赤フラッシュ（最初の170ms）
-    if (elapsed < 170) {
-      const fp = 1 - elapsed / 170;
-      ctx.fillStyle = fp > 0.5 ? `rgba(255, 255, 255, ${fp * 0.65})` : `rgba(255, 42, 95, ${fp * 0.55})`;
+    // ① 激突直後の強烈な白→真紅フラッシュ（スマブラの決着閃光！）
+    if (elapsed < 150) {
+      const fp = 1 - elapsed / 150;
+      ctx.fillStyle = fp > 0.55 ? `rgba(255, 255, 255, ${fp * 0.80})` : `rgba(255, 20, 60, ${fp * 0.62})`;
       ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
     }
 
-    // ② 画面四隅のドラマチック赤黒ビネット（中央の激突を超強調！）
-    const vig = ctx.createRadialGradient(CENTER, ARENA_Y, 175, CENTER, ARENA_Y, 640);
-    vig.addColorStop(0, 'rgba(255, 42, 95, 0)');
-    vig.addColorStop(0.62, `rgba(255, 36, 66, ${0.22 * intensity})`);
-    vig.addColorStop(1, `rgba(18, 6, 36, ${0.72 * intensity})`);
+    // ② 静止中のドラマチック赤黒ビネット＆集中枠（中央の激突を超強調！）
+    const vig = ctx.createRadialGradient(CENTER, ARENA_Y, 160, CENTER, ARENA_Y, 620);
+    vig.addColorStop(0, 'rgba(255, 20, 60, 0)');
+    vig.addColorStop(0.58, `rgba(255, 18, 58, ${0.28 * intensity})`);
+    vig.addColorStop(1, `rgba(14, 4, 28, ${0.80 * intensity})`);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
 
-    // ③ 画面全周から押し寄せるド派手3色集中線（赤・金・白の44本が脈動！）
+    // ③ 画面全周から押し寄せるド派手3色集中線（48本が60fpsで脈動！）
     ctx.save();
     ctx.translate(CENTER, ARENA_Y);
-    const pulse = Math.sin(now * 0.032) * 18;
-    for (let i = 0; i < 44; i++) {
-      const a = (i * Math.PI * 2) / 44 + p * 0.24;
-      const rIn = 150 + (i % 4) * 32 + pulse * ((i % 2 === 0) ? 1 : -1);
-      const rOut = 820;
+    const pulse = Math.sin(now * 0.045) * 20;
+    for (let i = 0; i < 48; i++) {
+      const a = (i * Math.PI * 2) / 48 + p * 0.18;
+      const rIn = 140 + (i % 4) * 30 + pulse * ((i % 2 === 0) ? 1 : -1);
+      const rOut = 840;
       const col = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#ffe047' : accentCol;
       ctx.strokeStyle = col;
-      ctx.globalAlpha = (i % 3 === 0 ? 0.90 : 0.78) * intensity;
-      ctx.lineWidth = i % 4 === 0 ? 11 : (i % 2 === 0 ? 6 : 3.5);
+      ctx.globalAlpha = (i % 3 === 0 ? 0.92 : 0.82) * intensity;
+      ctx.lineWidth = i % 4 === 0 ? 12 : (i % 2 === 0 ? 6.5 : 3.5);
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
       ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
       ctx.stroke();
     }
 
-    // ④ 2重エネルギー衝撃波リング（スロー中にぐわっと広がる！）
+    // ④ スマブラ風：激突軸を貫く真紅＆黒の雷撃（イナズマ）スラッシュ！
+    if (elapsed < freezeEnd + 110) {
+      const boltAlpha = elapsed < freezeEnd ? intensity : Math.max(0, 1 - (elapsed - freezeEnd) / 110);
+      ctx.save();
+      ctx.rotate(impactAng);
+      ctx.lineJoin = 'miter';
+      ctx.lineCap = 'round';
+      const drawBolt = (yOff, scaleW, color, width, phase) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.globalAlpha = boltAlpha * 0.94;
+        ctx.beginPath();
+        const segs = 9;
+        for (let s = 0; s <= segs; s++) {
+          const sx = -460 + (920 * s) / segs;
+          const jag = (s === 0 || s === segs)
+            ? 0
+            : Math.sin(s * 2.7 + phase + Math.floor(now / 55) * 1.3) * 34 * scaleW;
+          const sy = yOff + jag;
+          if (s === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+      };
+      // 黒フチ⇒真紅稲妻⇒白ハイライトの3層でバチバチ発光！
+      drawBolt(0, 1.15, '#12051f', 26, 0.2);
+      drawBolt(0, 1.15, '#ff1744', 16, 0.2);
+      drawBolt(0, 1.05, '#ffe047', 6, 0.2);
+      drawBolt(-18, 0.7, '#ffffff', 4, 2.4);
+      ctx.restore();
+    }
+
+    // ⑤ 2重エネルギー衝撃波リング（静止中にぐわっと拡大！）
     for (let ringIdx = 0; ringIdx < 2; ringIdx++) {
-      const rp = Math.min(1, Math.max(0, (elapsed - ringIdx * 160) / 680));
+      const rp = Math.min(1, Math.max(0, (elapsed - ringIdx * 150) / 620));
       if (rp > 0 && rp < 1) {
-        const rr = 65 + rp * 340;
-        ctx.globalAlpha = (1 - rp) * 0.85 * intensity;
+        const rr = 58 + rp * 370;
+        ctx.globalAlpha = (1 - rp) * 0.88 * intensity;
         ctx.strokeStyle = ringIdx === 0 ? '#ffe047' : accentCol;
-        ctx.lineWidth = 10 * (1 - rp * 0.65);
+        ctx.lineWidth = 11 * (1 - rp * 0.65);
         ctx.beginPath();
         ctx.arc(0, 0, rr, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
 
-    // ⑤ 斜めクロスの派手な閃光フレアライン
-    ctx.globalAlpha = 0.72 * intensity;
+    // ⑥ 中心から弾ける鋭い十字スター閃光
+    ctx.globalAlpha = 0.78 * intensity;
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 6 * intensity;
-    const flareLen = 210 + intensity * 140;
+    ctx.lineWidth = 7 * intensity;
+    const flareLen = 220 + intensity * 160;
     for (const ang of [-Math.PI / 5, Math.PI * 0.8, Math.PI / 5, -Math.PI * 0.8]) {
       ctx.beginPath();
-      ctx.moveTo(Math.cos(ang) * 42, Math.sin(ang) * 42);
+      ctx.moveTo(Math.cos(ang) * 36, Math.sin(ang) * 36);
       ctx.lineTo(Math.cos(ang) * flareLen, Math.sin(ang) * flareLen);
       ctx.stroke();
     }
@@ -4600,41 +4628,45 @@ export class OhajikiGame {
       ctx.miterLimit = 2;
       ctx.scale(scaleX, scaleY);
 
-      // 王手フィニッシュズーム時は①急接近⇒②スロー保持⇒③滑らかに引き戻し！
+      // スマブラ風フィニッシュズーム：①すぐ寄る⇒②完全静止＆微振動⇒③解除＆滑らか引き戻し！
       ctx.save();
       if (this.finishZoom) {
         const zElapsed = now - this.finishZoom.startAt;
-        const inMs = this.finishZoom.zoomInMs || 170;
-        const holdMs = this.finishZoom.slowHoldMs || 780;
-        const relMs = this.finishZoom.releaseMs || 430;
+        const inMs = this.finishZoom.zoomInMs || 110;
+        const freezeMs = this.finishZoom.freezeMs || 700;
+        const relMs = this.finishZoom.releaseMs || 370;
+        const freezeEnd = inMs + freezeMs;
         if (zElapsed >= 0 && zElapsed <= this.finishZoom.dur) {
-          // 吹っ飛ぶ相手を軽く追従してズーム視界に収める
-          if (this.finishZoom.targetBody?.position) {
-            this.finishZoom.x += (this.finishZoom.targetBody.position.x - this.finishZoom.x) * 0.08;
-            this.finishZoom.y += (this.finishZoom.targetBody.position.y - this.finishZoom.y) * 0.08;
-          }
           let zCurve = 1.0;
           let extraHoldZoom = 0;
+          let freezeVibeX = 0;
+          let freezeVibeY = 0;
           if (zElapsed < inMs) {
             const t = zElapsed / inMs;
-            zCurve = 1 - Math.pow(1 - t, 3); // すぐ寄る！
-          } else if (zElapsed < inMs + holdMs) {
-            const ht = (zElapsed - inMs) / holdMs;
+            zCurve = 1 - Math.pow(1 - t, 3); // 瞬時にグッと寄る！
+          } else if (zElapsed < freezeEnd) {
+            const ht = (zElapsed - inMs) / freezeMs;
             zCurve = 1.0;
-            extraHoldZoom = 0.06 * ht; // スロー中にじわっとさらに寄る！
+            extraHoldZoom = 0.04 * ht;
+            // 静止中のスマブラ風ヒットストップ微振動（ビリビリ感！）
+            if (allowShake) {
+              const vibeAmp = 4.5 * (1 - ht * 0.65);
+              freezeVibeX = Math.sin(now * 0.19) * vibeAmp;
+              freezeVibeY = Math.cos(now * 0.23) * vibeAmp;
+            }
           } else {
-            const rt = Math.min(1, (zElapsed - (inMs + holdMs)) / relMs);
-            zCurve = 1 - (rt * rt * (3 - 2 * rt)); // スロー解除＆滑らか引き戻し！
-            extraHoldZoom = 0.06 * zCurve;
+            const rt = Math.min(1, (zElapsed - freezeEnd) / relMs);
+            zCurve = 1 - (rt * rt * (3 - 2 * rt)); // 静止解除と同時に滑らか引き戻し！
+            extraHoldZoom = 0.04 * zCurve;
           }
-          const zoomAmt = 1 + 0.44 * zCurve + extraHoldZoom;
-          const fx = Math.max(180, Math.min(STAGE_SIZE - 180, this.finishZoom.x));
-          const fy = Math.max(200, Math.min(STAGE_SIZE - 160, this.finishZoom.y));
-          ctx.translate(CENTER, ARENA_Y);
+          const zoomAmt = 1 + 0.50 * zCurve + extraHoldZoom;
+          const fx = Math.max(175, Math.min(STAGE_SIZE - 175, this.finishZoom.x));
+          const fy = Math.max(195, Math.min(STAGE_SIZE - 155, this.finishZoom.y));
+          ctx.translate(CENTER + freezeVibeX, ARENA_Y + freezeVibeY);
           ctx.scale(zoomAmt, zoomAmt);
           ctx.translate(
-            -(CENTER + (fx - CENTER) * zCurve * 0.78),
-            -(ARENA_Y + (fy - ARENA_Y) * zCurve * 0.78)
+            -(CENTER + (fx - CENTER) * zCurve * 0.80),
+            -(ARENA_Y + (fy - ARENA_Y) * zCurve * 0.80)
           );
         } else if (zElapsed > this.finishZoom.dur) {
           this.finishZoom = null;
