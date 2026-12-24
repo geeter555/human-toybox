@@ -3935,8 +3935,8 @@ input, select, button {
 
 /* おはじき下部：必殺SPボタン枠（上段）とスタンプ枠（下段）を明確に2段分離 */
 .canvas-stage-box.has-ohajiki-stack {
-  width: min(94vw, calc(100dvh - 188px), 690px);
-  height: min(94vw, calc(100dvh - 188px), 690px);
+  width: min(94vw, calc(100dvh - 208px), 660px);
+  height: min(94vw, calc(100dvh - 208px), 660px);
 }
 .ohajiki-controls-stack {
   width: min(96vw, 690px);
@@ -4349,9 +4349,11 @@ html, body {
   box-shadow: 0 4px 0 #1c103b;
 }
 
-/* 6. おはじきスマッシュ：参考画像再現！黒黄トラ柄アーケード台座＋メタリックベゼル＋立体3D光沢プラスチックSPECIALボタン */
+/* 6. おはじきスマッシュ：参考画像再現！文字幅フィット中央配置・黒黄トラ柄アーケード台座＋立体3D光沢プラスチックSPECIALボタン */
 .sp-hazard-frame {
-  width: min(100%, 460px);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
   padding: 5px 12px 6px;
   border-radius: 16px;
   border: 4px solid #1c103b;
@@ -4374,7 +4376,7 @@ html, body {
 }
 .sp-hazard-frame:has(.sp-smash-btn.is-ready),
 .sp-hazard-frame:has(.sp-smash-btn.is-armed) {
-  box-shadow: 0 6px 0 #1c103b, 0 0 26px rgba(255, 208, 0, 0.95);
+  box-shadow: 0 5px 0 #1c103b, 0 0 26px rgba(255, 208, 0, 0.95);
   animation: spHazardPulse 0.85s ease-in-out infinite;
 }
 @keyframes spHazardPulse {
@@ -4383,8 +4385,9 @@ html, body {
 }
 .ohajiki-sp-dock .sp-smash-btn {
   position: relative;
-  width: 100% !important;
-  height: 40px !important;
+  width: auto !important;
+  min-width: 184px;
+  height: 38px !important;
   border: 3.5px solid #1c103b !important;
   border-radius: 11px !important;
   outline: none !important;
@@ -4396,7 +4399,7 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 22px;
   animation: none !important;
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
@@ -4465,17 +4468,49 @@ html, body {
   text-shadow: 0 3px 0 #1c103b;
 }
 
-/* 下段スタンプ枠もコミック調に統一 */
+/* 下段スタンプ枠：押しやすい正方形ボタンを中央へスッキリ配置！ */
 .ohajiki-stamp-dock {
+  width: fit-content !important;
+  max-width: 100%;
+  margin: 0 auto;
   background: #fffdf2 !important;
   border: 3.5px solid #1c103b !important;
-  border-radius: 14px !important;
+  border-radius: 18px !important;
+  padding: 6px 10px !important;
   box-shadow: 0 4px 0 #1c103b !important;
-  transform: skewX(-2deg);
+  transform: none !important;
+}
+.ohajiki-stamp-dock .emote-stamp-row {
+  width: auto !important;
+  justify-content: center;
+  gap: 10px !important;
 }
 .ohajiki-stamp-dock .emote-stamp-btn {
+  flex: 0 0 58px !important;
+  width: 58px !important;
+  height: 58px !important;
+  padding: 4px 2px !important;
+  border-radius: 14px !important;
+  border: 3px solid #1c103b !important;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.8), 0 3px 0 #1c103b !important;
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
   font-family: var(--font-btn) !important;
   font-weight: 400 !important;
+  font-size: 1.32rem !important;
+  line-height: 1 !important;
+}
+.ohajiki-stamp-dock .emote-stamp-btn span {
+  display: block !important;
+  font-size: 0.64rem !important;
+  line-height: 1.05 !important;
+  white-space: nowrap;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 640px) {
@@ -4491,20 +4526,23 @@ html, body {
     transform: skewX(-2.5deg) translateY(2px);
   }
   .sp-hazard-frame {
-    width: 100%;
-    padding: 4px 10px 6px;
+    width: fit-content;
+    max-width: 96vw;
+    padding: 4px 10px 5px;
     border-width: 3px;
     border-radius: 13px;
     box-shadow: 0 4px 0 #1c103b;
   }
   .sp-metal-bezel {
-    padding: 3px 4px 6px;
+    padding: 3px 4px 5px;
     border-width: 2.5px;
     border-radius: 11px;
   }
   .ohajiki-sp-dock .sp-smash-btn {
-    height: 36px !important;
+    min-width: 156px;
+    height: 34px !important;
     border-width: 2.5px !important;
+    padding: 0 16px;
     gap: 6px;
   }
   .ohajiki-sp-dock .sp-smash-btn .sp-btn-label {
@@ -4519,11 +4557,26 @@ html, body {
     height: 16px;
   }
   .ohajiki-stamp-dock {
-    transform: none;
+    padding: 5px 8px !important;
     border-width: 2.5px !important;
+    border-radius: 15px !important;
+  }
+  .ohajiki-stamp-dock .emote-stamp-row {
+    gap: 8px !important;
+  }
+  .ohajiki-stamp-dock .emote-stamp-btn {
+    flex: 0 0 54px !important;
+    width: 54px !important;
+    height: 54px !important;
+    border-radius: 12px !important;
+    font-size: 1.24rem !important;
+  }
+  .ohajiki-stamp-dock .emote-stamp-btn span {
+    font-size: 0.6rem !important;
+    max-width: 48px;
   }
   .canvas-stage-box.has-ohajiki-stack {
-    width: min(95vw, calc(100dvh - 182px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
-    height: min(95vw, calc(100dvh - 182px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    width: min(95vw, calc(100dvh - 204px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(95vw, calc(100dvh - 204px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
 }
