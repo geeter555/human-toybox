@@ -137,7 +137,7 @@ const GAME_INFO = {
     rule: '制限時間なしの場外決着ラウンドバトル！外周クッション壁を割って穴を開け、相手を落として設定勝利数（★1〜5勝）を先取せよ！12手経過で全壁崩壊＆外周リングが縮まるサドンデスへ突入！',
     controls: [
       { key: '① 画面どこでも引ける', desc: '好きな場所をドラッグして狙い、元の位置へ戻せばキャンセル！', svg: SVG_ILLUS.pullMax },
-      { key: '② 反射ガイド＆罠', desc: '点線の反射ガイドでバンパーやダッシュ床を狙い、巨大ハリセンに注意！', svg: SVG_ILLUS.bounceItem },
+      { key: '② 反射ガイド＆罠', desc: '点線の反射ガイドで星バンパーや壁を狙い、巨大ハリセンに注意！', svg: SVG_ILLUS.bounceItem },
       { key: '③ 必殺SP＆プロレス台詞', desc: '被弾で溜まる「🔥必殺SP」と激突時の一言セリフで盛り上がれ！', svg: SVG_ILLUS.wallRepair }
     ],
     tip: '最初は「🎯ふつうに遊ぶ」で即スタート！慣れてきたら「🔥カオス・配信企画」や下の詳細設定を開いて遊ぼう！'
@@ -526,7 +526,7 @@ function syncRuleButtonsUI() {
   if (sumChip) {
     const tStr = ohajikiTurnMode === 'simul' ? '同時発射' : '交互';
     const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
-    const dStr = ohajikiChaosMode === 'gimmick_hell' ? '罠:地獄18' : `罠:${GIMMICK_PRESETS[ohajikiGimmickDensity]?.label || '普通'}`;
+    const dStr = ohajikiChaosMode === 'gimmick_hell' ? '罠:地獄14' : `罠:${GIMMICK_PRESETS[ohajikiGimmickDensity]?.label || '普通'}`;
     const hStr = ohajikiHappeningOn ? 'ハプニングON' : 'ハプニングOFF';
     const estMin = ohajikiChaosMode === 'hundred_slash'
       ? '約3〜5分'
@@ -3216,20 +3216,27 @@ function launchSingleStage(stageMode) {
     const spFill = document.getElementById('sp-gauge-fill');
     const spLbl = document.getElementById('sp-btn-label');
     if (!spBtn || !spFill || !spLbl) return;
-    const pct = Math.max(0, Math.min(100, Math.round(spState.gauge || 0)));
+    const maxUses = Number.isFinite(spState.maxUses) ? spState.maxUses : 1;
+    const remUses = Number.isFinite(spState.remainingUses) ? spState.remainingUses : maxUses;
+    const exhausted = Boolean(spState.exhausted) || remUses <= 0;
+    const pct = exhausted ? 0 : Math.max(0, Math.min(100, Math.round(spState.gauge || 0)));
     spFill.style.width = `${pct}%`;
-    spBtn.disabled = !spState.ready;
-    spBtn.classList.toggle('is-ready', Boolean(spState.ready && !spState.armed));
-    spBtn.classList.toggle('is-armed', Boolean(spState.armed));
-    if (spState.armed) {
-      spLbl.textContent = '必殺SP ON!!（発射で全ギミック粉砕）';
+    spBtn.disabled = exhausted || !spState.ready;
+    spBtn.classList.toggle('is-ready', Boolean(!exhausted && spState.ready && !spState.armed));
+    spBtn.classList.toggle('is-armed', Boolean(!exhausted && spState.armed));
+    const useTag = maxUses < 50 ? `（残${remUses}/${maxUses}回）` : '';
+    if (exhausted) {
+      spLbl.textContent = `必殺SP 使用済み（0/${maxUses}回）`;
+    } else if (spState.armed) {
+      spLbl.textContent = '必殺SP ON!!（全ギミック貫通粉砕）';
     } else if (spState.ready) {
-      spLbl.textContent = '必殺SP 発動!!（タップしてセット）';
+      spLbl.textContent = `必殺SP 発動!!${useTag}`;
     } else {
-      spLbl.textContent = `必殺SP ${pct}%`;
+      spLbl.textContent = `必殺SP ${pct}%${useTag}`;
     }
   };
-  syncSpBtnUI({ gauge: 0, ready: false, armed: false });
+  const initMaxSpUses = ohajikiChaosMode === 'hundred_slash' ? 99 : (ohajikiTargetWins >= 4 ? 2 : 1);
+  syncSpBtnUI({ gauge: 0, ready: false, armed: false, remainingUses: initMaxSpUses, maxUses: initMaxSpUses, exhausted: false });
 
   // Host is always p1 in OhajikiGame, Guest is p2
   const p1DisplayName = (!isOnline || p2p.role === 'host')
@@ -3363,11 +3370,16 @@ function launchSingleStage(stageMode) {
         gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.52, ease: 'elastic.out(1.1, 0.4)' });
       };
 
-      // Dramatic 0.78s monochrome face-zoom "チーン… 完" stop-motion of the loser before result overlay!
-      const p1WonMatch = (lastFinishedSummary?.p1Wins || 0) >= (lastFinishedSummary?.p2Wins || 0);
-      const loserFighter = p1WonMatch ? p2F : p1F;
-      const loserName = p1WonMatch ? p2DisplayName : p1DisplayName;
-      playKoFreezeDramatic(loserFighter, loserName, revealResultOverlay);
+      if (stageMode === 'ohajiki') {
+        // おはじきスマッシュの最終決着時は「チーン」演出を挟まずそのままリザルト画面を表示！
+        revealResultOverlay();
+      } else {
+        // 他ミニゲームはモノクロ顔ズーム「チーン… 完」演出のあとにリザルト表示
+        const p1WonMatch = (lastFinishedSummary?.p1Wins || 0) >= (lastFinishedSummary?.p2Wins || 0);
+        const loserFighter = p1WonMatch ? p2F : p1F;
+        const loserName = p1WonMatch ? p2DisplayName : p1DisplayName;
+        playKoFreezeDramatic(loserFighter, loserName, revealResultOverlay);
+      }
     }
   };
 
