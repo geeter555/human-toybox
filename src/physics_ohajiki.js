@@ -71,12 +71,13 @@ export const CHAOS_MODES = {
 const HELL_GIMMICK_CONFIG = {
   id: 'hell',
   label: '地獄',
-  bumpers: 5,
-  pillars: 4,
-  dashPads: 0,
+  bumpers: 4,
+  pillars: 3,
+  mochiPads: 3,
+  roulettePads: 3,
   harisens: 5,
-  total: 14,
-  desc: '特盛14個（星5・柱4・ハリセン5）'
+  total: 18,
+  desc: '特盛18個（星4・柱3・もち3・ルーレット3・扇5）'
 };
 
 export const GIMMICK_PRESETS = {
@@ -84,31 +85,34 @@ export const GIMMICK_PRESETS = {
     id: 'low',
     label: '少',
     bumpers: 2,
-    pillars: 2,
-    dashPads: 0,
+    pillars: 1,
+    mochiPads: 1,
+    roulettePads: 1,
     harisens: 0,
-    total: 4,
-    desc: '計4個（星2・柱2）読み合い重視'
+    total: 5,
+    desc: '計5個（星2・柱1・もち1・ルーレット1）読み合い重視'
   },
   normal: {
     id: 'normal',
     label: '普通',
     bumpers: 3,
     pillars: 2,
-    dashPads: 0,
+    mochiPads: 1,
+    roulettePads: 1,
     harisens: 1,
-    total: 6,
-    desc: '計6個（星3・柱2・ハリセン1）王道バランス'
+    total: 8,
+    desc: '計8個（星3・柱2・もち1・ルーレット1・扇1）王道バランス'
   },
   high: {
     id: 'high',
     label: '多',
-    bumpers: 4,
-    pillars: 3,
-    dashPads: 0,
+    bumpers: 3,
+    pillars: 2,
+    mochiPads: 2,
+    roulettePads: 2,
     harisens: 3,
-    total: 10,
-    desc: '計10個（星4・柱3・ハリセン3）カオス大乱闘'
+    total: 12,
+    desc: '計12個（星3・柱2・もち2・ルーレット2・扇3）カオス大乱闘'
   }
 };
 
@@ -255,6 +259,9 @@ export class OhajikiGame {
     this.bumpers = [];
     this.miniPillars = [];
     this.dashPads = [];
+    this.mochiPads = [];
+    this.roulettePads = [];
+    this.rouletteSpinSeq = 0;
     this.flyingDestroyedProps = [];
     this.pendingBodyRemovals = [];
     this.speedBursts = [];
@@ -327,6 +334,9 @@ export class OhajikiGame {
     body.spArmed = false;
     body.spActiveShot = false;
     body.lastDashAt = 0;
+    body.lastMochiAt = 0;
+    body.lastRouletteAt = 0;
+    body.rouletteHold = null;
     body.lastHarisenAt = 0;
     body.squashAt = 0;
     body.squashAng = 0;
@@ -749,6 +759,9 @@ export class OhajikiGame {
     this.bumpers = [];
     this.miniPillars = [];
     this.dashPads = [];
+    this.mochiPads = [];
+    this.roulettePads = [];
+    this.rouletteSpinSeq = 0;
     this.flyingDestroyedProps = [];
     this.pendingBodyRemovals = [];
     this.speedBursts = [];
@@ -818,8 +831,17 @@ export class OhajikiGame {
       this.bumpers.push(b);
     });
 
-    // ダッシュパネルは飛びすぎるため配置廃止（空のまま維持）
+    // ダッシュパネルは廃止 → 代わりに「ネバネバもちもち床」＆「ルーレットマス」を配置！
     this.dashPads = [];
+    const mochiCoords = placeExactCount(cfg.mochiPads || 0, 40, 44, 52, 312);
+    mochiCoords.forEach(({ x, y }) => {
+      this.mochiPads.push({ x, y, r: 40, squishAt: 0 });
+    });
+
+    const rouletteCoords = placeExactCount(cfg.roulettePads || 0, 40, 48, 56, 304);
+    rouletteCoords.forEach(({ x, y, angle }, idx) => {
+      this.roulettePads.push({ x, y, r: 40, idx, displayAngle: angle, launchFlashAt: 0 });
+    });
 
     const isHyper = this.activeHappening?.id === 'hyper_pinball';
     if (isHyper) {
@@ -1309,6 +1331,139 @@ export class OhajikiGame {
     }
   }
 
+  // ネバネバもちもち床：踏むと急ブレーキで減速（必殺ショット中は接触干渉なしで粉砕！）
+  checkMochiPads(now) {
+    if (!this.mochiPads?.length) return;
+    const targets = [this.p1, this.p2, ...this.clones];
+    for (const b of targets) {
+      if (!b || b.rouletteHold) continue;
+      const spd = Matter.Body.getSpeed(b);
+      if (spd < 0.5) continue;
+      for (let i = this.mochiPads.length - 1; i >= 0; i--) {
+        const pad = this.mochiPads[i];
+        if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 22) {
+          if (b.spActiveShot) {
+            const flyAng = Math.atan2(pad.y - b.position.y, pad.x - b.position.x);
+            this.smashPropOut('mochi_pad', pad.x, pad.y, Math.cos(flyAng) * 30, Math.sin(flyAng) * 30, pad.r);
+            this.mochiPads.splice(i, 1);
+            continue;
+          }
+          Matter.Body.setVelocity(b, {
+            x: b.velocity.x * 0.80,
+            y: b.velocity.y * 0.80
+          });
+          Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.82);
+          pad.squishAt = now;
+          if (now - (b.lastMochiAt || 0) > 420) {
+            b.lastMochiAt = now;
+            playSE('glue', 0.68);
+            this.spawnBurst(b.position.x, b.position.y, '#ff9ecd', 7);
+            this.shockRings.push({ x: pad.x, y: pad.y, maxR: pad.r + 24, color: '#ff85c0', born: now, dur: 260 });
+            if (b === this.p1 || b === this.p2) {
+              announceAction('glue', 'ネバネバもちもち床でピタッと急ブレーキ!!', { minGapMs: 1200 });
+            }
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  // ルーレットマス：踏んだらルーレットが回り、ランダム方向へ踏んだ時の速度で発射！（必殺ショット中は貫通粉砕！）
+  checkRoulettePads(now) {
+    if (!this.roulettePads?.length) return;
+    for (const b of [this.p1, this.p2]) {
+      if (!b || b.rouletteHold) continue;
+      const spd = Matter.Body.getSpeed(b);
+      if (spd < 1.0) continue;
+      for (let i = this.roulettePads.length - 1; i >= 0; i--) {
+        const pad = this.roulettePads[i];
+        if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 20) {
+          if (b.spActiveShot) {
+            const flyAng = Math.atan2(pad.y - b.position.y, pad.x - b.position.x);
+            this.smashPropOut('roulette_pad', pad.x, pad.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, pad.r, pad.displayAngle || 0);
+            this.roulettePads.splice(i, 1);
+            continue;
+          }
+          if (now - (b.lastRouletteAt || 0) < 1200) continue;
+          const otherHold = (b === this.p1 ? this.p2 : this.p1)?.rouletteHold;
+          if (otherHold && otherHold.pad === pad) continue;
+
+          // P2Pオンラインでも両端末で一致する疑似ランダム方向を抽選！
+          this.rouletteSpinSeq = (this.rouletteSpinSeq || 0) + 1;
+          const rRng = mulberry32(
+            this.baseSeed + this.roundIndex * 4099 + this.turnCount * 313 + this.rouletteSpinSeq * 97 + (pad.idx || 0) * 19
+          );
+          const targetAng = rRng() * Math.PI * 2;
+          const startAng = ((pad.displayAngle || 0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const diff = ((targetAng - startAng) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const totalSweep = Math.PI * 2 * 3 + diff;
+          const savedSpeed = Math.max(6.5, Math.min(34, spd));
+
+          Matter.Body.setPosition(b, { x: pad.x, y: pad.y });
+          Matter.Body.setVelocity(b, { x: 0, y: 0 });
+          Matter.Body.setAngularVelocity(b, 0);
+
+          b.rouletteHold = {
+            pad,
+            startAt: now,
+            dur: 640,
+            startAng,
+            targetAng,
+            totalSweep,
+            savedSpeed,
+            lastTickStep: -1
+          };
+          playSE('pop', 0.72);
+          this.spawnBurst(pad.x, pad.y, '#ffe047', 12);
+          this.shockRings.push({ x: pad.x, y: pad.y, maxR: pad.r + 30, color: '#ffe047', born: now, dur: 300 });
+          announceAction('roulette', 'ルーレットマス発動!! どの方向へ飛ぶか運命の回転だァァ!!', { minGapMs: 900 });
+          break;
+        }
+      }
+    }
+  }
+
+  updateRouletteHolds(now) {
+    for (const b of [this.p1, this.p2]) {
+      if (!b || !b.rouletteHold) continue;
+      const h = b.rouletteHold;
+      const elapsed = Math.max(0, now - h.startAt);
+      const t = Math.min(1, elapsed / h.dur);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const curAng = h.startAng + h.totalSweep * ease;
+      h.pad.displayAngle = curAng;
+
+      // 回転中のチッチッチッ音（約60度ごと）
+      const tickStep = Math.floor((h.totalSweep * ease) / (Math.PI / 3));
+      if (tickStep > h.lastTickStep && t < 0.96) {
+        h.lastTickStep = tickStep;
+        playSE('cancel', 0.28);
+      }
+
+      if (t < 1) {
+        Matter.Body.setPosition(b, { x: h.pad.x, y: h.pad.y });
+        Matter.Body.setVelocity(b, { x: 0, y: 0 });
+        Matter.Body.setAngularVelocity(b, 0);
+      } else {
+        // 決定したランダム方向へ、踏んだ時の速度そのまま発射！
+        Matter.Body.setPosition(b, { x: h.pad.x, y: h.pad.y });
+        Matter.Body.setVelocity(b, {
+          x: Math.cos(h.targetAng) * h.savedSpeed,
+          y: Math.sin(h.targetAng) * h.savedSpeed
+        });
+        Matter.Body.setAngularVelocity(b, (h.targetAng > Math.PI ? 1 : -1) * 0.26);
+        b.lastRouletteAt = now;
+        b.rouletteHold = null;
+        h.pad.launchFlashAt = now;
+        playSE('confirm_big', 0.88);
+        this.spawnBurst(h.pad.x, h.pad.y, '#ffe047', 16);
+        this.shockRings.push({ x: h.pad.x, y: h.pad.y, maxR: 88, color: '#ff477e', born: now, dur: 300 });
+        this.speedBursts.push({ x: h.pad.x, y: h.pad.y, angle: h.targetAng, born: now, dur: 320 });
+      }
+    }
+  }
+
   checkDashPads(now) {
     if (!this.dashPads.length) return;
     for (const b of [this.p1, this.p2]) {
@@ -1608,6 +1763,7 @@ export class OhajikiGame {
     if (typeof snap.p1Sp === 'number') this.p1.spGauge = snap.p1Sp;
     if (typeof snap.p1SpUsed === 'number') this.p1.spUsedCount = snap.p1SpUsed;
     this.p1.spActiveShot = false;
+    this.p1.rouletteHold = null;
     this.setSpPassThrough(this.p1, false);
 
     Matter.Body.setPosition(this.p2, snap.p2Pos);
@@ -1620,6 +1776,7 @@ export class OhajikiGame {
     if (typeof snap.p2Sp === 'number') this.p2.spGauge = snap.p2Sp;
     if (typeof snap.p2SpUsed === 'number') this.p2.spUsedCount = snap.p2SpUsed;
     this.p2.spActiveShot = false;
+    this.p2.rouletteHold = null;
     this.setSpPassThrough(this.p2, false);
 
     if (Array.isArray(snap.wallStates)) {
@@ -1834,19 +1991,13 @@ export class OhajikiGame {
       const prevY = simMe.position.y;
       Matter.Engine.update(simEngine, FIXED_DT);
 
-      // ダッシュ床の上を通過する場合も実機と同じ加速方向を反映
-      if (!dashedOnce && this.dashPads.length) {
+      // ネバネバもちもち床の上を通過する場合は実機と同じブレーキ減速を反映
+      if (!useSp && this.mochiPads?.length) {
         const spd = Matter.Body.getSpeed(simMe);
-        if (spd >= 1.2) {
-          for (const pad of this.dashPads) {
+        if (spd >= 0.5) {
+          for (const pad of this.mochiPads) {
             if (Math.hypot(simMe.position.x - pad.x, simMe.position.y - pad.y) < pad.r + 22) {
-              dashedOnce = true;
-              const moveAng = Math.atan2(simMe.velocity.y, simMe.velocity.x);
-              const boostSpd = Math.min(39, Math.max(22, spd * 1.42));
-              const vx = Math.cos(moveAng) * 0.65 + Math.cos(pad.angle) * 0.35;
-              const vy = Math.sin(moveAng) * 0.65 + Math.sin(pad.angle) * 0.35;
-              const vLen = Math.max(0.01, Math.hypot(vx, vy));
-              Matter.Body.setVelocity(simMe, { x: (vx / vLen) * boostSpd, y: (vy / vLen) * boostSpd });
+              Matter.Body.setVelocity(simMe, { x: simMe.velocity.x * 0.80, y: simMe.velocity.y * 0.80 });
               break;
             }
           }
@@ -2105,6 +2256,7 @@ export class OhajikiGame {
   }
 
   isSettled() {
+    if (this.p1?.rouletteHold || this.p2?.rouletteHold) return false;
     const clonesStopped = this.clones.every((c) => Matter.Body.getSpeed(c) < 0.35);
     const alliesStopped = this.raidAllies.every((a) => Matter.Body.getSpeed(a) < 0.35);
     return Matter.Body.getSpeed(this.p1) < 0.28 && Matter.Body.getSpeed(this.p2) < 0.28 && clonesStopped && alliesStopped && performance.now() >= this.quickWavePauseUntil;
@@ -2290,7 +2442,9 @@ export class OhajikiGame {
             this.matchStats.p2.spinsRad += Math.abs(this.p2.angularVelocity) * (FIXED_DT / 1000) * 60 * 0.0167;
             this.applyQuickBrakingIfSlow(realNow);
             this.updateFighterTrails(realNow);
-            this.checkDashPads(realNow);
+            this.checkMochiPads(realNow);
+            this.checkRoulettePads(realNow);
+            this.updateRouletteHolds(realNow);
             this.checkHarisens(realNow);
             this.checkItemPickup();
             this.checkLogic(realNow);
@@ -2600,6 +2754,7 @@ export class OhajikiGame {
       this.p1.bigTurns = startBig ? 99 : 0;
       this.p1.turboReady = false;
       this.p1.spActiveShot = false;
+      this.p1.rouletteHold = null;
       this.setSpPassThrough(this.p1, false);
       this.p1.trail = [];
 
@@ -2613,6 +2768,7 @@ export class OhajikiGame {
       this.p2.bigTurns = startBig ? 99 : 0;
       this.p2.turboReady = false;
       this.p2.spActiveShot = false;
+      this.p2.rouletteHold = null;
       this.setSpPassThrough(this.p2, false);
       this.p2.trail = [];
 
@@ -3155,49 +3311,114 @@ export class OhajikiGame {
   }
 
   drawRandomGimmicks(ctx, now) {
-    // 1. ダッシュ床（静止表示・踏んだ瞬間だけポップ反応）
-    this.dashPads.forEach((pad) => {
-      const boostBump = pad.boostAt && now >= pad.boostAt && now - pad.boostAt < 240 ? 1.18 : 1.0;
+    // 1a. ネバネバもちもち床（ピンククリームのもちもち粘着マット・踏むとムニュッと反応）
+    (this.mochiPads || []).forEach((pad) => {
+      const sq = pad.squishAt && now >= pad.squishAt && now - pad.squishAt < 260
+        ? 1 + 0.13 * Math.sin(((now - pad.squishAt) / 260) * Math.PI)
+        : 1.0;
       const r = pad.r;
       ctx.save();
       ctx.translate(pad.x, pad.y);
-      ctx.rotate(pad.angle);
-      if (boostBump !== 1.0) ctx.scale(boostBump, boostBump);
+      ctx.scale(sq, 2 - sq);
 
-      // 外枠・ベース円
+      // もちもち波型シルエット（外フチ #1c103b ＋ ピンククリーム本体）
+      const drawBlob = (rad) => {
+        ctx.beginPath();
+        const pts = 16;
+        for (let i = 0; i <= pts; i++) {
+          const a = (i / pts) * Math.PI * 2;
+          const wave = 1 + 0.085 * Math.sin(a * 6);
+          const bx = Math.cos(a) * rad * wave;
+          const by = Math.sin(a) * rad * wave;
+          if (i === 0) ctx.moveTo(bx, by);
+          else ctx.lineTo(bx, by);
+        }
+        ctx.closePath();
+      };
+
+      ctx.fillStyle = '#1c103b';
+      drawBlob(r + 3.5);
+      ctx.fill();
+
+      ctx.fillStyle = '#ff85c0';
+      drawBlob(r);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffc8e3';
+      drawBlob(r - 7);
+      ctx.fill();
+
+      // 中央のもちもちドーム＆ネバネバ気泡
+      ctx.fillStyle = '#fff0f7';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff66b2';
+      for (const [dx, dy, dr] of [[-14, 12, 4.5], [16, -9, 3.8], [11, 14, 3.2]]) {
+        ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // ポップなツヤハイライト
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(-9, -r * 0.42, 10, 4.8, -0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 1b. ルーレットマス（ポップな8分割ルーレット盤＋回転矢印！）
+    (this.roulettePads || []).forEach((pad) => {
+      const flashBump = pad.launchFlashAt && now - pad.launchFlashAt < 260 ? 1.18 : 1.0;
+      const r = pad.r;
+      ctx.save();
+      ctx.translate(pad.x, pad.y);
+      if (flashBump !== 1.0) ctx.scale(flashBump, flashBump);
+
+      // 極太アウトライン
       ctx.fillStyle = '#1c103b';
       ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#00b4ff';
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
 
-      // 内側の爽やかシアンリング
-      ctx.fillStyle = '#6fe6ff';
-      ctx.beginPath(); ctx.arc(0, 0, r - 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#00c8ff';
-      ctx.beginPath(); ctx.arc(0, 0, r - 10, 0, Math.PI * 2); ctx.fill();
-
-      // 黄色い二重シェブロン加速矢印（>>）
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3.2;
-      for (const ox of [-11, 5]) {
+      // 8分割カラーウェッジ
+      const wedgeCols = ['#ff477e', '#ffe047', '#00c8ff', '#2ee6b8'];
+      for (let w = 0; w < 8; w++) {
+        const a0 = (w * Math.PI) / 4;
+        const a1 = ((w + 1) * Math.PI) / 4;
+        ctx.fillStyle = wedgeCols[w % wedgeCols.length];
         ctx.beginPath();
-        ctx.moveTo(ox - 5, -13);
-        ctx.lineTo(ox + 6, -13);
-        ctx.lineTo(ox + 16, 0);
-        ctx.lineTo(ox + 6, 13);
-        ctx.lineTo(ox - 5, 13);
-        ctx.lineTo(ox + 5, 0);
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, r, a0, a1);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2;
         ctx.stroke();
       }
 
-      // ポップな白ツヤハイライト
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      // 内側の白ベースリング
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // 回転する赤いルーレット矢印
+      ctx.save();
+      ctx.rotate(pad.displayAngle || 0);
+      ctx.fillStyle = '#ff2442';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.ellipse(-8, -r + 9, 9, 4.2, -0.35, 0, Math.PI * 2);
+      ctx.moveTo(r - 4, 0);
+      ctx.lineTo(4, -10);
+      ctx.lineTo(4, -4);
+      ctx.lineTo(-15, -4);
+      ctx.lineTo(-15, 4);
+      ctx.lineTo(4, 4);
+      ctx.lineTo(4, 10);
+      ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe047';
+      ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
       ctx.restore();
     });
 
@@ -4109,17 +4330,22 @@ export class OhajikiGame {
         ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fff59d';
         ctx.beginPath(); ctx.arc(-4, -4, 7, 0, Math.PI * 2); ctx.fill();
-      } else if (fp.kind === 'dash_pad') {
-        ctx.fillStyle = '#00d2ff';
+      } else if (fp.kind === 'mochi_pad') {
+        ctx.fillStyle = '#ff85c0';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.roundRect(-34, -22, 68, 44, 12); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff0f7';
+        ctx.beginPath(); ctx.arc(-4, -4, 12, 0, Math.PI * 2); ctx.fill();
+      } else if (fp.kind === 'roulette_pad') {
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff2442';
         ctx.beginPath();
-        ctx.moveTo(-12, -10); ctx.lineTo(4, 0); ctx.lineTo(-12, 10);
-        ctx.moveTo(6, -10); ctx.lineTo(22, 0); ctx.lineTo(6, 10);
-        ctx.stroke();
+        ctx.moveTo(22, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
       } else if (fp.kind === 'wall') {
         ctx.fillStyle = '#60a5fa';
         ctx.strokeStyle = '#1c103b';
@@ -4303,84 +4529,84 @@ export class OhajikiGame {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
 
-    // ③ 画面全周から押し寄せるド派手3色集中線（48本が60fpsで脈動！）
+    // ③ 画面全周から押し寄せるド派手3色集中線（中央のキャラ視認性を保ちつつ外周を48本で脈動！）
     ctx.save();
     ctx.translate(CENTER, ARENA_Y);
-    const pulse = Math.sin(now * 0.045) * 20;
+    const pulse = Math.sin(now * 0.045) * 18;
     for (let i = 0; i < 48; i++) {
       const a = (i * Math.PI * 2) / 48 + p * 0.18;
-      const rIn = 140 + (i % 4) * 30 + pulse * ((i % 2 === 0) ? 1 : -1);
+      const rIn = 195 + (i % 4) * 32 + pulse * ((i % 2 === 0) ? 1 : -1);
       const rOut = 840;
       const col = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#ffe047' : accentCol;
       ctx.strokeStyle = col;
-      ctx.globalAlpha = (i % 3 === 0 ? 0.92 : 0.82) * intensity;
-      ctx.lineWidth = i % 4 === 0 ? 12 : (i % 2 === 0 ? 6.5 : 3.5);
+      ctx.globalAlpha = (i % 3 === 0 ? 0.90 : 0.78) * intensity;
+      ctx.lineWidth = i % 4 === 0 ? 11 : (i % 2 === 0 ? 6 : 3.5);
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
       ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
       ctx.stroke();
     }
 
-    // ④ スマブラ風：激突軸を貫く真紅＆黒の雷撃（イナズマ）スラッシュ！
-    if (elapsed < freezeEnd + 110) {
-      const boltAlpha = elapsed < freezeEnd ? intensity : Math.max(0, 1 - (elapsed - freezeEnd) / 110);
-      ctx.save();
-      ctx.rotate(impactAng);
-      ctx.lineJoin = 'miter';
-      ctx.lineCap = 'round';
-      const drawBolt = (yOff, scaleW, color, width, phase) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.globalAlpha = boltAlpha * 0.94;
-        ctx.beginPath();
-        const segs = 9;
-        for (let s = 0; s <= segs; s++) {
-          const sx = -460 + (920 * s) / segs;
-          const jag = (s === 0 || s === segs)
-            ? 0
-            : Math.sin(s * 2.7 + phase + Math.floor(now / 55) * 1.3) * 34 * scaleW;
-          const sy = yOff + jag;
-          if (s === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
-        }
-        ctx.stroke();
-      };
-      // 黒フチ⇒真紅稲妻⇒白ハイライトの3層でバチバチ発光！
-      drawBolt(0, 1.15, '#12051f', 26, 0.2);
-      drawBolt(0, 1.15, '#ff1744', 16, 0.2);
-      drawBolt(0, 1.05, '#ffe047', 6, 0.2);
-      drawBolt(-18, 0.7, '#ffffff', 4, 2.4);
-      ctx.restore();
-    }
-
-    // ⑤ 2重エネルギー衝撃波リング（静止中にぐわっと拡大！）
+    // ④ 2重エネルギー衝撃波リング（中央のキャラを塞がずに外へ広がる！）
     for (let ringIdx = 0; ringIdx < 2; ringIdx++) {
       const rp = Math.min(1, Math.max(0, (elapsed - ringIdx * 150) / 620));
       if (rp > 0 && rp < 1) {
-        const rr = 58 + rp * 370;
-        ctx.globalAlpha = (1 - rp) * 0.88 * intensity;
+        const rr = 96 + rp * 340;
+        ctx.globalAlpha = (1 - rp) * 0.85 * intensity;
         ctx.strokeStyle = ringIdx === 0 ? '#ffe047' : accentCol;
-        ctx.lineWidth = 11 * (1 - rp * 0.65);
+        ctx.lineWidth = 10 * (1 - rp * 0.65);
         ctx.beginPath();
         ctx.arc(0, 0, rr, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
+    ctx.restore();
 
-    // ⑥ 中心から弾ける鋭い十字スター閃光
-    ctx.globalAlpha = 0.78 * intensity;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 7 * intensity;
-    const flareLen = 220 + intensity * 160;
-    for (const ang of [-Math.PI / 5, Math.PI * 0.8, Math.PI / 5, -Math.PI * 0.8]) {
+    ctx.restore();
+  }
+
+  // ルーレット回転中：キャラの上から大きく見やすい回転矢印リングを重ねて方向決定を盛り上げる！
+  drawActiveRouletteOverlays(ctx, now) {
+    for (const b of [this.p1, this.p2]) {
+      if (!b || !b.rouletteHold) continue;
+      const h = b.rouletteHold;
+      const ang = h.pad.displayAngle || 0;
+      const ringR = 66 * (b.scaleMult || 1.0);
+      ctx.save();
+      ctx.translate(h.pad.x, h.pad.y);
+
+      // 発光ルーレット外輪
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -(now * 0.14);
+      ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // ぐるぐる回る大きな赤金方向ポインター（発射方向が一目でわかる！）
+      ctx.rotate(ang);
+      ctx.fillStyle = '#ff2442';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(ang) * 36, Math.sin(ang) * 36);
-      ctx.lineTo(Math.cos(ang) * flareLen, Math.sin(ang) * flareLen);
+      ctx.moveTo(ringR + 30, 0);
+      ctx.lineTo(ringR - 4, -18);
+      ctx.lineTo(ringR + 4, 0);
+      ctx.lineTo(ringR - 4, 18);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
-    }
-    ctx.restore();
 
-    ctx.restore();
+      ctx.fillStyle = '#ffe047';
+      ctx.beginPath();
+      ctx.moveTo(ringR + 18, 0);
+      ctx.lineTo(ringR + 1, -8);
+      ctx.lineTo(ringR + 5, 0);
+      ctx.lineTo(ringR + 1, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   drawKoAndRespawnOverlay(ctx, now) {
@@ -5091,6 +5317,7 @@ export class OhajikiGame {
       });
 
       this.drawProQuipBalloons(ctx, now);
+      this.drawActiveRouletteOverlays(ctx, now);
       this.drawExtraVfx(ctx, now);
       this.drawFlyingDestroyedProps(ctx, now);
       this.drawEmoteBalloons(ctx, now);

@@ -137,7 +137,7 @@ const GAME_INFO = {
     rule: '制限時間なしの場外決着ラウンドバトル！外周クッション壁を割って穴を開け、相手を落として設定勝利数（★1〜5勝）を先取せよ！12手経過で全壁崩壊＆外周リングが縮まるサドンデスへ突入！',
     controls: [
       { key: '① 画面どこでも引ける', desc: '好きな場所をドラッグして狙い、元の位置へ戻せばキャンセル！', svg: SVG_ILLUS.pullMax },
-      { key: '② 反射ガイド＆罠', desc: '点線の反射ガイドで星バンパーや壁を狙い、巨大ハリセンに注意！', svg: SVG_ILLUS.bounceItem },
+      { key: '② 反射ガイド＆罠', desc: '点線ガイドで星バンパーやネバネバもち床・ルーレットマスを活用しよう！', svg: SVG_ILLUS.bounceItem },
       { key: '③ 必殺SP＆プロレス台詞', desc: '被弾で溜まる「🔥必殺SP」と激突時の一言セリフで盛り上がれ！', svg: SVG_ILLUS.wallRepair }
     ],
     tip: '最初は「🎯ふつうに遊ぶ」で即スタート！慣れてきたら「🔥カオス・配信企画」や下の詳細設定を開いて遊ぼう！'
@@ -526,7 +526,7 @@ function syncRuleButtonsUI() {
   if (sumChip) {
     const tStr = ohajikiTurnMode === 'simul' ? '同時発射' : '交互';
     const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
-    const dStr = ohajikiChaosMode === 'gimmick_hell' ? '罠:地獄14' : `罠:${GIMMICK_PRESETS[ohajikiGimmickDensity]?.label || '普通'}`;
+    const dStr = ohajikiChaosMode === 'gimmick_hell' ? '罠:地獄18' : `罠:${GIMMICK_PRESETS[ohajikiGimmickDensity]?.label || '普通'}`;
     const hStr = ohajikiHappeningOn ? 'ハプニングON' : 'ハプニングOFF';
     const estMin = ohajikiChaosMode === 'hundred_slash'
       ? '約3〜5分'
