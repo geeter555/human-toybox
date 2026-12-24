@@ -4,6 +4,9 @@ node_modules/
 # Production build output
 dist/
 
+# Local visual comparison preview (downloaded fonts & prototype images)
+preview_rich/
+
 # Logs & Environment
 *.log
 npm-debug.log*
