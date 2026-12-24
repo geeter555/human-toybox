@@ -704,6 +704,9 @@ function showScreen(id) {
   const target = document.getElementById(id);
   target.classList.add('active');
   document.body.classList.toggle('in-battle-mode', id === 'screen-battle');
+  if (id !== 'screen-battle') {
+    document.body.classList.remove('ohajiki-battle-active');
+  }
   window.scrollTo(0, 0);
   gsap.fromTo(
     target,
@@ -738,6 +741,7 @@ const CANCEL_BTN_IDS = new Set([
   'btn-close-cutout',
   'btn-close-online',
   'btn-settings-quit-match',
+  'btn-confirm-quit-no',
   'btn-back-prep',
   'btn-close-share-modal',
   'btn-close-settings-modal',
@@ -3165,6 +3169,7 @@ function launchSingleStage(stageMode) {
     stageBox.classList.toggle('has-sub-controls', stageMode === 'bridge' || stageMode === 'ragdoll' || stageMode === 'wallhole');
     stageBox.classList.toggle('has-ohajiki-stack', stageMode === 'ohajiki');
   }
+  document.body.classList.toggle('ohajiki-battle-active', stageMode === 'ohajiki');
 
   const hotPop = document.getElementById('hot-commentary-pop');
   if (hotPop) hotPop.classList.add('hidden');
@@ -3587,8 +3592,20 @@ function exitBattleToPrep() {
 
 document.getElementById('btn-back-prep').addEventListener('click', exitBattleToPrep);
 document.getElementById('btn-settings-quit-match')?.addEventListener('click', () => {
+  document.getElementById('quit-match-confirm-modal')?.classList.remove('hidden');
+});
+document.getElementById('btn-confirm-quit-no')?.addEventListener('click', () => {
+  document.getElementById('quit-match-confirm-modal')?.classList.add('hidden');
+});
+document.getElementById('btn-confirm-quit-yes')?.addEventListener('click', () => {
+  document.getElementById('quit-match-confirm-modal')?.classList.add('hidden');
   document.getElementById('settings-modal')?.classList.add('hidden');
   exitBattleToPrep();
+});
+document.getElementById('quit-match-confirm-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'quit-match-confirm-modal') {
+    e.target.classList.add('hidden');
+  }
 });
 
 document.getElementById('btn-tower-left').addEventListener('click', () => activeGame?.moveLeft?.());

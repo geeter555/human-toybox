@@ -896,7 +896,7 @@ export class OhajikiGame {
 
     if (wall.hp <= 0) {
       wall.hp = 0;
-      wall.repairTurns = this.climaxTriggered ? 0 : 2;
+      wall.repairTurns = this.climaxTriggered ? 0 : 5;
       if (!wall._removed) {
         wall._removed = true;
         this.pendingBodyRemovals.push(wall);
@@ -1333,7 +1333,7 @@ export class OhajikiGame {
         const cy = Math.max(0, Math.abs(perp) - halfT);
         if (Math.hypot(cx, cy) <= fR + 4) {
           wall.hp = 0;
-          wall.repairTurns = this.climaxTriggered ? 0 : 2;
+          wall.repairTurns = this.climaxTriggered ? 0 : 5;
           wall._removed = true;
           this.pendingBodyRemovals.push(wall);
           this.smashPropOut('wall', wall.position.x, wall.position.y, Math.cos(wall.theta) * 30, Math.sin(wall.theta) * 30, 36, wall.angle);
@@ -2184,6 +2184,123 @@ export class OhajikiGame {
   }
 
   /**
+   * 画面全体フル活用レイアウト算出（PC横長／スマホ縦長それぞれの解像度に合わせ、
+   * プレイヤーカード・ROUND・丸型土俵を最大限大きく＆完全非干渉で配置し、入力座標とも完全一致！）
+   */
+  computeViewLayout() {
+    const rect = this.canvas.getBoundingClientRect();
+    const cssW = Math.max(280, Math.round(rect.width || 1000));
+    const cssH = Math.max(280, Math.round(rect.height || 1000));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+
+    const isPortrait = cssH >= cssW * 1.05;
+    let roundRect, p1Card, p2Card, arenaCx, arenaCy, arenaDiameter, subPillY;
+
+    if (isPortrait) {
+      // スマホ縦画面：上段に巨大なROUND＋フル幅1P/2Pカード、中央に横幅いっぱいの丸型土俵！
+      const roundY = 4;
+      const maxRoundW = Math.max(146, cssW - 156); // 右上「設定」ボタンと絶対非干渉！
+      const roundW = Math.min(244, maxRoundW, cssH * 0.148 * 2.08);
+      const roundH = roundW / 2.08;
+      roundRect = { x: (cssW - roundW) / 2, y: roundY, w: roundW, h: roundH };
+
+      const cardGap = 6;
+      const sidePad = 4;
+      const cardW = Math.min((cssW - sidePad * 2 - cardGap) / 2, 240);
+      const cardH = Math.min(cardW / 2.48, cssH * 0.125);
+      const cardY = roundY + roundH + 6;
+      p1Card = { x: cssW / 2 - cardGap / 2 - cardW, y: cardY, w: cardW, h: cardH };
+      p2Card = { x: cssW / 2 + cardGap / 2, y: cardY, w: cardW, h: cardH };
+
+      const arenaMinTop = cardY + cardH + 10;
+      const arenaAvailH = Math.max(200, cssH - arenaMinTop - 4);
+      arenaDiameter = Math.min(cssW - 4, arenaAvailH);
+      arenaCx = cssW / 2;
+      // 縦に余裕のある縦長スマホでは土俵を上下均等バランスで中央配置し、下部の無駄余白を解消！
+      const extraV = Math.max(0, arenaAvailH - arenaDiameter);
+      arenaCy = arenaMinTop + extraV * 0.54 + arenaDiameter / 2;
+      subPillY = cardY + cardH + Math.min(18, Math.max(6, (arenaCy - arenaDiameter / 2 - (cardY + cardH)) * 0.45));
+    } else {
+      // PC・横画面：中央に大迫力のROUND＋丸型土俵、左右の広いスタジオ空間へ巨大な1P/2Pウィングを対称配置！
+      const roundY = 2;
+      const roundH = Math.min(96, Math.max(62, cssH * 0.135));
+      const roundW = roundH * 2.08;
+      roundRect = { x: (cssW - roundW) / 2, y: roundY, w: roundW, h: roundH };
+
+      const arenaMinTop = roundY + roundH + 4;
+      const arenaAvailH = Math.max(240, cssH - arenaMinTop - 4);
+      arenaDiameter = Math.min(cssW - 12, arenaAvailH);
+      const arenaR = arenaDiameter / 2;
+      arenaCx = cssW / 2;
+      arenaCy = arenaMinTop + arenaAvailH / 2;
+
+      const cardY = 10;
+      const settingsReserve = 92; // 右上フローティング「設定」ボタンとの完全非干渉マージン
+      let cardH = Math.min(126, Math.max(70, cssH * 0.185));
+      const cardBot = cardY + cardH;
+      const dy = Math.max(0, arenaCy - cardBot);
+      const ringHalfX = dy < arenaR ? Math.sqrt(Math.max(0, arenaR * arenaR - dy * dy)) : 0;
+      const innerClearX = Math.max(ringHalfX + 18, roundW / 2 + 14);
+      const availWingW = (cssW / 2 - settingsReserve) - innerClearX;
+
+      if (availWingW >= 210) {
+        const cardW = Math.min(392, availWingW);
+        cardH = Math.min(cardH, cardW / 2.95);
+        p1Card = { x: arenaCx - innerClearX - cardW, y: cardY, w: cardW, h: cardH };
+        p2Card = { x: arenaCx + innerClearX, y: cardY, w: cardW, h: cardH };
+      } else {
+        // 狭めの横画面・正方形に近いウィンドウではROUND左右にスッキリ収めて干渉ゼロ維持！
+        const maxSideW = Math.max(120, roundRect.x - 14);
+        const cardW = Math.min(maxSideW, 300);
+        cardH = Math.min(cardW / 3.05, Math.max(54, arenaMinTop - 4));
+        p1Card = { x: 8, y: 4, w: cardW, h: cardH };
+        p2Card = { x: cssW - cardW - 8, y: 4, w: cardW, h: cardH };
+      }
+      subPillY = roundY + roundH + 14;
+    }
+
+    const viewScale = arenaDiameter / 912;
+    const viewOx = arenaCx - CENTER * viewScale;
+    const viewOy = arenaCy - ARENA_Y * viewScale;
+
+    // 実況吹き出しがROUNDやプレイヤーカードと絶対に被らないよう土俵上端位置をCSS変数へ同期！
+    const stageBox = this.canvas.parentElement;
+    if (stageBox) {
+      const desiredTop = Math.round(Math.max(roundRect.y + roundRect.h + 6, arenaCy - arenaDiameter / 2 + 8));
+      if (this._lastCommentaryTop !== desiredTop) {
+        this._lastCommentaryTop = desiredTop;
+        stageBox.style.setProperty('--ohajiki-commentary-top', `${desiredTop}px`);
+      }
+    }
+
+    const layout = {
+      cssW,
+      cssH,
+      dpr,
+      isPortrait,
+      roundRect,
+      p1Card,
+      p2Card,
+      arenaCx,
+      arenaCy,
+      arenaR: arenaDiameter / 2,
+      arenaDiameter,
+      subPillY,
+      viewScale,
+      viewOx,
+      viewOy
+    };
+    this.lastViewLayout = layout;
+    return layout;
+  }
+
+  /**
    * モンスト式「画面のどこを触っても引っ張れる」入力 ＋ 中心戻しキャンセル判定
    */
   bindInput() {
@@ -2192,9 +2309,10 @@ export class OhajikiGame {
       const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       const cx = touch ? touch.clientX : e.clientX;
       const cy = touch ? touch.clientY : e.clientY;
+      const layout = this.lastViewLayout || this.computeViewLayout();
       return {
-        x: ((cx - rect.left) / Math.max(1, rect.width)) * STAGE_SIZE,
-        y: ((cy - rect.top) / Math.max(1, rect.height)) * STAGE_SIZE
+        x: (cx - rect.left - layout.viewOx) / Math.max(0.001, layout.viewScale),
+        y: (cy - rect.top - layout.viewOy) / Math.max(0.001, layout.viewScale)
       };
     };
 
@@ -3868,9 +3986,10 @@ export class OhajikiGame {
   }
 
   /**
-   * 改良版HUD：非干渉設計（ウィング・☆・SPゲージ・ROUND爆弾バッジ・丸型リングすべて余白確保！）
+   * 改良版HUD：PC＆スマホ実画面サイズに最適化された大迫力＆完全非干渉HUD！
+   * （画面CSSピクセル座標で直接描画し、スマホでも文字・星・SPゲージ・ROUNDがくっきり大きく見える！）
    */
-  drawArcadeHUD(ctx) {
+  drawArcadeHUD(ctx, layout) {
     const is100 = this.chaosMode === 'hundred_slash';
     const isRaid = this.chaosMode === 'boss_raid';
     const hideNewScoreYet = Boolean(this.koSequence && !this.koSequence.respawnInitialized && !this.koSequence.scorePopped);
@@ -3878,32 +3997,32 @@ export class OhajikiGame {
     const dispP2Wins = hideNewScoreYet ? this.koSequence.prevP2Wins : this.p2Wins;
     const nowMs = performance.now();
 
-    const drawPlayerCard = (isLeft, nameStr, wins, body) => {
+    const drawPlayerCard = (isLeft, nameStr, wins, body, box) => {
       const spRem = this.getSpRemainingUses(body);
       const spExhausted = spRem <= 0;
       const spVal = spExhausted ? 0 : Math.max(0, Math.min(100, Math.round(body?.spGauge || 0)));
       const isSpMax = !spExhausted && spVal >= 100;
 
-      // リング外縁(y>=114 at x=362)と絶対に被らないサイズ・座標（bottom=106 < 114）
-      const wx = isLeft ? 6 : 638;
-      const wy = 2;
-      const ww = 356;
-      const wh = 104;
+      const wx = box.x;
+      const wy = box.y;
+      const ww = box.w;
+      const wh = box.h;
+      const s = ww / 356; // 基準幅356に対するスケール係数
       const wingImg = isLeft ? this.hudWingP1Img : this.hudWingP2Img;
 
       ctx.save();
       // 1. 描き込み済み斜め網点コミックHUDプレート（SP MAX時は金色発光！）
       if (isSpMax) {
         ctx.shadowColor = '#ffe047';
-        ctx.shadowBlur = 22 + Math.sin(nowMs * 0.018) * 7;
+        ctx.shadowBlur = (20 + Math.sin(nowMs * 0.018) * 6) * Math.max(0.65, s);
       }
       if (wingImg && wingImg.complete && wingImg.naturalWidth > 0) {
         ctx.drawImage(wingImg, wx, wy, ww, wh);
       } else {
         ctx.fillStyle = isLeft ? '#00b4ff' : '#ff477e';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.roundRect(wx, wy, ww, wh, 16); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = Math.max(2.5, 5 * s);
+        ctx.beginPath(); ctx.roundRect(wx, wy, ww, wh, 14 * s); ctx.fill(); ctx.stroke();
       }
       ctx.shadowBlur = 0;
 
@@ -3931,30 +4050,31 @@ export class OhajikiGame {
         ctx.restore();
       }
 
-      // 3. 上段左（2Pは右）：プレイヤー名（SP溝 top=60 からも上枠からも完全非干渉の y=38 中央揃え！）
-      const nameAreaX = isLeft ? (wx + ww * 0.32) : (wx + ww * 0.68);
-      const rowMidY = wy + 38;
+      // 3. 上段左（2Pは右）：プレイヤー名（SP溝 top=0.628 からも上枠からも完全非干渉の y=0.37 中央揃え！）
+      const nameAreaX = isLeft ? (wx + ww * 0.315) : (wx + ww * 0.685);
+      const rowMidY = wy + wh * 0.365;
+      const nameFontPx = Math.max(11, Math.min(20, wh * 0.195));
       ctx.save();
-      ctx.font = '400 15.5px "Reggae One", "M PLUS Rounded 1c", sans-serif';
+      ctx.font = `400 ${nameFontPx}px "Reggae One", "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = isLeft ? 'left' : 'right';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = Math.max(3, nameFontPx * 0.28);
       ctx.fillStyle = '#ffffff';
       const dispTitle = (isRaid && isLeft) ? `BOSS ${nameStr}` : nameStr;
-      ctx.strokeText(dispTitle, nameAreaX, rowMidY, 102);
-      ctx.fillText(dispTitle, nameAreaX, rowMidY, 102);
+      ctx.strokeText(dispTitle, nameAreaX, rowMidY, ww * 0.31);
+      ctx.fillText(dispTitle, nameAreaX, rowMidY, ww * 0.31);
       ctx.restore();
 
-      // 4. 上段右（2Pは左）：勝利スターのみスッキリ配置（「0/3勝」は廃止！SP溝と絶対非干渉の y=39！）
+      // 4. 上段右（2Pは左）：勝利スターのみスッキリ配置（黄色統一＆SP溝と絶対非干渉！）
       if (is100) {
         ctx.save();
-        ctx.font = 'bold 20px Lilita One, sans-serif';
+        ctx.font = `bold ${Math.max(12, wh * 0.22)}px Lilita One, sans-serif`;
         ctx.textAlign = isLeft ? 'right' : 'left';
         ctx.textBaseline = 'middle';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 5;
+        ctx.lineWidth = Math.max(3, wh * 0.05);
         ctx.fillStyle = '#ffe047';
         const scoreX = isLeft ? (wx + ww * 0.90) : (wx + ww * 0.10);
         ctx.strokeText(isLeft ? `${dispP1Wins}/100` : `#${dispP1Wins + 1}`, scoreX, rowMidY);
@@ -3962,32 +4082,31 @@ export class OhajikiGame {
         ctx.restore();
       } else if (isRaid && isLeft) {
         ctx.save();
-        ctx.font = '400 11.5px "Reggae One", sans-serif';
+        ctx.font = `400 ${Math.max(10, wh * 0.14)}px "Reggae One", sans-serif`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = Math.max(2.5, wh * 0.04);
         ctx.fillStyle = '#ffe047';
-        ctx.strokeText('1落ち討伐', wx + ww * 0.90, rowMidY, 92);
-        ctx.fillText('1落ち討伐', wx + ww * 0.90, rowMidY, 92);
+        ctx.strokeText('1落ち討伐', wx + ww * 0.90, rowMidY, ww * 0.27);
+        ctx.fillText('1落ち討伐', wx + ww * 0.90, rowMidY, ww * 0.27);
         ctx.restore();
       } else {
         const starCount = Math.min(5, this.targetWins);
-        const starR = starCount >= 4 ? 9.2 : 11.2;
-        const sGap = starCount >= 5 ? 19.5 : (starCount === 4 ? 22 : 25);
-        const rightEdgeX = wx + ww * 0.88;
-        const leftEdgeX = wx + ww * 0.12;
+        const starR = Math.min(wh * 0.115, ww * (starCount >= 4 ? 0.029 : 0.035));
+        const sGap = ww * (starCount >= 5 ? 0.054 : (starCount === 4 ? 0.062 : 0.072));
+        const rightEdgeX = wx + ww * 0.885;
+        const leftEdgeX = wx + ww * 0.115;
         for (let i = 0; i < starCount; i++) {
           const filled = (isRaid && !isLeft) ? (i < (this.targetWins - dispP1Wins)) : (i < wins);
-          // 1Pは左→右に点灯（右寄せ配置）、2Pは右→左に点灯（左寄せ配置）
           const sx = isLeft
             ? (rightEdgeX - (starCount - 1 - i) * sGap)
             : (leftEdgeX + (starCount - 1 - i) * sGap);
-          this.drawWinStar(ctx, sx, wy + 39, filled, starR);
+          this.drawWinStar(ctx, sx, wy + wh * 0.375, filled, starR);
         }
       }
 
-      // 状態チップ（どすこい! / 必殺準備! / 加速中!）：ウィング直下の空きスペース（リング外）に表示して非干渉！
+      // 状態チップ（どすこい! / 必殺準備! / 加速中!）：ウィング直下の空きスペースに表示して完全非干渉！
       const actorKey = isLeft ? 'p1' : 'p2';
       let statusTxt = '';
       if (this.turnMode === 'simul' && this.turn === 'simul_aim' && this.pendingShots[actorKey]) {
@@ -4000,18 +4119,20 @@ export class OhajikiGame {
         statusTxt = 'どすこい!';
       }
       if (statusTxt) {
-        const chipX = isLeft ? 16 : (STAGE_SIZE - 86);
-        const chipY = wy + wh + 6;
+        const chipW = Math.max(58, Math.min(84, ww * 0.28));
+        const chipH = Math.max(18, Math.min(24, wh * 0.26));
+        const chipX = isLeft ? (wx + 8) : (wx + ww - chipW - 8);
+        const chipY = wy + wh + 4;
         ctx.save();
         ctx.fillStyle = '#ffe047';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.roundRect(chipX, chipY, 70, 22, 10); ctx.fill(); ctx.stroke();
-        ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.roundRect(chipX, chipY, chipW, chipH, chipH / 2); ctx.fill(); ctx.stroke();
+        ctx.font = `bold ${Math.max(9.5, chipH * 0.52)}px "M PLUS Rounded 1c", sans-serif`;
         ctx.fillStyle = '#1c103b';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(statusTxt, chipX + 35, chipY + 11.5, 64);
+        ctx.fillText(statusTxt, chipX + chipW / 2, chipY + chipH / 2 + 0.5, chipW - 8);
         ctx.restore();
       }
 
@@ -4037,7 +4158,7 @@ export class OhajikiGame {
       ctx.clip();
 
       if (spVal > 0) {
-        const fillPx = Math.max(6, spanW * (spVal / 100));
+        const fillPx = Math.max(4, spanW * (spVal / 100));
         const fillStartX = isLeft ? minX : (maxX - fillPx);
         const spGrad = ctx.createLinearGradient(minX, gTop, maxX, gTop);
         if (isSpMax) {
@@ -4066,7 +4187,8 @@ export class OhajikiGame {
       }
 
       // ゲージ内SPテキスト（高コントラスト完全中央揃え）
-      ctx.font = '900 10.5px "M PLUS Rounded 1c", sans-serif';
+      const spFontPx = Math.max(8.5, Math.min(13, gH * 0.86));
+      ctx.font = `900 ${spFontPx}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const useSuffix = this.spMaxUses < 50 ? ` (残${spRem}/${this.spMaxUses})` : '';
@@ -4076,39 +4198,38 @@ export class OhajikiGame {
           ? `SP MAX!! 必殺OK`
           : `SP ${spVal}%${useSuffix}`;
       const txtCx = (xTL + xTR + xBL + xBR) / 4;
-      const txtCy = gTop + gH / 2;
-      ctx.lineWidth = 3.2;
+      const txtCy = gTop + gH / 2 + 0.5;
+      ctx.lineWidth = Math.max(2.4, spFontPx * 0.28);
       ctx.strokeStyle = '#1c103b';
-      ctx.strokeText(spBarTxt, txtCx, txtCy, spanW - 14);
+      ctx.strokeText(spBarTxt, txtCx, txtCy, spanW - 10);
       ctx.fillStyle = spExhausted ? '#cbd5e1' : (isSpMax ? '#ffe047' : '#ffffff');
-      ctx.fillText(spBarTxt, txtCx, txtCy, spanW - 14);
+      ctx.fillText(spBarTxt, txtCx, txtCy, spanW - 10);
       ctx.restore();
 
       ctx.restore();
     };
 
-    drawPlayerCard(true, this.p1Name, dispP1Wins, this.p1);
-    drawPlayerCard(false, this.p2Name, dispP2Wins, this.p2);
+    drawPlayerCard(true, this.p1Name, dispP1Wins, this.p1, layout.p1Card);
+    drawPlayerCard(false, this.p2Name, dispP2Wins, this.p2, layout.p2Card);
 
-    // 中央：「!!」なしコミック爆弾バースト（リング頂点 y=93 と絶対に被らない y=2..86 厳守！）
+    // 中央：「!!」なし大迫力コミック爆弾バースト（リングとも設定ボタンとも完全非干渉！）
     ctx.save();
-    const bw = 200;
-    const bh = 84;
-    const bx = CENTER - bw / 2;
-    const by = 2; // bottom = 86 <= 93（リング上端と7pxのクリアな余白を確保！）
+    const { x: bx, y: by, w: bw, h: bh } = layout.roundRect;
+    const roundCx = bx + bw / 2;
     if (this.hudRoundBurstImg && this.hudRoundBurstImg.complete && this.hudRoundBurstImg.naturalWidth > 0) {
       ctx.drawImage(this.hudRoundBurstImg, bx, by, bw, bh);
     } else {
       ctx.fillStyle = '#ff2442';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.roundRect(CENTER - 94, 8, 188, 52, 20); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(bx + 6, by + 6, bw - 12, bh - 12, 18); ctx.fill(); ctx.stroke();
     }
 
+    const roundFontPx = Math.max(18, Math.min(34, bh * 0.34));
     ctx.save();
-    ctx.translate(CENTER, by + bh * 0.52);
+    ctx.translate(roundCx, by + bh * 0.52);
     ctx.rotate(-0.02);
-    ctx.font = '400 26px "Luckiest Guy", "Potta One", sans-serif';
+    ctx.font = `400 ${roundFontPx}px "Luckiest Guy", "Potta One", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -4120,67 +4241,53 @@ export class OhajikiGame {
           ? `${CHAOS_MODES[this.chaosMode].short} R${this.currentRound}`
           : `ROUND ${this.currentRound}`;
 
+    const maxRoundTextW = bw * 0.68;
     ctx.fillStyle = '#1c103b';
-    ctx.fillText(centerMainTxt, 2, 4, 134);
+    ctx.fillText(centerMainTxt, 2, 3, maxRoundTextW);
     ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = 7.5;
-    ctx.strokeText(centerMainTxt, 0, 0, 134);
-    const rGrad = ctx.createLinearGradient(0, -14, 0, 14);
+    ctx.lineWidth = Math.max(5, roundFontPx * 0.27);
+    ctx.strokeText(centerMainTxt, 0, 0, maxRoundTextW);
+    const rGrad = ctx.createLinearGradient(0, -roundFontPx * 0.5, 0, roundFontPx * 0.5);
     rGrad.addColorStop(0, '#fff799');
     rGrad.addColorStop(0.5, '#ffd034');
     rGrad.addColorStop(1, '#ff7b00');
     ctx.fillStyle = rGrad;
-    ctx.fillText(centerMainTxt, 0, 0, 134);
+    ctx.fillText(centerMainTxt, 0, 0, maxRoundTextW);
     ctx.restore();
+
+    // サブ通知ピル（カウントダウン／サドンデス直前／ハプニングなど必要な時のみ表示）
+    const pillY = layout.subPillY;
+    const drawSubPill = (w, fill, txtFill, txt, fontCss) => {
+      const ph = 22;
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.roundRect(roundCx - w / 2, pillY - ph / 2, w, ph, ph / 2); ctx.fill(); ctx.stroke();
+      ctx.font = fontCss;
+      ctx.fillStyle = txtFill;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, roundCx, pillY + 0.5, w - 12);
+    };
 
     if (this.shotTimer !== null) {
       const sLeft = Math.ceil(this.shotTimer);
       const urgent = sLeft <= 3;
-      ctx.fillStyle = urgent ? '#ff2442' : '#ffe047';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.roundRect(426, 102, 148, 22, 11); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 12px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillStyle = urgent ? '#ffffff' : '#1c103b';
       const timerPrefix = this.turnMode === 'simul' ? '一斉発射まで' : 'ショット残り';
-      ctx.fillText(`${timerPrefix} ${sLeft}秒`, CENTER, 117);
+      drawSubPill(154, urgent ? '#ff2442' : '#ffe047', urgent ? '#ffffff' : '#1c103b', `${timerPrefix} ${sLeft}秒`, 'bold 12px "M PLUS Rounded 1c", sans-serif');
     } else if (this.streamerCounterOn && !is100) {
-      ctx.fillStyle = '#ff6a00';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.roundRect(396, 102, 208, 22, 11); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(`通算 ${this.streamerStreakBase}人斬り!`, CENTER, 117, 196);
+      drawSubPill(196, '#ff6a00', '#ffffff', `通算 ${this.streamerStreakBase}人斬り!`, 'bold 11.5px "M PLUS Rounded 1c", sans-serif');
     } else if (this.climaxTriggered) {
-      ctx.fillStyle = '#ff2442';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.roundRect(418, 102, 164, 22, 11); ctx.fill(); ctx.stroke();
-      ctx.font = '400 12px "Reggae One", "M PLUS Rounded 1c", sans-serif';
-      ctx.fillStyle = '#ffe047';
-      ctx.fillText('SUDDEN DEATH!!', CENTER, 117);
+      drawSubPill(168, '#ff2442', '#ffe047', 'SUDDEN DEATH!!', '400 12px "Reggae One", "M PLUS Rounded 1c", sans-serif');
     } else if (this.activeHappening && this.activeHappening.id !== 'normal') {
-      ctx.fillStyle = '#9b5de5';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.roundRect(396, 102, 208, 22, 11); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillStyle = '#ffe047';
-      ctx.fillText(this.activeHappening.badge, CENTER, 117, 196);
+      drawSubPill(204, '#9b5de5', '#ffe047', this.activeHappening.badge, 'bold 11.5px "M PLUS Rounded 1c", sans-serif');
     } else {
       const remToSd = Math.max(1, SUDDEN_DEATH_TURNS - this.roundTurnCount);
       if (isRaid || remToSd <= 3) {
-        ctx.fillStyle = remToSd <= 3 && !isRaid ? '#ff477e' : 'rgba(255, 255, 255, 0.94)';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.roundRect(416, 102, 168, 22, 11); ctx.fill(); ctx.stroke();
-        ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
-        ctx.fillStyle = remToSd <= 3 && !isRaid ? '#ffffff' : '#1c103b';
         const subHint = isRaid
           ? `護衛残り ${this.raidAllies.length}体 / ボス ${this.p1.damage}%`
           : `サドンデスまであと${remToSd}手!`;
-        ctx.fillText(subHint, CENTER, 117, 158);
+        drawSubPill(174, remToSd <= 3 && !isRaid ? '#ff477e' : 'rgba(255, 255, 255, 0.94)', remToSd <= 3 && !isRaid ? '#ffffff' : '#1c103b', subHint, 'bold 11.5px "M PLUS Rounded 1c", sans-serif');
       }
     }
     ctx.restore();
@@ -4553,16 +4660,16 @@ export class OhajikiGame {
     if (elapsed < 150) {
       const fp = 1 - elapsed / 150;
       ctx.fillStyle = fp > 0.55 ? `rgba(255, 255, 255, ${fp * 0.80})` : `rgba(255, 20, 60, ${fp * 0.62})`;
-      ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+      ctx.fillRect(-1600, -1600, 4200, 4200);
     }
 
     // ② 静止中のドラマチック赤黒ビネット＆集中枠（中央の激突を超強調！）
-    const vig = ctx.createRadialGradient(CENTER, ARENA_Y, 160, CENTER, ARENA_Y, 620);
+    const vig = ctx.createRadialGradient(CENTER, ARENA_Y, 160, CENTER, ARENA_Y, 760);
     vig.addColorStop(0, 'rgba(255, 20, 60, 0)');
     vig.addColorStop(0.58, `rgba(255, 18, 58, ${0.28 * intensity})`);
     vig.addColorStop(1, `rgba(14, 4, 28, ${0.80 * intensity})`);
     ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+    ctx.fillRect(-1600, -1600, 4200, 4200);
 
     // ③ 画面全周から押し寄せるド派手3色集中線（中央のキャラ視認性を保ちつつ外周を48本で脈動！）
     ctx.save();
@@ -4658,11 +4765,11 @@ export class OhajikiGame {
       const exitFade = elapsed > phaseDur - 240 ? Math.max(0, (phaseDur - elapsed) / 240) : 1.0;
       const popScale = easeOutBack(enterT);
 
-      // 背景をほんのり暗くして文字とスコアをくっきり見せる
+      // 背景をほんのり暗くして文字とスコアをくっきり見せる（画面全面フルカバー！）
       ctx.save();
       ctx.globalAlpha = 0.42 * Math.min(1, elapsed / 200) * exitFade;
       ctx.fillStyle = '#120b29';
-      ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+      ctx.fillRect(-1600, -1600, 4200, 4200);
       ctx.restore();
 
       // 外周の落下地点にシンプルな波紋リング＋「〇〇 OUT!」
@@ -4830,7 +4937,7 @@ export class OhajikiGame {
       ctx.save();
       ctx.globalAlpha = alpha * 0.28;
       ctx.fillStyle = isFightBeat ? '#ff2442' : '#1c103b';
-      ctx.fillRect(-1000, -56, 2000, 112);
+      ctx.fillRect(-2000, -56, 4000, 112);
       ctx.restore();
 
       const mainHeadline = isFightBeat ? 'FIGHT!!' : `ROUND ${this.currentRound}`;
@@ -4865,16 +4972,16 @@ export class OhajikiGame {
   }
 
   /**
-   * 画面比率バグ完全対策済み render()：
-   * 毎フレーム setTransform(1,0,0,1,0,0) で変換行列を厳密初期化し、try/finally で保護。
+   * 画面全体フル活用 render()：
+   * 毎フレーム setTransform(1,0,0,1,0,0) で変換行列を厳密初期化し、
+   * ワールド(0..1000)はレスポンシブ投影、HUDは実画面解像度でくっきり描画！
    */
   render() {
     const now = performance.now();
     const ctx = this.ctx;
-    const cw = this.canvas.width || 1080;
-    const ch = this.canvas.height || 1080;
-    const scaleX = cw / STAGE_SIZE;
-    const scaleY = ch / STAGE_SIZE;
+    const layout = this.computeViewLayout();
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
     const allowShake = getAppSettings().screenShake !== false;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -4887,7 +4994,35 @@ export class OhajikiGame {
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.miterLimit = 2;
-      ctx.scale(scaleX, scaleY);
+      ctx.scale(layout.dpr, layout.dpr);
+
+      // =========================================================
+      // フルブリード開放デザイン：画面全体へ広がるバラエティスポットライト帯
+      // =========================================================
+      ctx.save();
+      ctx.translate(layout.arenaCx, layout.arenaCy);
+      const maxRayR = Math.hypot(layout.cssW, layout.cssH) * 0.72;
+      const rayGrad = ctx.createRadialGradient(0, 0, layout.arenaR * 0.65, 0, 0, maxRayR);
+      rayGrad.addColorStop(0, 'rgba(255, 224, 71, 0.065)');
+      rayGrad.addColorStop(0.65, 'rgba(255, 224, 71, 0.025)');
+      rayGrad.addColorStop(1, 'rgba(255, 224, 71, 0)');
+      ctx.fillStyle = rayGrad;
+      for (let ray = 0; ray < 12; ray++) {
+        const ra = (ray * Math.PI * 2) / 12 + now * 0.00012;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, maxRayR, ra, ra + Math.PI / 24);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // =========================================================
+      // ワールド座標系(0..1000)の投影（土俵・壁・ギミック・キャラ・カットイン）
+      // =========================================================
+      ctx.save();
+      ctx.translate(layout.viewOx, layout.viewOy);
+      ctx.scale(layout.viewScale, layout.viewScale);
 
       // スマブラ風フィニッシュズーム：①すぐ寄る⇒②完全静止＆微振動⇒③解除＆滑らか引き戻し！
       ctx.save();
@@ -4940,27 +5075,6 @@ export class OhajikiGame {
         }
         this.shake *= 0.86;
       }
-
-      // =========================================================
-      // フルブリード開放デザイン：四角い背景塗りを廃止し、画面全体のスタジオ背景へシームレス融合！
-      // =========================================================
-      // 1. 放射バラエティスポットライト帯（外周で透明へフェードし、四角い境界線を一切出さない！）
-      ctx.save();
-      ctx.translate(CENTER, ARENA_Y);
-      const rayGrad = ctx.createRadialGradient(0, 0, WALL_RADIUS * 0.72, 0, 0, 520);
-      rayGrad.addColorStop(0, 'rgba(255, 224, 71, 0.06)');
-      rayGrad.addColorStop(0.72, 'rgba(255, 224, 71, 0.03)');
-      rayGrad.addColorStop(1, 'rgba(255, 224, 71, 0)');
-      ctx.fillStyle = rayGrad;
-      for (let ray = 0; ray < 12; ray++) {
-        const ra = (ray * Math.PI * 2) / 12 + now * 0.00012;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, 520, ra, ra + Math.PI / 24);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
 
       // 外周四隅のおもちゃ箱紙吹雪＆コミック星アクセント（リング外の落下空間を賑やかに！）
       const cornerDecos = [
@@ -5490,13 +5604,17 @@ export class OhajikiGame {
       this.drawTurnCutin(ctx, now);
       this.drawSpMaxCutin(ctx, now);
 
-      // カメラズーム／シェイク座標系を閉じてから、画面全周のズーム派手エフェクト＆固定HUDを重ねる
+      // カメラズーム／シェイク座標系を閉じてから、フィニッシュ集中線＆KO演出をワールド基準で重ねる
       ctx.restore();
 
       this.drawFinishZoomSpeedLines(ctx, now);
-      this.drawArcadeHUD(ctx);
       this.drawSlashWaveBanner(ctx, now);
       this.drawKoAndRespawnOverlay(ctx, now);
+
+      // ワールド座標系を閉じてから、画面解像度ベースの大迫力HUDを重ねる！
+      ctx.restore();
+      this.drawArcadeHUD(ctx, layout);
+
       ctx.restore();
     } finally {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -5512,5 +5630,8 @@ export class OhajikiGame {
     this.canvas.removeEventListener('touchstart', this.onDown);
     window.removeEventListener('touchmove', this.onMove);
     window.removeEventListener('touchend', this.onUp);
+    // 他の4ミニゲーム用にCanvas解像度を標準1080x1080へ戻す
+    this.canvas.width = 1080;
+    this.canvas.height = 1080;
   }
 }

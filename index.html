@@ -1163,7 +1163,7 @@
                 <li><strong>必殺SPゲージ（上部カード下端に常設）：</strong>被弾や激突で溜まり、100%になると上部スコアカードが虹色・金色に発光し、土俵上のキャラも金色に輝きます。</li>
                 <li><strong>必殺ショットの超効果：</strong>フィールド直下の必殺ボタンを押して発射すると、<strong>画面上のすべての設置物（壁・星・柱・もち床・ルーレット・ハリセン）を一撃粉砕しながら速度を落とさず直進</strong>します（使用回数：1〜3勝ルールは1試合1回／4〜5勝ルールは1試合2回）。さらに<strong>敵キャラに命中すると、打ったキャラはその場でピタッと止まり（ビリヤードのストップショット）相手だけを豪快に吹っ飛ばします！</strong></li>
                 <li><strong>どすこい太りアイテム：</strong>取得すると2ターンの間、人間が横に太って<strong>何かにぶつかった時の跳ね返り（反発）が大幅に弱く</strong>なります。重い壁のように居座る戦法に最適！</li>
-                <li><strong>クッション壁＆サドンデス：</strong>外周の壁はダメージを与えるとヒビ割れて崩壊（2ターン後修復）。12手経過で全壁が壊れ、土俵が縮まるサドンデスへ突入します。</li>
+                <li><strong>クッション壁＆サドンデス：</strong>外周の壁はダメージを与えるとヒビ割れて崩壊（5ターン後修復）。12手経過で全壁が壊れ、土俵が縮まるサドンデスへ突入します。</li>
               </ul>
             </div>
           </details>
@@ -1289,6 +1289,14 @@
           <button id="btn-close-settings-modal" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
 
+        <!-- バトル画面から設定を開いた時だけ一番上に表示される「試合を中止する」ボタン -->
+        <div id="settings-battle-quit-wrap" class="settings-battle-quit-wrap hidden">
+          <button id="btn-settings-quit-match" class="img-btn btn-pink settings-quit-match-btn">
+            <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/skull.svg')" aria-hidden="true"></i>
+            <span>試合を中止する</span>
+          </button>
+        </div>
+
         <!-- ① サウンド音量設定（個別スライダー） -->
         <div class="settings-group">
           <div class="settings-group-head">
@@ -1348,17 +1356,20 @@
           </ul>
         </div>
 
-        <!-- バトル画面から設定を開いた時だけ表示される「試合を中止する」ボタン -->
-        <div id="settings-battle-quit-wrap" class="settings-battle-quit-wrap hidden">
-          <button id="btn-settings-quit-match" class="img-btn btn-pink settings-quit-match-btn">
-            <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/skull.svg')" aria-hidden="true"></i>
-            <span>試合を中止する</span>
-          </button>
-        </div>
-
         <div class="settings-footer-btns">
           <button id="btn-settings-reset" class="mini-pill">初期値に戻す</button>
           <button id="btn-settings-done" class="img-btn btn-orange settings-done-btn"><span>設定を保存して閉じる</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 試合中止の最終確認ポップアップ（はい / いいえ） -->
+    <div id="quit-match-confirm-modal" class="share-modal-backdrop quit-confirm-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="share-modal-card quit-confirm-card">
+        <p class="quit-confirm-msg">試合を中止して準備画面に戻りますか？</p>
+        <div class="quit-confirm-actions">
+          <button id="btn-confirm-quit-no" class="img-btn btn-blue quit-confirm-btn"><span>いいえ</span></button>
+          <button id="btn-confirm-quit-yes" class="img-btn btn-pink quit-confirm-btn"><span>はい</span></button>
         </div>
       </div>
     </div>
