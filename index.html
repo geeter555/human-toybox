@@ -458,6 +458,62 @@
             </details>
           </div>
 
+          <div id="wallhole-rule-picker" class="mp-info-block hidden">
+            <div class="mp-label">遊び方スタイル</div>
+            <div class="chaos-mode-grid" style="grid-template-columns:1fr;">
+              <button id="btn-wallhole-reset-std" class="mini-pill active-tool">ふつうに遊ぶ<small>全6枚・標準スピード</small></button>
+            </div>
+
+            <details class="mp-detail-accordion" id="wallhole-detail-accordion">
+              <summary class="mp-detail-summary">
+                <span>ルールを細かく変える</span>
+                <small id="wallhole-rule-summary-chip" class="rule-summary-chip">全6枚 / ふつう</small>
+              </summary>
+              <div class="mp-detail-body">
+                <div class="mp-label">カベの総枚数</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill wh-walls-opt" data-whwalls="4">全4枚<small>サクッと勝負</small></button>
+                  <button class="mini-pill wh-walls-opt active-tool" data-whwalls="6">全6枚<small>スタンダード</small></button>
+                  <button class="mini-pill wh-walls-opt" data-whwalls="8">全8枚<small>耐久チャレンジ</small></button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">カベのスピード</div>
+                <div class="turnmode-rule-btns">
+                  <button class="mini-pill wh-speed-opt active-tool" data-whspeed="normal">ふつう<small>狙いやすい標準</small></button>
+                  <button class="mini-pill wh-speed-opt" data-whspeed="fast">爆速<small>反射神経MAX!</small></button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div id="findclone-rule-picker" class="mp-info-block hidden">
+            <div class="mp-label">遊び方スタイル</div>
+            <div class="chaos-mode-grid" style="grid-template-columns:1fr;">
+              <button id="btn-findclone-reset-std" class="mini-pill active-tool">ふつうに遊ぶ<small>3本先取・標準群衆</small></button>
+            </div>
+
+            <details class="mp-detail-accordion" id="findclone-detail-accordion">
+              <summary class="mp-detail-summary">
+                <span>ルールを細かく変える</span>
+                <small id="findclone-rule-summary-chip" class="rule-summary-chip">3本先取 / 標準群衆</small>
+              </summary>
+              <div class="mp-detail-body">
+                <div class="mp-label">勝利条件（先取本数）</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill fc-wins-opt" data-fcwins="2">2本先取<small>サクッと</small></button>
+                  <button class="mini-pill fc-wins-opt active-tool" data-fcwins="3">3本先取<small>スタンダード</small></button>
+                  <button class="mini-pill fc-wins-opt" data-fcwins="5">5本先取<small>長期戦!</small></button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">ニセモノ群衆の数</div>
+                <div class="turnmode-rule-btns">
+                  <button class="mini-pill fc-crowd-opt active-tool" data-fccrowd="normal">標準群衆<small>見極めやすい</small></button>
+                  <button class="mini-pill fc-crowd-opt" data-fccrowd="chaos">カオス大群<small>目がチカチカ大混乱!</small></button>
+                </div>
+              </div>
+            </details>
+          </div>
+
           <div id="gp-rule-picker" class="mp-info-block hidden">
             <div class="mp-label">グランプリ連戦コース選択</div>
             <div class="turnmode-rule-btns">
@@ -1109,13 +1165,14 @@
           </div>
         </div>
 
-        <!-- GAME 4: カベ穴シルエット抜け操作バー -->
-        <div id="wallhole-controls" class="sub-controls hidden">
-          <button id="btn-wh-up" class="img-btn btn-blue"><span>▲ 上へ</span></button>
-          <button id="btn-wh-rotl" class="img-btn btn-purple"><span>↺ 左回転</span></button>
-          <span class="ctrl-hint">画面ドラッグでも回転＆上下スライドOK！</span>
-          <button id="btn-wh-rotr" class="img-btn btn-purple"><span>右回転 ↻</span></button>
-          <button id="btn-wh-down" class="img-btn btn-blue"><span>▼ 下へ</span></button>
+        <!-- GAME 4: カベ穴シルエット抜け 2段エルゴノミクス操作ドック（ドラッグ操作＋回転・上下ボタン！） -->
+        <div id="wallhole-controls" class="wallhole-controls-dock hidden">
+          <div class="wallhole-btn-row">
+            <button id="btn-wh-rotl" class="img-btn btn-purple" type="button"><span>↺ 左回転</span></button>
+            <button id="btn-wh-up" class="img-btn btn-blue" type="button"><span>▲ 上へ</span></button>
+            <button id="btn-wh-down" class="img-btn btn-blue" type="button"><span>▼ 下へ</span></button>
+            <button id="btn-wh-rotr" class="img-btn btn-purple" type="button"><span>右回転 ↻</span></button>
+          </div>
         </div>
 
         <!-- 共通リアクションスタンプドック（おはじき・ハリセン・カベ穴・ニセモノさがし共通／タワーは設置案確認後に導入） -->

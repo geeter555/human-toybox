@@ -335,6 +335,14 @@ let bridgeTurnSec = 20; // 20 | 30 | 0 (無制限)
 let ragdollTargetWins = 2; // 1 | 2 | 3
 let ragdollStageMode = 'standard'; // 'standard' | 'platforms' | 'ice'
 
+// GAME 04 カベ穴シルエット抜け設定
+let wallholeWalls = 6; // 4 | 6 | 8
+let wallholeSpeed = 'normal'; // 'normal' | 'fast'
+
+// GAME 05 増殖！ニセモノキャラさがし設定
+let findcloneTargetWins = 3; // 2 | 3 | 5
+let findcloneCrowd = 'normal'; // 'normal' | 'chaos'
+
 const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
 let streamerSafeMode = (() => {
   try {
@@ -811,6 +819,22 @@ function syncRuleButtonsUI() {
   document.querySelectorAll('.rag-wins-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.rwins) === ragdollTargetWins));
   document.querySelectorAll('.rag-stage-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.rstage === ragdollStageMode));
 
+  const whChip = document.getElementById('wallhole-rule-summary-chip');
+  if (whChip) {
+    whChip.textContent = `全${wallholeWalls}枚 / ${wallholeSpeed === 'fast' ? '爆速' : 'ふつう'}`;
+  }
+  document.getElementById('btn-wallhole-reset-std')?.classList.toggle('active-tool', wallholeWalls === 6 && wallholeSpeed === 'normal');
+  document.querySelectorAll('.wh-walls-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.whwalls) === wallholeWalls));
+  document.querySelectorAll('.wh-speed-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.whspeed === wallholeSpeed));
+
+  const fcChip = document.getElementById('findclone-rule-summary-chip');
+  if (fcChip) {
+    fcChip.textContent = `${findcloneTargetWins}本先取 / ${findcloneCrowd === 'chaos' ? 'カオス大群' : '標準群衆'}`;
+  }
+  document.getElementById('btn-findclone-reset-std')?.classList.toggle('active-tool', findcloneTargetWins === 3 && findcloneCrowd === 'normal');
+  document.querySelectorAll('.fc-wins-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.fcwins) === findcloneTargetWins));
+  document.querySelectorAll('.fc-crowd-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.fccrowd === findcloneCrowd));
+
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
@@ -984,6 +1008,8 @@ function showScreen(id) {
     document.body.classList.remove('ohajiki-battle-active');
     document.body.classList.remove('bridge-battle-active');
     document.body.classList.remove('ragdoll-battle-active');
+    document.body.classList.remove('wallhole-battle-active');
+    document.body.classList.remove('findclone-battle-active');
   }
   window.scrollTo(0, 0);
   gsap.fromTo(
@@ -2090,6 +2116,44 @@ document.querySelectorAll('.rag-stage-opt').forEach((btn) => {
   });
 });
 
+// GAME 04 カベ穴ルール選択イベント
+document.getElementById('btn-wallhole-reset-std')?.addEventListener('click', () => {
+  wallholeWalls = 6;
+  wallholeSpeed = 'normal';
+  syncRuleButtonsUI();
+});
+document.querySelectorAll('.wh-walls-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    wallholeWalls = Math.max(4, Math.min(8, Number(btn.dataset.whwalls) || 6));
+    syncRuleButtonsUI();
+  });
+});
+document.querySelectorAll('.wh-speed-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    wallholeSpeed = btn.dataset.whspeed === 'fast' ? 'fast' : 'normal';
+    syncRuleButtonsUI();
+  });
+});
+
+// GAME 05 ニセモノさがしルール選択イベント
+document.getElementById('btn-findclone-reset-std')?.addEventListener('click', () => {
+  findcloneTargetWins = 3;
+  findcloneCrowd = 'normal';
+  syncRuleButtonsUI();
+});
+document.querySelectorAll('.fc-wins-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    findcloneTargetWins = Math.max(2, Math.min(5, Number(btn.dataset.fcwins) || 3));
+    syncRuleButtonsUI();
+  });
+});
+document.querySelectorAll('.fc-crowd-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    findcloneCrowd = btn.dataset.fccrowd === 'chaos' ? 'chaos' : 'normal';
+    syncRuleButtonsUI();
+  });
+});
+
 const CHAOS_VOICE_CALLS = {
   standard: ['prep_ohajiki', '通常カスタムルール！'],
   one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだワン！'],
@@ -2205,11 +2269,13 @@ function renderGamePrepScreen() {
     bridgeAcc.open = false;
   }
   const ragdollAcc = document.getElementById('ragdoll-detail-accordion');
-  if (ragdollAcc) {
-    ragdollAcc.open = false;
-  }
+  if (ragdollAcc) ragdollAcc.open = false;
+  const whAcc = document.getElementById('wallhole-detail-accordion');
+  if (whAcc) whAcc.open = false;
+  const fcAcc = document.getElementById('findclone-detail-accordion');
+  if (fcAcc) fcAcc.open = false;
 
-  // Show stock volume selector on Ohajiki & Grand Prix, bridge rules on Bridge, ragdoll rules on Ragdoll, and GP course selector on Grand Prix
+  // Show rule pickers matching the selected game
   document.getElementById('ohajiki-rule-picker').classList.toggle(
     'hidden',
     selectedGame !== 'ohajiki' && selectedGame !== 'grandprix'
@@ -2221,6 +2287,14 @@ function renderGamePrepScreen() {
   document.getElementById('ragdoll-rule-picker')?.classList.toggle(
     'hidden',
     selectedGame !== 'ragdoll'
+  );
+  document.getElementById('wallhole-rule-picker')?.classList.toggle(
+    'hidden',
+    selectedGame !== 'wallhole'
+  );
+  document.getElementById('findclone-rule-picker')?.classList.toggle(
+    'hidden',
+    selectedGame !== 'findclone'
   );
   document.getElementById('gp-rule-picker')?.classList.toggle(
     'hidden',
@@ -3784,15 +3858,19 @@ function launchSingleStage(stageMode) {
   const showSharedStamps = stageMode !== 'bridge';
   const stageBox = document.getElementById('battle-stage-box');
   if (stageBox) {
-    stageBox.classList.toggle('has-sub-controls', stageMode === 'wallhole');
+    stageBox.classList.toggle('has-sub-controls', false);
     stageBox.classList.toggle('has-ohajiki-stack', stageMode === 'ohajiki');
     stageBox.classList.toggle('has-bridge-dock', stageMode === 'bridge');
     stageBox.classList.toggle('has-ragdoll-dock', stageMode === 'ragdoll');
-    stageBox.classList.toggle('has-stamp-dock', showSharedStamps && stageMode !== 'ohajiki' && stageMode !== 'ragdoll');
+    stageBox.classList.toggle('has-wallhole-dock', stageMode === 'wallhole');
+    stageBox.classList.toggle('has-findclone-dock', stageMode === 'findclone');
+    stageBox.classList.toggle('has-stamp-dock', false);
   }
   document.body.classList.toggle('ohajiki-battle-active', stageMode === 'ohajiki');
   document.body.classList.toggle('bridge-battle-active', stageMode === 'bridge');
   document.body.classList.toggle('ragdoll-battle-active', stageMode === 'ragdoll');
+  document.body.classList.toggle('wallhole-battle-active', stageMode === 'wallhole');
+  document.body.classList.toggle('findclone-battle-active', stageMode === 'findclone');
 
   const hotPop = document.getElementById('hot-commentary-pop');
   if (hotPop) hotPop.classList.add('hidden');
@@ -4037,6 +4115,10 @@ function launchSingleStage(stageMode) {
     bridgeTurnSec,
     ragdollTargetWins,
     ragdollStage: ragdollStageMode,
+    wallholeWalls,
+    wallholeSpeed,
+    findcloneTargetWins,
+    findcloneCrowd,
     bestStackCount: loadRecords().bestTowerStack || 0,
     rosterPool: deck,
     streamerCounterOn: streamerStreakState.enabled,
@@ -4309,10 +4391,10 @@ document.getElementById('btn-rag-jump')?.addEventListener('pointerdown', () => a
 document.getElementById('btn-rag-harisen')?.addEventListener('pointerdown', () => activeGame?.harisenSlap?.());
 document.getElementById('btn-rag-kick')?.addEventListener('pointerdown', () => activeGame?.dropKick?.());
 
-document.getElementById('btn-wh-up').addEventListener('click', () => activeGame?.moveUp?.());
-document.getElementById('btn-wh-down').addEventListener('click', () => activeGame?.moveDown?.());
-document.getElementById('btn-wh-rotl').addEventListener('click', () => activeGame?.rotateLeft?.());
-document.getElementById('btn-wh-rotr').addEventListener('click', () => activeGame?.rotateRight?.());
+attachHoldRepeatButton('btn-wh-up', () => activeGame?.moveUp?.(), 80);
+attachHoldRepeatButton('btn-wh-down', () => activeGame?.moveDown?.(), 80);
+attachHoldRepeatButton('btn-wh-rotl', () => activeGame?.rotateLeft?.(), 80);
+attachHoldRepeatButton('btn-wh-rotr', () => activeGame?.rotateRight?.(), 80);
 
 window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;
