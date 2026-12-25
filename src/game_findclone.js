@@ -252,7 +252,7 @@ export class FindCloneGame {
 
       if (c.poofAt && now - c.poofAt < 700) {
         ctx.save();
-        ctx.font = 'bold 14px "Mochiy Pop One", sans-serif';
+        ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = '#ff2442';
         ctx.textAlign = 'center';
         ctx.fillText('✕ ニセモノ!!', c.x, c.y - 46);
@@ -270,7 +270,7 @@ export class FindCloneGame {
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 4;
       ctx.beginPath(); ctx.roundRect(140, 330, 440, 56, 28); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 20px "Mochiy Pop One", sans-serif';
+      ctx.font = 'bold 20px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#1c103b';
       ctx.textAlign = 'center';
       ctx.fillText(this.roundWinnerText, 360, 365, 412);
@@ -283,7 +283,7 @@ export class FindCloneGame {
       ctx.strokeStyle = '#ffe047';
       ctx.lineWidth = 4;
       ctx.beginPath(); ctx.roundRect(190, 636, 340, 48, 24); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 16px "Mochiy Pop One", sans-serif';
+      ctx.font = 'bold 16px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#ffe047';
       ctx.textAlign = 'center';
       ctx.fillText('🔔 チーン… お手つきフリーズ中!!', 360, 666);
@@ -303,21 +303,21 @@ export class FindCloneGame {
     const tSrc = getFighterDrawable(this.targetFighter, false);
     if (tSrc) ctx.drawImage(tSrc, 36, 24, 68, 68);
 
-    ctx.font = 'bold 18px "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 18px "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#ffe047';
     ctx.textAlign = 'left';
     ctx.fillText('👈 この「向き・形・色」と完全一致する本物をタップ！', 120, 48, 365);
-    ctx.font = 'bold 13px "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 13px "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#9be7ff';
     ctx.fillText('※逆さま・左右鏡反転・ペシャンコ・色違いのニセモノに注意！', 120, 78, 365);
 
     ctx.fillStyle = '#ff2442';
     ctx.beginPath(); ctx.roundRect(504, 24, 184, 68, 16); ctx.fill();
-    ctx.font = 'bold 22px Lilita One, "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 22px Lilita One, "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.fillText(`${this.p1Wins} - ${this.p2Wins}`, 596, 56);
-    ctx.font = 'bold 11.5px "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 11.5px "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#ffe047';
     ctx.fillText(`${this.p1Name} vs ${this.p2Name} (3先)`, 596, 80, 172);
     ctx.restore();

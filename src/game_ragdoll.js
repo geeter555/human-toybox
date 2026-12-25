@@ -340,7 +340,7 @@ export class RagdollBrawlGame {
     }
     ctx.restore();
 
-    ctx.font = 'bold 18px Lilita One, "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 18px Lilita One, "M PLUS Rounded 1c", sans-serif';
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#160d2e'; ctx.lineWidth = 5;
     ctx.fillStyle = d.damage >= 80 ? '#ff3864' : '#ffe047';
@@ -394,7 +394,7 @@ export class RagdollBrawlGame {
       ctx.strokeStyle = b.col;
       ctx.lineWidth = 3.5;
       ctx.beginPath(); ctx.roundRect(-88, -17, 176, 34, 17); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 13px "Mochiy Pop One", sans-serif';
+      ctx.font = 'bold 13px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#1c103b';
       ctx.textAlign = 'center';
       ctx.fillText(b.text, 0, 5, 162);
@@ -406,7 +406,7 @@ export class RagdollBrawlGame {
     ctx.strokeStyle = '#ffe047';
     ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.roundRect(185, 14, 350, 44, 22); ctx.fill(); ctx.stroke();
-    ctx.font = 'bold 18px "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 18px "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#ffe047';
     ctx.textAlign = 'center';
     ctx.fillText(`💥 ${this.p1Name} ${this.p1Wins} - ${this.p2Wins} ${this.p2Name} (2本先取)`, 360, 42, 330);

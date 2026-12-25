@@ -360,7 +360,7 @@ export class WallHoleGame {
 
       ctx.fillStyle = '#1c103b';
       ctx.beginPath(); ctx.roundRect(26, topY + 10, 276, 32, 16); ctx.fill();
-      ctx.font = 'bold 14px "Mochiy Pop One", sans-serif';
+      ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#ffe047';
       ctx.textAlign = 'left';
       const heartsStr = '❤️'.repeat(ln.hearts) + '🖤'.repeat(Math.max(0, 3 - ln.hearts));
@@ -371,7 +371,7 @@ export class WallHoleGame {
         ctx.strokeStyle = ln.balloon.col;
         ctx.lineWidth = 3.5;
         ctx.beginPath(); ctx.roundRect(195, ln.y - 54, 190, 34, 17); ctx.fill(); ctx.stroke();
-        ctx.font = 'bold 13px "Mochiy Pop One", sans-serif';
+        ctx.font = 'bold 13px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = '#1c103b';
         ctx.textAlign = 'center';
         ctx.fillText(ln.balloon.text, 290, ln.y - 32, 176);
@@ -387,7 +387,7 @@ export class WallHoleGame {
     ctx.strokeStyle = '#1c103b';
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.roundRect(175, 14, 370, 46, 23); ctx.fill(); ctx.stroke();
-    ctx.font = 'bold 19px "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 19px "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#1c103b';
     ctx.textAlign = 'center';
     ctx.fillText(`🧱 カベ穴シルエット抜け (WALL ${this.wallIndex}/${this.totalWalls})`, 360, 44, 346);

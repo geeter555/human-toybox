@@ -241,7 +241,7 @@ export async function preloadSounds() {
     voiceEngineType = manifest.engine || 'google-neural';
     if (!ctx || !manifest.files) return;
 
-    const rateBoost = voiceEngineType === 'google-neural' ? 1.28 : 1.05;
+    const rateBoost = voiceEngineType === 'google-neural' ? 1.28 : (voiceEngineType === 'voicevox' ? 1.0 : 1.05);
     await Promise.all(
       Object.entries(manifest.files).map(async ([clipKey, filename]) => {
         try {

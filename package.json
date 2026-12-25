@@ -6,6 +6,7 @@
   "scripts": {
     "fixenv": "node scripts/fix_env.mjs",
     "voices": "node scripts/prepare_voices.mjs",
+    "voices:voicevox": "node scripts/prepare_voices.mjs --voicevox",
     "dev": "node scripts/fix_env.mjs && node scripts/prepare_voices.mjs && vite --open",
     "build": "node scripts/fix_env.mjs && node scripts/prepare_voices.mjs && vite build",
     "preview": "vite preview",

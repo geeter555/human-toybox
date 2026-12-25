@@ -504,11 +504,10 @@ function syncBattleStampButtonsUI() {
     const meta = resolveStampIconMeta(st.icon, DEFAULT_STAMPS[idx].icon);
     btn.dataset.icon = meta.id;
     btn.dataset.text = st.text;
+    btn.title = st.text;
+    btn.setAttribute('aria-label', st.text);
     btn.innerHTML = '';
     btn.appendChild(createStampSvgBadge(meta.id, 'stamp-badge-battle'));
-    const sp = document.createElement('span');
-    sp.textContent = st.text;
-    btn.appendChild(sp);
   });
 }
 

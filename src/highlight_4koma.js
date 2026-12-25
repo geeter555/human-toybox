@@ -153,7 +153,7 @@ export class FourKomaRecorder {
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = '900 38px "M PLUS Rounded 1c", "Mochiy Pop One", sans-serif';
+    ctx.font = '900 38px "M PLUS Rounded 1c", sans-serif';
     ctx.lineWidth = 7;
     ctx.strokeStyle = '#1c103b';
     ctx.fillStyle = '#ffe047';
@@ -210,7 +210,7 @@ export class FourKomaRecorder {
       ctx.fillRect(px, py + panelSize - 58, panelSize, 58);
 
       ctx.textAlign = 'center';
-      ctx.font = '800 22px "M PLUS Rounded 1c", "Mochiy Pop One", sans-serif';
+      ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#ffe047';
       const cap = this.captions[i] || `${numLabels[i]} ハイライト`;
       ctx.fillText(cap, px + panelSize / 2, py + panelSize - 21, panelSize - 24);

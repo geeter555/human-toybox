@@ -3068,7 +3068,7 @@ export class OhajikiGame {
       ctx.fillRect(-2000, 44, 4000, 4);
       ctx.restore();
 
-      ctx.font = '400 56px "Lilita One", "Dela Gothic One", sans-serif';
+      ctx.font = '400 56px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
@@ -3914,7 +3914,7 @@ export class OhajikiGame {
 
         if (w.repairTurns > 0 && !this.climaxTriggered) {
           ctx.save();
-          ctx.font = 'bold 14px "Mochiy Pop One", sans-serif';
+          ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#241848';
           ctx.beginPath(); ctx.roundRect(wx - 48, wy - 13, 96, 26, 13); ctx.fill();
@@ -4449,7 +4449,7 @@ export class OhajikiGame {
         ctx.strokeStyle = '#ff477e';
         ctx.lineWidth = 3;
         ctx.stroke();
-        ctx.font = 'bold 15px "Mochiy Pop One", sans-serif';
+        ctx.font = 'bold 15px "M PLUS Rounded 1c", sans-serif';
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.fillText('✕ ショットキャンセル', 0, 5);
@@ -4465,7 +4465,7 @@ export class OhajikiGame {
       ctx.fillStyle = '#1c103b';
       ctx.beginPath(); ctx.roundRect(-84, -18, 168, 36, 18); ctx.fill();
       ctx.strokeStyle = '#ffe047'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = 'bold 14px "Mochiy Pop One", sans-serif';
+      ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#ffe047';
       ctx.textAlign = 'center';
       ctx.fillText(`秘密ロック ${Math.round(ratio * 100)}% (離して決定)`, 0, 5);
@@ -5073,7 +5073,7 @@ export class OhajikiGame {
       ctx.textAlign = 'center';
       ctx.fillText(b.icon || '💢', avX + 16, avY + 20);
 
-      ctx.font = 'bold 18px "Mochiy Pop One", sans-serif';
+      ctx.font = 'bold 18px "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'left';
       if (isFall) {
         ctx.strokeStyle = '#000000';
@@ -5118,7 +5118,7 @@ export class OhajikiGame {
     ctx.lineWidth = 5;
     ctx.beginPath(); ctx.roundRect(-255, -36, 510, 72, 24); ctx.fill(); ctx.stroke();
 
-    ctx.font = 'bold 21px "Mochiy Pop One", sans-serif';
+    ctx.font = 'bold 21px "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#ffe047';
     ctx.textAlign = 'center';
     ctx.fillText(
@@ -5312,7 +5312,7 @@ export class OhajikiGame {
     ctx.fillRect(-2000, 65, 4000, 5);
     ctx.restore();
 
-    ctx.font = '400 72px "Lilita One", "Dela Gothic One", sans-serif';
+    ctx.font = '400 72px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 14;
     ctx.strokeStyle = '#ffffff';
@@ -5529,7 +5529,7 @@ export class OhajikiGame {
       ctx.globalAlpha = exitFade;
       ctx.translate(bx, by);
       ctx.scale(popScale, popScale);
-      ctx.font = '900 28px "Mochiy Pop One", sans-serif';
+      ctx.font = '400 28px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 8;
@@ -5546,7 +5546,7 @@ export class OhajikiGame {
       ctx.textAlign = 'center';
 
       // 1行目：誰が落ちたか
-      ctx.font = '900 32px "Mochiy Pop One", sans-serif';
+      ctx.font = '400 32px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 9;
       ctx.fillStyle = '#ffffff';
@@ -5572,7 +5572,7 @@ export class OhajikiGame {
       const shownP2 = countedUp ? this.p2Wins : seq.prevP2Wins;
 
       // 左右の名前
-      ctx.font = 'bold 26px "Mochiy Pop One", sans-serif';
+      ctx.font = '400 26px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 7;
       ctx.fillStyle = '#5ce1ff';
@@ -5690,7 +5690,7 @@ export class OhajikiGame {
       if (!isFightBeat) {
         const subNote = isMatchPoint ? 'MATCH POINT!' : '';
         if (subNote) {
-          ctx.font = 'bold 26px "Mochiy Pop One", sans-serif';
+          ctx.font = '400 26px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
           ctx.strokeStyle = '#1c103b';
           ctx.lineWidth = 7;
           ctx.fillStyle = '#ffe047';
@@ -6041,7 +6041,7 @@ export class OhajikiGame {
         ctx.restore();
 
         ctx.save();
-        ctx.font = 'bold 13px Lilita One, "Mochiy Pop One", sans-serif';
+        ctx.font = 'bold 13px Lilita One, "M PLUS Rounded 1c", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ff8cb8';
         ctx.strokeStyle = '#1c103b';

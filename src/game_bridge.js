@@ -1723,7 +1723,7 @@ export class KumitaisoBridgeGame {
         ctx.globalAlpha = alpha;
         ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
         ctx.fillRect(0, bandY - 34, cssW, 68);
-        ctx.font = `900 ${view.isCompact ? 30 : 40}px "Lilita One", "Dela Gothic One", sans-serif`;
+        ctx.font = `400 ${view.isCompact ? 30 : 40}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
@@ -1821,32 +1821,41 @@ export class KumitaisoBridgeGame {
     }
     const { cssW, cssH, isCompact, originY, scale } = view;
     const lavaScreenY = Math.min(cssH - 42, originY + (LAVA_Y - this.cameraY) * scale);
-    const mw = isCompact ? 80 : 122;
-    const mh = isCompact ? 132 : 186;
+    const pedestalScreenY = originY + (PEDESTAL_TOP_Y - this.cameraY) * scale;
+    const mw = isCompact ? 74 : 122;
+    const mh = isCompact ? 118 : 186;
     const mx = cssW - mw - (isCompact ? 8 : 14);
-    const my = Math.max(view.hudSafeBottomPx + 8, lavaScreenY - mh - (isCompact ? 10 : 12));
+    const baseMy = lavaScreenY - mh - (isCompact ? 10 : 12);
+    // スマホでは土台と被らないよう、土台上端より上へ浮かせて配置（タワーが伸びて土台が下がれば自動で右下へ収まる）
+    const my = isCompact
+      ? Math.max(view.hudSafeBottomPx + 8, Math.min(baseMy, pedestalScreenY - mh - 18))
+      : Math.max(view.hudSafeBottomPx + 8, baseMy);
     this.minimapRect = { x: mx, y: my, w: mw, h: mh };
 
     ctx.save();
-    // ミニマップカード背景
-    ctx.fillStyle = 'rgba(255, 252, 240, 0.88)';
-    ctx.strokeStyle = this.overviewZoom ? '#ff5488' : '#1c103b';
-    ctx.lineWidth = this.overviewZoom ? 3.2 : 2.5;
+    ctx.globalAlpha = isCompact ? 0.78 : 0.86;
+    // ミニマップカード背景（うっすら透過させて背後のステージ視認性を確保）
+    ctx.fillStyle = 'rgba(255, 252, 240, 0.76)';
+    ctx.strokeStyle = this.overviewZoom ? '#ff5488' : 'rgba(28, 16, 59, 0.82)';
+    ctx.lineWidth = this.overviewZoom ? 3.2 : 2.2;
     ctx.beginPath();
     ctx.roundRect(mx, my, mw, mh, 12);
     ctx.fill();
     ctx.stroke();
 
     // ヘッダーラベル（「全体図」＋タップズーム状態）
-    const headH = isCompact ? 18 : 22;
-    ctx.fillStyle = this.overviewZoom ? '#ff5488' : '#1c103b';
+    const headH = isCompact ? 17 : 22;
+    ctx.fillStyle = this.overviewZoom ? 'rgba(255, 84, 136, 0.90)' : 'rgba(28, 16, 59, 0.84)';
     ctx.beginPath();
     ctx.roundRect(mx + 2, my + 2, mw - 4, headH, [9, 9, 4, 4]);
     ctx.fill();
     ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe047';
-    ctx.fillText(this.overviewZoom ? '全体表示中(戻す)' : '全体図(タップ切替)', mx + mw / 2, my + (isCompact ? 14 : 16), mw - 8);
+    const mapLabel = isCompact
+      ? (this.overviewZoom ? '全体(戻す)' : '全体図')
+      : (this.overviewZoom ? '全体表示中(戻す)' : '全体図(タップ切替)');
+    ctx.fillText(mapLabel, mx + mw / 2, my + (isCompact ? 13.5 : 16), mw - 8);
 
     // 内部クリッピング領域へ土台〜頂上まですべて縮小描画
     const innerX = mx + 4;
@@ -1859,10 +1868,10 @@ export class KumitaisoBridgeGame {
     ctx.roundRect(innerX, innerY, innerW, innerH, 7);
     ctx.clip();
 
-    // ミニ空背景
+    // ミニ空背景（半透明）
     const mg = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
-    mg.addColorStop(0, '#dff5ff');
-    mg.addColorStop(1, '#fff8e2');
+    mg.addColorStop(0, 'rgba(223, 245, 255, 0.68)');
+    mg.addColorStop(1, 'rgba(255, 248, 226, 0.68)');
     ctx.fillStyle = mg;
     ctx.fillRect(innerX, innerY, innerW, innerH);
 
@@ -1992,7 +2001,7 @@ export class KumitaisoBridgeGame {
     if (isFlipping) {
       ctx.save();
       const headY = Math.max(view.hudSafeBottomPx + 36, baseCy - jumpH - coinR - 26);
-      ctx.font = `900 ${isCompact ? 26 : 34}px "Lilita One", "Dela Gothic One", sans-serif`;
+      ctx.font = `400 ${isCompact ? 26 : 34}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 8;
@@ -2084,7 +2093,7 @@ export class KumitaisoBridgeGame {
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = `900 ${isCompact ? 20 : 25}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `400 ${isCompact ? 20 : 25}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = winCol;

@@ -49,23 +49,93 @@ const CLIPS = {
   clone_found: '本物発見だァ！次の群衆が来るゾォ！'
 };
 
-async function tryVoicevox(text, outFile) {
-  const qRes = await fetch(`http://127.0.0.1:50021/audio_query?text=${encodeURIComponent(text)}&speaker=13`, {
+const VOICEVOX_BASE = process.env.VOICEVOX_URL || 'http://127.0.0.1:50021';
+
+function parseCliOptions(argv) {
+  const opts = {
+    forceVoicevox: argv.includes('--voicevox'),
+    forceRebuild: argv.includes('--force') || argv.includes('--voicevox'),
+    speakerSpec: process.env.VOICEVOX_SPEAKER || '',
+    speedScale: 1.26,
+    pitchScale: 0.03,
+    intonationScale: 1.45,
+    volumeScale: 1.15
+  };
+  for (const arg of argv) {
+    if (arg.startsWith('--speaker=')) opts.speakerSpec = arg.slice('--speaker='.length).trim();
+    else if (arg.startsWith('--speed=')) opts.speedScale = Number(arg.slice('--speed='.length)) || opts.speedScale;
+    else if (arg.startsWith('--pitch=')) opts.pitchScale = Number(arg.slice('--pitch='.length));
+    else if (arg.startsWith('--intonation=')) opts.intonationScale = Number(arg.slice('--intonation='.length)) || opts.intonationScale;
+  }
+  return opts;
+}
+
+async function resolveVoicevoxSpeaker(speakerSpec) {
+  // 数値ID直接指定（例: --speaker=81）
+  if (speakerSpec && /^\d+$/.test(speakerSpec)) {
+    const id = Number(speakerSpec);
+    return { id, label: `ID:${id}` };
+  }
+  const res = await fetch(`${VOICEVOX_BASE}/speakers`, { signal: AbortSignal.timeout(3000) });
+  if (!res.ok) throw new Error(`speakers HTTP ${res.status}`);
+  const speakers = await res.json();
+
+  const findMatch = (spec) => {
+    const [rawName, rawStyle] = spec.split(/[:：]/).map((s) => (s || '').trim());
+    const sp = speakers.find((s) => s.name === rawName || s.name.includes(rawName));
+    if (!sp || !Array.isArray(sp.styles) || !sp.styles.length) return null;
+    let st = null;
+    if (rawStyle) {
+      st = sp.styles.find((x) => x.name === rawStyle || x.name.includes(rawStyle));
+    }
+    if (!st) {
+      st =
+        sp.styles.find((x) => x.name.includes('熱血')) ||
+        sp.styles.find((x) => x.name.includes('喜び')) ||
+        sp.styles.find((x) => x.name === 'ノーマル') ||
+        sp.styles[0];
+    }
+    return { id: st.id, label: `${sp.name}（${st.name} / ID:${st.id}）` };
+  };
+
+  if (speakerSpec) {
+    const custom = findMatch(speakerSpec);
+    if (custom) return custom;
+    console.warn(`[Voice] 指定話者「${speakerSpec}」が見つからなかったため、おすすめ熱血話者を自動選択します。`);
+  }
+
+  // デフォルト優先順：熱血リングアナ向け話者
+  const presets = ['青山龍星:熱血', '青山龍星:ノーマル', '剣崎雌雄:ノーマル', '玄野武宏:喜び', '玄野武宏:ノーマル'];
+  for (const p of presets) {
+    const hit = findMatch(p);
+    if (hit) return hit;
+  }
+  const first = speakers[0]?.styles?.[0];
+  return first ? { id: first.id, label: `${speakers[0].name}（${first.name} / ID:${first.id}）` } : { id: 13, label: '青山龍星（ID:13）' };
+}
+
+async function tryVoicevox(text, outFile, speakerId, tune) {
+  const qRes = await fetch(`${VOICEVOX_BASE}/audio_query?text=${encodeURIComponent(text)}&speaker=${speakerId}`, {
     method: 'POST',
-    signal: AbortSignal.timeout(1200)
+    signal: AbortSignal.timeout(4000)
   });
-  if (!qRes.ok) throw new Error('no voicevox');
+  if (!qRes.ok) throw new Error(`audio_query HTTP ${qRes.status}`);
   const query = await qRes.json();
-  query.speedScale = 1.35;
-  query.pitchScale = 0.03;
-  query.intonationScale = 1.35;
-  const sRes = await fetch(`http://127.0.0.1:50021/synthesis?speaker=13`, {
+  query.speedScale = tune.speedScale;
+  query.pitchScale = tune.pitchScale;
+  query.intonationScale = tune.intonationScale;
+  query.volumeScale = tune.volumeScale;
+  query.prePhonemeLength = 0.04;
+  query.postPhonemeLength = 0.06;
+  const sRes = await fetch(`${VOICEVOX_BASE}/synthesis?speaker=${speakerId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(query)
+    body: JSON.stringify(query),
+    signal: AbortSignal.timeout(15000)
   });
-  if (!sRes.ok) throw new Error('synth fail');
+  if (!sRes.ok) throw new Error(`synthesis HTTP ${sRes.status}`);
   const buf = Buffer.from(await sRes.arrayBuffer());
+  if (buf.length < 256) throw new Error('empty wav');
   fs.writeFileSync(outFile, buf);
 }
 
@@ -95,12 +165,13 @@ async function tryGoogleTTS(text, outFile) {
 }
 
 async function main() {
+  const opts = parseCliOptions(process.argv.slice(2));
   const manifestPath = path.join(voiceDir, 'manifest.json');
   const existingManifest = fs.existsSync(manifestPath)
     ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
     : { files: {}, engine: 'none' };
 
-  const needsRebuild = existingManifest.version !== VOICE_SCRIPT_VERSION;
+  const needsRebuild = opts.forceRebuild || existingManifest.version !== VOICE_SCRIPT_VERSION;
   const missingKeys = needsRebuild
     ? Object.keys(CLIPS)
     : Object.keys(CLIPS).filter((k) => {
@@ -109,18 +180,33 @@ async function main() {
       });
 
   if (missingKeys.length === 0) {
-    console.log(`[Voice] 実況ボイス音源キャッシュ確認OK（全${Object.keys(CLIPS).length}ワード準備済み）`);
+    console.log(`[Voice] 実況ボイス音源キャッシュ確認OK（全${Object.keys(CLIPS).length}ワード / engine: ${existingManifest.engine || 'unknown'}）`);
     return;
   }
 
-  console.log(`[Voice] 熱血スポーツ実況ボイス音源（${missingKeys.length}種類）を自動生成しています...`);
-
-  // Check engines
+  // Check VOICEVOX engine on localhost:50021
   let useVoicevox = false;
+  let vvSpeaker = null;
   try {
-    const ping = await fetch('http://127.0.0.1:50021/version', { signal: AbortSignal.timeout(700) });
-    if (ping.ok) useVoicevox = true;
+    const ping = await fetch(`${VOICEVOX_BASE}/version`, { signal: AbortSignal.timeout(1000) });
+    if (ping.ok) {
+      useVoicevox = true;
+      vvSpeaker = await resolveVoicevoxSpeaker(opts.speakerSpec);
+    }
   } catch (_) {}
+
+  if (opts.forceVoicevox && !useVoicevox) {
+    console.error('[Voice] VOICEVOX が起動していないため生成できませんでした。');
+    console.error('[Voice] 先にPCで VOICEVOX アプリを起動した状態で、もう一度 `npm run voices:voicevox` を実行してください！');
+    process.exitCode = 1;
+    return;
+  }
+
+  if (useVoicevox && vvSpeaker) {
+    console.log(`[Voice] VOICEVOX（${vvSpeaker.label}）で熱血スポーツ実況ボイス（全${missingKeys.length}種類）を生成中...`);
+  } else {
+    console.log(`[Voice] 熱血スポーツ実況ボイス音源（${missingKeys.length}種類）を自動生成しています...`);
+  }
 
   let edgeTts = null;
   if (!useVoicevox) {
@@ -142,13 +228,17 @@ async function main() {
 
   for (const key of missingKeys) {
     const phrase = CLIPS[key];
-    if (useVoicevox) {
+    if (useVoicevox && vvSpeaker) {
       const fname = `${key}.wav`;
       try {
-        await tryVoicevox(phrase, path.join(voiceDir, fname));
+        await tryVoicevox(phrase, path.join(voiceDir, fname), vvSpeaker.id, opts);
         filesMap[key] = fname;
+        console.log(`  ✔ ${key} -> ${fname}（「${phrase}」）`);
         continue;
-      } catch (_) {}
+      } catch (e) {
+        console.warn(`  ⚠ VOICEVOX生成スキップ (${key}): ${e.message}`);
+        if (opts.forceVoicevox) continue;
+      }
     }
     const fname = `${key}.mp3`;
     const target = path.join(voiceDir, fname);
@@ -170,8 +260,14 @@ async function main() {
     }
   }
 
-  fs.writeFileSync(manifestPath, JSON.stringify({ version: VOICE_SCRIPT_VERSION, engine: usedEngine, files: filesMap }, null, 2));
-  console.log(`[Voice] 実況ボイス準備完了！(engine: ${usedEngine})`);
+  const nextManifest = {
+    version: VOICE_SCRIPT_VERSION,
+    engine: usedEngine,
+    ...(vvSpeaker ? { speaker: vvSpeaker.label } : {}),
+    files: filesMap
+  };
+  fs.writeFileSync(manifestPath, JSON.stringify(nextManifest, null, 2));
+  console.log(`[Voice] 実況ボイス準備完了！(engine: ${usedEngine}${vvSpeaker ? ` / ${vvSpeaker.label}` : ''})`);
 }
 
 main().catch(() => {

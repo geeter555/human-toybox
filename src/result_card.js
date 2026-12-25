@@ -125,7 +125,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.strokeStyle = '#ffe047';
   ctx.lineWidth = 4;
   ctx.beginPath(); ctx.roundRect(W - 440, 44, 388, 54, 27); ctx.fill(); ctx.stroke();
-  ctx.font = 'bold 21px "Dela Gothic One", "Mochiy Pop One", sans-serif';
+  ctx.font = '400 21px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffe047';
   ctx.textAlign = 'center';
   ctx.fillText(summary.modeTitle || 'おはじきスマッシュ 対戦結果', W - 246, 79, 360);
@@ -157,7 +157,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillStyle = '#ffe047';
   ctx.textAlign = 'center';
   ctx.fillText('👑 WINNER!!', winX, 553);
-  ctx.font = 'bold 25px "Dela Gothic One", "Mochiy Pop One", sans-serif';
+  ctx.font = '400 25px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText(`${winName}（${winFighter?.title || 'マイキャラ'}）`, winX, 584, 276);
 
@@ -192,7 +192,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillStyle = '#dbeafe';
   ctx.textAlign = 'center';
   ctx.fillText('RING OUT...', loseX, 552);
-  ctx.font = 'bold 23px "Dela Gothic One", "Mochiy Pop One", sans-serif';
+  ctx.font = '400 23px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText(`${loseName}（${loseFighter?.title || '相手キャラ'}）`, loseX, 583, 258);
 
@@ -202,7 +202,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.lineWidth = 6;
   ctx.beginPath(); ctx.roundRect(W / 2 - 142, 272, 284, 156, 30); ctx.fill(); ctx.stroke();
 
-  ctx.font = 'bold 20px Lilita One, "Dela Gothic One", "Mochiy Pop One", sans-serif';
+  ctx.font = '400 20px Lilita One, "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffe047';
   ctx.textAlign = 'center';
   ctx.fillText('FINAL SCORE', W / 2, 308);
@@ -215,7 +215,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.strokeText(scTxt, W / 2, 388);
   ctx.fillText(scTxt, W / 2, 388);
 
-  ctx.font = 'bold 14px "Dela Gothic One", "Mochiy Pop One", sans-serif';
+  ctx.font = '400 14px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#9be7ff';
   ctx.fillText(
     (summary.chaosMode && summary.chaosMode !== 'standard' && summary.chaosBadge)
@@ -242,13 +242,13 @@ export async function generateAndDownloadResultCard(summary) {
     ctx.strokeStyle = '#1c103b';
     ctx.lineWidth = 5;
     ctx.beginPath(); ctx.roundRect(W / 2 - 410, 444, 820, 56, 28); ctx.fill(); ctx.stroke();
-    ctx.font = 'bold 21px "Dela Gothic One", "Mochiy Pop One", sans-serif';
+    ctx.font = '400 21px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#b80038';
     ctx.textAlign = 'center';
     ctx.fillText(summary.funnyAward, W / 2, 479, 780);
   }
 
-  ctx.font = 'bold 15px "Dela Gothic One", "Mochiy Pop One", sans-serif';
+  ctx.font = '400 15px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#1c103b';
   ctx.textAlign = 'center';
   ctx.fillText(`ブラウザですぐ遊べる ▶ ${DEFAULT_PUBLIC_URL.replace('https://', '')}`, W / 2, H - 30);
