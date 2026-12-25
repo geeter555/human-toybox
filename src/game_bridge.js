@@ -166,6 +166,10 @@ export class KumitaisoBridgeGame {
     this.turnStartAt = 0;
     this.lastTickSec = -1;
     this.turnCutin = null;
+    this.finishAnim = null;
+    this.finishRevealed = false;
+    this.finishDidIWin = false;
+    this.urgentPulseAt = 0;
 
     // 投下位置・角度・現在待機中の人間
     this.cursorX = WORLD_CENTER_X;
@@ -408,8 +412,8 @@ export class KumitaisoBridgeGame {
     const isCompact = cssW < 720;
     const hudTopY = isCompact ? 38 : 10;
     const hudH = isCompact ? 50 : 52;
-    const subHudH = 28;
-    const hudSafeBottomPx = hudTopY + hudH + subHudH + 10;
+    const subHudH = isCompact ? 44 : 52;
+    const hudSafeBottomPx = hudTopY + hudH + subHudH + 8;
 
     // PCは縦幅基準で広くパノラマ表示、スマホ縦画面は横幅520pxをフルに使って縦の視界を大きく確保！
     const normalScale = isCompact
@@ -570,7 +574,7 @@ export class KumitaisoBridgeGame {
 
     playSE('pop', 0.82);
     const whoName = ownerLabel === 'p1' ? this.p1Name : this.p2Name;
-    announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}人目を投下！`, { minGapMs: 650 });
+    announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}体目を投下！`, { minGapMs: 650 });
     this.callbacks.onTurn?.(`バランス判定中（現在 ${this.stackedHumans.length}体積み）`);
   }
 
@@ -839,8 +843,26 @@ export class KumitaisoBridgeGame {
   isAllSettled() {
     const now = performance.now();
     const elapsed = now - this.settleTimer;
-    if (elapsed < 720) return false;
-    if (elapsed > 3400) return true;
+
+    // 各キャラのフレーム間移動量も追跡し、ジワジワ滑りやゆっくり傾きを確実に検知！
+    let maxStepDisp = 0;
+    let maxStepRot = 0;
+    for (const h of this.stackedHumans) {
+      if (h._prevX !== undefined) {
+        const disp = Math.hypot(h.position.x - h._prevX, h.position.y - h._prevY);
+        const rot = Math.abs(h.angle - (h._prevAngle ?? h.angle));
+        if (disp > maxStepDisp) maxStepDisp = disp;
+        if (rot > maxStepRot) maxStepRot = rot;
+      }
+      h._prevX = h.position.x;
+      h._prevY = h.position.y;
+      h._prevAngle = h.angle;
+    }
+
+    if (elapsed < 720) {
+      this.calmFrames = 0;
+      return false;
+    }
 
     const latest = this.stackedHumans[this.stackedHumans.length - 1];
     if (latest && !latest.landedOnce && latest.position.y < FALL_OUT_Y) {
@@ -848,14 +870,40 @@ export class KumitaisoBridgeGame {
       return false;
     }
 
-    const humansCalm = this.stackedHumans.every(
-      (h) => Matter.Body.getSpeed(h) < 0.22 && Math.abs(h.angularVelocity) < 0.025
+    // 台座より下へ落ち始めているキャラが1体でもいれば絶対にターン交代させない（崩落決着まで待つ！）
+    const anyActivelyFalling = this.stackedHumans.some(
+      (h) => h.position.y > PEDESTAL_TOP_Y + 20 && (h.velocity.y > 0.10 || Matter.Body.getSpeed(h) > 0.14)
     );
-    const seesawCalm = this.stageMode !== 'seesaw' || !this.pedestal || Math.abs(this.pedestal.angularVelocity) < 0.015;
+    if (anyActivelyFalling) {
+      this.calmFrames = 0;
+      return false;
+    }
+
+    // 厳密な完全静止判定：全キャラの速度・角速度・実移動量・実回転量＋シーソーが完全に止まっていること
+    const humansCalm = this.stackedHumans.every(
+      (h) => Matter.Body.getSpeed(h) < 0.08 && Math.abs(h.angularVelocity) < 0.007
+    ) && maxStepDisp < 0.12 && maxStepRot < 0.004;
+    const seesawCalm = this.stageMode !== 'seesaw' || !this.pedestal || Math.abs(this.pedestal.angularVelocity) < 0.004;
+
     if (humansCalm && seesawCalm) {
       this.calmFrames++;
-      return this.calmFrames >= 12; // 約0.2秒しっかり静止を確認してから次ターンへ！
+      return this.calmFrames >= 24; // 約0.4秒連続で完全静止を確認してから次ターンへ！
     }
+
+    // 長時間ソルバーの極小震えだけが続く場合のセーフティ（本当に傾き・落下していない微振動のみ対象）
+    if (elapsed > 8500) {
+      const onlyMicroJitter = this.stackedHumans.every(
+        (h) => h.position.y <= PEDESTAL_TOP_Y + 14 && Matter.Body.getSpeed(h) < 0.24 && Math.abs(h.angularVelocity) < 0.018
+      ) && seesawCalm;
+      if (onlyMicroJitter) {
+        for (const h of this.stackedHumans) {
+          Matter.Body.setVelocity(h, { x: 0, y: 0 });
+          Matter.Body.setAngularVelocity(h, 0);
+        }
+        return true;
+      }
+    }
+
     this.calmFrames = 0;
     return false;
   }
@@ -868,7 +916,8 @@ export class KumitaisoBridgeGame {
       if (this.coinToss) {
         this.updateCoinToss(now);
       }
-      if (!this.readyLocked && !this.coinToss && !this.finished) {
+      // FINISH!!演出中も物理崩落を気持ちよく動かし続け、演出が完全に終わってからリザルトを表示！
+      if (!this.readyLocked && !this.coinToss && !this.finishRevealed) {
         this.windStrength += (this.targetWindStrength - this.windStrength) * 0.05;
 
         // 4倍サブステップ＋落下終端速度制限で着地バウンド＆めり込みを完全解消！
@@ -887,7 +936,7 @@ export class KumitaisoBridgeGame {
             }
           }
 
-          if (this.windStrength > 0.04) {
+          if (!this.finished && this.windStrength > 0.04) {
             const gust = 0.72 + 0.28 * Math.sin(now * 0.0032);
             const fx = this.windDir * this.windStrength * gust * 0.00018;
             for (const h of this.stackedHumans) {
@@ -900,7 +949,7 @@ export class KumitaisoBridgeGame {
             if (h.velocity.y > 9.5) {
               Matter.Body.setVelocity(h, { x: h.velocity.x, y: 9.5 });
             }
-            // 着地済みの人間が微小ソルバー振動で勝手にズレるのを抑えるデッドゾーン減衰
+            // 着地済みキャラの微小ソルバー振動を抑えるデッドゾーン減衰
             if (h.landedOnce && !this.wobbleDanger) {
               const spd = Matter.Body.getSpeed(h);
               const av = Math.abs(h.angularVelocity);
@@ -914,8 +963,15 @@ export class KumitaisoBridgeGame {
           Matter.Engine.update(this.engine, subDt);
         }
 
-        this.updateTimerAndCamera(now);
-        this.checkCollapseOrNextTurn(now);
+        if (!this.finished) {
+          this.updateTimerAndCamera(now);
+          this.checkCollapseOrNextTurn(now);
+        } else if (this.finishAnim && now - this.finishAnim.born >= this.finishAnim.dur + 120) {
+          this.finishAnim = null;
+          this.finishRevealed = true;
+          playSE(this.finishDidIWin ? 'cheer_win' : 'clap_lose', 0.9);
+          this.callbacks.onFinish(this.finishDidIWin ? 'YOU WIN!' : 'YOU LOSE...', this.finishDidIWin);
+        }
       }
       this.render(now);
       requestAnimationFrame(step);
@@ -927,9 +983,10 @@ export class KumitaisoBridgeGame {
     if (!this.waitingSettle && this.turnTimeLimitSec > 0 && this.canIControlNow()) {
       const remSec = this.turnTimeLimitSec - (now - this.turnStartAt) / 1000;
       const ceilSec = Math.ceil(remSec);
-      if (ceilSec <= 3 && ceilSec > 0 && ceilSec !== this.lastTickSec) {
+      if (ceilSec <= 5 && ceilSec > 0 && ceilSec !== this.lastTickSec) {
         this.lastTickSec = ceilSec;
-        playSE('cursor', 0.8);
+        this.urgentPulseAt = now;
+        playSE('cursor', ceilSec <= 3 ? 0.92 : 0.78);
       }
       if (remSec <= 0) {
         this.addPopup('時間切れ投下!', this.cursorX, this.getDropWorldY(this.computeViewLayout()) - 28, '#ff477e');
@@ -973,7 +1030,7 @@ export class KumitaisoBridgeGame {
     }
   }
 
-  checkCollapseOrNextTurn() {
+  checkCollapseOrNextTurn(now = performance.now()) {
     if (this.finished) return;
     const fallen = this.stackedHumans.find((h) => h.position.y > FALL_OUT_Y);
     if (fallen) {
@@ -985,22 +1042,19 @@ export class KumitaisoBridgeGame {
       this.shake = 20;
       this.spawnWaterSplash(fallen.position.x, LAVA_Y);
 
-      playSE('chiin', 0.95);
       const p1Won = winner === 'p1';
       const didIWin = this.isLocal2P ? p1Won : ((this.myLabel === 'p1' && p1Won) || (this.myLabel === 'p2' && !p1Won));
-      this.cheerTimer = setTimeout(() => {
-        if (this.running) playSE(didIWin ? 'cheer_win' : 'clap_lose', 0.9);
-      }, 320);
+      this.finishDidIWin = didIWin;
+      this.finishRevealed = false;
+      this.finishAnim = { born: now, dur: 1480 };
 
+      // 試合終了のゴングを鳴らして「FINISH!!」演出を再生 → 完全終了後に通常リザルトへ！
+      playSE('gong_end', 1.0);
       announceAction(
         didIWin ? 'bridge_clear' : 'self_destruct',
-        `${this.culpritName}がタワーを崩落させたァ!! ${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ!!`
+        `フィニッシュ!! ${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ!!`
       );
-      this.callbacks.onHighlight?.('climax', `③ ${this.culpritName}がキャラタワーを大崩落!!`, 500);
-      this.finishTimer = setTimeout(() => {
-        if (!this.running) return;
-        this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
-      }, 1300);
+      this.callbacks.onHighlight?.('climax', `③ タワー崩壊!! FINISH!!`, 500);
       return;
     }
 
@@ -1294,18 +1348,6 @@ export class KumitaisoBridgeGame {
         else ctx.lineTo(wx, waveY);
       }
       ctx.stroke();
-
-      const textY = Math.min(cssH - 12, lavaScreenY + 26);
-      if (textY < cssH - 2) {
-        ctx.font = '800 13px "M PLUS Rounded 1c", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.fillStyle = '#fff9d6';
-        ctx.strokeText('落下アウトライン（落ちたら負け！）', cssW / 2, textY);
-        ctx.fillText('落下アウトライン（落ちたら負け！）', cssW / 2, textY);
-      }
       ctx.restore();
     }
   }
@@ -1364,7 +1406,7 @@ export class KumitaisoBridgeGame {
     drawPlayerCard(hudLeft, this.p1Name, true, p1Active);
     drawPlayerCard(hudLeft + maxHudW - cardW, this.p2Name, false, p2Active);
 
-    // 中央スコア＆高度パネル
+    // 中央スコア＆高度パネル（「〇体積み  〇m」を左右完全に中央揃え！）
     ctx.save();
     ctx.fillStyle = 'rgba(22, 13, 46, 0.92)';
     ctx.strokeStyle = '#ffe047';
@@ -1374,20 +1416,41 @@ export class KumitaisoBridgeGame {
     ctx.fill();
     ctx.stroke();
 
-    ctx.textAlign = 'center';
+    const countTxt = `${settledCount}体積み`;
+    const heightTxt = `${heightM.toFixed(1)}m`;
+    const countFont = `900 ${isCompact ? 15 : 19}px "M PLUS Rounded 1c", sans-serif`;
+    const heightFont = `900 ${isCompact ? 15 : 18}px "Lilita One", sans-serif`;
+    ctx.font = countFont;
+    const countW = ctx.measureText(countTxt).width;
+    ctx.font = heightFont;
+    const heightW = ctx.measureText(heightTxt).width;
+    const pairGap = isCompact ? 8 : 14;
+    const maxPairW = centerW - 14;
+    const pairScale = Math.min(1, maxPairW / Math.max(1, countW + pairGap + heightW));
+    const scaledTotalW = (countW + pairGap + heightW) * pairScale;
+    const pairStartX = centerX + (centerW - scaledTotalW) / 2;
+    const rowY = hudTopY + (isCompact ? 22 : 24);
+
+    ctx.save();
+    ctx.translate(pairStartX, rowY);
+    ctx.scale(pairScale, pairScale);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.font = `900 ${isCompact ? 15 : 19}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.font = countFont;
     ctx.strokeStyle = '#1c103b';
     ctx.lineWidth = isCompact ? 1.8 : 2.2;
     ctx.fillStyle = '#ffe047';
-    const countTxt = `${settledCount}体積み`;
-    ctx.strokeText(countTxt, centerX + centerW * 0.34, hudTopY + (isCompact ? 28 : 30), centerW * 0.56);
-    ctx.fillText(countTxt, centerX + centerW * 0.34, hudTopY + (isCompact ? 28 : 30), centerW * 0.56);
+    ctx.strokeText(countTxt, 0, 0);
+    ctx.fillText(countTxt, 0, 0);
 
-    ctx.font = `900 ${isCompact ? 15 : 18}px "Lilita One", sans-serif`;
+    ctx.font = heightFont;
     ctx.fillStyle = '#6be8ff';
-    ctx.fillText(`${heightM.toFixed(1)}m`, centerX + centerW * 0.78, hudTopY + (isCompact ? 28 : 30), centerW * 0.38);
+    ctx.fillText(heightTxt, countW + pairGap, 1);
+    ctx.restore();
 
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
     ctx.font = `800 ${isCompact ? 10 : 11}px "M PLUS Rounded 1c", sans-serif`;
     ctx.fillStyle = this.waitingSettle ? '#ff9f1c' : '#e2dbff';
     const stageName = this.stageMode === 'narrow' ? '極細台座' : (this.stageMode === 'seesaw' ? 'シーソー台座' : '標準台座');
@@ -1397,67 +1460,94 @@ export class KumitaisoBridgeGame {
     ctx.fillText(subTxt, centerX + centerW / 2, hudTopY + hudH - 7, centerW - 14);
     ctx.restore();
 
-    // サブHUD行（持ち時間タイマー＆風向きゲージ）
+    // サブHUD：残り秒数は枠なし大数字（残り5秒以下で赤文字強調＆奥から迫るアニメーション！）
     const subY = hudTopY + hudH + 6;
-    const pills = [];
-    if (this.turnTimeLimitSec > 0 && !this.finished) {
-      const rem = (this.waitingSettle || this.readyLocked || this.coinToss || now < (this.turnInputUnlockAt || 0))
-        ? this.turnTimeLimitSec
-        : Math.max(0, this.turnTimeLimitSec - (now - this.turnStartAt) / 1000);
-      pills.push({
-        kind: 'timer',
-        rem,
-        urgent: !this.waitingSettle && !this.readyLocked && !this.coinToss && now >= (this.turnInputUnlockAt || 0) && rem <= 3.5
-      });
-    }
-    if (this.isWindActiveNow() && !this.finished) {
-      pills.push({
-        kind: 'wind',
-        dir: this.windDir,
-        str: this.windStrength
-      });
-    }
-    if (pills.length > 0) {
-      const pillW = isCompact ? 116 : 138;
-      const gap = 8;
-      const totalW = pills.length * pillW + (pills.length - 1) * gap;
-      let px = (cssW - totalW) / 2;
-      pills.forEach((p) => {
-        ctx.save();
-        if (p.kind === 'timer') {
-          ctx.fillStyle = p.urgent ? 'rgba(224, 17, 95, 0.92)' : 'rgba(28, 16, 59, 0.86)';
-          ctx.strokeStyle = p.urgent ? '#ffe047' : '#ffffff';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(px, subY, pillW, 24, 12);
-          ctx.fill();
-          ctx.stroke();
+    const hasTimer = this.turnTimeLimitSec > 0 && !this.finished && !this.readyLocked && !this.coinToss;
+    const hasWind = this.isWindActiveNow() && !this.finished && !this.readyLocked && !this.coinToss;
 
-          ctx.font = '800 12px "M PLUS Rounded 1c", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = p.urgent ? '#ffe047' : '#ffffff';
-          ctx.fillText(`残り ${Math.ceil(p.rem)}秒`, px + pillW / 2, subY + 12.5);
-        } else {
-          ctx.fillStyle = 'rgba(14, 116, 180, 0.92)';
-          ctx.strokeStyle = '#9ce9ff';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(px, subY, pillW, 24, 12);
-          ctx.fill();
-          ctx.stroke();
+    if (hasTimer) {
+      const isTicking = !this.waitingSettle && now >= (this.turnInputUnlockAt || 0);
+      const rem = isTicking
+        ? Math.max(0, this.turnTimeLimitSec - (now - this.turnStartAt) / 1000)
+        : this.turnTimeLimitSec;
+      const ceilSec = Math.max(0, Math.ceil(rem));
+      const isUrgent = isTicking && ceilSec <= 5 && ceilSec > 0;
+      const timerX = cssW / 2;
+      const timerY = subY + (isCompact ? 24 : 28);
 
-          const arrow = p.dir > 0 ? '→' : '←';
-          const lv = p.str >= 0.72 ? '強風' : '風';
-          ctx.font = '800 12px "M PLUS Rounded 1c", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(`${lv} ${arrow.repeat(p.str >= 0.72 ? 2 : 1)}`, px + pillW / 2, subY + 12.5);
+      ctx.save();
+      ctx.translate(timerX, timerY);
+      if (isUrgent) {
+        // 残り5秒以下：毎秒「奥から手前へドーンと迫ってくる」ズームイン演出！
+        const pulseElapsed = Math.max(0, now - (this.urgentPulseAt || now));
+        const p = Math.min(1, pulseElapsed / 560);
+        const loomScale = 0.44 + easeOutBack(p) * 0.96;
+        const alpha = Math.min(1, 0.35 + p * 1.4);
+        ctx.globalAlpha = alpha;
+
+        if (p < 0.72) {
+          const ringR = (isCompact ? 22 : 28) * (0.65 + p * 0.95);
+          ctx.save();
+          ctx.globalAlpha = (1 - p / 0.72) * 0.36;
+          ctx.strokeStyle = '#ff1744';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
-        ctx.restore();
-        px += pillW + gap;
-      });
+
+        ctx.scale(loomScale, loomScale);
+        ctx.font = `900 ${isCompact ? 38 : 48}px "Luckiest Guy", "Lilita One", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = 'rgba(255, 23, 68, 0.55)';
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = isCompact ? 9 : 11;
+        ctx.strokeText(String(ceilSec), 0, 2);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#4a0018';
+        ctx.lineWidth = isCompact ? 5 : 6;
+        ctx.strokeText(String(ceilSec), 0, 2);
+        ctx.fillStyle = '#ff1744';
+        ctx.fillText(String(ceilSec), 0, 2);
+      } else {
+        ctx.font = `900 ${isCompact ? 32 : 40}px "Lilita One", "M PLUS Rounded 1c", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = isCompact ? 6 : 7;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeText(String(ceilSec), 0, 2);
+        ctx.fillText(String(ceilSec), 0, 2);
+      }
+      ctx.restore();
+    }
+
+    if (hasWind) {
+      const pillW = isCompact ? 104 : 124;
+      const wx = hasTimer ? (cssW / 2 + (isCompact ? 46 : 64)) : ((cssW - pillW) / 2);
+      const wy = subY + (hasTimer ? (isCompact ? 11 : 14) : 2);
+      ctx.save();
+      ctx.fillStyle = 'rgba(14, 116, 180, 0.92)';
+      ctx.strokeStyle = '#9ce9ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(wx, wy, pillW, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      const arrow = this.windDir > 0 ? '→' : '←';
+      const lv = this.windStrength >= 0.72 ? '強風' : '風';
+      ctx.font = '800 12px "M PLUS Rounded 1c", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${lv} ${arrow.repeat(this.windStrength >= 0.72 ? 2 : 1)}`, wx + pillW / 2, wy + 12.5);
+      ctx.restore();
     }
   }
 
@@ -1648,28 +1738,72 @@ export class KumitaisoBridgeGame {
       }
     }
 
-    // 6. 崩落決着バナー（プレイ可能領域の完全中央に配置）
-    if (this.finished && this.culpritName) {
-      const bandY = Math.round(view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.48);
-      ctx.save();
-      ctx.fillStyle = 'rgba(89, 13, 34, 0.88)';
-      ctx.fillRect(0, bandY - 40, cssW, 80);
-      ctx.strokeStyle = '#ffe047';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(0, bandY - 40); ctx.lineTo(cssW, bandY - 40);
-      ctx.moveTo(0, bandY + 40); ctx.lineTo(cssW, bandY + 40);
-      ctx.stroke();
-      ctx.font = `900 ${view.isCompact ? 22 : 30}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 6;
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 1, cssW - 28);
-      ctx.fillText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 1, cssW - 28);
-      ctx.restore();
+    // 7. 決着「FINISH!!」演出（ゴング音と同期再生 → 完全消滅後に通常リザルトへ！）
+    if (this.finishAnim) {
+      const el = now - this.finishAnim.born;
+      if (el >= 0 && el < this.finishAnim.dur) {
+        const p = el / this.finishAnim.dur;
+        const bandY = Math.round(view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.48);
+        let sc = 1;
+        let alpha = 1;
+        if (p < 0.22) {
+          const ep = p / 0.22;
+          sc = 0.28 + easeOutBack(ep) * 0.76;
+          alpha = Math.min(1, ep * 2.2);
+        } else if (p > 0.78) {
+          const op = (p - 0.78) / 0.22;
+          sc = 1.0 + op * 0.24;
+          alpha = Math.max(0, 1 - op);
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const bandH = view.isCompact ? 92 : 118;
+        ctx.fillStyle = 'rgba(20, 11, 46, 0.56)';
+        ctx.fillRect(0, bandY - bandH / 2, cssW, bandH);
+        ctx.strokeStyle = '#ffe047';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, bandY - bandH / 2); ctx.lineTo(cssW, bandY - bandH / 2);
+        ctx.moveTo(0, bandY + bandH / 2); ctx.lineTo(cssW, bandY + bandH / 2);
+        ctx.stroke();
+
+        if (p < 0.35) {
+          const rp = p / 0.35;
+          ctx.save();
+          ctx.globalAlpha = (1 - rp) * 0.55;
+          ctx.strokeStyle = '#ffe047';
+          ctx.lineWidth = 6 * (1 - rp);
+          ctx.beginPath();
+          ctx.arc(cssW / 2, bandY, (view.isCompact ? 50 : 75) + rp * (view.isCompact ? 110 : 170), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.translate(cssW / 2, bandY);
+        ctx.scale(sc, sc);
+        const fontSize = view.isCompact ? 56 : 82;
+        ctx.font = `900 ${fontSize}px "Luckiest Guy", "Potta One", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = view.isCompact ? 16 : 22;
+        ctx.strokeText('FINISH!!', 0, 4);
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = view.isCompact ? 9 : 13;
+        ctx.strokeText('FINISH!!', 0, 4);
+
+        const fg = ctx.createLinearGradient(0, -fontSize * 0.55, 0, fontSize * 0.55);
+        fg.addColorStop(0, '#fff799');
+        fg.addColorStop(0.45, '#ffbe0b');
+        fg.addColorStop(1, '#ff3d68');
+        ctx.fillStyle = fg;
+        ctx.fillText('FINISH!!', 0, 4);
+        ctx.restore();
+      }
     }
 
     ctx.restore();
@@ -1681,7 +1815,7 @@ export class KumitaisoBridgeGame {
    * タップするとメイン画面自体も全体ズームアウト⇔通常拡大へワンタップ切替できる！
    */
   drawTowerMinimap(ctx, view, _now) {
-    if (this.coinToss || this.readyLocked) {
+    if (this.coinToss || this.readyLocked || this.finished) {
       this.minimapRect = null;
       return;
     }

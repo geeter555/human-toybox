@@ -321,23 +321,59 @@ function syncUsernameInputsUI() {
   if (prepP2In && document.activeElement !== prepP2In) prepP2In.value = userNames.p2;
 }
 const CUSTOM_STAMPS_KEY = 'nb_custom_stamps_v38';
+const STAMP_ICON_CATALOG = [
+  { id: 'thumb-up',    label: 'グッド',   bg: 'linear-gradient(180deg, #4cd6ff 0%, #006eff 100%)', legacy: '👍' },
+  { id: 'screaming',   label: '絶叫',     bg: 'linear-gradient(180deg, #a78bfa 0%, #4338ca 100%)', legacy: '😱' },
+  { id: 'fire',        label: '炎',       bg: 'linear-gradient(180deg, #ffb020 0%, #ff2442 100%)', legacy: '🔥' },
+  { id: 'star-struck', label: '爆笑',     bg: 'linear-gradient(180deg, #ffe95a 0%, #ff8800 100%)', legacy: '🤣' },
+  { id: 'enrage',      label: '怒り',     bg: 'linear-gradient(180deg, #ff5c8a 0%, #c80036 100%)', legacy: '💢' },
+  { id: 'crown',       label: '王者',     bg: 'linear-gradient(180deg, #fff275 0%, #e08e00 100%)', legacy: '👑' },
+  { id: 'explosion',   label: '爆発',     bg: 'linear-gradient(180deg, #ff8533 0%, #e0115f 100%)', legacy: '💥' },
+  { id: 'lightning',   label: '電撃',     bg: 'linear-gradient(180deg, #ffe047 0%, #00a8e8 100%)', legacy: '⚡' },
+  { id: 'sunglasses',  label: 'ドヤ',     bg: 'linear-gradient(180deg, #38bdf8 0%, #1e3a8a 100%)', legacy: '😎' },
+  { id: 'dizzy',       label: 'クラクラ', bg: 'linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%)', legacy: '😭' },
+  { id: 'prayer',      label: 'お願い',   bg: 'linear-gradient(180deg, #4ade80 0%, #059669 100%)', legacy: '🙏' },
+  { id: 'party',       label: 'お祝い',   bg: 'linear-gradient(180deg, #ff70b8 0%, #c026d3 100%)', legacy: '🎉' },
+  { id: 'muscle',      label: 'パワー',   bg: 'linear-gradient(180deg, #fb923c 0%, #dc2626 100%)', legacy: '💪' },
+  { id: 'angry-eyes',  label: '注目',     bg: 'linear-gradient(180deg, #facc15 0%, #ea580c 100%)', legacy: '👀' },
+  { id: 'skull',       label: '終了',     bg: 'linear-gradient(180deg, #7c8aa5 0%, #1e1b4b 100%)', legacy: '💀' },
+  { id: 'sparkles',    label: 'キラッ',   bg: 'linear-gradient(180deg, #fde047 0%, #f472b6 100%)', legacy: '✨' }
+];
+const STAMP_ICON_MAP = new Map(STAMP_ICON_CATALOG.map((it) => [it.id, it]));
+const STAMP_LEGACY_TO_ID = new Map(STAMP_ICON_CATALOG.map((it) => [it.legacy, it.id]));
 const DEFAULT_STAMPS = [
-  { icon: '👍', text: 'ナイス!' },
-  { icon: '😱', text: 'やばい!' },
-  { icon: '🔥', text: 'いくぞ!' },
-  { icon: '🤣', text: 'ワロタ!' }
+  { icon: 'thumb-up',    text: 'ナイス!' },
+  { icon: 'screaming',   text: 'やばい!' },
+  { icon: 'fire',        text: 'いくぞ!' },
+  { icon: 'star-struck', text: 'ワロタ!' }
 ];
-const STAMP_ICON_CHOICES = [
-  '👍', '😱', '🔥', '🤣', '💢', '👑', '💥', '⚡',
-  '😎', '😭', '🙏', '🎉', '💪', '👀', '💀', '✨'
-];
+
+function resolveStampIconMeta(rawIcon, fallbackId = 'thumb-up') {
+  if (STAMP_ICON_MAP.has(rawIcon)) return STAMP_ICON_MAP.get(rawIcon);
+  if (STAMP_LEGACY_TO_ID.has(rawIcon)) return STAMP_ICON_MAP.get(STAMP_LEGACY_TO_ID.get(rawIcon));
+  return STAMP_ICON_MAP.get(fallbackId) || STAMP_ICON_CATALOG[0];
+}
+
+function createStampSvgBadge(iconId, extraClass = '') {
+  const meta = resolveStampIconMeta(iconId);
+  const badge = document.createElement('span');
+  badge.className = `stamp-svg-badge${extraClass ? ` ${extraClass}` : ''}`;
+  badge.style.setProperty('--stamp-bg', meta.bg);
+  badge.title = meta.label;
+  const glyph = document.createElement('i');
+  glyph.className = 'stamp-svg-glyph';
+  glyph.style.setProperty('--gi', `url('/assets/icons/stamps/${meta.id}.svg')`);
+  glyph.setAttribute('aria-hidden', 'true');
+  badge.appendChild(glyph);
+  return badge;
+}
 
 function sanitizeStamps(list) {
   return DEFAULT_STAMPS.map((def, idx) => {
     const item = Array.isArray(list) ? list[idx] : null;
-    const icon = (item && STAMP_ICON_CHOICES.includes(item.icon)) ? item.icon : def.icon;
+    const meta = resolveStampIconMeta(item?.icon, def.icon);
     const text = String(item?.text ?? def.text).trim().slice(0, 8) || def.text;
-    return { icon, text };
+    return { icon: meta.id, text };
   });
 }
 
@@ -362,11 +398,14 @@ function syncBattleStampButtonsUI() {
   btns.forEach((btn, idx) => {
     const st = customStamps[idx] || DEFAULT_STAMPS[idx];
     if (!st) return;
-    btn.dataset.icon = st.icon;
+    const meta = resolveStampIconMeta(st.icon, DEFAULT_STAMPS[idx].icon);
+    btn.dataset.icon = meta.id;
     btn.dataset.text = st.text;
-    btn.innerHTML = `${st.icon}<span></span>`;
-    const sp = btn.querySelector('span');
-    if (sp) sp.textContent = st.text;
+    btn.innerHTML = '';
+    btn.appendChild(createStampSvgBadge(meta.id, 'stamp-badge-battle'));
+    const sp = document.createElement('span');
+    sp.textContent = st.text;
+    btn.appendChild(sp);
   });
 }
 
@@ -386,23 +425,20 @@ function renderStampEditorScreen() {
     numSpan.textContent = `STAMP ${idx + 1}`;
     const preview = document.createElement('span');
     preview.className = 'stamp-live-preview';
-    preview.textContent = `${st.icon} ${st.text}`;
     head.appendChild(numSpan);
     head.appendChild(preview);
 
-    const fields = document.createElement('div');
-    fields.className = 'stamp-slot-fields';
+    const renderPreview = (iconId, txt) => {
+      preview.innerHTML = '';
+      preview.appendChild(createStampSvgBadge(iconId, 'stamp-badge-sm'));
+      const txtEl = document.createElement('b');
+      txtEl.textContent = txt;
+      preview.appendChild(txtEl);
+    };
+    renderPreview(st.icon, st.text);
 
-    const sel = document.createElement('select');
-    sel.className = 'stamp-icon-select';
-    sel.setAttribute('aria-label', `スタンプ${idx + 1}のアイコン`);
-    STAMP_ICON_CHOICES.forEach((ic) => {
-      const opt = document.createElement('option');
-      opt.value = ic;
-      opt.textContent = ic;
-      if (ic === st.icon) opt.selected = true;
-      sel.appendChild(opt);
-    });
+    const fields = document.createElement('div');
+    fields.className = 'stamp-slot-fields stamp-slot-fields-rich';
 
     const inp = document.createElement('input');
     inp.type = 'text';
@@ -410,24 +446,48 @@ function renderStampEditorScreen() {
     inp.maxLength = 8;
     inp.value = st.text;
     inp.placeholder = DEFAULT_STAMPS[idx].text;
+    inp.setAttribute('aria-label', `スタンプ${idx + 1}の文言`);
+
+    const picker = document.createElement('div');
+    picker.className = 'stamp-icon-picker-grid';
+    picker.setAttribute('role', 'radiogroup');
+    picker.setAttribute('aria-label', `スタンプ${idx + 1}のアイコン選択`);
+
+    let currentIconId = resolveStampIconMeta(st.icon, DEFAULT_STAMPS[idx].icon).id;
 
     const updateSlot = () => {
       customStamps[idx] = {
-        icon: sel.value,
+        icon: currentIconId,
         text: inp.value.trim().slice(0, 8) || DEFAULT_STAMPS[idx].text
       };
-      preview.textContent = `${customStamps[idx].icon} ${customStamps[idx].text}`;
+      renderPreview(customStamps[idx].icon, customStamps[idx].text);
       saveCustomStamps();
       syncBattleStampButtonsUI();
     };
 
-    sel.addEventListener('change', updateSlot);
+    STAMP_ICON_CATALOG.forEach((ic) => {
+      const optBtn = document.createElement('button');
+      optBtn.type = 'button';
+      optBtn.className = `stamp-icon-pick-btn${ic.id === currentIconId ? ' is-selected' : ''}`;
+      optBtn.title = ic.label;
+      optBtn.setAttribute('aria-label', ic.label);
+      optBtn.appendChild(createStampSvgBadge(ic.id, 'stamp-badge-pick'));
+      optBtn.addEventListener('click', () => {
+        currentIconId = ic.id;
+        picker.querySelectorAll('.stamp-icon-pick-btn').forEach((b) => b.classList.remove('is-selected'));
+        optBtn.classList.add('is-selected');
+        playSE('cursor', 0.72);
+        updateSlot();
+      });
+      picker.appendChild(optBtn);
+    });
+
     inp.addEventListener('input', updateSlot);
 
-    fields.appendChild(sel);
     fields.appendChild(inp);
     card.appendChild(head);
     card.appendChild(fields);
+    card.appendChild(picker);
     grid.appendChild(card);
   });
 }
@@ -723,11 +783,12 @@ function openSettingsModal() {
     const inBattle = document.body.classList.contains('in-battle-mode');
     quitWrap.classList.toggle('hidden', !inBattle);
   }
-  // タイトル画面以外の全画面から設定を開いた時は一番下に「タイトルへ戻る」を表示！
+  // タイトル画面・バトル画面以外から設定を開いた時だけ一番下に「タイトルへ戻る」を表示！（バトル中は非表示）
   const titleBackWrap = document.getElementById('settings-title-back-wrap');
   if (titleBackWrap) {
     const inTitle = document.body.classList.contains('in-title-mode');
-    titleBackWrap.classList.toggle('hidden', inTitle);
+    const inBattle = document.body.classList.contains('in-battle-mode');
+    titleBackWrap.classList.toggle('hidden', inTitle || inBattle);
   }
   document.getElementById('settings-modal').classList.remove('hidden');
 }
@@ -2010,11 +2071,6 @@ function renderFullDeckScreen() {
     document.getElementById('d-val-speed').textContent = target.stats.speed;
     document.getElementById('d-val-spin').textContent = target.stats.spin;
 
-    const bOpts = target.borderOpts || { whiteWidth: 9, outlineMode: 'thin' };
-    document.getElementById('deck-border-slider').value = String(bOpts.whiteWidth ?? 9);
-    document.getElementById('deck-border-val').textContent = String(bOpts.whiteWidth ?? 9);
-    document.getElementById('deck-outline-select').value = bOpts.outlineMode || 'thin';
-
     const tQuips = sanitizeFighterQuips(target.quips, detailIdx);
     target.quips = tQuips;
     const quipIconEl = document.getElementById('deck-quip-icon');
@@ -2057,27 +2113,6 @@ document.getElementById('btn-deck-save-quips').addEventListener('click', async (
   document.getElementById(id)?.addEventListener('change', () => {
     persistCurrentDetailQuips('');
   });
-});
-
-document.getElementById('deck-border-slider').addEventListener('input', (e) => {
-  document.getElementById('deck-border-val').textContent = e.target.value;
-});
-
-document.getElementById('btn-deck-apply-border').addEventListener('click', async () => {
-  const target = deck[detailIdx];
-  if (!target) return;
-  if (!target.cleanDataUrl && !target.cleanImg && !target.cleanCanvas) {
-    alert('旧バージョンで保存されたキャラのため、フチなし元画像がありません。新しく作成したキャラでは何度でもフチ幅を変更できます！');
-    return;
-  }
-  const newOpts = {
-    whiteWidth: Number(document.getElementById('deck-border-slider').value),
-    outlineMode: document.getElementById('deck-outline-select').value
-  };
-  restyleExistingFighter(target, newOpts);
-  await saveDeck(deck);
-  playSE('pop', 0.8);
-  renderFullDeckScreen();
 });
 
 document.getElementById('btn-deck-back').addEventListener('click', () => {
@@ -2201,34 +2236,17 @@ let hoverPt = { x: WORK_SIZE / 2, y: WORK_SIZE / 2, visible: false };
 let previewDebounceTimer = null;
 
 function currentEditorBorderOpts() {
-  return {
-    whiteWidth: Number(document.getElementById('border-white-slider').value),
-    outlineMode: stylePrefs.outlineMode || 'thin'
-  };
+  // システム自動標準縁取りへ統一（全キャラ均一な白フチ9px＋すっきり細め黒枠）
+  return { whiteWidth: 9, outlineMode: 'thin' };
 }
 
 function syncBorderControlsUI() {
-  const w = stylePrefs.whiteWidth ?? 9;
-  const om = stylePrefs.outlineMode || 'thin';
-  document.getElementById('border-white-slider').value = String(w);
-  document.getElementById('border-white-val').textContent = String(w);
-
-  document.querySelectorAll('.border-preset-btn').forEach((btn) => {
-    btn.classList.toggle('active-tool', Number(btn.dataset.bwidth) === w);
-  });
-  document.querySelectorAll('.outline-mode-btn').forEach((btn) => {
-    btn.classList.toggle('active-tool', btn.dataset.omode === om);
-  });
+  // 白フチ設定UI撤去・システム自動縁取り統一のため処理不要
 }
 
 function refreshLiveBorderAndStats() {
   renderLiveFaceCensorLayer();
-  const showBorder = document.getElementById('chk-live-border').checked;
-  if (showBorder) {
-    renderLiveBorderBackdrop(cutoutCanvas, borderBackdropCanvas, currentEditorBorderOpts());
-  } else {
-    borderBackdropCanvas.getContext('2d').clearRect(0, 0, WORK_SIZE, WORK_SIZE);
-  }
+  renderLiveBorderBackdrop(cutoutCanvas, borderBackdropCanvas, currentEditorBorderOpts());
 
   const res = analyzePoseStats(cutoutCanvas);
   document.getElementById('live-pose-title').textContent = res.autoTitle;
@@ -2289,38 +2307,6 @@ document.getElementById('btn-close-cutout').addEventListener('click', () => {
   showScreen(returnScreenFromCutout);
   if (returnScreenFromCutout === 'screen-game-prep') renderGamePrepScreen();
   if (returnScreenFromCutout === 'screen-deck') renderFullDeckScreen();
-});
-
-// Border Policy A controls
-document.getElementById('chk-live-border').addEventListener('change', () => refreshLiveBorderAndStats());
-
-document.getElementById('border-white-slider').addEventListener('input', (e) => {
-  const val = Number(e.target.value);
-  stylePrefs.whiteWidth = val;
-  saveStylePrefs(stylePrefs);
-  syncBorderControlsUI();
-  syncFaceCensorUI();
-  scheduleLiveBorderAndStats(40);
-});
-
-document.querySelectorAll('.border-preset-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    stylePrefs.whiteWidth = Number(btn.dataset.bwidth);
-    saveStylePrefs(stylePrefs);
-    syncBorderControlsUI();
-  syncFaceCensorUI();
-    refreshLiveBorderAndStats();
-  });
-});
-
-document.querySelectorAll('.outline-mode-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    stylePrefs.outlineMode = btn.dataset.omode;
-    saveStylePrefs(stylePrefs);
-    syncBorderControlsUI();
-  syncFaceCensorUI();
-    refreshLiveBorderAndStats();
-  });
 });
 
 document.querySelectorAll('.bg-swatch').forEach((btn) => {
@@ -3891,8 +3877,6 @@ function attachHoldRepeatButton(id, actionFn, repeatMs = 68) {
     el.addEventListener(evName, stopHold);
   });
 }
-attachHoldRepeatButton('btn-tower-left', () => activeGame?.moveLeft?.(), 58);
-attachHoldRepeatButton('btn-tower-right', () => activeGame?.moveRight?.(), 58);
 attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 110);
 attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 110);
 document.getElementById('btn-tower-drop').addEventListener('click', () => activeGame?.dropCurrentHuman?.());

@@ -3724,8 +3724,8 @@ input, select, button {
 
   .cutout-mobile-tabs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 5px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
     background: rgba(255, 255, 255, 0.95);
     border: 3px solid #1c103b;
     border-radius: 16px;
@@ -5099,7 +5099,7 @@ body.bridge-battle-active .canvas-stage-box.has-bridge-dock #battle-canvas {
   border-radius: 0 !important;
 }
 body.bridge-battle-active .canvas-stage-box.has-bridge-dock .hot-commentary-pop {
-  top: 102px !important;
+  top: 124px !important;
 }
 
 .bridge-controls-dock {
@@ -5126,10 +5126,10 @@ body.bridge-battle-active .canvas-stage-box.has-bridge-dock .hot-commentary-pop 
   border-radius: 18px !important;
 }
 .bridge-move-row {
-  width: 100%;
+  width: min(100%, 340px);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
   align-items: stretch;
 }
 .bridge-ctrl-pill {
@@ -5159,7 +5159,7 @@ body.bridge-battle-active .canvas-stage-box.has-bridge-dock .hot-commentary-pop 
 
 @media (max-width: 820px) {
   body.bridge-battle-active .canvas-stage-box.has-bridge-dock .hot-commentary-pop {
-    top: 128px !important;
+    top: 148px !important;
   }
   body.bridge-battle-active .arena-wrap {
     padding: 0 0 10px !important;
@@ -5175,7 +5175,8 @@ body.bridge-battle-active .canvas-stage-box.has-bridge-dock .hot-commentary-pop 
     font-size: 1.04rem !important;
   }
   .bridge-move-row {
-    gap: 6px;
+    width: 100%;
+    gap: 8px;
   }
   .bridge-ctrl-pill,
   .bridge-rot-btn {
@@ -5415,5 +5416,113 @@ body.ohajiki-battle-active .ready-cutin {
   .has-ctx-help > .stamp-editor-lead,
   .ctx-panel-head {
     padding-right: 36px;
+  }
+}
+
+/* =========================================================================
+   v5.4 リッチSVG＋カラフルコミックバッジ スタンプUI（全16種・OS絵文字撤廃）
+   ========================================================================= */
+.stamp-svg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--stamp-bg, linear-gradient(180deg, #4cd6ff 0%, #006eff 100%));
+  border: 2.2px solid #1c103b;
+  box-shadow: 0 2px 0 rgba(28, 16, 59, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+.stamp-svg-glyph {
+  display: block;
+  width: 68%;
+  height: 68%;
+  background: #ffffff;
+  -webkit-mask: var(--gi) center / contain no-repeat;
+  mask: var(--gi) center / contain no-repeat;
+  filter: drop-shadow(0 1px 0 rgba(28, 16, 59, 0.55));
+}
+
+/* 編集画面プレビュー用ミニバッジ */
+.stamp-badge-sm {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+}
+/* 編集画面アイコンピッカー用バッジ */
+.stamp-badge-pick {
+  width: 28px;
+  height: 28px;
+}
+/* バトル画面スクエアスタンプボタン内バッジ */
+.stamp-badge-battle {
+  width: 25px;
+  height: 25px;
+  border-width: 2px;
+}
+@media (max-width: 820px) {
+  .stamp-badge-battle {
+    width: 23px;
+    height: 23px;
+  }
+}
+
+.stamp-slot-fields-rich {
+  display: block !important;
+}
+.stamp-icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+  background: #ffffff;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+}
+.stamp-icon-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.stamp-icon-pick-btn:hover {
+  background: #fff6cc;
+  transform: scale(1.08);
+}
+.stamp-icon-pick-btn.is-selected {
+  background: #ffe047;
+  border-color: #1c103b;
+  box-shadow: 0 2px 0 #1c103b;
+  transform: scale(1.06);
+}
+
+.stamp-live-preview {
+  gap: 6px !important;
+  padding: 3px 11px 3px 5px !important;
+}
+.stamp-live-preview b {
+  font-size: 0.82rem;
+  color: #1c103b;
+}
+
+/* おはじきバトル画面のスタンプボタン内：SVGバッジ＋文言を美しく縦中央揃え */
+body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
+  gap: 2px !important;
+  padding: 3px 2px 2px !important;
+}
+
+@media (max-width: 520px) {
+  .stamp-icon-picker-grid {
+    gap: 4px;
+    padding: 5px;
+  }
+  .stamp-badge-pick {
+    width: 24px;
+    height: 24px;
+    border-width: 1.8px;
   }
 }

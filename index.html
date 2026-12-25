@@ -572,24 +572,6 @@
             <div class="stat-row stat-row-num"><span>SPIN</span><div class="bar"><i id="d-bar-spin"></i></div><b id="d-val-spin">60</b></div>
           </div>
 
-          <!-- 方針A：作成済みキャラの白フチ太さ・黒枠あとから変更ボックス -->
-          <div class="deck-restyle-box">
-            <div class="restyle-row">
-              <span>白フチ太さ</span>
-              <input type="range" id="deck-border-slider" min="0" max="22" value="9" />
-              <b id="deck-border-val">9</b>
-            </div>
-            <div class="restyle-row">
-              <span>黒外枠</span>
-              <select id="deck-outline-select" class="mini-select">
-                <option value="none">なし（白フチのみ）</option>
-                <option value="thin" selected>すっきり細め</option>
-                <option value="bold">マンガ風太め</option>
-              </select>
-              <button id="btn-deck-apply-border" class="mini-pill active-tool">このキャラにフチ反映</button>
-            </div>
-          </div>
-
           <!-- 衝突・落下時の「一言吹き出し」自由入力ボックス -->
           <div class="deck-quips-box">
             <div class="deck-quips-head">
@@ -674,10 +656,6 @@
             <button class="bg-swatch active" data-bg="checker">透過チェック</button>
             <button class="bg-swatch" data-bg="green">グリーン</button>
             <button class="bg-swatch" data-bg="dark">ダーク</button>
-            <label class="border-preview-chk">
-              <input type="checkbox" id="chk-live-border" checked />
-              <span>フチ表示</span>
-            </label>
           </div>
 
           <!-- 標準バランスのリアルタイムポーズ骨格診断プレビュー -->
@@ -713,10 +691,6 @@
             <button type="button" class="cutout-mtab" data-ctab="face">
               <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.58 10.58a2 2 0 002.83 2.83"/><path d="M9.88 5.09A10.94 10.94 0 0112 5c7 0 10 7 10 7a18.5 18.5 0 01-2.16 3.19"/><path d="M6.61 6.61A13.5 13.5 0 002 12s3 7 10 7a9.74 9.74 0 005.39-1.61"/></svg>
               <small>顔隠</small>
-            </button>
-            <button type="button" class="cutout-mtab" data-ctab="border">
-              <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
-              <small>フチ</small>
             </button>
             <button type="button" class="cutout-mtab" data-ctab="save">
               <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
@@ -851,32 +825,6 @@
               <span>ブラシ太さ</span>
               <input type="range" id="eraser-size" min="10" max="110" value="42" />
               <span id="eraser-size-val">42</span>
-            </div>
-          </div>
-
-          <!-- 方針A：ステッカー白フチの太さ＆黒外枠スライダー（リアルタイムプレビュー対応） -->
-          <div class="tool-box highlight-tool-box" data-cutout-tab="border">
-            <div class="tool-box-title">ステッカー白フチの太さ・外枠デザイン調整</div>
-
-            <div class="slider-inline">
-              <span>白フチ太さ</span>
-              <input type="range" id="border-white-slider" min="0" max="22" value="9" />
-              <b id="border-white-val">9</b>
-            </div>
-
-            <div class="shape-picker-row">
-              <span>ワンタップ太さ：</span>
-              <button class="mini-pill border-preset-btn" data-bwidth="0">フチなし(0)</button>
-              <button class="mini-pill border-preset-btn" data-bwidth="5">細め(5)</button>
-              <button class="mini-pill border-preset-btn active-tool" data-bwidth="9">標準(9)</button>
-              <button class="mini-pill border-preset-btn" data-bwidth="16">太め(16)</button>
-            </div>
-
-            <div class="shape-picker-row">
-              <span>外側の黒フチ：</span>
-              <button class="mini-pill outline-mode-btn" data-omode="none">なし（白のみ）</button>
-              <button class="mini-pill outline-mode-btn active-tool" data-omode="thin">すっきり細め</button>
-              <button class="mini-pill outline-mode-btn" data-omode="bold">マンガ風太め</button>
             </div>
           </div>
 
@@ -1092,24 +1040,22 @@
           </div>
           <div class="ohajiki-stamp-dock">
             <div class="emote-stamp-row" aria-label="リアクションスタンプ">
-              <button class="mini-pill emote-stamp-btn" data-icon="👍" data-text="ナイス!">👍<span>ナイス</span></button>
-              <button class="mini-pill emote-stamp-btn" data-icon="😱" data-text="やばい!">😱<span>やばい</span></button>
-              <button class="mini-pill emote-stamp-btn" data-icon="🔥" data-text="いくぞ!">🔥<span>いくぞ</span></button>
-              <button class="mini-pill emote-stamp-btn" data-icon="🤣" data-text="ワロタ!">🤣<span>ワロタ</span></button>
+              <button class="mini-pill emote-stamp-btn" data-icon="thumb-up" data-text="ナイス!"></button>
+              <button class="mini-pill emote-stamp-btn" data-icon="screaming" data-text="やばい!"></button>
+              <button class="mini-pill emote-stamp-btn" data-icon="fire" data-text="いくぞ!"></button>
+              <button class="mini-pill emote-stamp-btn" data-icon="star-struck" data-text="ワロタ!"></button>
             </div>
           </div>
         </div>
 
-        <!-- GAME 2: ぐらぐらタワーバトル 2段エルゴノミクス操作ドック（誤爆防止＋長押し対応） -->
+        <!-- GAME 2: ぐらぐらタワーバトル 2段エルゴノミクス操作ドック（左右移動はドラッグ操作・ボタンは投下＋15°回転のみ！） -->
         <div id="bridge-controls" class="bridge-controls-dock hidden">
           <div class="bridge-drop-row">
             <button id="btn-tower-drop" class="img-btn btn-orange bridge-drop-btn"><span>キャラを投下！ ▼</span></button>
           </div>
           <div class="bridge-move-row">
-            <button id="btn-tower-left" class="mini-pill bridge-ctrl-pill" type="button">← 左</button>
             <button id="btn-rot-left" class="img-btn btn-blue bridge-rot-btn" type="button"><span>↺ 15°左</span></button>
             <button id="btn-rot-right" class="img-btn btn-blue bridge-rot-btn" type="button"><span>15°右 ↻</span></button>
-            <button id="btn-tower-right" class="mini-pill bridge-ctrl-pill" type="button">右 →</button>
           </div>
         </div>
 
@@ -1477,7 +1423,7 @@
           <button id="btn-custom-open-deck" type="button" class="customize-link-card">
             <span class="customize-link-badge badge-deck">DECK</span>
             <strong>マイキャラデッキ一覧（<b id="lobby-deck-count">3</b>体）</strong>
-            <small>登録キャラの確認・白フチ変更・一言セリフ・パック共有</small>
+            <small>登録キャラの確認・一言セリフ・パック共有</small>
           </button>
           <button id="btn-custom-open-stamps" type="button" class="customize-link-card">
             <span class="customize-link-badge badge-stamp">STAMP</span>
