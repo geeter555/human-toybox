@@ -374,6 +374,55 @@
             </details>
           </div>
 
+          <!-- タワーバトル専用：ふつうに遊ぶリセット ＋ 詳細ルール折りたたみ -->
+          <div id="bridge-rule-picker" class="mp-info-block hidden">
+            <div class="mp-label">タワーバトル設定</div>
+            <div class="bridge-quick-bar">
+              <button id="btn-bridge-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
+            </div>
+            <details id="bridge-detail-accordion" class="rule-accordion">
+              <summary class="rule-accordion-summary">
+                <span class="rule-acc-title">ルールを細かく変える</span>
+                <b id="bridge-rule-summary-chip" class="rule-summary-chip">標準台座 / デッキランダム / 風:6人目〜 / 15秒</b>
+              </summary>
+              <div class="rule-accordion-body">
+                <div class="mp-label">台座ステージ選択</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill bridge-stage-opt active-tool" data-bstage="standard">標準台座<small>王道バランス幅</small></button>
+                  <button class="mini-pill bridge-stage-opt" data-bstage="narrow">極細台座<small>スリル満点!</small></button>
+                  <button class="mini-pill bridge-stage-opt" data-bstage="seesaw">シーソー台座<small>グラグラ傾く!</small></button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">降ってくるキャラ</div>
+                <div class="turnmode-rule-btns">
+                  <button class="mini-pill bridge-pool-opt active-tool" data-bpool="random">デッキランダム<small>毎手いろんなポーズ!</small></button>
+                  <button class="mini-pill bridge-pool-opt" data-bpool="fixed">選択キャラ固定<small>選んだ1体で統一</small></button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">キャラサイズ</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill bridge-size-opt" data-bsize="mini">ミニ人間<small>超高層タワー!</small></button>
+                  <button class="mini-pill bridge-size-opt active-tool" data-bsize="normal">通常サイズ<small>標準バランス</small></button>
+                  <button class="mini-pill bridge-size-opt" data-bsize="big">デカ人間<small>すぐ大惨事!</small></button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">強風ハプニング</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill bridge-wind-opt active-tool" data-bwind="late">6人目〜強風<small>後半スリルUP</small></button>
+                  <button class="mini-pill bridge-wind-opt" data-bwind="always">開幕から強風<small>最初から嵐!</small></button>
+                  <button class="mini-pill bridge-wind-opt" data-bwind="off">無風<small>純粋バランス戦</small></button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">1手の持ち時間</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill bridge-time-opt" data-btime="10">10秒<small>サクサク高速</small></button>
+                  <button class="mini-pill bridge-time-opt active-tool" data-btime="15">15秒<small>おすすめ</small></button>
+                  <button class="mini-pill bridge-time-opt" data-btime="0">無制限<small>じっくり狙う</small></button>
+                </div>
+              </div>
+            </details>
+          </div>
+
           <div id="gp-rule-picker" class="mp-info-block hidden">
             <div class="mp-label">グランプリ連戦コース選択</div>
             <div class="turnmode-rule-btns">
@@ -1055,13 +1104,17 @@
           </div>
         </div>
 
-        <!-- GAME 2: 実写人間タワーバトル操作バー -->
-        <div id="bridge-controls" class="sub-controls hidden">
-          <button id="btn-tower-left" class="mini-pill">← 左へ</button>
-          <button id="btn-rot-left" class="img-btn btn-blue"><span>左回転 ↺</span></button>
-          <button id="btn-tower-drop" class="img-btn btn-orange"><span>人間を投下！ ▼</span></button>
-          <button id="btn-rot-right" class="img-btn btn-blue"><span>右回転 ↻</span></button>
-          <button id="btn-tower-right" class="mini-pill">右へ →</button>
+        <!-- GAME 2: 実写人間タワーバトル 2段エルゴノミクス操作ドック（誤爆防止＋長押し対応） -->
+        <div id="bridge-controls" class="bridge-controls-dock hidden">
+          <div class="bridge-drop-row">
+            <button id="btn-tower-drop" class="img-btn btn-orange bridge-drop-btn"><span>人間を投下！ ▼</span></button>
+          </div>
+          <div class="bridge-move-row">
+            <button id="btn-tower-left" class="mini-pill bridge-ctrl-pill" type="button">← 左</button>
+            <button id="btn-rot-left" class="img-btn btn-blue bridge-rot-btn" type="button"><span>↺ 左回転</span></button>
+            <button id="btn-rot-right" class="img-btn btn-blue bridge-rot-btn" type="button"><span>右回転 ↻</span></button>
+            <button id="btn-tower-right" class="mini-pill bridge-ctrl-pill" type="button">右 →</button>
+          </div>
         </div>
 
         <!-- GAME 3: 真顔ハリセン大乱闘操作バー -->

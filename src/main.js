@@ -147,12 +147,12 @@ const GAME_INFO = {
     title: '実写人間タワーバトル',
     voiceKey: 'prep_bridge',
     img: '/assets/cards/card_bridge.jpg',
-    rule: '狭いクッション台座の上に、交互に実写人間を回転＆位置調整して積み上げるバランス対戦！ポーズの手足や股の凹凸がそのまま引っかかりになり、先に人間を熱湯ラインへ落とした方が負け！',
+    rule: '台座の上に交互に実写人間を回転＆スライド投下してどこまでも高く積み上げろ！タワーが伸びると上空へカメラ追従！先に熱湯エリアへ人間を落とした方が負け！',
     controls: [
-      { key: '① 角度＆位置を決める', desc: '回転ボタン（↺↻）と左右移動（ドラッグ／ボタン）で隙間を狙う', svg: SVG_ILLUS.bridgeRotate },
-      { key: '② 投下してバランス勝負', desc: '画面タップまたは「投下」ボタンで落下！6人以上で強風も発生！', svg: SVG_ILLUS.bridgeDrop }
+      { key: '① ドラッグで左右スライド', desc: '画面を横ドラッグ（または←→長押し）で位置合わせ！タップだけで回転もOK', svg: SVG_ILLUS.bridgeRotate },
+      { key: '② 投下ボタンで落下！', desc: '「人間を投下！▼」（Spaceキー）で安全投下！誤タップ落下の心配なし！', svg: SVG_ILLUS.bridgeDrop }
     ],
-    tip: '手足を大きく広げたポーズの人間は引っかかりやすい反面、重心が高いと一気にタワーごと崩壊するスリルがあるぞ！'
+    tip: 'デフォルトの「デッキランダム」は毎手ちがうポーズが降ってくる爆笑モード！大の字や四股踏みの凹凸をパズルのように噛み合わせよう！'
   },
   ragdoll: {
     num: 'GAME 03',
@@ -217,6 +217,13 @@ let ohajikiSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
 let ohajikiChaosMode = 'standard';
 let ohajikiStyleTier = 'normal';
 let gpCourseMode = '3';
+
+// GAME 02 実写人間タワーバトル設定
+let bridgeStageMode = 'standard'; // 'standard' | 'narrow' | 'seesaw'
+let bridgeCharPool = 'random'; // 'random' | 'fixed'
+let bridgeSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
+let bridgeWindMode = 'late'; // 'late' | 'always' | 'off'
+let bridgeTurnSec = 15; // 10 | 15 | 0 (無制限)
 
 const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
 let streamerSafeMode = (() => {
@@ -578,6 +585,25 @@ function syncRuleButtonsUI() {
   document.querySelectorAll('.bigmode-opt-btn').forEach((b) => {
     b.classList.toggle('active-tool', b.dataset.sizemode === ohajikiSizeMode);
   });
+
+  // タワーバトル設定UIの同期
+  const bChip = document.getElementById('bridge-rule-summary-chip');
+  if (bChip) {
+    const stLbl = bridgeStageMode === 'narrow' ? '極細台座' : (bridgeStageMode === 'seesaw' ? 'シーソー台座' : '標準台座');
+    const poolLbl = bridgeCharPool === 'fixed' ? 'キャラ固定' : 'デッキランダム';
+    const szLbl = bridgeSizeMode === 'mini' ? ' / ミニ人間' : (bridgeSizeMode === 'big' ? ' / デカ人間' : '');
+    const windLbl = bridgeWindMode === 'always' ? '風:常時' : (bridgeWindMode === 'off' ? '無風' : '風:6人目〜');
+    const timeLbl = bridgeTurnSec > 0 ? `${bridgeTurnSec}秒` : '無制限';
+    bChip.textContent = `${stLbl} / ${poolLbl}${szLbl} / ${windLbl} / ${timeLbl}`;
+  }
+  const isBridgeStd = bridgeStageMode === 'standard' && bridgeCharPool === 'random' && bridgeSizeMode === 'normal' && bridgeWindMode === 'late' && bridgeTurnSec === 15;
+  document.getElementById('btn-bridge-reset-std')?.classList.toggle('active-tool', isBridgeStd);
+  document.querySelectorAll('.bridge-stage-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bstage === bridgeStageMode));
+  document.querySelectorAll('.bridge-pool-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bpool === bridgeCharPool));
+  document.querySelectorAll('.bridge-size-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bsize === bridgeSizeMode));
+  document.querySelectorAll('.bridge-wind-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bwind === bridgeWindMode));
+  document.querySelectorAll('.bridge-time-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.btime) === bridgeTurnSec));
+
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
@@ -708,6 +734,7 @@ function showScreen(id) {
   document.body.classList.toggle('in-battle-mode', id === 'screen-battle');
   if (id !== 'screen-battle') {
     document.body.classList.remove('ohajiki-battle-active');
+    document.body.classList.remove('bridge-battle-active');
   }
   window.scrollTo(0, 0);
   gsap.fromTo(
@@ -1509,6 +1536,50 @@ document.querySelectorAll('.bigmode-opt-btn').forEach((btn) => {
   });
 });
 
+// タワーバトルルール選択イベント
+document.getElementById('btn-bridge-reset-std')?.addEventListener('click', () => {
+  bridgeStageMode = 'standard';
+  bridgeCharPool = 'random';
+  bridgeSizeMode = 'normal';
+  bridgeWindMode = 'late';
+  bridgeTurnSec = 15;
+  syncRuleButtonsUI();
+});
+document.querySelectorAll('.bridge-stage-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = btn.dataset.bstage;
+    bridgeStageMode = (v === 'narrow' || v === 'seesaw') ? v : 'standard';
+    syncRuleButtonsUI();
+  });
+});
+document.querySelectorAll('.bridge-pool-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    bridgeCharPool = btn.dataset.bpool === 'fixed' ? 'fixed' : 'random';
+    syncRuleButtonsUI();
+  });
+});
+document.querySelectorAll('.bridge-size-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = btn.dataset.bsize;
+    bridgeSizeMode = (v === 'mini' || v === 'big') ? v : 'normal';
+    syncRuleButtonsUI();
+  });
+});
+document.querySelectorAll('.bridge-wind-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = btn.dataset.bwind;
+    bridgeWindMode = (v === 'always' || v === 'off') ? v : 'late';
+    syncRuleButtonsUI();
+  });
+});
+document.querySelectorAll('.bridge-time-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = Number(btn.dataset.btime);
+    bridgeTurnSec = (v === 10 || v === 0) ? v : 15;
+    syncRuleButtonsUI();
+  });
+});
+
 const CHAOS_VOICE_CALLS = {
   standard: ['prep_ohajiki', '通常カスタムルール！'],
   one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだワン！'],
@@ -1598,15 +1669,23 @@ function renderGamePrepScreen() {
   if (detailAcc) {
     detailAcc.open = false;
   }
+  const bridgeAcc = document.getElementById('bridge-detail-accordion');
+  if (bridgeAcc) {
+    bridgeAcc.open = false;
+  }
   const guideFold = document.getElementById('prep-guide-fold');
   if (guideFold) {
     guideFold.open = false;
   }
 
-  // Show stock volume selector on Ohajiki & Grand Prix, and GP course selector on Grand Prix
+  // Show stock volume selector on Ohajiki & Grand Prix, bridge rules on Bridge, and GP course selector on Grand Prix
   document.getElementById('ohajiki-rule-picker').classList.toggle(
     'hidden',
     selectedGame !== 'ohajiki' && selectedGame !== 'grandprix'
+  );
+  document.getElementById('bridge-rule-picker')?.classList.toggle(
+    'hidden',
+    selectedGame !== 'bridge'
   );
   document.getElementById('gp-rule-picker')?.classList.toggle(
     'hidden',
@@ -3216,10 +3295,12 @@ function launchSingleStage(stageMode) {
 
   const stageBox = document.getElementById('battle-stage-box');
   if (stageBox) {
-    stageBox.classList.toggle('has-sub-controls', stageMode === 'bridge' || stageMode === 'ragdoll' || stageMode === 'wallhole');
+    stageBox.classList.toggle('has-sub-controls', stageMode === 'ragdoll' || stageMode === 'wallhole');
     stageBox.classList.toggle('has-ohajiki-stack', stageMode === 'ohajiki');
+    stageBox.classList.toggle('has-bridge-dock', stageMode === 'bridge');
   }
   document.body.classList.toggle('ohajiki-battle-active', stageMode === 'ohajiki');
+  document.body.classList.toggle('bridge-battle-active', stageMode === 'bridge');
 
   const hotPop = document.getElementById('hot-commentary-pop');
   if (hotPop) hotPop.classList.add('hidden');
@@ -3427,8 +3508,8 @@ function launchSingleStage(stageMode) {
         gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.52, ease: 'elastic.out(1.1, 0.4)' });
       };
 
-      if (stageMode === 'ohajiki') {
-        // おはじきスマッシュの最終決着時は「チーン」演出を挟まずそのままリザルト画面を表示！
+      if (stageMode === 'ohajiki' || stageMode === 'bridge') {
+        // おはじき＆タワーバトルの最終決着時は「チーン」演出を挟まずそのままリザルト画面を表示！
         revealResultOverlay();
       } else {
         // 他ミニゲームはモノクロ顔ズーム「チーン… 完」演出のあとにリザルト表示
@@ -3452,6 +3533,12 @@ function launchSingleStage(stageMode) {
     sizeMode: ohajikiSizeMode,
     bigEveryone: ohajikiSizeMode === 'big',
     chaosMode: stageMode === 'ohajiki' ? ohajikiChaosMode : 'standard',
+    bridgeStage: bridgeStageMode,
+    bridgeCharPool,
+    bridgeSizeMode,
+    bridgeWindMode,
+    bridgeTurnSec,
+    bestStackCount: loadRecords().bestTowerStack || 0,
     rosterPool: deck,
     streamerCounterOn: streamerStreakState.enabled,
     streamerStreak: streamerStreakState.count,
@@ -3668,11 +3755,32 @@ document.getElementById('quit-match-confirm-modal')?.addEventListener('click', (
   }
 });
 
-document.getElementById('btn-tower-left').addEventListener('click', () => activeGame?.moveLeft?.());
-document.getElementById('btn-tower-right').addEventListener('click', () => activeGame?.moveRight?.());
+function attachHoldRepeatButton(id, actionFn, repeatMs = 68) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let holdDelay = null;
+  let holdInterval = null;
+  const stopHold = () => {
+    if (holdDelay) { clearTimeout(holdDelay); holdDelay = null; }
+    if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    stopHold();
+    actionFn();
+    holdDelay = setTimeout(() => {
+      holdInterval = setInterval(actionFn, repeatMs);
+    }, 210);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((evName) => {
+    el.addEventListener(evName, stopHold);
+  });
+}
+attachHoldRepeatButton('btn-tower-left', () => activeGame?.moveLeft?.(), 58);
+attachHoldRepeatButton('btn-tower-right', () => activeGame?.moveRight?.(), 58);
+attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 95);
+attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 95);
 document.getElementById('btn-tower-drop').addEventListener('click', () => activeGame?.dropCurrentHuman?.());
-document.getElementById('btn-rot-left').addEventListener('click', () => activeGame?.rotateLeft?.());
-document.getElementById('btn-rot-right').addEventListener('click', () => activeGame?.rotateRight?.());
 
 document.getElementById('btn-rag-left').addEventListener('click', () => activeGame?.jumpLeft?.());
 document.getElementById('btn-rag-right').addEventListener('click', () => activeGame?.jumpRight?.());
@@ -3710,6 +3818,12 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') activeGame.local2PMove('down');
     if (e.key === '/' || e.key === 'Shift') activeGame.local2PMove('harisen');
     if (e.key === 'Enter') activeGame.local2PMove('kick');
+  } else if (activeGame.dropCurrentHuman) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); activeGame.moveLeft?.(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); activeGame.moveRight?.(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); activeGame.rotateLeft?.(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.rotateRight?.(); }
+    if (e.key === 'Enter') { e.preventDefault(); activeGame.dropCurrentHuman?.(); }
   } else {
     if (e.key === 'ArrowLeft') { activeGame.jumpLeft?.(); activeGame.rotateLeft?.(); }
     if (e.key === 'ArrowRight') { activeGame.jumpRight?.(); activeGame.rotateRight?.(); }
