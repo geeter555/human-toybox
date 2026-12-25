@@ -256,7 +256,7 @@ export class FourKomaRecorder {
 
     ctx.font = '800 18px "M PLUS Rounded 1c", sans-serif';
     ctx.fillStyle = '#0969a8';
-    ctx.fillText('▶ スマホ＆PCで今すぐ無料プレイ： https://human-toy-box.netlify.app', W / 2, footY + 66, W - 124);
+    ctx.fillText('▶ スマホ＆PCで今すぐ無料プレイ： https://human-toybox.pages.dev', W / 2, footY + 66, W - 124);
 
     return out;
   }

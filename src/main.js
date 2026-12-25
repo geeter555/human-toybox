@@ -3666,7 +3666,7 @@ document.getElementById('btn-fourkoma-share')?.addEventListener('click', async (
   playSE('confirm_big', 0.85);
   const shared = await shareCanvasImageNative(
     lastFourKomaCanvas,
-    '『HUMAN TOYBOX』の爆笑4コマハイライト！実写ポーズ大乱闘 https://human-toy-box.netlify.app/'
+    '『HUMAN TOYBOX』の爆笑4コマハイライト！実写ポーズ大乱闘 https://human-toybox.pages.dev/'
   );
   if (!shared) {
     const ok = await downloadCanvasPng(lastFourKomaCanvas, `human_toybox_4koma_${Date.now()}.png`);

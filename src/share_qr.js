@@ -1,7 +1,7 @@
 // Zero-dependency ISO/IEC 18004 QR Code Generator (Byte Mode, ECC Level L, Versions 1..8)
 // + One-Button Friend Invite & Room Auto-Join URL Helper
 
-export const DEFAULT_PUBLIC_URL = 'https://human-toy-box.netlify.app';
+export const DEFAULT_PUBLIC_URL = 'https://human-toybox.pages.dev';
 
 const GF_EXP = new Uint8Array(512);
 const GF_LOG = new Uint8Array(256);

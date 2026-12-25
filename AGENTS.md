@@ -2,7 +2,7 @@
 
 ## プロジェクト概要
 実写の全身ポーズ写真をAI切り抜きして物理演算で戦わせる、ブラウザ／スマホ対応のポップな2Dパーティバカゲー。
-本番公開先: Netlify (`dist` フォルダ出力) / モバイル変換: Capacitor 7
+本番公開先: Cloudflare Pages (`https://human-toybox.pages.dev/` / `dist` フォルダ出力) / モバイル変換: Capacitor 7
 
 ## 技術スタック・主要コマンド
 - ビルド基盤: Vite 6 + Vanilla JS (ES Modules)
