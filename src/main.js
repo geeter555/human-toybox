@@ -64,7 +64,7 @@ let matchStartedAt = 0;
 let lastLaunchWasRematch = false;
 const NEXT_GAME_CYCLE = ['ohajiki', 'bridge', 'ragdoll', 'wallhole', 'findclone'];
 
-// Mario Party Style Game Definitions
+// Mario Party Style Game Definitions（全種目用ビジュアル図解SVG）
 const SVG_ILLUS = {
   pullMax: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
     <rect width="84" height="60" fill="#eef9ff"/>
@@ -83,30 +83,52 @@ const SVG_ILLUS = {
     <rect x="52" y="28" width="20" height="20" rx="5" fill="#1fd173" stroke="#1c103b" stroke-width="2"/>
     <path d="M62 33 V43 M57 38 H67" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
   </svg>`,
+  spSmash: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#fff8dc"/>
+    <path d="M8 31 H48" stroke="#ff9500" stroke-width="7" stroke-linecap="round" opacity="0.45"/>
+    <circle cx="24" cy="31" r="10" fill="#ffe047" stroke="#1c103b" stroke-width="2.2"/>
+    <text x="24" y="34" font-size="8" font-weight="900" fill="#1c103b" text-anchor="middle">SP</text>
+    <polygon points="44,18 47,26 55,25 49,31 54,39 46,35 41,42 40,34 32,33 39,28" fill="#ff2442" stroke="#1c103b" stroke-width="1.6"/>
+    <circle cx="67" cy="26" r="9" fill="#ff5e9c" stroke="#1c103b" stroke-width="2"/>
+    <path d="M67 26 L80 14 M80 14 L73 14 M80 14 L79 21" stroke="#ff2442" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
   wallRepair: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
     <rect width="84" height="60" fill="#fff3f7"/>
-    <rect x="6" y="10" width="22" height="10" rx="4" fill="#ffd034" stroke="#1c103b" stroke-width="2"/>
+    <rect x="6" y="10" width="22" height="10" rx="4" fill="#42d4f5" stroke="#1c103b" stroke-width="2"/>
     <rect x="56" y="10" width="22" height="10" rx="4" fill="#42d4f5" stroke="#1c103b" stroke-width="2"/>
     <circle cx="29" cy="15" r="4.5" fill="#ffe047" stroke="#1c103b" stroke-width="2"/>
     <circle cx="55" cy="15" r="4.5" fill="#ffe047" stroke="#1c103b" stroke-width="2"/>
     <path d="M42 46 L42 6 M42 6 L35 13 M42 6 L49 13" stroke="#ff2442" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="42" cy="36" r="8.5" fill="#ff5e9c" stroke="#1c103b" stroke-width="2"/>
     <rect x="47" y="42" width="32" height="13" rx="6" fill="#1c103b"/>
-    <text x="63" y="51.5" font-size="8.5" font-weight="bold" fill="#2ee6b8" text-anchor="middle">2T修復</text>
+    <text x="63" y="51.5" font-size="8.5" font-weight="bold" fill="#2ee6b8" text-anchor="middle">5T修復</text>
   </svg>`,
   bridgeRotate: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
     <rect width="84" height="60" fill="#eef9ff"/>
-    <path d="M22 30 A20 20 0 1 1 62 30" fill="none" stroke="#0088ff" stroke-width="3.5" stroke-linecap="round"/>
-    <polygon points="62,34 56,26 67,26" fill="#0088ff"/>
-    <rect x="30" y="25" width="24" height="10" rx="4" transform="rotate(-22 42 30)" fill="#ff9f1c" stroke="#1c103b" stroke-width="2"/>
+    <text x="42" y="10.5" font-size="8" font-weight="900" fill="#0077ff" text-anchor="middle">15°回転</text>
+    <path d="M25 32 A17 17 0 1 1 59 32" fill="none" stroke="#0088ff" stroke-width="2.8" stroke-linecap="round"/>
+    <polygon points="59,36 53.5,28.5 64,28.5" fill="#0088ff"/>
+    <rect x="31" y="25" width="22" height="9" rx="4" transform="rotate(-15 42 29.5)" fill="#ff9f1c" stroke="#1c103b" stroke-width="2"/>
+    <path d="M12 49 H72 M12 49 L18 44.5 M12 49 L18 53.5 M72 49 L66 44.5 M72 49 L66 53.5" stroke="#ff8800" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
   bridgeDrop: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
     <rect width="84" height="60" fill="#fff9eb"/>
-    <rect x="4" y="38" width="22" height="18" rx="4" fill="#4cd8ff" stroke="#1c103b" stroke-width="2"/>
-    <rect x="58" y="38" width="22" height="18" rx="4" fill="#7bf08a" stroke="#1c103b" stroke-width="2"/>
-    <rect x="22" y="33" width="22" height="9" rx="4" fill="#ff6ea8" stroke="#1c103b" stroke-width="2"/>
-    <rect x="40" y="33" width="22" height="9" rx="4" fill="#ffd034" stroke="#1c103b" stroke-width="2"/>
-    <circle cx="69" cy="27" r="7" fill="#ff2442" stroke="#1c103b" stroke-width="2"/>
+    <rect x="18" y="44" width="48" height="9" rx="4" fill="#ffd034" stroke="#1c103b" stroke-width="2"/>
+    <rect x="26" y="34" width="32" height="10" rx="4" fill="#ff6ea8" stroke="#1c103b" stroke-width="2"/>
+    <rect x="30" y="10" width="24" height="10" rx="4" fill="#2ec4ff" stroke="#1c103b" stroke-width="2"/>
+    <path d="M42 22 V31 M42 31 L37 26 M42 31 L47 26" stroke="#ff2442" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+  bridgeMinimap: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#eaf8ff"/>
+    <rect x="12" y="42" width="30" height="7" rx="3" fill="#ffd034" stroke="#1c103b" stroke-width="1.8"/>
+    <rect x="18" y="28" width="18" height="14" rx="3" fill="#ff6ea8" stroke="#1c103b" stroke-width="1.8"/>
+    <rect x="16" y="14" width="22" height="14" rx="3" fill="#2ec4ff" stroke="#1c103b" stroke-width="1.8"/>
+    <rect x="52" y="12" width="24" height="38" rx="5" fill="#ffffff" stroke="#ff2d78" stroke-width="2.4"/>
+    <rect x="54" y="14" width="20" height="7" rx="2" fill="#1c103b"/>
+    <rect x="58" y="41" width="12" height="4" rx="1.5" fill="#ffd034"/>
+    <rect x="60" y="34" width="8" height="6" rx="1.5" fill="#ff6ea8"/>
+    <rect x="59" y="27" width="10" height="6" rx="1.5" fill="#2ec4ff"/>
+    <text x="64" y="19.5" font-size="5.5" font-weight="bold" fill="#ffe047" text-anchor="middle">全体図</text>
   </svg>`,
   ragJump: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
     <rect width="84" height="60" fill="#eef9ff"/>
@@ -120,6 +142,32 @@ const SVG_ILLUS = {
     <polygon points="52,16 55,24 64,22 57,29 63,36 54,34 50,42 47,33 39,34 45,27" fill="#ffe047" stroke="#1c103b" stroke-width="1.8"/>
     <circle cx="68" cy="24" r="8" fill="#ff6ea8" stroke="#1c103b" stroke-width="2"/>
   </svg>`,
+  wallHoleFit: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#eef9ff"/>
+    <rect x="52" y="4" width="16" height="16" rx="3" fill="#ff5e9c" stroke="#1c103b" stroke-width="2"/>
+    <rect x="52" y="40" width="16" height="16" rx="3" fill="#ff5e9c" stroke="#1c103b" stroke-width="2"/>
+    <line x1="48" y1="20" x2="72" y2="20" stroke="#0088ff" stroke-width="2" stroke-dasharray="3 2"/>
+    <line x1="48" y1="40" x2="72" y2="40" stroke="#0088ff" stroke-width="2" stroke-dasharray="3 2"/>
+    <rect x="14" y="24" width="24" height="11" rx="4" fill="#2ec4ff" stroke="#1c103b" stroke-width="2"/>
+    <path d="M40 30 H58 M58 30 L52 25 M58 30 L52 35" stroke="#1fd173" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+  cloneTarget: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#fffbe6"/>
+    <rect x="26" y="6" width="32" height="20" rx="5" fill="#ffffff" stroke="#ff2442" stroke-width="2.2"/>
+    <circle cx="42" cy="14" r="4" fill="#2ec4ff" stroke="#1c103b" stroke-width="1.5"/>
+    <line x1="42" y1="18" x2="42" y2="23" stroke="#1c103b" stroke-width="2"/>
+    <circle cx="18" cy="44" r="6" fill="#ff9f1c" stroke="#1c103b" stroke-width="1.8" opacity="0.6"/>
+    <circle cx="42" cy="44" r="7" fill="#2ec4ff" stroke="#1c103b" stroke-width="2"/>
+    <circle cx="66" cy="44" r="6" fill="#a78bfa" stroke="#1c103b" stroke-width="1.8" opacity="0.6"/>
+    <circle cx="42" cy="44" r="11" fill="none" stroke="#ff2442" stroke-width="2.2" stroke-dasharray="3 2"/>
+  </svg>`,
+  cloneTap: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="60" fill="#f3f0ff"/>
+    <circle cx="42" cy="28" r="14" fill="#ffe047" stroke="#1c103b" stroke-width="2.2"/>
+    <circle cx="42" cy="28" r="7" fill="#2ec4ff" stroke="#1c103b" stroke-width="2"/>
+    <path d="M42 6 V11 M42 45 V50 M20 28 H25 M59 28 H64" stroke="#ff2442" stroke-width="3" stroke-linecap="round"/>
+    <text x="42" y="57" font-size="8.5" font-weight="900" fill="#1c103b" text-anchor="middle">本物を早押し!</text>
+  </svg>`,
   gpTour: `<svg viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
     <rect width="84" height="60" fill="#fffbe6"/>
     <polygon points="24,44 20,22 33,31 42,15 51,31 64,22 60,44" fill="#ffd034" stroke="#1c103b" stroke-width="2.5" stroke-linejoin="round"/>
@@ -127,7 +175,7 @@ const SVG_ILLUS = {
   </svg>`
 };
 
-// Mario Party Style Game Definitions
+// Mario Party Style Game Definitions（ヘルプポップアップ用・読みやすい改行＆図解構成）
 const GAME_INFO = {
   ohajiki: {
     num: 'GAME 01',
@@ -135,22 +183,44 @@ const GAME_INFO = {
     voiceKey: 'prep_ohajiki',
     img: '/assets/cards/card_ohajiki.jpg',
     rule: '制限時間なしの場外決着ラウンドバトル！外周クッション壁を割って穴を開け、相手を落として設定勝利数（★1〜5勝）を先取せよ！12手経過で全壁崩壊＆外周リングが縮まるサドンデスへ突入！',
-    controls: [
-      { key: '① 画面どこでも引ける', desc: '好きな場所をドラッグして狙い、元の位置へ戻せばキャンセル！', svg: SVG_ILLUS.pullMax },
-      { key: '② 反射ガイド＆罠', desc: '点線ガイドで星バンパーやネバネバもち床・ルーレットマスを活用しよう！', svg: SVG_ILLUS.bounceItem },
-      { key: '③ 必殺SP＆プロレス台詞', desc: '被弾で溜まる「必殺SP」と激突時の一言セリフで盛り上がれ！', svg: SVG_ILLUS.wallRepair }
+    ruleLines: [
+      '外周のクッション壁を割って穴を開け、相手を場外へ弾き落とそう！',
+      '設定勝利数（★1〜5勝）を先に取った方が勝ち（時間無制限）。',
+      '12手経過で全壁が壊れ、土俵が縮むサドンデスに突入！'
     ],
-    tip: '最初は「ふつうに遊ぶ」で即スタート！慣れてきたら「カオスモード」や下の詳細設定を開いて遊ぼう！'
+    controls: [
+      { key: '① 引っ張って発射', desc: '画面のどこをドラッグしても狙えます。<br>元の位置へ戻せばキャンセルOK！', svg: SVG_ILLUS.pullMax },
+      { key: '② 点線ガイド＆罠ギミック', desc: '点線ガイドで反射先を確認！<br>星バンパー・もち床・ルーレットマスを活用しよう。', svg: SVG_ILLUS.bounceItem },
+      { key: '③ 必殺SPショット', desc: 'ゲージ100%で全ギミックを貫通粉砕！<br>敵に当たるとその場で止まり相手だけ吹っ飛ぶ！', svg: SVG_ILLUS.spSmash },
+      { key: '④ 壁破壊＆5ターン修復', desc: 'ヒビ割れた壁を壊すと場外穴が出現。<br>壊れた壁は5ターン後に自動修復されます。', svg: SVG_ILLUS.wallRepair }
+    ],
+    tips: [
+      '<strong>先攻ルール：</strong>開幕は自動コイントスで決定！2ラウンド目以降は、直前に1点取られた側が先攻になります。',
+      '<strong>アイテム活用：</strong>SP MAXアイテムで即必殺100%！どすこい太りは3ターン丸く太って跳ね返りが激減します。',
+      '<strong>ダメージ％：</strong>85%以上溜まった相手を割れた壁側へ弾くと、一気に場外KOが決まりやすい！'
+    ],
+    tip: '最初は「ふつうに遊ぶ」で即スタート！慣れてきたら「カオスモード」や詳細設定も試してみよう！'
   },
   bridge: {
     num: 'GAME 02',
     title: 'ぐらぐらタワーバトル',
     voiceKey: 'prep_bridge',
     img: '/assets/cards/card_bridge.jpg',
-    rule: '台座の上に交互にキャラを回転＆スライド投下してどこまでも高く積み上げろ！タワーが伸びると上空へカメラ追従！先に熱湯エリアへキャラを落とした方が負け！',
+    rule: '台座の上に交互にキャラを回転＆スライド投下してどこまでも高く積み上げろ！タワーが伸びると上空へカメラ追従！先に落下エリアへキャラを落とした方が負け！',
+    ruleLines: [
+      '台座の上へ交互にキャラを回転＆投下して、高く積み上げよう！',
+      '全キャラの動きが完全に止まると次のプレイヤーへ交代します。',
+      '先に1体でも下の落下エリアへ落とした方が負け！'
+    ],
     controls: [
-      { key: '① ドラッグで左右＆15°回転', desc: '画面を横ドラッグで位置合わせ！タップ／回転ボタンで15°ずつ細かく回せる', svg: SVG_ILLUS.bridgeRotate },
-      { key: '② 投下ボタン＆右下全体図', desc: '「キャラを投下！▼」で安全投下！右下の全体ミニマップをタップすると引き表示に切替OK', svg: SVG_ILLUS.bridgeDrop }
+      { key: '① ドラッグ移動＆15°回転', desc: '画面を横ドラッグで左右に位置合わせ！<br>画面タップ・下部ボタンで15°ずつ細かく回転。', svg: SVG_ILLUS.bridgeRotate },
+      { key: '② 投下ボタンで安全落下', desc: '位置が決まったら「キャラを投下！▼」で落下。<br>持ち時間（残り5秒は赤強調）に注意しよう！', svg: SVG_ILLUS.bridgeDrop },
+      { key: '③ 右下の全体図ミニマップ', desc: '高く積まれて土台が見えなくなったら、<br>右下の全体ミニマップをタップして引き表示へ切替！', svg: SVG_ILLUS.bridgeMinimap }
+    ],
+    tips: [
+      '<strong>ポーズの噛み合わせ：</strong>大の字や四股踏みの凹凸をパズルのように引っかけると安定感アップ！',
+      '<strong>先攻コイントス：</strong>試合開始時は自動コイントスで先攻が決まります。',
+      '<strong>デッキランダム：</strong>毎手ちがうポーズが降ってくる標準ルールで、思わぬ奇跡バランスを楽しもう！'
     ],
     tip: 'デフォルトの「デッキランダム」は毎手ちがうポーズが降ってくる爆笑モード！大の字や四股踏みの凹凸をパズルのように噛み合わせよう！'
   },
@@ -159,10 +229,18 @@ const GAME_INFO = {
     title: '真顔ハリセン大乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: 'バネ関節でグニャグニャ動くペラキャラスマッシュ決戦！ゴム腕でビヨーンと伸びる「💥巨大ハリセン」と「🦵顔面ドロップキック」でダメージ％を溜め、相手をステージから2回張り飛ばしたら勝利！',
+    rule: 'バネ関節でグニャグニャ動くペラキャラスマッシュ決戦！ゴム腕でビヨーンと伸びる「巨大ハリセン」と「顔面ドロップキック」でダメージ％を溜め、相手をステージから2回張り飛ばしたら勝利！',
+    ruleLines: [
+      'バネ関節でグニャグニャ動く、はちゃめちゃ2D乱闘バトル！',
+      '攻撃でダメージ％を溜めて、相手をステージ外へ2回吹っ飛ばせば勝利！'
+    ],
     controls: [
-      { key: '① 左右ジャンプ移動', desc: 'ステージ上で間合い調整（ボタン ／ A・Dキー）', svg: SVG_ILLUS.ragJump },
-      { key: '② 巨大ハリセン＆キック', desc: '中距離はハリセン（Fキー）、突撃はドロップキック（Space）！', svg: SVG_ILLUS.ragKick }
+      { key: '① 左右ジャンプ移動', desc: 'ステージ上で間合いを調整しよう。<br>（下部ボタン ／ キーボード A・Dキー）', svg: SVG_ILLUS.ragJump },
+      { key: '② 巨大ハリセン＆キック', desc: '中距離は「巨大ハリセン」（Fキー）、<br>一気に攻めるなら「ドロップキック」（Space）！', svg: SVG_ILLUS.ragKick }
+    ],
+    tips: [
+      '<strong>ハリセン主力戦法：</strong>巨大ハリセンはリーチが長く、当てると特大タンコブ＆高ダメージ！',
+      '<strong>トドメの一撃：</strong>ダメージ％が溜まった相手にドロップキックを叩き込んで場外へ飛ばそう！'
     ],
     tip: '巨大ハリセンはリーチが長く、当たると「スパーン!!」と特大タンコブ＆高ダメージを与えられる主力ツッコミ技だ！'
   },
@@ -172,9 +250,17 @@ const GAME_INFO = {
     voiceKey: 'prep_wallhole',
     img: '/assets/cards/card_wallhole.jpg',
     rule: '右から次々と迫ってくるカベの隙間に、自分のキャラをクルクル回転＆上下移動させて通り抜ける2レーン同時スピード勝負！引っかかるとカベに「キャラ魚拓」を残してクラッシュ！全6枚で競え！',
+    ruleLines: [
+      '右から迫るカベの隙間にポーズを回転フィットさせて通り抜けよう！',
+      '引っかかるとカベに「キャラ魚拓」を残してクラッシュ！全6枚で勝負！'
+    ],
     controls: [
-      { key: '① 回転して一番細い角度へ', desc: 'ポーズが一番細くなる角度へ回転（画面横ドラッグ ／ ↺↻ボタン）', svg: SVG_ILLUS.bridgeRotate },
-      { key: '② 上下スライドで穴へ通す', desc: '点線の隙間ラインに合わせて上下移動（縦ドラッグ ／ ▲▼ボタン）', svg: SVG_ILLUS.bounceItem }
+      { key: '① 回転して細い角度へ', desc: '画面横ドラッグ or ↺↻ボタンで回転！<br>自分のポーズが一番細くなる角度を探そう。', svg: SVG_ILLUS.bridgeRotate },
+      { key: '② 上下スライドで穴へ通す', desc: '画面縦ドラッグ or ▲▼ボタンで上下移動！<br>点線の隙間ラインへピッタリ合わせて通過しよう。', svg: SVG_ILLUS.wallHoleFit }
+    ],
+    tips: [
+      '<strong>ポーズ選びがカギ：</strong>大の字ポーズほど引っかかりやすく高難度！細長いポーズが有利です。',
+      '<strong>斜め角度の活用：</strong>真横・真縦だけでなく、斜めに傾けると意外なほど細く通り抜けられます！'
     ],
     tip: '『おはじき』で強い大の字ポーズほどカベに引っかかりやすい！細長いポーズのキャラを選ぶか斜め角度を見極めよう！'
   },
@@ -184,9 +270,17 @@ const GAME_INFO = {
     voiceKey: 'prep_findclone',
     img: '/assets/cards/card_findclone.jpg',
     rule: 'ウジャウジャ逃げ回る30体以上のニセモノ分身軍団（上下逆さま・左右鏡反転・ペシャンコ・色違い）の中から、上のお題と完全一致する「たった1体の本物」を早押しタップで捕まえろ！3本先取！',
+    ruleLines: [
+      '30体以上のニセモノ群衆から「たった1体の本物」を見つけ出せ！',
+      '相手より先にタップ捕獲すれば1ポイント、3本先取で勝利！'
+    ],
     controls: [
-      { key: '① 上のお題ポーズを確認', desc: '顔の向き・手足の左右・色・縦横比をしっかり観察！', svg: SVG_ILLUS.gpTour },
-      { key: '② 本物だけをタップ捕獲', desc: 'ニセモノを押すと「チーン…」でお手つきフリーズするので注意！', svg: SVG_ILLUS.pullMax }
+      { key: '① 上のお題ポーズを確認', desc: '顔の向き・手足の左右・色・縦横比を<br>まず一瞬でしっかり覚えよう！', svg: SVG_ILLUS.cloneTarget },
+      { key: '② 本物だけをタップ捕獲', desc: '見つけたら即タップ！<br>ニセモノを押すとお手つきフリーズするので注意！', svg: SVG_ILLUS.cloneTap }
+    ],
+    tips: [
+      '<strong>鏡反転に要注意：</strong>左右が反転しているニセモノが一番騙されやすい！左右どちらの手が上かで判別しよう。',
+      '<strong>非対称ポーズが有利：</strong>片手上げなど左右非対称のキャラを使うと一気に見分けやすくなります！'
     ],
     tip: '特に「左右が鏡反転しているニセモノ」はパッと見で騙されやすいぞ！片手を挙げた非対称ポーズほど見分けやすい！'
   },
@@ -196,8 +290,16 @@ const GAME_INFO = {
     voiceKey: 'prep_gp',
     img: '/assets/cards/card_gp.jpg',
     rule: 'アクション・バランス・観察早押しの多彩なバカゲー種目を順番に連戦し、一番多く勝ったプレイヤーが総合チャンピオンに輝くパーティツアー！「厳選3種目」と「全5種目フル制覇」を選べるぞ！',
+    ruleLines: [
+      '多彩なパーティ種目を連続で戦い、総合チャンピオンを決めるツアー！',
+      '「厳選3種目ツアー」と「全5種目フル制覇」の2コースから選べます。'
+    ],
     controls: [
-      { key: '連戦ツアー自動集計', desc: '1種目ごとに勝敗を集計し、最終戦で総合王者を決定！', svg: SVG_ILLUS.gpTour }
+      { key: '① 連戦ツアー自動集計', desc: '1種目ごとに勝敗ポイントを自動集計！<br>最終戦が終わった時点で最多勝利者が総合優勝！', svg: SVG_ILLUS.gpTour }
+    ],
+    tips: [
+      '<strong>バランス型が最強：</strong>種目ごとに有利な体型が違うため、クセの少ないバランス型キャラが総合優勝に有利！',
+      '<strong>1勝の重み：</strong>得意種目を確実に押さえつつ、苦手種目でも番狂わせを狙おう！'
     ],
     tip: '種目ごとに強いポーズが違うため、どんな種目でも扱いやすいバランス型のキャラを選ぶのが総合優勝の秘訣！'
   }
@@ -1416,7 +1518,10 @@ document.getElementById('btn-settings-reset').addEventListener('click', () => {
 
 function openGuideModal() {
   ensureBGM();
-  document.getElementById('guide-modal').classList.remove('hidden');
+  const modal = document.getElementById('guide-modal');
+  modal.classList.remove('hidden');
+  const card = modal.querySelector('.share-modal-card');
+  if (card) card.scrollTop = 0;
 }
 
 function closeGuideModal() {
@@ -1430,7 +1535,7 @@ document.getElementById('guide-modal').addEventListener('click', (e) => {
   if (e.target.id === 'guide-modal') closeGuideModal();
 });
 
-document.getElementById('btn-guide-start-now').addEventListener('click', () => {
+document.getElementById('btn-guide-start-now')?.addEventListener('click', () => {
   closeGuideModal();
   ensureBGM();
   announceAction('title_call', 'ヒューマントイボックス！');
@@ -1439,7 +1544,7 @@ document.getElementById('btn-guide-start-now').addEventListener('click', () => {
   showScreen('screen-lobby');
 });
 
-document.getElementById('btn-guide-make-human').addEventListener('click', () => {
+document.getElementById('btn-guide-make-human')?.addEventListener('click', () => {
   closeGuideModal();
   ensureBGM();
   returnScreenFromCutout = 'screen-lobby';
@@ -1471,34 +1576,57 @@ const CONTEXT_HELP_TOPICS = {
   params: {
     title: 'キャラパラメータの意味と試合への効き方',
     html: `
-      <p>切り抜いた写真の<strong>ポーズの輪郭・面積・広がり・縦横比</strong>から4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。</p>
-      <ul class="ctx-help-list">
-        <li><strong>WEIGHT（重さ・踏ん張り）：</strong>四股踏み・しゃがみ等で上昇。高いほど相手にぶつけられても吹っ飛びにくくなります。</li>
-        <li><strong>POWER（吹き飛ばし力）：</strong>肩幅が広い・仁王立ち等で上昇。激突時のダメージ％とノックバック量が増えます。</li>
-        <li><strong>SPEED（初速・伸び）：</strong>直立・スリムな縦長ポーズで上昇。ショット初速が速く減速しにくくなります。</li>
-        <li><strong>SPIN（回転力・暴れ性能）：</strong>大の字・片足上げ等で上昇。相手をグルグル回したり、タワーで手足が引っかかりやすくなります。</li>
-      </ul>
+      <p class="ctx-help-lead">
+        切り抜いた写真の<strong>ポーズの輪郭・面積・広がり・縦横比</strong>から、<br>
+        4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。
+      </p>
+      <div class="ctx-param-stack">
+        <div class="ctx-param-item">
+          <span class="param-pill pp-weight">WEIGHT</span>
+          <div><strong>重さ・踏ん張り</strong><br>四股踏み・しゃがみ等で上昇。相手にぶつけられても吹っ飛びにくい！</div>
+        </div>
+        <div class="ctx-param-item">
+          <span class="param-pill pp-power">POWER</span>
+          <div><strong>吹き飛ばし力</strong><br>肩幅が広い・仁王立ち等で上昇。激突時のダメージ％とノックバック増加！</div>
+        </div>
+        <div class="ctx-param-item">
+          <span class="param-pill pp-speed">SPEED</span>
+          <div><strong>初速・伸び</strong><br>直立・スリムな縦長ポーズで上昇。ショット初速が速く減速しにくい！</div>
+        </div>
+        <div class="ctx-param-item">
+          <span class="param-pill pp-spin">SPIN</span>
+          <div><strong>回転力・暴れ性能</strong><br>大の字・片足上げ等で上昇。相手を回したりタワーで手足が引っかかりやすい！</div>
+        </div>
+      </div>
     `
   },
   deck_pack: {
     title: '配信パック保存・読み込みの使い方',
     html: `
-      <p>登録したマイキャラ一式（最大16体）を、まるごと別端末へ引っ越したり友達・視聴者へ配布できる機能です。</p>
-      <ul class="ctx-help-list">
-        <li><strong>配信パック保存：</strong>ボタンを押すと登録済みキャラ一式が <code>.json</code> ファイルとして端末へ保存されます。</li>
-        <li><strong>パック読込：</strong>送ってもらった <code>.json</code> ファイルを選ぶだけで、自分のデッキへ一括追加されてすぐ対戦に使えます！</li>
-        <li><strong>保存場所の安心設計：</strong>キャラデータはすべてブラウザ内（ローカル保存）にのみ保存され、外部サーバーへ勝手に送信されません。</li>
-      </ul>
+      <p class="ctx-help-lead">
+        登録したマイキャラ一式（最大16体）を、<br>
+        別端末への引っ越しや友達・視聴者へまとめて共有できる機能です。
+      </p>
+      <div class="ctx-flow-diagram">
+        <span class="ctx-flow-step">① 配信パック保存<small>.json書き出し</small></span>
+        <span class="ctx-flow-arrow">→</span>
+        <span class="ctx-flow-step">② ファイル送信<small>LINE / Discord等</small></span>
+        <span class="ctx-flow-arrow">→</span>
+        <span class="ctx-flow-step">③ パック読込<small>デッキへ一括追加!</small></span>
+      </div>
+      <div class="ctx-help-tip-box">
+        <strong>保存場所の安心設計</strong>
+        <p>キャラデータはすべてブラウザ内（ローカル保存）のみに保存され、<br>外部サーバーへ勝手に送信されることはありません。</p>
+      </div>
     `
   },
   deck_detail: {
     title: '変顔写真の効果・キャラ詳細の使い方',
     html: `
       <ul class="ctx-help-list">
-        <li><strong>変顔写真の効果：</strong>キャラ作成時に「ぶつかった時の変顔写真」を登録しておくと、<strong>激突した瞬間や落下KOされた瞬間に自動で変顔へ切り替わり</strong>、爆笑4コマにも変顔が残ります！（未登録時は自動マンガ変顔が発動）</li>
-        <li><strong>登録変顔を見る：</strong>キャラ右上のボタンで、通常ポーズと登録済み変顔いつでも切り替え確認できます。</li>
-        <li><strong>一言吹き出し設定：</strong>激突時・被弾時・落下時の3パターンを最大12文字で自由入力できます。</li>
-        <li><strong>キャラパラメータ：</strong>ポーズの輪郭から合計270pt固定で自動診断されます（WEIGHT / POWER / SPEED / SPIN）。</li>
+        <li><strong>変顔写真の効果：</strong><br>作成時に「ぶつかった時の変顔写真」を登録しておくと、<br>激突した瞬間や落下KO時に<strong>自動で変顔写真へ切替</strong>！（未登録時は自動マンガ変顔）</li>
+        <li><strong>登録変顔を見る：</strong><br>キャラ右上のボタンから、通常ポーズと登録変顔をいつでも見比べられます。</li>
+        <li><strong>一言吹き出し設定：</strong><br>激突時・被弾時・落下時の3枠を、最大12文字で自由に設定できます。</li>
       </ul>
     `
   },
@@ -1506,10 +1634,10 @@ const CONTEXT_HELP_TOPICS = {
     title: 'キャラ作成・AI切り抜き・変顔・顔隠しガイド',
     html: `
       <ul class="ctx-help-list">
-        <li><strong>3秒タイマー全身撮影：</strong>スマホを置いて離れて全身ポーズを撮影可能。PCでは OBS仮想カメラ / VTube Studio にも対応しています。</li>
-        <li><strong>4種の切り抜きモード：</strong>実写人物AI（高速）／二次元・高精細AI／透過PNGそのまま／GB・単色背景透過から選べます。</li>
-        <li><strong>顔だけモザイク・目隠し：</strong>モザイク・黒目線・グラサン・お面は保存時に画像ピクセルへ直接焼き込むため、素顔は一切外に出ません。</li>
-        <li><strong>変顔写真（任意）：</strong>追加登録すると、試合中の強打・落下KO時に自動で変顔へ切り替わる爆笑演出になります！</li>
+        <li><strong>3秒タイマー全身撮影：</strong><br>スマホを置いて離れて全身ポーズ撮影OK！<br>PCでは OBS仮想カメラ / VTube Studio にも対応しています。</li>
+        <li><strong>4種の切り抜きモード：</strong><br>実写人物AI（高速）／ 二次元・高精細AI ／ 透過PNGそのまま ／ GB・単色背景透過</li>
+        <li><strong>顔だけモザイク・目隠し：</strong><br>保存時に画像ピクセルへ直接焼き込むため、素顔データは外に出ません。</li>
+        <li><strong>変顔写真（任意）：</strong><br>追加登録すると、試合中の強打・落下KO時に自動で変顔へ切り替わります！</li>
       </ul>
     `
   },
@@ -1517,9 +1645,9 @@ const CONTEXT_HELP_TOPICS = {
     title: '対戦スタンプ編集＆バトルでの使い方',
     html: `
       <ul class="ctx-help-list">
-        <li><strong>全4枠を自由カスタム：</strong>アイコンと文言（最大8文字）を自由に設定できます。</li>
-        <li><strong>バトル中の表示：</strong>おはじきスマッシュ等の対戦画面下部にあるスタンプボタンを押すと、設定した文言が吹き出しとして画面に表示されます。</li>
-        <li><strong>自動保存：</strong>保存ボタンを押すとブラウザ内に保存され、次回プレイ時もそのまま使えます。</li>
+        <li><strong>全4枠を自由カスタム：</strong><br>16種のカラフルSVGアイコンと好きな文言（最大8文字）を自由に組み合わせ！</li>
+        <li><strong>バトル中の使い方：</strong><br>対戦画面下のスタンプを押すと、設定した文言が吹き出しとして画面に出ます。</li>
+        <li><strong>自動保存：</strong><br>保存ボタンを押すとブラウザへ保存され、次回プレイ時もそのまま使えます。</li>
       </ul>
     `
   }
@@ -1527,32 +1655,44 @@ const CONTEXT_HELP_TOPICS = {
 
 function buildPrepGameHelpContent() {
   const info = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
-  let extraBullets = '';
-  if (selectedGame === 'ohajiki') {
-    extraBullets = `
-      <li><strong>先攻決定：</strong>開幕は自動コイントスで決定！2ラウンド目以降は直前に1点取られたプレイヤーが先攻です。</li>
-      <li><strong>必殺SP：</strong>100%で発動すると全ギミックを貫通粉砕！敵に当たるとその場でピタッと止まり相手だけを吹っ飛ばします。</li>
-      <li><strong>SP MAX＆どすこい太り：</strong>SP MAXアイテムは即ゲージ100%、どすこい太りは3ターン丸く太って反発が激減します。</li>
-    `;
-  } else if (selectedGame === 'bridge') {
-    extraBullets = `
-      <li><strong>操作と勝敗：</strong>画面横ドラッグで位置調整、タップ／ボタンで15°ずつ回転、「キャラを投下！▼」で落下。先に熱湯へ落とした方が負け！</li>
-      <li><strong>全体図ミニマップ：</strong>高く積まれて土台が見えなくなったら、右下の全体ミニマップをタップすると引き表示へ切替できます。</li>
-      <li><strong>先攻コイントス：</strong>試合開始時は自動コイントスで先攻をランダム決定します。</li>
-    `;
-  }
+  const ruleHtml = (info.ruleLines && info.ruleLines.length)
+    ? info.ruleLines.map((line) => `<span>${line}</span>`).join('<br>')
+    : info.rule;
   const controlsHtml = (info.controls || [])
-    .map((c) => `<li><strong>${c.key}：</strong>${c.desc}</li>`)
+    .map((c) => `
+      <div class="ctrl-item-illustrated ctx-ctrl-card">
+        <div class="ctrl-illus-box">${c.svg || ''}</div>
+        <div class="ctrl-text-col">
+          <span class="ctrl-key">${c.key}</span>
+          <span class="ctrl-desc-txt">${c.desc}</span>
+        </div>
+      </div>
+    `)
     .join('');
+  const tipsHtml = (info.tips && info.tips.length)
+    ? info.tips.map((t) => `<li>${t}</li>`).join('')
+    : `<li>${info.tip || ''}</li>`;
+
   return {
-    title: `${info.title} の遊び方`,
+    title: `${info.title}｜操作方法・攻略のコツ`,
     html: `
-      <p>${info.rule}</p>
-      <ul class="ctx-help-list">
-        ${controlsHtml}
-        ${extraBullets}
-        <li><strong>攻略のコツ：</strong>${info.tip}</li>
-      </ul>
+      <div class="ctx-help-game-hero">
+        <img src="${info.img}" alt="${info.title}" class="ctx-help-game-thumb" />
+        <div class="ctx-help-game-rule">
+          <span class="ctx-help-game-badge">${info.num}</span>
+          <p>${ruleHtml}</p>
+        </div>
+      </div>
+
+      <div class="ctx-help-section">
+        <div class="ctx-help-sec-label">操作方法（図解）</div>
+        <div class="mp-controls-list">${controlsHtml}</div>
+      </div>
+
+      <div class="ctx-help-tip-box">
+        <strong>攻略のコツ・重要ポイント</strong>
+        <ul class="ctx-help-tip-list">${tipsHtml}</ul>
+      </div>
     `
   };
 }
@@ -1569,6 +1709,8 @@ function openContextHelp(topicKey) {
   bodyEl.innerHTML = data.html;
   playSE('pop', 0.72);
   modal.classList.remove('hidden');
+  const card = modal.querySelector('.share-modal-card');
+  if (card) card.scrollTop = 0;
 }
 
 function closeContextHelp() {
@@ -1862,10 +2004,16 @@ function renderGamePrepScreen() {
   document.getElementById('prep-game-num').textContent = info.num;
   document.getElementById('prep-game-title').textContent = info.title;
   document.getElementById('prep-game-img').src = info.img;
-  document.getElementById('prep-rule-text').textContent = info.rule;
-  document.getElementById('prep-tip-text').textContent = info.tip;
+  const prepRuleEl = document.getElementById('prep-rule-text');
+  if (prepRuleEl) {
+    prepRuleEl.innerHTML = (info.ruleLines && info.ruleLines.length)
+      ? info.ruleLines.join('<br>')
+      : info.rule;
+  }
+  const prepTipEl = document.getElementById('prep-tip-text');
+  if (prepTipEl) prepTipEl.textContent = info.tip;
 
-  // 画面へ入る／戻るたびにプルダウン（ルール詳細・操作方法ガイド）を毎回閉じた状態へ戻す
+  // 画面へ入る／戻るたびにプルダウン（ルール詳細）を毎回閉じた状態へ戻す
   const detailAcc = document.getElementById('ohajiki-detail-accordion');
   if (detailAcc) {
     detailAcc.open = false;
@@ -1873,10 +2021,6 @@ function renderGamePrepScreen() {
   const bridgeAcc = document.getElementById('bridge-detail-accordion');
   if (bridgeAcc) {
     bridgeAcc.open = false;
-  }
-  const guideFold = document.getElementById('prep-guide-fold');
-  if (guideFold) {
-    guideFold.open = false;
   }
 
   // Show stock volume selector on Ohajiki & Grand Prix, bridge rules on Bridge, and GP course selector on Grand Prix
@@ -1907,19 +2051,21 @@ function renderGamePrepScreen() {
   syncRuleButtonsUI();
 
   const ctrlList = document.getElementById('prep-controls-list');
-  ctrlList.innerHTML = '';
-  info.controls.forEach((c) => {
-    const row = document.createElement('div');
-    row.className = 'ctrl-item-illustrated';
-    row.innerHTML = `
-      <div class="ctrl-illus-box">${c.svg || ''}</div>
-      <div class="ctrl-text-col">
-        <span class="ctrl-key">${c.key}</span>
-        <span class="ctrl-desc-txt">${c.desc}</span>
-      </div>
-    `;
-    ctrlList.appendChild(row);
-  });
+  if (ctrlList) {
+    ctrlList.innerHTML = '';
+    info.controls.forEach((c) => {
+      const row = document.createElement('div');
+      row.className = 'ctrl-item-illustrated';
+      row.innerHTML = `
+        <div class="ctrl-illus-box">${c.svg || ''}</div>
+        <div class="ctrl-text-col">
+          <span class="ctrl-key">${c.key}</span>
+          <span class="ctrl-desc-txt">${c.desc}</span>
+        </div>
+      `;
+      ctrlList.appendChild(row);
+    });
+  }
 
   const fillFighterGraph = (prefix, fighter) => {
     const st = fighter.stats || { weight: 68, power: 68, speed: 67, spin: 67 };

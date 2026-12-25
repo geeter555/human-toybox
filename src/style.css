@@ -5526,3 +5526,210 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
     border-width: 1.8px;
   }
 }
+
+/* =========================================================================
+   v5.5 ヘルプマーク集約：図解付きリッチ操作ガイド＆読みやすい改行カードUI
+   ========================================================================= */
+.ctx-help-card {
+  width: min(94vw, 560px) !important;
+}
+.share-modal-head .danger-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.guide-modal-head {
+  background: #ffffff !important;
+  opacity: 1 !important;
+}
+.ctx-help-lead {
+  font-size: 0.83rem;
+  line-height: 1.65;
+  color: #2c1e4a;
+  background: #f5fbff;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  padding: 9px 12px;
+}
+.ctx-help-game-hero {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 11px;
+  align-items: center;
+  background: #f5fbff;
+  border: 3px solid #1c103b;
+  border-radius: 16px;
+  padding: 9px 11px;
+}
+.ctx-help-game-thumb {
+  width: 124px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 2.5px solid #1c103b;
+  display: block;
+}
+.ctx-help-game-rule {
+  display: grid;
+  gap: 5px;
+}
+.ctx-help-game-badge {
+  display: inline-block;
+  width: fit-content;
+  background: #e0115f;
+  color: #ffffff;
+  font-family: 'Lilita One', sans-serif;
+  font-size: 0.72rem;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 2px solid #1c103b;
+}
+.ctx-help-game-rule p {
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: #1c103b;
+  font-weight: 700;
+}
+
+.ctx-help-section {
+  display: grid;
+  gap: 7px;
+}
+.ctx-help-sec-label {
+  display: inline-block;
+  width: fit-content;
+  background: #1c103b;
+  color: #ffe047;
+  font-family: var(--font-heading);
+  font-size: 0.76rem;
+  padding: 3px 12px;
+  border-radius: 999px;
+}
+.ctx-ctrl-card {
+  grid-template-columns: 84px minmax(0, 1fr) !important;
+  padding: 8px 11px !important;
+  gap: 11px !important;
+}
+.ctx-ctrl-card .ctrl-illus-box {
+  width: 84px;
+  height: 60px;
+}
+.ctx-ctrl-card .ctrl-desc-txt {
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+
+.ctx-help-tip-box {
+  background: #fff9db;
+  border: 3px solid #ff9f1c;
+  border-radius: 16px;
+  padding: 10px 13px;
+  display: grid;
+  gap: 6px;
+  color: #4f2f00;
+}
+.ctx-help-tip-box > strong {
+  font-size: 0.82rem;
+  color: #b85600;
+}
+.ctx-help-tip-box > p {
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+.ctx-help-tip-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+.ctx-help-tip-list li strong {
+  color: #1c103b;
+}
+
+.ctx-param-stack {
+  display: grid;
+  gap: 7px;
+}
+.ctx-param-item {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  background: #ffffff;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.ctx-param-item .param-pill {
+  text-align: center;
+  margin-top: 2px;
+}
+
+.ctx-flow-diagram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  background: #ffffff;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  padding: 10px 8px;
+}
+.ctx-flow-step {
+  flex: 1 1 0;
+  text-align: center;
+  background: #eef9ff;
+  border: 2px solid #1c103b;
+  border-radius: 10px;
+  padding: 6px 4px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #1c103b;
+  display: grid;
+  gap: 2px;
+}
+.ctx-flow-step small {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #47386b;
+}
+.ctx-flow-arrow {
+  font-weight: 900;
+  color: #ff2442;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .ctx-help-game-hero {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ctx-help-game-thumb {
+    width: 100%;
+    height: 104px;
+  }
+  .ctx-ctrl-card {
+    grid-template-columns: 72px minmax(0, 1fr) !important;
+    gap: 8px !important;
+    padding: 7px 9px !important;
+  }
+  .ctx-ctrl-card .ctrl-illus-box {
+    width: 72px;
+    height: 52px;
+  }
+  .ctx-flow-diagram {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ctx-flow-step {
+    width: 100%;
+  }
+  .ctx-flow-arrow {
+    transform: rotate(90deg);
+  }
+}
