@@ -9,8 +9,26 @@ const FALL_OUT_Y = 678;
 const FIXED_DT = 16.666;
 const SUB_STEPS = 4; // 4倍サブステップで貫通・めり込み・謎跳ねを徹底排除
 const PX_PER_METER = 68;
-const ROT_STEP_RAD = Math.PI / 4; // 本家どうぶつタワーバトル準拠の45°刻み（8方向）
+const ROT_STEP_RAD = Math.PI / 12; // 15°刻み（24段階で繊細に角度調整可能）
 const BASE_SPRITE_SIZE = 112; // 画面上での基準キャラサイズ（112x112px）
+
+function mulberry32(seed) {
+  let a = (seed >>> 0) || 123456789;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function easeOutBack(x) {
+  const t = Math.max(0, Math.min(1, x));
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
 
 // キャラごとのピクセル一致シルエット矩形分割キャッシュ（高速・ゼロめり込み！）
 const colliderCache = new WeakMap();
@@ -113,7 +131,7 @@ export class KumitaisoBridgeGame {
     this.p1Name = String(opts.p1Name || 'プレイヤー1').slice(0, 6);
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
 
-    // ルール設定（デフォルトは本家どうぶつタワーバトル準拠：標準台座 / デッキランダム / 無風 / 10秒）
+    // ルール設定（スタンダード：標準台座 / デッキランダム / 無風 / 20秒）
     const st = opts.bridgeStage;
     this.stageMode = (st === 'narrow' || st === 'seesaw') ? st : 'standard';
     this.charPoolMode = opts.bridgeCharPool === 'fixed' ? 'fixed' : 'random';
@@ -122,8 +140,15 @@ export class KumitaisoBridgeGame {
     this.sizeScale = this.sizeMode === 'mini' ? 0.78 : (this.sizeMode === 'big' ? 1.28 : 1.0);
     const wm = opts.bridgeWindMode;
     this.windMode = (wm === 'always' || wm === 'late') ? wm : 'off';
-    this.turnTimeLimitSec = (opts.bridgeTurnSec === 15 || opts.bridgeTurnSec === 0) ? opts.bridgeTurnSec : 10;
+    this.turnTimeLimitSec = (opts.bridgeTurnSec === 30 || opts.bridgeTurnSec === 0) ? opts.bridgeTurnSec : 20;
     this.bestStackCount = Math.max(0, Number(opts.bestStackCount) || 0);
+
+    // 試合開始時の先攻をシード連動コイントスでランダム決定！
+    this.baseSeed = Number(opts.matchSeed) || Math.floor(Math.random() * 899999 + 100000);
+    const coinRng = mulberry32(this.baseSeed ^ 0x5f3759df);
+    this.initialStarter = coinRng() < 0.5 ? 'p1' : 'p2';
+    this.coinToss = null;
+    this.turnInputUnlockAt = 0;
 
     this.rosterPool = (Array.isArray(opts.rosterPool) && opts.rosterPool.length > 0)
       ? opts.rosterPool.slice()
@@ -133,11 +158,11 @@ export class KumitaisoBridgeGame {
 
     this.readyLocked = true;
     this.finished = false;
-    this.turnOwner = 'p1';
+    this.turnOwner = this.initialStarter;
     this.waitingSettle = false;
     this.settleTimer = 0;
     this.calmFrames = 0;
-    this.lastDropper = 'p1';
+    this.lastDropper = this.initialStarter;
     this.turnStartAt = 0;
     this.lastTickSec = -1;
     this.turnCutin = null;
@@ -145,11 +170,14 @@ export class KumitaisoBridgeGame {
     // 投下位置・角度・現在待機中の人間
     this.cursorX = WORLD_CENTER_X;
     this.cursorAngle = 0;
-    this.currentDropFighter = this.pickNextDropFighter('p1');
+    this.currentDropFighter = this.pickNextDropFighter(this.initialStarter);
     this.rotateFlashAt = 0;
 
-    // カメラ追従（タワーが高くなると上空へ滑らかスクロール！）
+    // カメラ追従＆ワンタップ全体ズーム（右下ミニマップタップでも切替可能！）
     this.cameraY = 0;
+    this.overviewZoom = false;
+    this.zoomLerp = 0;
+    this.minimapRect = null;
     this.peakHeightM = 0;
     this.bestRecordBeaten = false;
 
@@ -293,10 +321,16 @@ export class KumitaisoBridgeGame {
   }
 
   canIControlNow() {
-    if (this.readyLocked || this.finished || this.waitingSettle) return false;
+    if (this.readyLocked || this.coinToss || this.finished || this.waitingSettle) return false;
+    if (performance.now() < (this.turnInputUnlockAt || 0)) return false;
     if (this.isLocal2P) return true;
     if (this.isOnline) return this.turnOwner === this.myLabel;
     return this.turnOwner === 'p1';
+  }
+
+  toggleOverviewZoom() {
+    this.overviewZoom = !this.overviewZoom;
+    playSE('cursor', 0.65);
   }
 
   rotateLeft() {
@@ -378,9 +412,19 @@ export class KumitaisoBridgeGame {
     const hudSafeBottomPx = hudTopY + hudH + subHudH + 10;
 
     // PCは縦幅基準で広くパノラマ表示、スマホ縦画面は横幅520pxをフルに使って縦の視界を大きく確保！
-    const scale = isCompact
+    const normalScale = isCompact
       ? Math.min(cssW / 520, cssH / 700)
       : Math.min(cssH / 730, cssW / 680);
+
+    // 全体ズームアウト時：台座〜タワー頂上＋投下位置まですべてメイン画面へ収めるスケールを算出
+    const topY = this.getTopTowerY();
+    const overviewWorldTop = Math.min(PEDESTAL_TOP_Y - 380, topY - 210);
+    const overviewWorldH = Math.max(460, (LAVA_Y + 30) - overviewWorldTop);
+    const availH = Math.max(220, cssH - hudSafeBottomPx - 48);
+    const overviewScale = Math.min(normalScale, availH / overviewWorldH);
+
+    const z = this.zoomLerp || 0;
+    const scale = normalScale + (overviewScale - normalScale) * z;
 
     const originX = cssW / 2 - WORLD_CENTER_X * scale;
     const bottomWaterMargin = isCompact ? 46 : 42;
@@ -392,6 +436,7 @@ export class KumitaisoBridgeGame {
       dpr,
       isCompact,
       scale,
+      normalScale,
       originX,
       originY,
       hudTopY,
@@ -600,8 +645,22 @@ export class KumitaisoBridgeGame {
 
   bindInput() {
     this.onPointerDown = (e) => {
-      if (!this.canIControlNow()) return;
       if (e.button !== undefined && e.button !== 0) return;
+
+      // 右下の全体ミニマップ枠をタップしたら全体ズーム／通常カメラをワンタップ切替！（いつでも確認OK）
+      if (this.minimapRect && !this.coinToss && !this.finished) {
+        const rect = this.canvas.getBoundingClientRect();
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        const mr = this.minimapRect;
+        if (lx >= mr.x && lx <= mr.x + mr.w && ly >= mr.y && ly <= mr.y + mr.h) {
+          if (e.cancelable) e.preventDefault();
+          this.toggleOverviewZoom();
+          return;
+        }
+      }
+
+      if (!this.canIControlNow()) return;
       if (e.cancelable) e.preventDefault();
       this.pointerActive = true;
       this.pointerId = e.pointerId;
@@ -640,7 +699,7 @@ export class KumitaisoBridgeGame {
       this.pointerActive = false;
       this.pointerId = null;
       try { this.canvas.releasePointerCapture?.(e.pointerId); } catch (_) {}
-      // 誤爆ゼロ設計：キャンバス単タップは「45°回転」のみ！投下は下の「人間を投下！」ボタンかSpaceキー専用！
+      // 誤爆ゼロ設計：キャンバス単タップは「15°回転」のみ！投下は下の「人間を投下！」ボタンかSpaceキー専用！
       if (wasTap && this.canIControlNow()) {
         this.rotateRight();
       }
@@ -684,51 +743,97 @@ export class KumitaisoBridgeGame {
   }
 
   updateTurnPrompt() {
+    const now = performance.now();
     this.currentDropFighter = this.pickNextDropFighter(this.turnOwner);
     this.cursorX = WORLD_CENTER_X;
     this.cursorAngle = 0;
-    this.turnStartAt = performance.now();
     this.lastTickSec = -1;
     this.refreshWindForTurn();
 
     const whoName = this.turnOwner === 'p1' ? this.p1Name : this.p2Name;
+    const cutinDur = 820;
+    const unlockDelay = 700;
     this.turnCutin = {
       text: `${whoName} の番！`,
       color: this.turnOwner === 'p1' ? '#00b4ff' : '#ff477e',
-      born: performance.now(),
-      dur: 760
+      born: now,
+      dur: cutinDur
     };
-    this.callbacks.onTurn?.(`${whoName}の番！スライド＆45°回転で積もう`);
+    this.turnInputUnlockAt = now + unlockDelay;
+    this.turnStartAt = this.turnInputUnlockAt;
+    this.callbacks.onTurn?.(`${whoName}の番！スライド＆15°回転で積もう`);
 
     if (this.turnOwner === 'p2' && !this.isOnline && !this.isLocal2P && !this.finished) {
       if (this.cpuTimer) clearTimeout(this.cpuTimer);
       const plan = this.chooseSmartCpuDrop();
-      const startX = this.cursorX;
-      const startAng = this.cursorAngle;
-      const animStart = performance.now();
-      const animDur = 640;
-      const tickAnim = () => {
-        if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle) return;
-        const p = Math.min(1, (performance.now() - animStart) / animDur);
-        const ease = 1 - Math.pow(1 - p, 3);
-        this.cursorX = startX + (plan.x - startX) * ease;
-        this.cursorAngle = startAng + (plan.angle - startAng) * ease;
-        if (p < 1) requestAnimationFrame(tickAnim);
-      };
-      requestAnimationFrame(tickAnim);
-
+      // ターンカットインが終了してからCPUが目標位置へスライドして投下！
       this.cpuTimer = setTimeout(() => {
-        if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle) return;
-        this.cursorX = plan.x;
-        this.cursorAngle = plan.angle;
-        this.spawnTowerHuman(this.cursorX, this.cursorAngle, 'p2', this.currentDropFighter);
-      }, 860);
+        if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle || this.coinToss) return;
+        const startX = this.cursorX;
+        const startAng = this.cursorAngle;
+        const animStart = performance.now();
+        const animDur = 600;
+        const tickAnim = () => {
+          if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle) return;
+          const p = Math.min(1, (performance.now() - animStart) / animDur);
+          const ease = 1 - Math.pow(1 - p, 3);
+          this.cursorX = startX + (plan.x - startX) * ease;
+          this.cursorAngle = startAng + (plan.angle - startAng) * ease;
+          if (p < 1) requestAnimationFrame(tickAnim);
+        };
+        requestAnimationFrame(tickAnim);
+
+        this.cpuTimer = setTimeout(() => {
+          if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle || this.coinToss) return;
+          this.cursorX = plan.x;
+          this.cursorAngle = plan.angle;
+          this.spawnTowerHuman(this.cursorX, this.cursorAngle, 'p2', this.currentDropFighter);
+        }, 780);
+      }, unlockDelay + 120);
     }
   }
 
   unlockAfterGo() {
-    this.readyLocked = false;
-    this.updateTurnPrompt();
+    // おはじきスマッシュと同様の完全直列演出：READY/GO完全消滅 → 3Dコイントス → 余白 → 〇〇の番！ → 操作解禁
+    this.coinToss = {
+      startAt: performance.now(),
+      flipDur: 1150,
+      holdDur: 1850,
+      postGapDur: 220,
+      winner: this.initialStarter,
+      landed: false,
+      lastSfxStep: -1
+    };
+  }
+
+  updateCoinToss(now) {
+    const ct = this.coinToss;
+    if (!ct) return;
+    const elapsed = now - ct.startAt;
+    if (elapsed < 0) return;
+
+    if (elapsed < ct.flipDur) {
+      const flipP = elapsed / ct.flipDur;
+      const stepIdx = Math.floor(flipP * 6);
+      if (stepIdx > ct.lastSfxStep) {
+        ct.lastSfxStep = stepIdx;
+        playSE('pop', 0.55);
+      }
+      return;
+    }
+
+    if (!ct.landed) {
+      ct.landed = true;
+      playSE('confirm_big', 0.92);
+    }
+
+    if (elapsed >= ct.flipDur + ct.holdDur + (ct.postGapDur || 0)) {
+      const starter = ct.winner;
+      this.coinToss = null;
+      this.readyLocked = false;
+      this.turnOwner = starter;
+      this.updateTurnPrompt();
+    }
   }
 
   isAllSettled() {
@@ -760,7 +865,10 @@ export class KumitaisoBridgeGame {
     const step = () => {
       if (!this.running) return;
       const now = performance.now();
-      if (!this.readyLocked && !this.finished) {
+      if (this.coinToss) {
+        this.updateCoinToss(now);
+      }
+      if (!this.readyLocked && !this.coinToss && !this.finished) {
         this.windStrength += (this.targetWindStrength - this.windStrength) * 0.05;
 
         // 4倍サブステップ＋落下終端速度制限で着地バウンド＆めり込みを完全解消！
@@ -829,12 +937,17 @@ export class KumitaisoBridgeGame {
       }
     }
 
-    // 本家どうぶつタワーバトル準拠の滑らか自動カメラ上昇
+    // 全体ズームアウト補間（0=通常追従 / 1=土台〜頂上まで一望！）
+    const targetZoom = this.overviewZoom ? 1 : 0;
+    this.zoomLerp += (targetZoom - this.zoomLerp) * 0.14;
+
+    // 滑らか自動カメラ上昇（全体ズーム時は土台が見える cameraY=0 へ戻す）
     const view = this.computeViewLayout();
     const topY = this.getTopTowerY();
     const desiredTopScreenY = view.hudSafeBottomPx + Math.round(236 * view.scale);
-    const targetCamY = Math.min(0, topY - (desiredTopScreenY - view.originY) / view.scale);
-    this.cameraY += (targetCamY - this.cameraY) * 0.085;
+    const followCamY = Math.min(0, topY - (desiredTopScreenY - view.originY) / view.scale);
+    const targetCamY = followCamY * (1 - this.zoomLerp);
+    this.cameraY += (targetCamY - this.cameraY) * 0.095;
 
     // グラつき危険判定
     if (this.waitingSettle && now - this.settleTimer > 420) {
@@ -923,54 +1036,70 @@ export class KumitaisoBridgeGame {
 
   drawSkyAndBackdrop(ctx, view, now) {
     const { cssW, cssH, originY, scale, isCompact } = view;
-    // 本家どうぶつタワーバトル風の爽快＆高コントラスト青空（実写キャラの輪郭が一番クッキリ見える！）
+    // HUMAN TOYBOX 独自の「明るく清潔感のある昼バラエティ・トイボックスパステル背景」（中央は見やすさ最優先でガチャガチャさせない！）
     const altitudeRatio = Math.min(1, Math.max(0, -this.cameraY / 1200));
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, cssH);
-    skyGrad.addColorStop(0, altitudeRatio > 0.55 ? '#1c4299' : '#3ec7f7');
-    skyGrad.addColorStop(0.6, altitudeRatio > 0.55 ? '#48a4f8' : '#7ae0ff');
-    skyGrad.addColorStop(1, '#c9f3ff');
-    ctx.fillStyle = skyGrad;
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, cssH);
+    bgGrad.addColorStop(0, altitudeRatio > 0.55 ? '#cfe8ff' : '#fff9e6');
+    bgGrad.addColorStop(0.52, altitudeRatio > 0.55 ? '#e4f3ff' : '#eef9ff');
+    bgGrad.addColorStop(1, '#dcf3ff');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    // 太陽（右上空でゆったり回転するポップなサンバースト）
+    // タイトル画面とお揃いの淡い回転サンバースト光線（コントラストを邪魔しない極薄パステル）
     ctx.save();
-    const sunX = cssW - (isCompact ? 56 : 112);
-    const sunY = view.hudSafeBottomPx + (isCompact ? 34 : 42);
-    const sunR = isCompact ? 26 : 34;
-    ctx.translate(sunX, sunY);
-    ctx.rotate(now * 0.00025);
-    ctx.fillStyle = 'rgba(255, 232, 92, 0.36)';
+    ctx.translate(cssW / 2, cssH * 0.48);
+    ctx.rotate(now * 0.00005);
+    const rayR = Math.hypot(cssW, cssH);
+    ctx.fillStyle = 'rgba(255, 224, 102, 0.13)';
     for (let i = 0; i < 12; i++) {
-      ctx.rotate((Math.PI * 2) / 12);
+      const a0 = (i / 12) * Math.PI * 2;
+      const a1 = a0 + Math.PI / 24;
       ctx.beginPath();
-      ctx.moveTo(-6, -sunR - 3);
-      ctx.lineTo(0, -sunR - 15);
-      ctx.lineTo(6, -sunR - 3);
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, rayR, a0, a1);
       ctx.closePath();
       ctx.fill();
     }
-    ctx.fillStyle = '#ffe552';
-    ctx.beginPath();
-    ctx.arc(0, 0, sunR, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
 
-    // ふわふわパララックス雲（高さの上昇が気持ちよくわかる！）
+    // 左右の外縁のみに控えめなトイボックス星＆紙吹雪アクセント（中央の積み上げレーンは完全クリア！）
     ctx.save();
-    for (let i = 0; i < 9; i++) {
-      const cloudWorldY = 340 - i * 220;
-      const cy = originY + (cloudWorldY - this.cameraY * 0.65) * scale;
-      if (cy < -60 || cy > cssH + 60) continue;
-      const drift = ((now * (0.011 + (i % 3) * 0.004) * (i % 2 === 0 ? 1 : -1)) + i * 230) % (cssW + 260);
-      const cx = (drift < -130 ? drift + cssW + 260 : drift) - 65;
-      const cr = (22 + (i % 3) * 9) * scale;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-      ctx.arc(cx + cr * 0.88, cy - cr * 0.24, cr * 0.82, 0, Math.PI * 2);
-      ctx.arc(cx + cr * 1.66, cy + cr * 0.04, cr * 0.72, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const marginDecor = [
+      { xr: 0.07, wy: 430, r: 9, col: '#ff7eb3', kind: 'star' },
+      { xr: 0.92, wy: 390, r: 8, col: '#ffd034', kind: 'star' },
+      { xr: 0.09, wy: 180, r: 7, col: '#48c6ff', kind: 'dot' },
+      { xr: 0.90, wy: 150, r: 9, col: '#a876ff', kind: 'star' },
+      { xr: 0.06, wy: -80, r: 8, col: '#ffd034', kind: 'star' },
+      { xr: 0.93, wy: -120, r: 7, col: '#ff7eb3', kind: 'dot' },
+      { xr: 0.08, wy: -360, r: 9, col: '#2ee6b8', kind: 'star' },
+      { xr: 0.91, wy: -400, r: 8, col: '#ff9f1c', kind: 'star' }
+    ];
+    marginDecor.forEach((d, idx) => {
+      const sy = originY + (d.wy - this.cameraY * 0.55) * scale;
+      if (sy < view.hudSafeBottomPx + 12 || sy > cssH - 64) return;
+      const sx = cssW * d.xr;
+      const bob = Math.sin(now * 0.002 + idx * 1.3) * 4;
+      ctx.save();
+      ctx.translate(sx, sy + bob);
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = d.col;
+      if (d.kind === 'star') {
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const sr = k % 2 === 0 ? d.r : d.r * 0.46;
+          const sa = (k * Math.PI) / 5 - Math.PI / 2;
+          if (k === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+          else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, d.r * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
     ctx.restore();
 
     // 高度マイルストーン線（2.0m, 4.0m, 6.0m...）
@@ -979,7 +1108,7 @@ export class KumitaisoBridgeGame {
       const wy = PEDESTAL_TOP_Y - m * PX_PER_METER;
       const sy = originY + (wy - this.cameraY) * scale;
       if (sy < view.hudSafeBottomPx + 8 || sy > cssH - 46) continue;
-      ctx.strokeStyle = 'rgba(28, 16, 59, 0.14)';
+      ctx.strokeStyle = 'rgba(28, 16, 59, 0.11)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([8, 8]);
       ctx.beginPath();
@@ -989,7 +1118,7 @@ export class KumitaisoBridgeGame {
       ctx.setLineDash([]);
 
       ctx.font = '800 12px "Lilita One", sans-serif';
-      ctx.fillStyle = 'rgba(28, 16, 59, 0.56)';
+      ctx.fillStyle = 'rgba(28, 16, 59, 0.50)';
       ctx.textAlign = 'left';
       ctx.fillText(`${m}.0m`, 14, sy - 5);
     }
@@ -1003,7 +1132,7 @@ export class KumitaisoBridgeGame {
           y: view.hudSafeBottomPx + Math.random() * Math.max(80, cssH - view.hudSafeBottomPx - 80),
           len: 55 + Math.random() * 75,
           spd: (8 + this.windStrength * 11) * this.windDir,
-          alpha: 0.34 + this.windStrength * 0.35
+          alpha: 0.36 + this.windStrength * 0.34
         });
       }
       ctx.save();
@@ -1012,7 +1141,7 @@ export class KumitaisoBridgeGame {
         return ws.x > -140 && ws.x < cssW + 140;
       });
       this.windStreaks.forEach((ws) => {
-        ctx.strokeStyle = `rgba(255, 255, 255, ${ws.alpha.toFixed(2)})`;
+        ctx.strokeStyle = `rgba(0, 148, 224, ${ws.alpha.toFixed(2)})`;
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -1098,37 +1227,40 @@ export class KumitaisoBridgeGame {
       ctx.fill();
       ctx.stroke();
     } else {
-      // 標準台座：本家どうぶつタワーバトルオマージュの「完全水平フラット芝生トップ＋ギザギザ浮島」！
+      // 標準台座：HUMAN TOYBOX オリジナル「おもちゃ箱・積み木ブロック台座」（上面完全フラット1px一致！）
       const topY = -pedH / 2;
-      const botY = pedH / 2;
-      const teeth = 7;
-      const toothW = pedW / teeth;
-
-      // 下部の濃い緑ギザギザ
-      ctx.fillStyle = '#1e9e49';
+      const bodyGrad = ctx.createLinearGradient(0, topY, 0, pedH / 2);
+      bodyGrad.addColorStop(0, '#fff3cf');
+      bodyGrad.addColorStop(1, '#f4c76c');
+      ctx.fillStyle = bodyGrad;
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.2;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-pedW / 2, topY);
-      ctx.lineTo(pedW / 2, topY);
-      ctx.lineTo(pedW / 2, topY + 14);
-      for (let i = teeth - 1; i >= 0; i--) {
-        const txMid = -pedW / 2 + (i + 0.5) * toothW;
-        const txLeft = -pedW / 2 + i * toothW;
-        ctx.lineTo(txMid, botY + 8);
-        ctx.lineTo(txLeft, topY + 14);
+      ctx.roundRect(-pedW / 2, topY, pedW, pedH, [4, 4, 12, 12]);
+      ctx.fill();
+      ctx.stroke();
+
+      // 上面のポップなトイボックス・オレンジフラット縁（着地エッジが1px単位でクッキリ見える！）
+      ctx.fillStyle = '#ff7b3b';
+      ctx.beginPath();
+      ctx.roundRect(-pedW / 2, topY, pedW, 11, [4, 4, 2, 2]);
+      ctx.fill();
+      ctx.stroke();
+
+      // 中央の控えめなトイボックス星エンブレム
+      ctx.fillStyle = '#ff5488';
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const sr = k % 2 === 0 ? 7.5 : 3.5;
+        const sa = (k * Math.PI) / 5 - Math.PI / 2;
+        const sx = Math.cos(sa) * sr;
+        const sy = 6 + Math.sin(sa) * sr;
+        if (k === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
       }
       ctx.closePath();
       ctx.fill();
-      ctx.stroke();
-
-      // 上面の鮮やかな芝生フラットバー（着地ラインが1px単位でクッキリ見える！）
-      ctx.fillStyle = '#4de05e';
-      ctx.beginPath();
-      ctx.roundRect(-pedW / 2, topY, pedW, 13, 3);
-      ctx.fill();
-      ctx.stroke();
     }
     ctx.restore();
     ctx.restore();
@@ -1269,13 +1401,13 @@ export class KumitaisoBridgeGame {
     const subY = hudTopY + hudH + 6;
     const pills = [];
     if (this.turnTimeLimitSec > 0 && !this.finished) {
-      const rem = this.waitingSettle
+      const rem = (this.waitingSettle || this.readyLocked || this.coinToss || now < (this.turnInputUnlockAt || 0))
         ? this.turnTimeLimitSec
         : Math.max(0, this.turnTimeLimitSec - (now - this.turnStartAt) / 1000);
       pills.push({
         kind: 'timer',
         rem,
-        urgent: !this.waitingSettle && rem <= 3.5
+        urgent: !this.waitingSettle && !this.readyLocked && !this.coinToss && now >= (this.turnInputUnlockAt || 0) && rem <= 3.5
       });
     }
     if (this.isWindActiveNow() && !this.finished) {
@@ -1380,21 +1512,21 @@ export class KumitaisoBridgeGame {
       ctx.ellipse(this.cursorX, landY, 20 * this.sizeScale, 6 * this.sizeScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 45°回転直後の角度フィードバック
+      // 15°回転直後の角度フィードバック（650ms見やすく表示）
       const rotAge = now - this.rotateFlashAt;
-      if (rotAge >= 0 && rotAge < 420) {
+      if (rotAge >= 0 && rotAge < 650) {
         const deg = (((Math.round((this.cursorAngle * 180) / Math.PI) % 360) + 360) % 360);
-        ctx.globalAlpha = Math.max(0, 1 - rotAge / 420);
-        ctx.strokeStyle = '#ffe047';
+        ctx.globalAlpha = Math.max(0, 1 - rotAge / 650);
+        ctx.strokeStyle = '#ff7b3b';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(this.cursorX, dropY, halfSz + 6, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.font = '900 15px "Lilita One", sans-serif';
+        ctx.font = '900 16px "Lilita One", sans-serif';
         ctx.textAlign = 'center';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 4.5;
         ctx.fillStyle = '#ffe047';
         ctx.strokeText(`${deg}°`, this.cursorX, dropY - halfSz - 10);
         ctx.fillText(`${deg}°`, this.cursorX, dropY - halfSz - 10);
@@ -1482,8 +1614,14 @@ export class KumitaisoBridgeGame {
     // 4. スクリーン固定HUD
     this.drawTopHUD(ctx, view, now);
 
-    // 5. ターン交代カットイン帯
-    if (this.turnCutin && !this.finished) {
+    // 4.5. 右下の全体引いた図ミニマップ（土台〜頂上まで常時一望＆タップで全体ズーム切替！）
+    this.drawTowerMinimap(ctx, view, now);
+
+    // 5. おはじき共通の3Dゴールドコイントス演出（READY/GO完全消滅後に再生！）
+    this.drawCoinTossOverlay(ctx, view, now);
+
+    // 6. ターン交代カットイン帯（コイントス完全消滅後に再生！）
+    if (this.turnCutin && !this.coinToss && !this.finished) {
       const el = now - this.turnCutin.born;
       if (el < this.turnCutin.dur) {
         const p = el / this.turnCutin.dur;
@@ -1527,6 +1665,296 @@ export class KumitaisoBridgeGame {
       ctx.fillStyle = '#ffe047';
       ctx.strokeText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 10, cssW - 28);
       ctx.fillText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 10, cssW - 28);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * 右下の「全体ミニマップ（引いた図）」：
+   * タワーが高く伸びて土台が画面外へ下がっても、土台から頂上までの全体バランスをリアルタイム表示！
+   * タップするとメイン画面自体も全体ズームアウト⇔通常拡大へワンタップ切替できる！
+   */
+  drawTowerMinimap(ctx, view, _now) {
+    if (this.coinToss || this.readyLocked) {
+      this.minimapRect = null;
+      return;
+    }
+    const { cssW, cssH, isCompact, originY, scale } = view;
+    const lavaScreenY = Math.min(cssH - 42, originY + (LAVA_Y - this.cameraY) * scale);
+    const mw = isCompact ? 80 : 122;
+    const mh = isCompact ? 132 : 186;
+    const mx = cssW - mw - (isCompact ? 8 : 14);
+    const my = Math.max(view.hudSafeBottomPx + 8, lavaScreenY - mh - (isCompact ? 10 : 12));
+    this.minimapRect = { x: mx, y: my, w: mw, h: mh };
+
+    ctx.save();
+    // ミニマップカード背景
+    ctx.fillStyle = 'rgba(255, 252, 240, 0.88)';
+    ctx.strokeStyle = this.overviewZoom ? '#ff5488' : '#1c103b';
+    ctx.lineWidth = this.overviewZoom ? 3.2 : 2.5;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // ヘッダーラベル（「全体図」＋タップズーム状態）
+    const headH = isCompact ? 18 : 22;
+    ctx.fillStyle = this.overviewZoom ? '#ff5488' : '#1c103b';
+    ctx.beginPath();
+    ctx.roundRect(mx + 2, my + 2, mw - 4, headH, [9, 9, 4, 4]);
+    ctx.fill();
+    ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe047';
+    ctx.fillText(this.overviewZoom ? '全体表示中(戻す)' : '全体図(タップ切替)', mx + mw / 2, my + (isCompact ? 14 : 16), mw - 8);
+
+    // 内部クリッピング領域へ土台〜頂上まですべて縮小描画
+    const innerX = mx + 4;
+    const innerY = my + headH + 4;
+    const innerW = mw - 8;
+    const innerH = mh - headH - 8;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(innerX, innerY, innerW, innerH, 7);
+    ctx.clip();
+
+    // ミニ空背景
+    const mg = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
+    mg.addColorStop(0, '#dff5ff');
+    mg.addColorStop(1, '#fff8e2');
+    ctx.fillStyle = mg;
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+
+    // フィット範囲計算（土台 y=PEDESTAL_TOP_Y+55 〜 最高点+投下位置の上まで）
+    const topY = this.getTopTowerY();
+    const dropY = this.getDropWorldY(view);
+    const minWorldY = Math.min(PEDESTAL_TOP_Y - 340, topY - 120, dropY - 70);
+    const maxWorldY = PEDESTAL_TOP_Y + 64;
+    const worldSpanY = Math.max(380, maxWorldY - minWorldY);
+    const worldSpanX = 520;
+    const mScale = Math.min(innerW / worldSpanX, innerH / worldSpanY);
+    const mOriginX = innerX + innerW / 2 - WORLD_CENTER_X * mScale;
+    const mOriginY = innerY + innerH - maxWorldY * mScale;
+
+    ctx.translate(mOriginX, mOriginY);
+    ctx.scale(mScale, mScale);
+
+    // ミニ台座
+    ctx.save();
+    ctx.translate(this.pedestal.position.x, this.pedestal.position.y);
+    ctx.rotate(this.pedestal.angle || 0);
+    ctx.fillStyle = this.stageMode === 'narrow' ? '#ffd034' : (this.stageMode === 'seesaw' ? '#ff6b9d' : '#ff7b3b');
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(-this.pedestalWidth / 2, -this.pedestalHeight / 2, this.pedestalWidth, this.pedestalHeight, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // ミニ積み上げ人間たち
+    this.stackedHumans.forEach((h) => {
+      const hfSrc = getFighterDrawable(h.fighter, false);
+      if (!hfSrc) return;
+      const sp = h.spriteSize || (BASE_SPRITE_SIZE * (h.sizeScale || this.sizeScale));
+      ctx.save();
+      ctx.translate(h.position.x, h.position.y);
+      ctx.rotate(h.angle);
+      ctx.drawImage(hfSrc, -sp / 2 + (h.spriteOffsetX || 0), -sp / 2 + (h.spriteOffsetY || 0), sp, sp);
+      ctx.restore();
+    });
+
+    // ミニ待機人間
+    if (!this.finished && !this.waitingSettle && this.currentDropFighter) {
+      const pfSrc = getFighterDrawable(this.currentDropFighter, false);
+      if (pfSrc) {
+        const sp = BASE_SPRITE_SIZE * this.sizeScale;
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.translate(this.cursorX, dropY);
+        ctx.rotate(this.cursorAngle);
+        ctx.drawImage(pfSrc, -sp / 2, -sp / 2, sp, sp);
+        ctx.restore();
+      }
+    }
+
+    // 現在のメインカメラ表示範囲を示す点線枠
+    const visTopWorld = this.cameraY + (view.hudSafeBottomPx - view.originY) / view.scale;
+    const visBotWorld = this.cameraY + (cssH - 42 - view.originY) / view.scale;
+    ctx.strokeStyle = 'rgba(0, 119, 255, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 10]);
+    ctx.strokeRect(WORLD_CENTER_X - 235, visTopWorld, 470, Math.max(40, visBotWorld - visTopWorld));
+    ctx.setLineDash([]);
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  /**
+   * おはじきスマッシュ共通の3Dゴールドコイントス演出（先攻決定をわかりやすく表示！）
+   */
+  drawCoinTossOverlay(ctx, view, now) {
+    const ct = this.coinToss;
+    if (!ct) return;
+    const elapsed = now - ct.startAt;
+    const totalVisibleDur = ct.flipDur + ct.holdDur;
+    if (elapsed < 0 || elapsed >= totalVisibleDur) return;
+
+    const { cssW, cssH, isCompact } = view;
+    const isFlipping = elapsed < ct.flipDur;
+    const exitFade = elapsed > totalVisibleDur - 260 ? Math.max(0, (totalVisibleDur - elapsed) / 260) : 1;
+    const enterFade = Math.min(1, elapsed / 140);
+    const alpha = Math.min(enterFade, exitFade);
+
+    ctx.save();
+    ctx.globalAlpha = 0.42 * alpha;
+    ctx.fillStyle = '#120b29';
+    ctx.fillRect(0, 0, cssW, cssH);
+    ctx.restore();
+
+    const baseCy = cssH * 0.48;
+    const jumpH = isCompact ? 76 : 98;
+    let coinY = baseCy;
+    let coinScale = 1.0;
+    let flipCos = 1.0;
+    let showFace = ct.winner;
+
+    if (isFlipping) {
+      const p = elapsed / ct.flipDur;
+      const easeOut = 1 - Math.pow(1 - p, 2.1);
+      const totalHalfSpins = 7 + (ct.winner === 'p2' ? 1 : 0);
+      const spinAngle = easeOut * Math.PI * totalHalfSpins;
+      flipCos = Math.cos(spinAngle);
+      showFace = flipCos >= 0 ? 'p1' : 'p2';
+      coinY = baseCy - Math.sin(p * Math.PI) * jumpH;
+      coinScale = 1.0 + Math.sin(p * Math.PI) * 0.16;
+    } else {
+      const hp = Math.min(1, (elapsed - ct.flipDur) / 300);
+      coinScale = 0.88 + 0.20 * easeOutBack(hp);
+      flipCos = 1.0;
+      showFace = ct.winner;
+    }
+
+    const coinR = isCompact ? 56 : 72;
+    const scaleY = Math.max(0.08, Math.abs(flipCos));
+    const isP1Face = showFace === 'p1';
+    const facePrimary = isP1Face ? '#00a8ff' : '#ff2d78';
+    const faceLight = isP1Face ? '#67e8ff' : '#ff85b8';
+    const faceFighter = isP1Face ? this.p1Fighter : this.p2Fighter;
+    const faceSprite = faceFighter ? getFighterDrawable(faceFighter, false) : null;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // 上部見出し「先攻コイントス!!」（HUD下・コイン最高点上端から十分離して非干渉！）
+    if (isFlipping) {
+      ctx.save();
+      const headY = Math.max(view.hudSafeBottomPx + 36, baseCy - jumpH - coinR - 26);
+      ctx.font = `900 ${isCompact ? 26 : 34}px "Lilita One", "Dela Gothic One", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#1c103b';
+      ctx.fillStyle = '#ffe047';
+      ctx.strokeText('先攻コイントス!!', cssW / 2, headY);
+      ctx.fillText('先攻コイントス!!', cssW / 2, headY);
+      ctx.restore();
+    }
+
+    // コイン本体
+    ctx.save();
+    ctx.translate(cssW / 2, coinY);
+    ctx.scale(coinScale, coinScale * scaleY);
+
+    const edgeThick = (1 - scaleY) * 16 + 5;
+    ctx.fillStyle = '#c88000';
+    ctx.beginPath();
+    ctx.arc(0, (edgeThick / scaleY) * 0.32, coinR + 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    const rimGrad = ctx.createLinearGradient(-coinR, -coinR, coinR, coinR);
+    rimGrad.addColorStop(0, '#fff799');
+    rimGrad.addColorStop(0.5, '#ffd034');
+    rimGrad.addColorStop(1, '#e68a00');
+    ctx.fillStyle = rimGrad;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, coinR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const innerR = coinR - 10;
+    const faceGrad = ctx.createRadialGradient(-14, -18, 6, 0, 0, innerR);
+    faceGrad.addColorStop(0, faceLight);
+    faceGrad.addColorStop(1, facePrimary);
+    ctx.fillStyle = faceGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (faceSprite) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR - 3, 0, Math.PI * 2);
+      ctx.clip();
+      const sw = faceSprite.naturalWidth || faceSprite.width || 120;
+      const sh = faceSprite.naturalHeight || faceSprite.height || 120;
+      const fit = Math.max((innerR * 1.9) / sw, (innerR * 1.9) / sh);
+      ctx.drawImage(faceSprite, -(sw * fit) / 2, -(sh * fit) * 0.44, sw * fit, sh * fit);
+      ctx.restore();
+    }
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(28, 16, 59, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(-26, innerR - 22, 52, 20, 10);
+    ctx.fill();
+    ctx.font = 'bold 13px "Lilita One", sans-serif';
+    ctx.fillStyle = '#ffe047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isP1Face ? '1P' : '2P', 0, innerR - 12);
+    ctx.restore();
+
+    // 着地後の結果発表バナー「先攻は 〇〇!!」
+    if (!isFlipping) {
+      const hp = Math.min(1, (elapsed - ct.flipDur) / 220);
+      const popSc = easeOutBack(hp);
+      const winName = ct.winner === 'p1' ? this.p1Name : this.p2Name;
+      const winCol = ct.winner === 'p1' ? '#00a8ff' : '#ff2d78';
+
+      ctx.save();
+      ctx.translate(cssW / 2, baseCy + coinR + (isCompact ? 42 : 52));
+      ctx.scale(popSc, popSc);
+      const bw = isCompact ? 260 : 340;
+      const bh = isCompact ? 44 : 52;
+      ctx.fillStyle = '#1c103b';
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = `900 ${isCompact ? 20 : 25}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = winCol;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.5;
+      const resTxt = `先攻は ${winName}!!`;
+      ctx.strokeText(resTxt, 0, 1, bw - 24);
+      ctx.fillText(resTxt, 0, 1, bw - 24);
       ctx.restore();
     }
 

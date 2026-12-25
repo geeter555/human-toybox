@@ -149,8 +149,8 @@ const GAME_INFO = {
     img: '/assets/cards/card_bridge.jpg',
     rule: '台座の上に交互に実写人間を回転＆スライド投下してどこまでも高く積み上げろ！タワーが伸びると上空へカメラ追従！先に熱湯エリアへ人間を落とした方が負け！',
     controls: [
-      { key: '① ドラッグで左右スライド', desc: '画面を横ドラッグ（または←→長押し）で位置合わせ！タップだけで回転もOK', svg: SVG_ILLUS.bridgeRotate },
-      { key: '② 投下ボタンで落下！', desc: '「人間を投下！▼」（Spaceキー）で安全投下！誤タップ落下の心配なし！', svg: SVG_ILLUS.bridgeDrop }
+      { key: '① ドラッグで左右＆15°回転', desc: '画面を横ドラッグで位置合わせ！タップ／回転ボタンで15°ずつ細かく回せる', svg: SVG_ILLUS.bridgeRotate },
+      { key: '② 投下ボタン＆右下全体図', desc: '「人間を投下！▼」で安全投下！右下の全体ミニマップをタップすると引き表示に切替OK', svg: SVG_ILLUS.bridgeDrop }
     ],
     tip: 'デフォルトの「デッキランダム」は毎手ちがうポーズが降ってくる爆笑モード！大の字や四股踏みの凹凸をパズルのように噛み合わせよう！'
   },
@@ -218,12 +218,12 @@ let ohajikiChaosMode = 'standard';
 let ohajikiStyleTier = 'normal';
 let gpCourseMode = '3';
 
-// GAME 02 実写人間タワーバトル設定（本家どうぶつタワーバトル準拠デフォルト）
+// GAME 02 実写人間タワーバトル設定
 let bridgeStageMode = 'standard'; // 'standard' | 'narrow' | 'seesaw'
 let bridgeCharPool = 'random'; // 'random' | 'fixed'
 let bridgeSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
 let bridgeWindMode = 'off'; // 'off' | 'late' | 'always'
-let bridgeTurnSec = 10; // 10 | 15 | 0 (無制限)
+let bridgeTurnSec = 20; // 20 | 30 | 0 (無制限)
 
 const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
 let streamerSafeMode = (() => {
@@ -596,7 +596,7 @@ function syncRuleButtonsUI() {
     const timeLbl = bridgeTurnSec > 0 ? `${bridgeTurnSec}秒` : '無制限';
     bChip.textContent = `${stLbl} / ${poolLbl}${szLbl} / ${windLbl} / ${timeLbl}`;
   }
-  const isBridgeStd = bridgeStageMode === 'standard' && bridgeCharPool === 'random' && bridgeSizeMode === 'normal' && bridgeWindMode === 'off' && bridgeTurnSec === 10;
+  const isBridgeStd = bridgeStageMode === 'standard' && bridgeCharPool === 'random' && bridgeSizeMode === 'normal' && bridgeWindMode === 'off' && bridgeTurnSec === 20;
   document.getElementById('btn-bridge-reset-std')?.classList.toggle('active-tool', isBridgeStd);
   document.querySelectorAll('.bridge-stage-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bstage === bridgeStageMode));
   document.querySelectorAll('.bridge-pool-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bpool === bridgeCharPool));
@@ -1542,7 +1542,7 @@ document.getElementById('btn-bridge-reset-std')?.addEventListener('click', () =>
   bridgeCharPool = 'random';
   bridgeSizeMode = 'normal';
   bridgeWindMode = 'off';
-  bridgeTurnSec = 10;
+  bridgeTurnSec = 20;
   syncRuleButtonsUI();
 });
 document.querySelectorAll('.bridge-stage-opt').forEach((btn) => {
@@ -1575,7 +1575,7 @@ document.querySelectorAll('.bridge-wind-opt').forEach((btn) => {
 document.querySelectorAll('.bridge-time-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const v = Number(btn.dataset.btime);
-    bridgeTurnSec = (v === 15 || v === 0) ? v : 10;
+    bridgeTurnSec = (v === 30 || v === 0) ? v : 20;
     syncRuleButtonsUI();
   });
 });
@@ -3577,10 +3577,6 @@ function launchSingleStage(stageMode) {
       ? `<div class="ready-cutin-card is-fight"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>FIGHT!!</span></div>`
       : '<div class="ready-cutin-card is-fight"><span>GO!!</span></div>';
     playSE('gong_start', 0.94);
-    // おはじきスマッシュは「レディーファイト」が完全に消えてからコイントス→ターン表示へ直列遷移する！
-    if (!isOhajiki) {
-      activeGame?.unlockAfterGo?.();
-    }
     gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });
 
     // Start lightweight 4-koma periodic safety capture after GO!
@@ -3600,12 +3596,10 @@ function launchSingleStage(stageMode) {
       onComplete: () => {
         cutin.classList.add('hidden');
         gsap.set(cutin, { scale: 1, opacity: 1 });
-        if (isOhajiki) {
-          // レディーファイトが完全に消えたあと一呼吸おいてコイントス演出を開始（絶対非重複！）
-          readyTimers.push(setTimeout(() => {
-            activeGame?.unlockAfterGo?.();
-          }, 140));
-        }
+        // 全ゲーム共通：READY/GO（FIGHT）が完全に消滅したあと一呼吸おいてコイントス／ターン演出・操作解禁へ直列遷移（絶対非重複！）
+        readyTimers.push(setTimeout(() => {
+          activeGame?.unlockAfterGo?.();
+        }, 140));
       }
     });
   }, fadeOutDelayMs));
@@ -3778,8 +3772,8 @@ function attachHoldRepeatButton(id, actionFn, repeatMs = 68) {
 }
 attachHoldRepeatButton('btn-tower-left', () => activeGame?.moveLeft?.(), 58);
 attachHoldRepeatButton('btn-tower-right', () => activeGame?.moveRight?.(), 58);
-attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 170);
-attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 170);
+attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 110);
+attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 110);
 document.getElementById('btn-tower-drop').addEventListener('click', () => activeGame?.dropCurrentHuman?.());
 
 document.getElementById('btn-rag-left').addEventListener('click', () => activeGame?.jumpLeft?.());
@@ -3824,6 +3818,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp') { e.preventDefault(); activeGame.rotateLeft?.(); }
     if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.rotateRight?.(); }
     if (e.key === 'Enter') { e.preventDefault(); activeGame.dropCurrentHuman?.(); }
+    if (e.key === 'z' || e.key === 'Z') { activeGame.toggleOverviewZoom?.(); }
   } else {
     if (e.key === 'ArrowLeft') { activeGame.jumpLeft?.(); activeGame.rotateLeft?.(); }
     if (e.key === 'ArrowRight') { activeGame.jumpRight?.(); activeGame.rotateRight?.(); }
