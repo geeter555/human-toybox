@@ -76,7 +76,7 @@ async function resolveVoicevoxSpeaker(speakerSpec) {
     const id = Number(speakerSpec);
     return { id, label: `ID:${id}` };
   }
-  const res = await fetch(`${VOICEVOX_BASE}/speakers`, { signal: AbortSignal.timeout(3000) });
+  const res = await fetch(`${VOICEVOX_BASE}/speakers`, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`speakers HTTP ${res.status}`);
   const speakers = await res.json();
 
@@ -117,7 +117,7 @@ async function resolveVoicevoxSpeaker(speakerSpec) {
 async function tryVoicevox(text, outFile, speakerId, tune) {
   const qRes = await fetch(`${VOICEVOX_BASE}/audio_query?text=${encodeURIComponent(text)}&speaker=${speakerId}`, {
     method: 'POST',
-    signal: AbortSignal.timeout(4000)
+    signal: AbortSignal.timeout(20000)
   });
   if (!qRes.ok) throw new Error(`audio_query HTTP ${qRes.status}`);
   const query = await qRes.json();
@@ -131,7 +131,7 @@ async function tryVoicevox(text, outFile, speakerId, tune) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(query),
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(45000)
   });
   if (!sRes.ok) throw new Error(`synthesis HTTP ${sRes.status}`);
   const buf = Buffer.from(await sRes.arrayBuffer());
@@ -188,12 +188,16 @@ async function main() {
   let useVoicevox = false;
   let vvSpeaker = null;
   try {
-    const ping = await fetch(`${VOICEVOX_BASE}/version`, { signal: AbortSignal.timeout(1000) });
+    const ping = await fetch(`${VOICEVOX_BASE}/version`, { signal: AbortSignal.timeout(opts.forceVoicevox ? 8000 : 1200) });
     if (ping.ok) {
-      useVoicevox = true;
       vvSpeaker = await resolveVoicevoxSpeaker(opts.speakerSpec);
+      useVoicevox = true;
     }
-  } catch (_) {}
+  } catch (err) {
+    if (opts.forceVoicevox) {
+      console.error(`[Voice] VOICEVOX接続エラー詳細: ${err?.message || err}`);
+    }
+  }
 
   if (opts.forceVoicevox && !useVoicevox) {
     console.error('[Voice] VOICEVOX が起動していないため生成できませんでした。');
