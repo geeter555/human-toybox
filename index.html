@@ -606,7 +606,10 @@
           <button id="btn-deck-return-game" class="img-btn btn-orange hidden"><span>ゲームに戻る</span></button>
         </div>
         <div class="lobby-heading screen-sub-heading">マイキャラデッキ一覧</div>
-        <button id="btn-deck-add-photo" class="img-btn btn-blue"><span>＋写真からキャラを作る</span></button>
+        <div class="top-right-pills">
+          <button id="btn-deck-add-photo" class="img-btn btn-blue"><span>＋写真からキャラを作る</span></button>
+          <button id="btn-deck-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
+        </div>
       </header>
 
       <div class="deck-manager-layout">
@@ -684,7 +687,10 @@
       <header class="top-bar stamps-top-bar">
         <button id="btn-stamps-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
         <div class="lobby-heading screen-sub-heading">対戦スタンプ編集</div>
-        <button id="btn-stamps-reset" class="mini-pill danger-pill">初期スタンプに戻す</button>
+        <div class="top-right-pills">
+          <button id="btn-stamps-reset" class="mini-pill danger-pill">初期スタンプに戻す</button>
+          <button id="btn-stamps-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
+        </div>
       </header>
 
       <div class="card-panel stamp-editor-panel has-ctx-help">
@@ -711,9 +717,12 @@
          高画質AI切り抜き＆白フチ自由調整＆リアルタイム性能診断画面 (#screen-cutout)
          ================================================================= -->
     <section id="screen-cutout" class="screen">
-      <header class="top-bar">
-        <button id="btn-close-cutout" class="img-btn btn-pink"><span>もどる</span></button>
+      <header class="top-bar cutout-top-bar">
+        <button id="btn-close-cutout" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
         <div id="cutout-status" class="brand-badge">写真を選ぶだけで背景が複雑でもキャラだけ自動切り抜き！</div>
+        <div class="top-right-pills">
+          <button id="btn-cutout-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
+        </div>
       </header>
 
       <div class="cutout-work-layout">
@@ -865,7 +874,7 @@
                 <input type="range" id="face-censor-angle" min="-75" max="75" value="0" />
                 <b id="face-censor-angle-val">0°</b>
               </div>
-              <small class="face-drag-hint">💡 左のプレビュー上の黄色い丸枠を直接ドラッグして顔の位置へ動かせます（保存時に画像へ直接焼き込まれます）</small>
+              <small class="face-drag-hint">左のプレビュー上の黄色い丸枠を直接ドラッグして顔の位置へ動かせます（保存時に画像へ直接焼き込まれます）</small>
             </div>
           </div>
 
@@ -934,7 +943,7 @@
          ================================================================= -->
     <section id="screen-online" class="screen">
       <header class="top-bar">
-        <button id="btn-close-online" class="img-btn btn-pink"><span>もどる</span></button>
+        <button id="btn-close-online" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
         <div class="brand-badge">マルチプレイ：ワンボタン招待 ＆ 4桁ルーム通信</div>
       </header>
 
@@ -942,12 +951,12 @@
         <h3>離れた友達・視聴者とワンタップ招待でオンライン対戦！</h3>
 
         <div class="stream-consent-banner">
-          📺 <strong>ルーム参加・配信同意：</strong>オンラインルームではあなたのキャラ画像・ネーム・一言セリフが相手の画面に表示され、実況配信やSNS記念画像に映る場合があります（<a href="/privacy.html" target="_blank">利用規約・画像ガイドライン</a>）。
+          <strong>ルーム参加・配信同意：</strong>オンラインルームではあなたのキャラ画像・ネーム・一言セリフが相手の画面に表示され、実況配信やSNS記念画像に映る場合があります（<a href="/privacy.html" target="_blank">利用規約・画像ガイドライン</a>）。
         </div>
 
         <div class="streamer-safe-bar">
           <div class="safe-bar-left">
-            <strong>🛡️ 配信者セーフモード（シルエット保護）</strong>
+            <strong>配信者セーフモード（シルエット保護）</strong>
             <small>ONにすると、合流した相手を最初は「黒塗り？シルエット」で表示し、不適切画像テロを防ぎます！</small>
           </div>
           <button id="btn-toggle-safe-mode" class="mini-pill">セーフモード: OFF</button>
@@ -1005,7 +1014,7 @@
               <b id="toybox-p1-label">あなた</b>
             </button>
 
-            <div class="toybox-center-vs">⚡</div>
+            <div class="toybox-center-vs">VS</div>
 
             <button type="button" id="toybox-p2-actor" class="toybox-actor is-waiting">
               <span id="toybox-p2-bubble" class="poke-pop-bubble hidden"></span>
@@ -1024,13 +1033,13 @@
             <div id="safe-approval-bar" class="safe-approval-bar hidden">
               <button id="btn-peek-remote-photo" class="mini-pill">👁 手元で小さく確認</button>
               <img id="safe-peek-thumb" class="safe-peek-thumb hidden" alt="手元確認サムネイル" />
-              <button id="btn-approve-remote-photo" class="mini-pill active-tool">✅ 実写を解禁OK</button>
+              <button id="btn-approve-remote-photo" class="mini-pill active-tool">実写を解禁OK</button>
             </div>
 
             <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
               <button id="btn-force-sample-remote" class="mini-pill">🔄 サンプルキャラに強制変更</button>
               <button id="btn-steal-fighter" class="mini-pill">このキャラを自分のデッキに保存！</button>
-              <button id="btn-block-remote" class="mini-pill danger-pill">🚫 通報・切断・ブロック</button>
+              <button id="btn-block-remote" class="mini-pill danger-pill">切断・ブロック</button>
             </div>
           </div>
         </div>
@@ -1105,7 +1114,7 @@
             <div id="lottie-confetti" class="lottie-confetti-bg" aria-hidden="true"></div>
             <canvas id="confetti-canvas" class="confetti-canvas hidden" width="720" height="720"></canvas>
             <div id="ko-sub" class="ko-sub hidden"></div>
-            <div id="ko-new-record" class="ko-new-record hidden">✨ NEW RECORD!!</div>
+            <div id="ko-new-record" class="ko-new-record hidden">NEW RECORD!!</div>
             <div id="ko-text" class="ko-title is-win">YOU WIN!</div>
             <div id="ko-winner-stage" class="ko-winner-stage hidden">
               <div class="ko-winner-avatar-wrap">
@@ -1532,7 +1541,7 @@
         <p class="selfie-sub-note">型枠なしのフリー撮影！PCの<strong>OBS仮想カメラ / VTube Studio</strong>を選んでVアバターもそのまま撮影できます！</p>
         <div class="selfie-device-bar">
           <select id="selfie-camera-select" class="mini-select selfie-cam-select" title="カメラ機器・仮想カメラを選択">
-            <option value="">📷 カメラ機器を自動選択中...</option>
+            <option value="">カメラ機器を自動選択中...</option>
           </select>
           <button id="btn-toggle-mirror-cam" type="button" class="mini-pill active-tool">🔄 左右反転: ON</button>
           <button id="btn-flip-timer-cam" type="button" class="mini-pill">🔄 前後切替</button>

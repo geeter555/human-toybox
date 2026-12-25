@@ -1869,7 +1869,7 @@ export class KumitaisoBridgeGame {
       ctx.save();
       ctx.globalAlpha = t > 0.7 ? Math.max(0, (1 - t) / 0.3) : 1;
       ctx.translate(p.x, p.y - t * 34);
-      ctx.font = '900 24px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif';
+      ctx.font = '400 24px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#1c103b';

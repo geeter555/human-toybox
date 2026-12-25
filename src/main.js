@@ -1275,8 +1275,8 @@ const p2p = new P2PRoomManager({
 // =========================================================
 // ① タイトル画面 & ② ロビー画面
 // =========================================================
-['btn-title-settings', 'btn-lobby-settings', 'btn-prep-settings', 'btn-battle-settings'].forEach((btnId) => {
-  document.getElementById(btnId)?.addEventListener('click', openSettingsModal);
+document.querySelectorAll('.settings-gear-btn').forEach((btn) => {
+  btn.addEventListener('click', openSettingsModal);
 });
 
 document.getElementById('btn-close-settings-modal').addEventListener('click', () => {
@@ -1687,7 +1687,7 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
   ensureBGM();
   playSE('confirm_big', 0.95);
   updateLobbyCounts();
-  setLobbyDogSpeech('ようこそだワン！遊ぶモードとゲームカードをえらんでね！');
+  setLobbyDogSpeech('遊ぶモードとゲームカードをえらんでね！');
 
   const overlay = document.getElementById('title-launch-transition');
   const startBtn = document.getElementById('btn-enter-lobby');
@@ -1943,12 +1943,12 @@ function updateLobbyCounts() {
 }
 
 const LOBBY_DOG_HINTS = {
-  ohajiki: 'おはじきスマッシュ！ボクシング式のラウンド先取戦で大激突するワン！',
-  bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げるワン！',
-  ragdoll: '真顔ハリセン大乱闘！巨大ハリセン＆顔面ドロップキックで吹き飛ばすワン！',
-  wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィットさせるワン！',
-  findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲するワン！',
-  grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めるワン！'
+  ohajiki: 'おはじきスマッシュ！ラウンド先取戦で大激突！',
+  bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
+  ragdoll: '真顔ハリセン大乱闘！巨大ハリセン＆顔面ドロップキックで吹き飛ばせ！',
+  wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィット！',
+  findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲！',
+  grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めろ！'
 };
 
 document.querySelectorAll('.lobby-game-card').forEach((card) => {
@@ -2156,9 +2156,9 @@ document.querySelectorAll('.fc-crowd-opt').forEach((btn) => {
 
 const CHAOS_VOICE_CALLS = {
   standard: ['prep_ohajiki', '通常カスタムルール！'],
-  one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだワン！'],
-  gimmick_hell: ['chaos_hell', 'ギミック地獄モード！罠18個の大惨事だワン！'],
-  hundred_slash: ['chaos_100', 'リスナー100人斬りサバイバルだワン！']
+  one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだァ！'],
+  gimmick_hell: ['chaos_hell', 'ギミック地獄モード！罠18個の大惨事だァ！'],
+  hundred_slash: ['chaos_100', 'リスナー100人斬りサバイバルだァ！']
 };
 
 document.querySelectorAll('.chaos-opt-btn').forEach((btn) => {
@@ -4064,10 +4064,10 @@ function launchSingleStage(stageMode) {
 
         if (koRecBadge) {
           if (recRes.isNewRecord && recRes.headline) {
-            koRecBadge.textContent = `✨ NEW RECORD!! ${recRes.headline}`;
+            koRecBadge.textContent = `NEW RECORD!! ${recRes.headline}`;
             koRecBadge.classList.remove('hidden');
           } else if (recRes.records.currentStreak >= 2 && finalWin) {
-            koRecBadge.textContent = `🔥 現在 ${recRes.records.currentStreak} 連勝中！`;
+            koRecBadge.textContent = `現在 ${recRes.records.currentStreak} 連勝中!!`;
             koRecBadge.classList.remove('hidden');
           } else {
             koRecBadge.classList.add('hidden');
@@ -4140,10 +4140,13 @@ function launchSingleStage(stageMode) {
   activeGame.start();
 
   const cutin = document.getElementById('ready-cutin');
-  const isOhajiki = stageMode === 'ohajiki';
+  const isFightBattle = stageMode === 'ohajiki' || stageMode === 'ragdoll';
+  const roundSubLabel = (stageMode === 'ohajiki' && ohajikiChaosMode !== 'standard')
+    ? CHAOS_MODES[ohajikiChaosMode].short
+    : 'ROUND 1';
   gsap.killTweensOf(cutin);
-  cutin.innerHTML = isOhajiki
-    ? `<div class="ready-cutin-card"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>READY...</span></div>`
+  cutin.innerHTML = isFightBattle
+    ? `<div class="ready-cutin-card"><small>${roundSubLabel}</small><span>READY...</span></div>`
     : '<div class="ready-cutin-card"><span>READY...</span></div>';
   cutin.classList.remove('hidden');
   gsap.fromTo(cutin, { scale: 0.45, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.34, ease: 'back.out(1.7)' });
@@ -4154,8 +4157,8 @@ function launchSingleStage(stageMode) {
   const fadeOutDelayMs = lastLaunchWasRematch ? 1480 : 2180;
 
   readyTimers.push(setTimeout(() => {
-    cutin.innerHTML = isOhajiki
-      ? `<div class="ready-cutin-card is-fight"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>FIGHT!!</span></div>`
+    cutin.innerHTML = isFightBattle
+      ? `<div class="ready-cutin-card is-fight"><small>${roundSubLabel}</small><span>FIGHT!!</span></div>`
       : '<div class="ready-cutin-card is-fight"><span>GO!!</span></div>';
     playSE('gong_start', 0.94);
     gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });

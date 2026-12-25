@@ -6911,3 +6911,32 @@ body.findclone-battle-active .battle-stamp-dock {
     padding: 6px 2px 8px;
   }
 }
+
+
+/* =========================================================================
+   v6.8 全体UI統一（サブ画面ヘッダー整列・スタンプ規格統一）
+   ========================================================================= */
+.deck-top-bar .top-right-pills,
+.stamps-top-bar .top-right-pills,
+.cutout-top-bar .top-right-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.battle-stamp-dock .emote-stamp-btn,
+.tower-stamp-tray .emote-stamp-btn {
+  border-radius: 12px !important;
+  border-width: 2.5px !important;
+}
+@media (max-width: 820px) {
+  .deck-top-bar .top-right-pills,
+  .stamps-top-bar .top-right-pills,
+  .cutout-top-bar .top-right-pills {
+    gap: 6px;
+  }
+  .deck-top-bar .top-right-pills .img-btn {
+    font-size: 0.72rem;
+    padding: 6px 9px 8px;
+  }
+}

@@ -315,7 +315,7 @@ export class FindCloneGame {
     }
 
     const isCompact = cssW < 720;
-    const hudTopY = isCompact ? 38 : 12;
+    const hudTopY = isCompact ? 38 : 18;
     const hudCardH = isCompact ? 62 : 70;
     const hudSafeBottomPx = hudTopY + hudCardH + (isCompact ? 10 : 12);
 

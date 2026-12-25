@@ -43,7 +43,7 @@ const SIMUL_AIM_SEC = 6.0;     // 同時発射モードの狙いカウントダ�
 
 // 落下＆ラウンド開始演出の表示時間（ミリ秒）
 const KO_SPOTLIGHT_MS = 2350;      // 落下〜スコア加算カウントアップを見せる時間
-const KO_FINAL_MATCH_MS = 2200;    // 最終決着ラウンドの表示時間
+const KO_FINAL_MATCH_MS = 820;     // 最終決着時は素早く共通「FINISH!!」カットインへ繋ぐ（合計約2.2秒の爽快テンポ！）
 const RESPAWN_PREP_MS = 1050;      // ROUND X 横スライドカットイン時間
 const RESPAWN_FIGHT_MS = 850;      // FIGHT!! 横スライドカットイン時間
 const KO_TOTAL_SEQUENCE_MS = KO_SPOTLIGHT_MS + RESPAWN_PREP_MS + RESPAWN_FIGHT_MS; // 合計 4.25秒
@@ -114,9 +114,9 @@ const ITEM_TYPES = [
 ];
 
 const HAPPENING_EVENTS = [
-  { id: 'ice_floor', badge: '🧊 ツルツル氷の床ラウンド!!', floorCol: '#dff5ff', voice: 'ツルツル氷の床ラウンド！止まれないワン！' },
-  { id: 'big_everyone', badge: '🎈 全員デカキャラバルーンラウンド!!', floorCol: '#efe9dc', voice: '全員デカキャララウンド！狭いワン！' },
-  { id: 'hyper_pinball', badge: '⚡ 超反発ピンボールラウンド!!', floorCol: '#fff3dc', voice: '超反発ピンボールラウンド！跳ねまくるワン！' },
+  { id: 'ice_floor', badge: 'ツルツル氷の床ラウンド!!', floorCol: '#dff5ff', voice: 'ツルツル氷の床ラウンド！止まれないぞォ！' },
+  { id: 'big_everyone', badge: 'デカキャラバルーンラウンド!!', floorCol: '#efe9dc', voice: 'デカキャララウンド！土俵が狭いぞォ！' },
+  { id: 'hyper_pinball', badge: '超反発ピンボールラウンド!!', floorCol: '#fff3dc', voice: '超反発ピンボールラウンド！跳ねまくるぞォ！' },
   { id: 'normal', badge: '', floorCol: '#efe9dc', voice: '' }
 ];
 
@@ -2188,7 +2188,7 @@ export class OhajikiGame {
       this.shotTimer = null;
       this.lastShooter = data.actor;
       this.notifySpUI();
-      this.callbacks.onTurn('激突するワン！！');
+      this.callbacks.onTurn('激突だァ！！');
     } else if (data.kind === 'sync_state') {
       this.applySyncSnapshot(data.snap);
     }
@@ -2575,7 +2575,7 @@ export class OhajikiGame {
       if (this.pendingShots.p1 && this.pendingShots.p2) {
         this.launchSimultaneousVolley();
       } else {
-        this.callbacks.onTurn('発射ロック完了！相手のロックを待ってるワン...');
+        this.callbacks.onTurn('発射ロック完了！相手のロックを待機中...');
       }
       return;
     }
@@ -2624,7 +2624,7 @@ export class OhajikiGame {
     }
     this.turn = actorLabel === 'p1' ? 'wait_p2' : 'wait_p1';
     this.notifySpUI();
-    this.callbacks.onTurn('バンパーと壁を使って吹き飛ばせワン！');
+    this.callbacks.onTurn('バンパーと壁を使って吹き飛ばせ！');
   }
 
   launchSimultaneousVolley() {
@@ -2672,7 +2672,7 @@ export class OhajikiGame {
     announceAction('shot', '発射ァ！', { minGapMs: 280 });
     this.turn = 'wait_simul';
     this.notifySpUI();
-    this.callbacks.onTurn('正面激突！！どっちが吹き飛ぶワン！？');
+    this.callbacks.onTurn('正面激突！！どっちが吹き飛ぶ！？');
   }
 
   /**
@@ -2992,9 +2992,9 @@ export class OhajikiGame {
     if (this.turnMode === 'simul') {
       if (this.isLocal2P) {
         const who = this.simulLocalStep === 'p1' ? this.p1Name : this.p2Name;
-        this.callbacks.onTurn(`ROUND ${this.currentRound}【同時発射】${who} が引っ張って狙いをロックするワン！`);
+        this.callbacks.onTurn(`ROUND ${this.currentRound}【同時発射】${who} が引っ張って狙いをロック！`);
       } else {
-        this.callbacks.onTurn(`ROUND ${this.currentRound}【せーので同時発射！】画面のどこでも引いてロックするワン！`);
+        this.callbacks.onTurn(`ROUND ${this.currentRound}【せーので同時発射！】画面のどこでも引いてロックしよう！`);
       }
       return;
     }
@@ -4952,9 +4952,9 @@ export class OhajikiGame {
       // 3. 上段左（2Pは右）：プレイヤー名
       const nameAreaX = isLeft ? (wx + ww * 0.31) : (wx + ww * 0.69);
       const rowMidY = wy + wh * 0.36;
-      const nameFontPx = Math.max(11.5, Math.min(21, wh * 0.205));
+      const nameFontPx = Math.max(11.5, Math.min(20, wh * 0.205));
       ctx.save();
-      ctx.font = `400 ${nameFontPx}px "Reggae One", "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `900 ${nameFontPx}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = isLeft ? 'left' : 'right';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
@@ -6443,17 +6443,45 @@ export class OhajikiGame {
             ctx.stroke();
           }
 
-          // 頭上をくるくる回るピヨピヨ星＆汗マンガ記号
+          // 頭上をくるくる回るベクターピヨピヨ星＆水色しずく（OS依存絵文字を廃止し完全統一描画！）
           ctx.save();
-          ctx.font = `bold ${Math.round(20 * sc)}px sans-serif`;
-          ctx.textAlign = 'center';
           const orbitT = now * 0.012;
           const sx1 = Math.cos(orbitT) * 34 * sc;
           const sy1 = -drawHalf * 0.92 + Math.sin(orbitT) * 8 * sc;
           const sx2 = Math.cos(orbitT + Math.PI) * 34 * sc;
           const sy2 = -drawHalf * 0.92 + Math.sin(orbitT + Math.PI) * 8 * sc;
-          ctx.fillText('💫', sx1, sy1);
-          ctx.fillText('💦', sx2, sy2);
+          // 黄金ピヨ星
+          ctx.save();
+          ctx.translate(sx1, sy1);
+          ctx.rotate(orbitT * 1.4);
+          ctx.fillStyle = '#ffe047';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const rr = (k % 2 === 0 ? 9.5 : 4.2) * sc;
+            const aa = -Math.PI / 2 + (k * Math.PI) / 5;
+            if (k === 0) ctx.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+            else ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          // 水色コミック汗しずく
+          ctx.save();
+          ctx.translate(sx2, sy2);
+          ctx.fillStyle = '#5ce1ff';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -9 * sc);
+          ctx.quadraticCurveTo(8 * sc, 2 * sc, 0, 8 * sc);
+          ctx.quadraticCurveTo(-8 * sc, 2 * sc, 0, -9 * sc);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
           ctx.restore();
 
           if (!hasCustomHurt) {
