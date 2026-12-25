@@ -646,12 +646,53 @@ export function extractSmoothHumanColliders(drawable) {
     ? fixtures
     : buildFallbackWeightedBoxes(mask, weightMap, normRMap, GRID, PAD);
 
+  // 全凸ポリゴンの面積×部位密度から厳密な正規化重心 (comNormX, comNormY) を算出（Box2D重心と完全一致！）
+  let totalW = 0;
+  let comX = 0;
+  let comY = 0;
+  for (const fx of finalFixtures) {
+    const pts = fx.verts;
+    if (!pts || pts.length < 3) continue;
+    let sArea = 0;
+    let pcx = 0;
+    let pcy = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const cross = a[0] * b[1] - b[0] * a[1];
+      sArea += cross;
+      pcx += (a[0] + b[0]) * cross;
+      pcy += (a[1] + b[1]) * cross;
+    }
+    if (Math.abs(sArea) < 1e-7) continue;
+    const area = Math.abs(sArea) * 0.5;
+    const wMass = area * (fx.densityFactor || 1);
+    comX += (pcx / (3 * sArea)) * wMass;
+    comY += (pcy / (3 * sArea)) * wMass;
+    totalW += wMass;
+  }
+
   const profile = {
     fixtures: finalFixtures,
-    fixtureCount: finalFixtures.length
+    fixtureCount: finalFixtures.length,
+    comNorm: totalW > 0 ? { x: comX / totalW, y: comY / totalW } : { x: 0, y: 0 }
   };
   colliderProfileCache.set(drawable, profile);
   return profile;
+}
+
+/**
+ * 投下待機中のキャラの「真の重心オフセット（スプライト中心基準のpx）」を返す。
+ * 回転させても重心がどこにあるかを正確に表示・着地ガイドへ反映できる！
+ */
+export function getHumanLocalComPx(fighter, spriteSize) {
+  const drawable = getFighterDrawable(fighter, false);
+  const profile = extractSmoothHumanColliders(drawable);
+  if (!profile || !profile.comNorm) return { x: 0, y: 0 };
+  return {
+    x: profile.comNorm.x * spriteSize,
+    y: profile.comNorm.y * spriteSize
+  };
 }
 
 /**
