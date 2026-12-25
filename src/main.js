@@ -703,6 +703,7 @@ function showScreen(id) {
   document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
   const target = document.getElementById(id);
   target.classList.add('active');
+  document.body.classList.toggle('in-title-mode', id === 'screen-title');
   document.body.classList.toggle('in-battle-mode', id === 'screen-battle');
   if (id !== 'screen-battle') {
     document.body.classList.remove('ohajiki-battle-active');
@@ -3438,7 +3439,10 @@ function launchSingleStage(stageMode) {
       ? `<div class="ready-cutin-card is-fight"><small>${ohajikiChaosMode !== 'standard' ? CHAOS_MODES[ohajikiChaosMode].short : 'ROUND 1'}</small><span>FIGHT!!</span></div>`
       : '<div class="ready-cutin-card is-fight"><span>GO!!</span></div>';
     playSE('gong_start', 0.94);
-    activeGame?.unlockAfterGo?.();
+    // おはじきスマッシュは「レディーファイト」が完全に消えてからコイントス→ターン表示へ直列遷移する！
+    if (!isOhajiki) {
+      activeGame?.unlockAfterGo?.();
+    }
     gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });
 
     // Start lightweight 4-koma periodic safety capture after GO!
@@ -3458,6 +3462,12 @@ function launchSingleStage(stageMode) {
       onComplete: () => {
         cutin.classList.add('hidden');
         gsap.set(cutin, { scale: 1, opacity: 1 });
+        if (isOhajiki) {
+          // レディーファイトが完全に消えたあと一呼吸おいてコイントス演出を開始（絶対非重複！）
+          readyTimers.push(setTimeout(() => {
+            activeGame?.unlockAfterGo?.();
+          }, 140));
+        }
       }
     });
   }, fadeOutDelayMs));

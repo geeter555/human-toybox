@@ -160,12 +160,9 @@ body.in-battle-mode #app {
   filter: drop-shadow(0 10px 20px rgba(28, 16, 59, 0.16));
 }
 
-/* ================= ① タイトル画面（シンプル爽やか背景 ＋ 豪華ロゴ装飾） ================= */
-.title-stage {
-  min-height: 86vh;
-  min-height: 86dvh;
-  display: flex; flex-direction: column; justify-content: space-between;
-  background-color: #8be0ff;
+/* ================= ① タイトル画面（枠なしフルブリード爽やか背景 ＋ 豪華ロゴ装飾） ================= */
+body.in-title-mode {
+  background-color: #8be0ff !important;
   background-image:
     radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 249, 218, 0.42) 44%, rgba(139, 224, 255, 0.12) 78%),
     repeating-linear-gradient(
@@ -175,11 +172,27 @@ body.in-battle-mode #app {
       rgba(255, 255, 255, 0) 18px,
       rgba(255, 255, 255, 0) 36px
     ),
-    linear-gradient(180deg, #74d4ff 0%, #fff7d4 58%, #ffd7ea 100%);
-  border: 6px solid #ffffff;
-  outline: 4px solid #1c103b;
-  border-radius: 34px; padding: 20px 24px 30px;
-  box-shadow: 0 18px 40px rgba(28, 16, 59, 0.24); position: relative; overflow: hidden;
+    linear-gradient(180deg, #74d4ff 0%, #fff7d4 58%, #ffd7ea 100%) !important;
+  background-attachment: fixed;
+}
+body.in-title-mode #app {
+  max-width: 100vw;
+  padding: 0;
+}
+.title-stage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex; flex-direction: column; justify-content: space-between;
+  background: transparent;
+  border: none;
+  outline: none;
+  border-radius: 0;
+  padding: 18px 24px 28px;
+  box-shadow: none;
+  position: relative;
+  overflow: visible;
 }
 .title-top-tools { display: flex; justify-content: space-between; align-items: center; z-index: 2; gap: 8px; flex-wrap: wrap; }
 .title-center-hero {
@@ -2685,11 +2698,11 @@ input, select, button {
 
   /* ===== ① タイトル画面（スマホ1画面フィット＆中央ズレ解消） ===== */
   .title-stage {
-    min-height: calc(100dvh - 28px);
-    padding: 10px 12px 12px;
-    border-width: 4px;
-    outline-width: 3px;
-    border-radius: 24px;
+    min-height: 100dvh;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    border: none;
+    outline: none;
+    border-radius: 0;
   }
   .title-center-hero {
     padding: 4px 0;

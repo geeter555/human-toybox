@@ -2563,14 +2563,15 @@ export class OhajikiGame {
     this.lastFrameAt = performance.now();
     this.physicsAccum = 0;
 
-    // 交互ターン対戦（100人斬り除く）では試合開始時に自動コイントスで先攻を決定！
+    // 交互ターン対戦（100人斬り除く）では「レディーファイト」完全終了後に自動コイントスを開始！
     if (this.turnMode === 'turn' && this.chaosMode !== 'hundred_slash') {
       this.readyLocked = true;
       this.coinToss = {
         winner: this.initialStarter,
-        startAt: performance.now() + 520, // 開幕FIGHT!!が消えてから重ならずにコイントス開始！
-        flipDur: 1080,
-        holdDur: 920,
+        startAt: performance.now() + 40,
+        flipDur: 1150,     // 1.15秒：3Dコイン回転
+        holdDur: 1950,     // 1.95秒：着地＆「先攻：〇〇！」をしっかり見せる！
+        postGapDur: 240,   // 0.24秒：コイントス完全消滅後のクリーンな間（ターン表示と絶対非重複）
         lastSfxStep: -1,
         landed: false
       };
@@ -2610,7 +2611,8 @@ export class OhajikiGame {
       this.shockRings.push({ x: CENTER, y: ARENA_Y - 12, maxR: 155, color: '#ffe047', born: now, dur: 440 });
     }
 
-    if (elapsed >= ct.flipDur + ct.holdDur) {
+    // コイントス結果が完全にフェードアウトして postGapDur を終えてから、初めて「〇〇のターン！」へ遷移！
+    if (elapsed >= ct.flipDur + ct.holdDur + (ct.postGapDur || 0)) {
       const starter = ct.winner;
       this.coinToss = null;
       this.readyLocked = false;
@@ -2625,7 +2627,7 @@ export class OhajikiGame {
         setTimeout(() => {
           if (this.finished || !this.running || this.koSequence || this.coinToss) return;
           this.computeSmartCpuShot();
-        }, 1120);
+        }, 1260);
       }
     }
   }
@@ -2634,11 +2636,12 @@ export class OhajikiGame {
     const ct = this.coinToss;
     if (!ct) return;
     const elapsed = now - ct.startAt;
-    if (elapsed < 0) return;
+    const totalVisibleDur = ct.flipDur + ct.holdDur;
+    // 開始前・完全消滅後のクリーンな間（postGapDur）は何も描かない
+    if (elapsed < 0 || elapsed >= totalVisibleDur) return;
 
-    const totalDur = ct.flipDur + ct.holdDur;
     const isFlipping = elapsed < ct.flipDur;
-    const exitFade = elapsed > totalDur - 200 ? Math.max(0, (totalDur - elapsed) / 200) : 1;
+    const exitFade = elapsed > totalVisibleDur - 260 ? Math.max(0, (totalVisibleDur - elapsed) / 260) : 1;
     const enterFade = Math.min(1, elapsed / 140);
     const alpha = Math.min(enterFade, exitFade);
 
@@ -3245,8 +3248,8 @@ export class OhajikiGame {
       announceAction('go', `ROUND ${this.currentRound} ファイトだワン！！`, { minGapMs: 200 });
     }
 
-    // 5100msで次ラウンドの操作ロック解除
-    if (elapsed >= KO_TOTAL_SEQUENCE_MS) {
+    // ROUND X FIGHT!! が完全に消えたあと200msの間をおいてから次ラウンドのターン表示へ遷移！
+    if (elapsed >= KO_TOTAL_SEQUENCE_MS + 200) {
       const nextStarter = this.turnMode === 'simul' ? 'simul_aim' : seq.fallenLabel;
       this.koSequence = null;
       this.turn = nextStarter;
@@ -3264,7 +3267,7 @@ export class OhajikiGame {
         setTimeout(() => {
           if (this.finished || !this.running || this.koSequence) return;
           this.computeSmartCpuShot();
-        }, 1120);
+        }, 1260);
       }
     }
   }
