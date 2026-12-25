@@ -6,6 +6,15 @@ import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
 import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
+import { getOhajikiStageSpec } from './stage_loader.js';
+import {
+  MATCH_PHASES,
+  MatchPhaseMachine,
+  CommandLog,
+  GameEventQueue,
+  ObjectPool,
+  buildVoronoiRectShards
+} from './game_core.js';
 
 Matter.Common.setDecomp(decomp);
 
@@ -224,8 +233,28 @@ export class OhajikiGame {
     this.finishZoom = null; // スマブラ風 王手フィニッシュズーム演出
     this.finished = false;
 
-    // ステージ選択（標準土俵 / ツルツル氷の床 / ゴツゴツ石の床）＆キャラサイズ（ミニ人間 / 通常サイズ / デカ人間）
+    // ステージ選択（Tiled互換JSON駆動：標準土俵 / ツルツル氷の床 / ゴツゴツ石の床）＆統一パレット
     this.stageTheme = (opts.stageTheme === 'ice' || opts.stageTheme === 'stone') ? opts.stageTheme : 'standard';
+    this.stageSpec = getOhajikiStageSpec(this.stageTheme);
+    this.phaseMachine = new MatchPhaseMachine(MATCH_PHASES.INTRO_READY);
+    this.commandLog = new CommandLog('ohajiki', this.baseSeed);
+    this.events = new GameEventQueue();
+    this.wallShardPool = new ObjectPool(96, () => ({
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      vAngle: 0,
+      pts: [],
+      color: '#3ec6ff',
+      highlight: 'rgba(255, 255, 255, 0.55)',
+      born: 0,
+      dur: 680
+    }));
+    this.events.on('WALL_BREAK', ({ wall, vel, isSp }) => {
+      this.spawnWallVoronoiShards(wall, vel, isSp);
+    });
     this.sizeMode = (opts.sizeMode === 'mini' || opts.sizeMode === 'big')
       ? opts.sizeMode
       : (opts.bigEveryone ? 'big' : 'normal');
@@ -294,16 +323,14 @@ export class OhajikiGame {
   }
 
   getStageDragMult() {
-    if (this.stageTheme === 'ice') return 0.38;
-    if (this.stageTheme === 'stone') return 2.85;
-    return 1.0;
+    return this.stageSpec?.frictionAirMult || 1.0;
   }
 
   getStageRestitution(isFatRound, isClone) {
     if (isFatRound) return 0.32;
     if (isClone) return 1.02;
-    if (this.stageTheme === 'stone') return 0.78;
-    return 0.91;
+    const specRest = this.stageSpec?.restitutionMult ?? 1.0;
+    return specRest < 0.999 ? specRest : 0.91;
   }
 
   createBody(x, y, fighter, label, scaleMult = 1.0, isClone = false, isFatRound = false) {
@@ -1052,11 +1079,21 @@ export class OhajikiGame {
       }
       if (isSp) {
         this.smashPropOut('wall', wall.position.x, wall.position.y, Math.cos(wall.theta) * 28, Math.sin(wall.theta) * 28, 36, wall.angle);
+        this.events.emit('WALL_BREAK', {
+          wall,
+          vel: { x: Math.cos(wall.theta) * 14, y: Math.sin(wall.theta) * 14 },
+          isSp: true
+        }, { priority: 10 });
       } else {
         playSE('wall_break', 0.96);
         this.shake = 15;
         this.spawnBurst(wall.position.x, wall.position.y, wall.baseColor, 20);
         this.spawnHitFlash(wall.position.x, wall.position.y, 136, '#ff477e');
+        this.events.emit('WALL_BREAK', {
+          wall,
+          vel: fighterBody ? { x: fighterBody.velocity.x * 0.55, y: fighterBody.velocity.y * 0.55 } : { x: Math.cos(wall.theta) * 8, y: Math.sin(wall.theta) * 8 },
+          isSp: false
+        }, { priority: 8 });
       }
       announceAction('wall_break', '壁壊れちゃったヨォー！', { minGapMs: 900 });
 
@@ -1085,6 +1122,11 @@ export class OhajikiGame {
         brokeAny = true;
         Matter.Composite.remove(this.engine.world, w);
         this.spawnBurst(w.position.x, w.position.y, w.baseColor, 8);
+        this.events.emit('WALL_BREAK', {
+          wall: w,
+          vel: { x: Math.cos(w.theta) * 11, y: Math.sin(w.theta) * 11 },
+          isSp: false
+        }, { priority: 6 });
       }
     });
     if (brokeAny) {
@@ -2184,8 +2226,10 @@ export class OhajikiGame {
     const st = actor.fighter.stats;
     const turboBoost = actor.turboReady ? 1.38 : 1.0;
     const spBoost = useSp ? 1.52 : 1.0;
-    // ゴツゴツ石の床：MAX弾きでも進みが重く遅くなるステージ補正 ／ ミニ人間：軽快な俊敏ボーナス
-    const stageShotMult = this.stageTheme === 'stone' ? (useSp ? 0.84 : 0.72) : 1.0;
+    // Tiledステージ定義のショット倍率補正（ゴツゴツ石の床など） ／ ミニ人間：軽快な俊敏ボーナス
+    const stageShotMult = useSp
+      ? (this.stageSpec?.spShotSpeedMult ?? 1.0)
+      : (this.stageSpec?.shotSpeedMult ?? 1.0);
     const sizeShotMult = this.sizeMode === 'mini' ? 1.10 : 1.0;
     const mult = (0.31 + ((st.speed || 60) / 100) * 0.13 + ((st.power || 60) / 100) * 0.075) * turboBoost * spBoost * stageShotMult * sizeShotMult;
     const effectivePull = this.computeEffectivePull(clampedDist);
@@ -2545,6 +2589,12 @@ export class OhajikiGame {
     this.shotTimer = null;
 
     this.applyShotToActor(actor, { vel, angVel, spUsed: useSp });
+    this.commandLog.record('SHOOT', actorLabel, {
+      vx: Number(vel.x.toFixed(2)),
+      vy: Number(vel.y.toFixed(2)),
+      spUsed: useSp
+    });
+    this.phaseMachine.transition(MATCH_PHASES.PHYSICS_RESOLVE, { actor: actorLabel, spUsed: useSp });
     playSE(useSp ? 'confirm_big' : 'pop', 0.88);
     announceAction(
       useSp ? 'sp_fire' : 'shot',
@@ -2975,6 +3025,7 @@ export class OhajikiGame {
     };
     // 「〇〇 のターン！」を見せてから実際に操作できるまで約0.78秒の猶予を設ける
     this.turnInputUnlockAt = now + 780;
+    this.phaseMachine.transition(MATCH_PHASES.TURN_CUTIN, { turn: turnLabel });
   }
 
   unlockAfterGo() {
@@ -2984,6 +3035,7 @@ export class OhajikiGame {
     // 交互ターン対戦（100人斬り除く）では「レディーファイト」完全終了後に自動コイントスを開始！
     if (this.turnMode === 'turn' && this.chaosMode !== 'hundred_slash') {
       this.readyLocked = true;
+      this.phaseMachine.transition(MATCH_PHASES.COIN_TOSS, { starter: this.initialStarter });
       this.coinToss = {
         winner: this.initialStarter,
         startAt: performance.now() + 40,
@@ -3301,6 +3353,7 @@ export class OhajikiGame {
             this.checkHarisens(realNow);
             this.checkItemPickup();
             this.checkLogic(realNow);
+            this.events.flush();
             this.physicsAccum -= FIXED_DT;
             subSteps++;
             if (this.finished || this.koSequence) break;
@@ -5977,19 +6030,11 @@ export class OhajikiGame {
       const isIce = this.stageTheme === 'ice';
       const isStone = this.stageTheme === 'stone';
       const floorGrad = ctx.createRadialGradient(CENTER, ARENA_Y - 30, 40, CENTER, ARENA_Y, WALL_RADIUS - 12);
-      if (isIce) {
-        floorGrad.addColorStop(0, '#f0fbff');
-        floorGrad.addColorStop(0.75, '#d4f3ff');
-        floorGrad.addColorStop(1, '#a8e4ff');
-      } else if (isStone) {
-        floorGrad.addColorStop(0, '#e3ded5');
-        floorGrad.addColorStop(0.68, '#c5beb1');
-        floorGrad.addColorStop(1, '#9c9486');
-      } else {
-        floorGrad.addColorStop(0, '#fffaf0');
-        floorGrad.addColorStop(0.74, '#f6e6c4');
-        floorGrad.addColorStop(1, '#e7cb93');
-      }
+      const stagePal = this.stageSpec?.palette;
+      const stops = stagePal?.floorStops || ['#fffaf0', '#f6e6c4', '#e7cb93'];
+      floorGrad.addColorStop(0, stops[0]);
+      floorGrad.addColorStop(isStone ? 0.68 : 0.74, stops[1]);
+      floorGrad.addColorStop(1, stops[2]);
       ctx.fillStyle = floorGrad;
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 5;
@@ -6054,12 +6099,8 @@ export class OhajikiGame {
         ctx.restore();
       }
 
-      // 外周の破線セーフティサークル
-      ctx.strokeStyle = isIce
-        ? 'rgba(0, 150, 230, 0.24)'
-        : isStone
-          ? 'rgba(74, 62, 48, 0.30)'
-          : 'rgba(255, 71, 126, 0.26)';
+      // 外周の破線セーフティサークル（統一パレット参照）
+      ctx.strokeStyle = stagePal?.outerDash || 'rgba(255, 71, 126, 0.26)';
       ctx.lineWidth = 6;
       ctx.setLineDash([18, 14]);
       ctx.beginPath();
@@ -6068,22 +6109,14 @@ export class OhajikiGame {
       ctx.setLineDash([]);
 
       // 内側の土俵ライン
-      ctx.strokeStyle = isIce
-        ? 'rgba(0, 119, 255, 0.16)'
-        : isStone
-          ? 'rgba(54, 46, 38, 0.24)'
-          : 'rgba(217, 119, 6, 0.22)';
+      ctx.strokeStyle = stagePal?.innerRing || 'rgba(217, 119, 6, 0.22)';
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.arc(CENTER, ARENA_Y, 214, 0, Math.PI * 2);
       ctx.stroke();
 
       // 中央のおもちゃ箱スターエンブレム透かし
-      ctx.fillStyle = isIce
-        ? 'rgba(0, 180, 255, 0.10)'
-        : isStone
-          ? 'rgba(54, 46, 38, 0.12)'
-          : 'rgba(255, 166, 0, 0.12)';
+      ctx.fillStyle = stagePal?.emblemHalo || 'rgba(255, 166, 0, 0.12)';
       ctx.beginPath();
       ctx.arc(CENTER, ARENA_Y, 84, 0, Math.PI * 2);
       ctx.fill();
@@ -6097,19 +6130,11 @@ export class OhajikiGame {
         else ctx.lineTo(sx, sy);
       }
       ctx.closePath();
-      ctx.fillStyle = isIce
-        ? 'rgba(255, 255, 255, 0.45)'
-        : isStone
-          ? 'rgba(245, 240, 230, 0.34)'
-          : 'rgba(255, 255, 255, 0.52)';
+      ctx.fillStyle = stagePal?.emblemStar || 'rgba(255, 255, 255, 0.52)';
       ctx.fill();
 
       // 相撲の仕切り線風ライン（1P/2Pの対峙位置をポップに演出）
-      ctx.fillStyle = isIce
-        ? 'rgba(0, 119, 255, 0.22)'
-        : isStone
-          ? 'rgba(42, 35, 28, 0.28)'
-          : 'rgba(28, 16, 59, 0.16)';
+      ctx.fillStyle = stagePal?.shikiriLine || 'rgba(28, 16, 59, 0.16)';
       ctx.beginPath();
       ctx.roundRect(CENTER - 46, ARENA_Y - 102, 92, 9, 4.5);
       ctx.roundRect(CENTER - 46, ARENA_Y + 93, 92, 9, 4.5);
@@ -6578,6 +6603,7 @@ export class OhajikiGame {
       this.drawProQuipBalloons(ctx, now);
       this.drawActiveRouletteOverlays(ctx, now);
       this.drawExtraVfx(ctx, now);
+      this.drawWallVoronoiShards(ctx, now);
       this.drawFlyingDestroyedProps(ctx, now);
       this.drawEmoteBalloons(ctx, now);
       this.drawTurnCutin(ctx, now);
@@ -6602,10 +6628,98 @@ export class OhajikiGame {
     battleShaderFX.renderFrom2D(this.canvas, now);
   }
 
+  spawnWallVoronoiShards(wall, impactVel = { x: 0, y: 0 }, isSp = false) {
+    if (!wall || !this.wallShardPool) return;
+    const now = performance.now();
+    const cells = buildVoronoiRectShards(110, 14, isSp ? 6 : 5, 2);
+    const cosA = Math.cos(wall.angle || 0);
+    const sinA = Math.sin(wall.angle || 0);
+    const outX = Math.cos(wall.theta || 0);
+    const outY = Math.sin(wall.theta || 0);
+    const pal = this.stageSpec?.palette;
+    const fillCol = wall.isRepaired
+      ? (pal?.wallRepaired || WALL_REPAIRED_COLOR)
+      : (wall.baseColor || pal?.wallBase || WALL_BASE_COLOR);
+    const hiCol = pal?.shardHighlight || 'rgba(255, 255, 255, 0.55)';
+    const boost = isSp ? 1.55 : 1.0;
+
+    for (const cell of cells) {
+      const s = this.wallShardPool.acquire();
+      const wx = wall.position.x + cell.cx * cosA - cell.cy * sinA;
+      const wy = wall.position.y + cell.cx * sinA + cell.cy * cosA;
+      const jitterAng = (Math.random() - 0.5) * 1.1;
+      const radialSpd = (6.5 + Math.random() * 8.5) * boost;
+      const dirX = outX * Math.cos(jitterAng) - outY * Math.sin(jitterAng);
+      const dirY = outX * Math.sin(jitterAng) + outY * Math.cos(jitterAng);
+
+      s.x = wx;
+      s.y = wy;
+      s.vx = dirX * radialSpd + (impactVel.x || 0) * 0.42;
+      s.vy = dirY * radialSpd + (impactVel.y || 0) * 0.42;
+      s.angle = wall.angle || 0;
+      s.vAngle = (Math.random() - 0.5) * (isSp ? 0.36 : 0.24);
+      s.pts = cell.pts;
+      s.color = fillCol;
+      s.highlight = hiCol;
+      s.born = now;
+      s.dur = isSp ? 760 : 620;
+    }
+  }
+
+  drawWallVoronoiShards(ctx, now) {
+    if (!this.wallShardPool) return;
+    this.wallShardPool.forEachActive((s) => {
+      const age = now - s.born;
+      if (age < 0 || age >= s.dur || !s.pts || s.pts.length < 3) {
+        s._active = false;
+        return;
+      }
+      const p = age / s.dur;
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vx *= 0.94;
+      s.vy *= 0.94;
+      s.angle += s.vAngle;
+
+      const alpha = Math.max(0, 1 - Math.pow(p, 1.8));
+      const scale = Math.max(0.25, 1 - p * 0.35);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.scale(scale, scale);
+
+      ctx.beginPath();
+      ctx.moveTo(s.pts[0].x, s.pts[0].y);
+      for (let i = 1; i < s.pts.length; i++) {
+        ctx.lineTo(s.pts[i].x, s.pts[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = s.color;
+      ctx.fill();
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1c103b';
+      ctx.stroke();
+
+      // 破片のツヤハイライト（立体感）
+      ctx.beginPath();
+      ctx.moveTo(s.pts[0].x * 0.65, s.pts[0].y * 0.65);
+      ctx.lineTo(s.pts[1].x * 0.65, s.pts[1].y * 0.65);
+      ctx.lineTo(s.pts[2].x * 0.65, s.pts[2].y * 0.65);
+      ctx.closePath();
+      ctx.fillStyle = s.highlight;
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
   destroy() {
     this.running = false;
     setBgmIntensity('normal');
     battleShaderFX.clear();
+    this.events?.clear();
+    this.wallShardPool?.clear();
     if (this.cpuSimulTimer) clearTimeout(this.cpuSimulTimer);
     this.canvas.removeEventListener('mousedown', this.onDown);
     window.removeEventListener('mousemove', this.onMove);

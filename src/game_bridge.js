@@ -4,6 +4,8 @@ import { getFighterDrawable } from './cutout.js';
 import { PTM, createPlanckHumanBody, computeBodyWorldBoundsPx, getHumanLocalComPx } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
+import { getTowerStageSpec } from './stage_loader.js';
+import { MATCH_PHASES, MatchPhaseMachine, CommandLog, GameEventQueue } from './game_core.js';
 
 const { World, Vec2, Box, RevoluteJoint } = planck;
 
@@ -51,9 +53,13 @@ export class KumitaisoBridgeGame {
     this.p1Name = String(opts.p1Name || 'プレイヤー1').slice(0, 6);
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
 
-    // ルール設定（スタンダード：標準台座 / デッキランダム / 無風 / 20秒）
+    // ルール設定（Tiled互換JSON駆動：標準台座 / 細長台座 / シーソー台座）
     const st = opts.bridgeStage;
     this.stageMode = (st === 'narrow' || st === 'seesaw') ? st : 'standard';
+    this.stageSpec = getTowerStageSpec(this.stageMode);
+    this.phaseMachine = new MatchPhaseMachine(MATCH_PHASES.INTRO_READY);
+    this.commandLog = new CommandLog('tower', Number(opts.matchSeed) || 0);
+    this.events = new GameEventQueue();
     this.charPoolMode = opts.bridgeCharPool === 'fixed' ? 'fixed' : 'random';
     const sz = opts.bridgeSizeMode;
     this.sizeMode = (sz === 'mini' || sz === 'big') ? sz : 'normal';
@@ -160,42 +166,44 @@ export class KumitaisoBridgeGame {
   }
 
   setupPedestal() {
-    // 全体的にゆとりを持って戦略的に積み上げられるよう、各ステージ台座を広く最適化！
-    this.pedestalWidth = this.stageMode === 'narrow' ? 240 : (this.stageMode === 'seesaw' ? 390 : 360);
-    this.pedestalHeight = this.stageMode === 'seesaw' ? 30 : 34;
-    const pedCenterY = PEDESTAL_TOP_Y + this.pedestalHeight / 2;
+    // Tiled互換JSONステージ定義から台座寸法・摩擦・シーソー物理パラメータを一括読込！
+    const spec = this.stageSpec || getTowerStageSpec(this.stageMode);
+    this.pedestalWidth = spec.width;
+    this.pedestalHeight = spec.height;
+    const pedCenterY = spec.topY + this.pedestalHeight / 2;
 
-    if (this.stageMode === 'seesaw') {
+    if (spec.dynamic) {
       this.pedestalAnchor = this.world.createBody({
         type: 'static',
         position: Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM)
       });
       this.pedestalBody = this.world.createDynamicBody({
         position: Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM),
-        angularDamping: 4.8, // 油圧ダンパーのようにジワッと重厚に傾く（即死防止！）
+        angularDamping: spec.angularDamping, // 油圧ダンパーのようにジワッと重厚に傾く（即死防止！）
         allowSleep: false
       });
-      // 重厚な鉄芯入りシーソー板（density 6.5・高グリップ摩擦 1.15）
+      // 重厚な鉄芯入りシーソー板（高グリップ摩擦）
       this.pedestalBody.createFixture(
         Box(this.pedestalWidth / 2 / PTM, this.pedestalHeight / 2 / PTM),
-        { density: 6.5, friction: 1.15, restitution: 0.0 }
+        { density: spec.density, friction: spec.friction, restitution: spec.restitution }
       );
-      // 両端の極小滑り止めリップ（6px高）で、わずかな傾きでの即滑落を防ぎつつカウンターウェイト戦を実現！
-      const lipW = 7 / PTM;
-      const lipH = 5.5 / PTM;
+      // 両端の極小滑り止めリップで、わずかな傾きでの即滑落を防ぎつつカウンターウェイト戦を実現！
+      const lipW = spec.edgeLipWidth / PTM;
+      const lipH = spec.edgeLipHeight / PTM;
       const lipX = (this.pedestalWidth / 2 - 4) / PTM;
       const lipY = -(this.pedestalHeight / 2 + 2.5) / PTM;
       this.pedestalBody.createFixture(
         Box(lipW / 2, lipH / 2, Vec2(-lipX, lipY), 0),
-        { density: 1.5, friction: 1.15, restitution: 0.0 }
+        { density: 1.5, friction: spec.friction, restitution: spec.restitution }
       );
       this.pedestalBody.createFixture(
         Box(lipW / 2, lipH / 2, Vec2(lipX, lipY), 0),
-        { density: 1.5, friction: 1.15, restitution: 0.0 }
+        { density: 1.5, friction: spec.friction, restitution: spec.restitution }
       );
+      const maxAng = spec.maxAngleRad || SEESAW_MAX_ANGLE;
       this.seesawPivot = this.world.createJoint(
         RevoluteJoint(
-          { enableLimit: true, lowerAngle: -SEESAW_MAX_ANGLE, upperAngle: SEESAW_MAX_ANGLE }, // 最大傾斜 ±25° で迫力ある傾き＆カウンターウェイト戦！
+          { enableLimit: true, lowerAngle: -maxAng, upperAngle: maxAng }, // 最大傾斜 ±25° で迫力ある傾き＆カウンターウェイト戦！
           this.pedestalAnchor,
           this.pedestalBody,
           Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM)
@@ -209,7 +217,7 @@ export class KumitaisoBridgeGame {
       });
       this.pedestalBody.createFixture(
         Box(this.pedestalWidth / 2 / PTM, this.pedestalHeight / 2 / PTM),
-        { friction: 0.92, restitution: 0.0 }
+        { friction: spec.friction, restitution: spec.restitution }
       );
       this.seesawPivot = null;
     }
@@ -400,6 +408,12 @@ export class KumitaisoBridgeGame {
   dropCurrentHuman() {
     if (!this.canIControlNow()) return;
     const owner = this.turnOwner;
+    this.commandLog.record('DROP_CHAR', owner, {
+      x: Math.round(this.cursorX),
+      angle: Number(this.cursorAngle.toFixed(3)),
+      fighterId: this.currentDropFighter?.id || ''
+    });
+    this.phaseMachine.transition(MATCH_PHASES.PHYSICS_RESOLVE, { owner });
     this.spawnTowerHuman(this.cursorX, this.cursorAngle, owner, this.currentDropFighter);
     if (this.isOnline) {
       this.net.send({ kind: 'tower_drop', x: this.cursorX, angle: this.cursorAngle, owner });
@@ -853,6 +867,7 @@ export class KumitaisoBridgeGame {
 
   unlockAfterGo() {
     // おはじきスマッシュと同様の完全直列演出：READY/GO完全消滅 → 3Dコイントス → 余白 → 〇〇の番！ → 操作解禁
+    this.phaseMachine.transition(MATCH_PHASES.COIN_TOSS, { starter: this.initialStarter });
     this.coinToss = {
       startAt: performance.now(),
       flipDur: 1150,
@@ -891,6 +906,7 @@ export class KumitaisoBridgeGame {
       this.coinToss = null;
       this.readyLocked = false;
       this.turnOwner = starter;
+      this.phaseMachine.transition(MATCH_PHASES.TURN_CUTIN, { turn: starter });
       this.updateTurnPrompt();
     }
   }
@@ -2295,6 +2311,7 @@ export class KumitaisoBridgeGame {
     this.running = false;
     setBgmIntensity('normal');
     battleShaderFX.clear();
+    this.events?.clear();
     this.syncStampFabLayout(false, 0, 0);
     if (this.cpuTimer) clearTimeout(this.cpuTimer);
     if (this.finishTimer) clearTimeout(this.finishTimer);

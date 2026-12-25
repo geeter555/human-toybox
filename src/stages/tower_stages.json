@@ -1,0 +1,87 @@
+{
+  "format": "human-toybox-tiled-bundle",
+  "tiledversion": "1.11.0",
+  "version": "1.10",
+  "maps": {
+    "standard": {
+      "type": "map",
+      "orientation": "orthogonal",
+      "width": 12,
+      "height": 12,
+      "tilewidth": 60,
+      "tileheight": 60,
+      "properties": [
+        { "name": "stageId", "type": "string", "value": "standard" },
+        { "name": "label", "type": "string", "value": "標準台座" },
+        { "name": "dynamic", "type": "bool", "value": false },
+        { "name": "friction", "type": "float", "value": 0.92 },
+        { "name": "restitution", "type": "float", "value": 0.0 }
+      ],
+      "layers": [
+        {
+          "id": 1,
+          "name": "pedestal",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 1, "name": "main_pedestal", "type": "pedestal", "x": 180, "y": 560, "width": 360, "height": 34 }
+          ]
+        }
+      ]
+    },
+    "narrow": {
+      "type": "map",
+      "orientation": "orthogonal",
+      "width": 12,
+      "height": 12,
+      "tilewidth": 60,
+      "tileheight": 60,
+      "properties": [
+        { "name": "stageId", "type": "string", "value": "narrow" },
+        { "name": "label", "type": "string", "value": "細長台座" },
+        { "name": "dynamic", "type": "bool", "value": false },
+        { "name": "friction", "type": "float", "value": 0.92 },
+        { "name": "restitution", "type": "float", "value": 0.0 }
+      ],
+      "layers": [
+        {
+          "id": 1,
+          "name": "pedestal",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 1, "name": "main_pedestal", "type": "pedestal", "x": 240, "y": 560, "width": 240, "height": 34 }
+          ]
+        }
+      ]
+    },
+    "seesaw": {
+      "type": "map",
+      "orientation": "orthogonal",
+      "width": 12,
+      "height": 12,
+      "tilewidth": 60,
+      "tileheight": 60,
+      "properties": [
+        { "name": "stageId", "type": "string", "value": "seesaw" },
+        { "name": "label", "type": "string", "value": "シーソー台座" },
+        { "name": "dynamic", "type": "bool", "value": true },
+        { "name": "friction", "type": "float", "value": 1.15 },
+        { "name": "restitution", "type": "float", "value": 0.0 },
+        { "name": "density", "type": "float", "value": 6.5 },
+        { "name": "angularDamping", "type": "float", "value": 4.8 },
+        { "name": "maxAngleDeg", "type": "float", "value": 25.0 },
+        { "name": "edgeLipWidth", "type": "float", "value": 7.0 },
+        { "name": "edgeLipHeight", "type": "float", "value": 5.5 }
+      ],
+      "layers": [
+        {
+          "id": 1,
+          "name": "pedestal",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 1, "name": "main_pedestal", "type": "pedestal", "x": 165, "y": 560, "width": 390, "height": 30 }
+          ]
+        }
+      ]
+    }
+  }
+}

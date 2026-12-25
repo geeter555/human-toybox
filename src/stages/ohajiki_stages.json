@@ -1,0 +1,118 @@
+{
+  "format": "human-toybox-tiled-bundle",
+  "tiledversion": "1.11.0",
+  "version": "1.10",
+  "maps": {
+    "standard": {
+      "type": "map",
+      "orientation": "orthogonal",
+      "width": 16,
+      "height": 16,
+      "tilewidth": 60,
+      "tileheight": 60,
+      "properties": [
+        { "name": "stageId", "type": "string", "value": "standard" },
+        { "name": "label", "type": "string", "value": "標準土俵" },
+        { "name": "paletteKey", "type": "string", "value": "standard" },
+        { "name": "frictionAirMult", "type": "float", "value": 1.0 },
+        { "name": "restitutionMult", "type": "float", "value": 1.0 },
+        { "name": "shotSpeedMult", "type": "float", "value": 1.0 },
+        { "name": "spShotSpeedMult", "type": "float", "value": 1.0 },
+        { "name": "surfaceTexture", "type": "string", "value": "dohyo" }
+      ],
+      "layers": [
+        {
+          "id": 1,
+          "name": "spawns",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 1, "name": "p1_spawn", "type": "spawn", "x": 480, "y": 664, "width": 0, "height": 0, "properties": [{ "name": "safeRadius", "type": "float", "value": 108 }] },
+            { "id": 2, "name": "p2_spawn", "type": "spawn", "x": 480, "y": 320, "width": 0, "height": 0, "properties": [{ "name": "safeRadius", "type": "float", "value": 108 }] }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "arena",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 3, "name": "arena_center", "type": "zone", "x": 480, "y": 492, "width": 830, "height": 830, "ellipse": true, "properties": [{ "name": "wallRadius", "type": "float", "value": 415 }, { "name": "ringOutRadius", "type": "float", "value": 456 }] }
+          ]
+        }
+      ]
+    },
+    "ice": {
+      "type": "map",
+      "orientation": "orthogonal",
+      "width": 16,
+      "height": 16,
+      "tilewidth": 60,
+      "tileheight": 60,
+      "properties": [
+        { "name": "stageId", "type": "string", "value": "ice" },
+        { "name": "label", "type": "string", "value": "ツルツル氷の床" },
+        { "name": "paletteKey", "type": "string", "value": "ice" },
+        { "name": "frictionAirMult", "type": "float", "value": 0.38 },
+        { "name": "restitutionMult", "type": "float", "value": 1.0 },
+        { "name": "shotSpeedMult", "type": "float", "value": 1.0 },
+        { "name": "spShotSpeedMult", "type": "float", "value": 1.0 },
+        { "name": "surfaceTexture", "type": "string", "value": "ice" }
+      ],
+      "layers": [
+        {
+          "id": 1,
+          "name": "spawns",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 1, "name": "p1_spawn", "type": "spawn", "x": 480, "y": 664, "width": 0, "height": 0, "properties": [{ "name": "safeRadius", "type": "float", "value": 108 }] },
+            { "id": 2, "name": "p2_spawn", "type": "spawn", "x": 480, "y": 320, "width": 0, "height": 0, "properties": [{ "name": "safeRadius", "type": "float", "value": 108 }] }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "arena",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 3, "name": "arena_center", "type": "zone", "x": 480, "y": 492, "width": 830, "height": 830, "ellipse": true, "properties": [{ "name": "wallRadius", "type": "float", "value": 415 }, { "name": "ringOutRadius", "type": "float", "value": 456 }] }
+          ]
+        }
+      ]
+    },
+    "stone": {
+      "type": "map",
+      "orientation": "orthogonal",
+      "width": 16,
+      "height": 16,
+      "tilewidth": 60,
+      "tileheight": 60,
+      "properties": [
+        { "name": "stageId", "type": "string", "value": "stone" },
+        { "name": "label", "type": "string", "value": "ゴツゴツ石の床" },
+        { "name": "paletteKey", "type": "string", "value": "stone" },
+        { "name": "frictionAirMult", "type": "float", "value": 2.85 },
+        { "name": "restitutionMult", "type": "float", "value": 0.78 },
+        { "name": "shotSpeedMult", "type": "float", "value": 0.72 },
+        { "name": "spShotSpeedMult", "type": "float", "value": 0.84 },
+        { "name": "surfaceTexture", "type": "string", "value": "stone" }
+      ],
+      "layers": [
+        {
+          "id": 1,
+          "name": "spawns",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 1, "name": "p1_spawn", "type": "spawn", "x": 480, "y": 664, "width": 0, "height": 0, "properties": [{ "name": "safeRadius", "type": "float", "value": 108 }] },
+            { "id": 2, "name": "p2_spawn", "type": "spawn", "x": 480, "y": 320, "width": 0, "height": 0, "properties": [{ "name": "safeRadius", "type": "float", "value": 108 }] }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "arena",
+          "type": "objectgroup",
+          "objects": [
+            { "id": 3, "name": "arena_center", "type": "zone", "x": 480, "y": 492, "width": 830, "height": 830, "ellipse": true, "properties": [{ "name": "wallRadius", "type": "float", "value": 415 }, { "name": "ringOutRadius", "type": "float", "value": 456 }] }
+          ]
+        }
+      ]
+    }
+  }
+}
