@@ -383,7 +383,7 @@
             <details id="bridge-detail-accordion" class="rule-accordion">
               <summary class="rule-accordion-summary">
                 <span class="rule-acc-title">ルールを細かく変える</span>
-                <b id="bridge-rule-summary-chip" class="rule-summary-chip">標準台座 / デッキランダム / 風:6人目〜 / 15秒</b>
+                <b id="bridge-rule-summary-chip" class="rule-summary-chip">標準台座 / デッキランダム / 無風 / 10秒</b>
               </summary>
               <div class="rule-accordion-body">
                 <div class="mp-label">台座ステージ選択</div>
@@ -408,15 +408,15 @@
 
                 <div class="mp-label" style="margin-top:8px;">強風ハプニング</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill bridge-wind-opt active-tool" data-bwind="late">6人目〜強風<small>後半スリルUP</small></button>
+                  <button class="mini-pill bridge-wind-opt active-tool" data-bwind="off">無風<small>王道バランス戦</small></button>
+                  <button class="mini-pill bridge-wind-opt" data-bwind="late">6人目〜強風<small>後半スリルUP</small></button>
                   <button class="mini-pill bridge-wind-opt" data-bwind="always">開幕から強風<small>最初から嵐!</small></button>
-                  <button class="mini-pill bridge-wind-opt" data-bwind="off">無風<small>純粋バランス戦</small></button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">1手の持ち時間</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill bridge-time-opt" data-btime="10">10秒<small>サクサク高速</small></button>
-                  <button class="mini-pill bridge-time-opt active-tool" data-btime="15">15秒<small>おすすめ</small></button>
+                  <button class="mini-pill bridge-time-opt active-tool" data-btime="10">10秒<small>本家スタンダード</small></button>
+                  <button class="mini-pill bridge-time-opt" data-btime="15">15秒<small>ゆったりめ</small></button>
                   <button class="mini-pill bridge-time-opt" data-btime="0">無制限<small>じっくり狙う</small></button>
                 </div>
               </div>
@@ -1111,8 +1111,8 @@
           </div>
           <div class="bridge-move-row">
             <button id="btn-tower-left" class="mini-pill bridge-ctrl-pill" type="button">← 左</button>
-            <button id="btn-rot-left" class="img-btn btn-blue bridge-rot-btn" type="button"><span>↺ 左回転</span></button>
-            <button id="btn-rot-right" class="img-btn btn-blue bridge-rot-btn" type="button"><span>右回転 ↻</span></button>
+            <button id="btn-rot-left" class="img-btn btn-blue bridge-rot-btn" type="button"><span>↺ 45°左</span></button>
+            <button id="btn-rot-right" class="img-btn btn-blue bridge-rot-btn" type="button"><span>45°右 ↻</span></button>
             <button id="btn-tower-right" class="mini-pill bridge-ctrl-pill" type="button">右 →</button>
           </div>
         </div>

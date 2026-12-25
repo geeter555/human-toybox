@@ -218,12 +218,12 @@ let ohajikiChaosMode = 'standard';
 let ohajikiStyleTier = 'normal';
 let gpCourseMode = '3';
 
-// GAME 02 実写人間タワーバトル設定
+// GAME 02 実写人間タワーバトル設定（本家どうぶつタワーバトル準拠デフォルト）
 let bridgeStageMode = 'standard'; // 'standard' | 'narrow' | 'seesaw'
 let bridgeCharPool = 'random'; // 'random' | 'fixed'
 let bridgeSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
-let bridgeWindMode = 'late'; // 'late' | 'always' | 'off'
-let bridgeTurnSec = 15; // 10 | 15 | 0 (無制限)
+let bridgeWindMode = 'off'; // 'off' | 'late' | 'always'
+let bridgeTurnSec = 10; // 10 | 15 | 0 (無制限)
 
 const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
 let streamerSafeMode = (() => {
@@ -596,7 +596,7 @@ function syncRuleButtonsUI() {
     const timeLbl = bridgeTurnSec > 0 ? `${bridgeTurnSec}秒` : '無制限';
     bChip.textContent = `${stLbl} / ${poolLbl}${szLbl} / ${windLbl} / ${timeLbl}`;
   }
-  const isBridgeStd = bridgeStageMode === 'standard' && bridgeCharPool === 'random' && bridgeSizeMode === 'normal' && bridgeWindMode === 'late' && bridgeTurnSec === 15;
+  const isBridgeStd = bridgeStageMode === 'standard' && bridgeCharPool === 'random' && bridgeSizeMode === 'normal' && bridgeWindMode === 'off' && bridgeTurnSec === 10;
   document.getElementById('btn-bridge-reset-std')?.classList.toggle('active-tool', isBridgeStd);
   document.querySelectorAll('.bridge-stage-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bstage === bridgeStageMode));
   document.querySelectorAll('.bridge-pool-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bpool === bridgeCharPool));
@@ -1541,8 +1541,8 @@ document.getElementById('btn-bridge-reset-std')?.addEventListener('click', () =>
   bridgeStageMode = 'standard';
   bridgeCharPool = 'random';
   bridgeSizeMode = 'normal';
-  bridgeWindMode = 'late';
-  bridgeTurnSec = 15;
+  bridgeWindMode = 'off';
+  bridgeTurnSec = 10;
   syncRuleButtonsUI();
 });
 document.querySelectorAll('.bridge-stage-opt').forEach((btn) => {
@@ -1568,14 +1568,14 @@ document.querySelectorAll('.bridge-size-opt').forEach((btn) => {
 document.querySelectorAll('.bridge-wind-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const v = btn.dataset.bwind;
-    bridgeWindMode = (v === 'always' || v === 'off') ? v : 'late';
+    bridgeWindMode = (v === 'always' || v === 'late') ? v : 'off';
     syncRuleButtonsUI();
   });
 });
 document.querySelectorAll('.bridge-time-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const v = Number(btn.dataset.btime);
-    bridgeTurnSec = (v === 10 || v === 0) ? v : 15;
+    bridgeTurnSec = (v === 15 || v === 0) ? v : 10;
     syncRuleButtonsUI();
   });
 });
@@ -3778,8 +3778,8 @@ function attachHoldRepeatButton(id, actionFn, repeatMs = 68) {
 }
 attachHoldRepeatButton('btn-tower-left', () => activeGame?.moveLeft?.(), 58);
 attachHoldRepeatButton('btn-tower-right', () => activeGame?.moveRight?.(), 58);
-attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 95);
-attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 95);
+attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 170);
+attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 170);
 document.getElementById('btn-tower-drop').addEventListener('click', () => activeGame?.dropCurrentHuman?.());
 
 document.getElementById('btn-rag-left').addEventListener('click', () => activeGame?.jumpLeft?.());

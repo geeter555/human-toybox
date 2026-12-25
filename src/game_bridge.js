@@ -1,17 +1,102 @@
 import Matter from 'matter-js';
-import decomp from 'poly-decomp';
 import { playSE, announceAction, getAppSettings } from './audio.js';
-import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
-
-Matter.Common.setDecomp(decomp);
+import { getFighterDrawable } from './cutout.js';
 
 const WORLD_CENTER_X = 360;
 const PEDESTAL_TOP_Y = 560;
-const LAVA_Y = 642;
-const FALL_OUT_Y = 668;
+const LAVA_Y = 648;
+const FALL_OUT_Y = 678;
 const FIXED_DT = 16.666;
+const SUB_STEPS = 4; // 4倍サブステップで貫通・めり込み・謎跳ねを徹底排除
 const PX_PER_METER = 68;
-const ROT_STEP_RAD = Math.PI / 8; // 22.5度刻み（16段階でキリのいい角度）
+const ROT_STEP_RAD = Math.PI / 4; // 本家どうぶつタワーバトル準拠の45°刻み（8方向）
+const BASE_SPRITE_SIZE = 112; // 画面上での基準キャラサイズ（112x112px）
+
+// キャラごとのピクセル一致シルエット矩形分割キャッシュ（高速・ゼロめり込み！）
+const colliderCache = new WeakMap();
+
+/**
+ * 実際に描画される切り抜き画像から「見た目と1〜2px以内で完全一致する」
+ * 凸矩形群（水平ランレングス＋縦結合）を自動抽出する！
+ * - poly-decompの凹ポリゴン崩れ・細長三角形の爆発を完全回避
+ * - 脇の下・股・手足の凹凸がそのまま残り、本家のような「引っ掛け」「崖掴まり」が成立！
+ */
+function extractSilhouetteBoxes(drawable) {
+  if (!drawable) return null;
+  const cached = colliderCache.get(drawable);
+  if (cached) return cached;
+
+  const sw = drawable.naturalWidth || drawable.width || 0;
+  const sh = drawable.naturalHeight || drawable.height || 0;
+  if (sw <= 0 || sh <= 0) return null;
+
+  const GRID = 28; // 28x28グリッド（112px表示で1セル=4pxの高精細精度）
+  const cv = document.createElement('canvas');
+  cv.width = GRID;
+  cv.height = GRID;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.clearRect(0, 0, GRID, GRID);
+  c.drawImage(drawable, 0, 0, GRID, GRID);
+  const data = c.getImageData(0, 0, GRID, GRID).data;
+  cv.width = 0;
+  cv.height = 0;
+
+  // 各行の連続する不透明セルを水平ランへまとめる
+  const rowRuns = [];
+  let solidCount = 0;
+  for (let y = 0; y < GRID; y++) {
+    const runs = [];
+    let x = 0;
+    while (x < GRID) {
+      const a = data[(y * GRID + x) * 4 + 3];
+      if (a > 55) {
+        const start = x;
+        while (x < GRID && data[(y * GRID + x) * 4 + 3] > 55) {
+          solidCount++;
+          x++;
+        }
+        runs.push({ x0: start, x1: x, y0: y, y1: y + 1 });
+      } else {
+        x++;
+      }
+    }
+    rowRuns.push(runs);
+  }
+
+  if (solidCount < 6) return null;
+
+  // 上下で同じ横範囲 [x0, x1] を持つランを縦方向へ結合してパーツ数を最小化
+  const active = [];
+  const merged = [];
+  for (let y = 0; y < GRID; y++) {
+    const nextActive = [];
+    for (const run of rowRuns[y]) {
+      const matchIdx = active.findIndex((r) => r.x0 === run.x0 && r.x1 === run.x1 && r.y1 === run.y0);
+      if (matchIdx >= 0) {
+        active[matchIdx].y1 = run.y1;
+        nextActive.push(active[matchIdx]);
+        active.splice(matchIdx, 1);
+      } else {
+        nextActive.push(run);
+      }
+    }
+    for (const done of active) merged.push(done);
+    active.length = 0;
+    for (const na of nextActive) active.push(na);
+  }
+  for (const done of active) merged.push(done);
+
+  // [-0.5, +0.5] の正規化スプライト座標（中心=0,0）へ変換
+  const boxes = merged.map((r) => ({
+    cx: ((r.x0 + r.x1) * 0.5) / GRID - 0.5,
+    cy: ((r.y0 + r.y1) * 0.5) / GRID - 0.5,
+    w: (r.x1 - r.x0) / GRID,
+    h: (r.y1 - r.y0) / GRID
+  }));
+
+  colliderCache.set(drawable, boxes);
+  return boxes;
+}
 
 export class KumitaisoBridgeGame {
   constructor(canvas, p1Fighter, p2Fighter, callbacks, opts = {}) {
@@ -28,7 +113,7 @@ export class KumitaisoBridgeGame {
     this.p1Name = String(opts.p1Name || 'プレイヤー1').slice(0, 6);
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
 
-    // ルール設定
+    // ルール設定（デフォルトは本家どうぶつタワーバトル準拠：標準台座 / デッキランダム / 無風 / 10秒）
     const st = opts.bridgeStage;
     this.stageMode = (st === 'narrow' || st === 'seesaw') ? st : 'standard';
     this.charPoolMode = opts.bridgeCharPool === 'fixed' ? 'fixed' : 'random';
@@ -36,8 +121,8 @@ export class KumitaisoBridgeGame {
     this.sizeMode = (sz === 'mini' || sz === 'big') ? sz : 'normal';
     this.sizeScale = this.sizeMode === 'mini' ? 0.78 : (this.sizeMode === 'big' ? 1.28 : 1.0);
     const wm = opts.bridgeWindMode;
-    this.windMode = (wm === 'always' || wm === 'off') ? wm : 'late';
-    this.turnTimeLimitSec = (opts.bridgeTurnSec === 10 || opts.bridgeTurnSec === 0) ? opts.bridgeTurnSec : 15;
+    this.windMode = (wm === 'always' || wm === 'late') ? wm : 'off';
+    this.turnTimeLimitSec = (opts.bridgeTurnSec === 15 || opts.bridgeTurnSec === 0) ? opts.bridgeTurnSec : 10;
     this.bestStackCount = Math.max(0, Number(opts.bestStackCount) || 0);
 
     this.rosterPool = (Array.isArray(opts.rosterPool) && opts.rosterPool.length > 0)
@@ -51,6 +136,7 @@ export class KumitaisoBridgeGame {
     this.turnOwner = 'p1';
     this.waitingSettle = false;
     this.settleTimer = 0;
+    this.calmFrames = 0;
     this.lastDropper = 'p1';
     this.turnStartAt = 0;
     this.lastTickSec = -1;
@@ -69,7 +155,6 @@ export class KumitaisoBridgeGame {
 
     // 物理・演出ステート
     this.stackedHumans = [];
-    this.balloons = [];
     this.popups = [];
     this.particles = [];
     this.windStreaks = [];
@@ -77,9 +162,9 @@ export class KumitaisoBridgeGame {
     this.wobbleDanger = false;
     this.hadDangerDuringSettle = false;
 
-    // 風ステート（向き・強さを毎ターン滑らかに変化）
+    // 風ステート（無風時は常に0）
     this.windDir = Math.random() < 0.5 ? 1 : -1;
-    this.windStrength = 0; // 0..1
+    this.windStrength = 0;
     this.targetWindStrength = 0;
 
     this.cpuTimer = null;
@@ -95,14 +180,13 @@ export class KumitaisoBridgeGame {
     this.pointerStartCursorX = WORLD_CENTER_X;
     this.pointerMoved = false;
 
-    this.bgImg = new Image();
-    this.bgImg.src = '/assets/ui/stage_bridge.jpg';
-
-    // 高精度物理エンジン（2xサブステップ＋反復回数強化で凹ポリゴン積みを安定化！）
+    // Matter.js 高精度剛体ソルバー（着地時の変な跳ね・めり込み・微小振動を徹底排除）
+    Matter.Resolver._restingThresh = 1.5;
     this.engine = Matter.Engine.create({
-      gravity: { x: 0, y: 0.72 },
-      positionIterations: 10,
-      velocityIterations: 8
+      gravity: { x: 0, y: 0.56 },
+      positionIterations: 14,
+      velocityIterations: 10,
+      constraintIterations: 4
     });
     this.setupPedestal();
     this.bindCollisionEvents();
@@ -110,18 +194,19 @@ export class KumitaisoBridgeGame {
   }
 
   setupPedestal() {
-    this.pedestalWidth = this.stageMode === 'narrow' ? 178 : (this.stageMode === 'seesaw' ? 276 : 268);
-    this.pedestalHeight = this.stageMode === 'seesaw' ? 30 : 44;
+    this.pedestalWidth = this.stageMode === 'narrow' ? 178 : (this.stageMode === 'seesaw' ? 286 : 276);
+    this.pedestalHeight = this.stageMode === 'seesaw' ? 28 : 34;
     const pedCenterY = PEDESTAL_TOP_Y + this.pedestalHeight / 2;
 
     if (this.stageMode === 'seesaw') {
       this.pedestal = Matter.Bodies.rectangle(WORLD_CENTER_X, pedCenterY, this.pedestalWidth, this.pedestalHeight, {
         isStatic: false,
-        friction: 0.96,
-        frictionStatic: 1.0,
-        restitution: 0.03,
-        frictionAir: 0.04,
-        density: 0.0042,
+        friction: 0.85,
+        frictionStatic: 1.2,
+        restitution: 0.0,
+        slop: 0.008,
+        frictionAir: 0.045,
+        density: 0.0046,
         label: 'pedestal'
       });
       this.seesawPivot = Matter.Constraint.create({
@@ -135,9 +220,10 @@ export class KumitaisoBridgeGame {
     } else {
       this.pedestal = Matter.Bodies.rectangle(WORLD_CENTER_X, pedCenterY, this.pedestalWidth, this.pedestalHeight, {
         isStatic: true,
-        friction: 0.96,
-        frictionStatic: 1.0,
-        restitution: 0.03,
+        friction: 0.85,
+        frictionStatic: 1.2,
+        restitution: 0.0,
+        slop: 0.008,
         label: 'pedestal'
       });
       this.seesawPivot = null;
@@ -148,27 +234,31 @@ export class KumitaisoBridgeGame {
   bindCollisionEvents() {
     Matter.Events.on(this.engine, 'collisionStart', (ev) => {
       const now = performance.now();
-      ev.pairs.forEach((pair) => {
+      for (const pair of ev.pairs) {
         const rootA = pair.bodyA.parent || pair.bodyA;
         const rootB = pair.bodyB.parent || pair.bodyB;
-        const hum = rootA.isTowerHuman ? rootA : (rootB.isTowerHuman ? rootB : null);
-        if (hum && !hum.landedOnce) {
-          hum.landedOnce = true;
-          hum.squashAt = now;
-          playSE('glue', 0.85);
-          this.shake = Math.max(this.shake, 5.5);
-          this.spawnDustBurst(hum.position.x, hum.position.y + 24 * this.sizeScale, '#fff3cc', 8);
+        const hits = [];
+        if (rootA.isTowerHuman) hits.push(rootA);
+        if (rootB.isTowerHuman && rootB !== rootA) hits.push(rootB);
 
-          const q = sanitizeFighterQuips(hum.fighter.quips, hum.owner === 'p1' ? 0 : 1);
-          this.balloons.push({
-            x: Math.max(150, Math.min(570, hum.position.x)),
-            y: hum.position.y - 54 * this.sizeScale,
-            text: `「${q.attack}」`,
-            col: hum.owner === 'p1' ? '#0077ff' : '#e0115f',
-            born: now
-          });
+        for (const hum of hits) {
+          // 着地時の不自然な上向き跳ね返り（ポップコーンバウンド）を即座に抑制！
+          if (hum.velocity.y < -0.35) {
+            Matter.Body.setVelocity(hum, {
+              x: hum.velocity.x * 0.78,
+              y: Math.max(-0.12, hum.velocity.y * 0.12)
+            });
+          }
+          if (!hum.landedOnce) {
+            hum.landedOnce = true;
+            hum.landedAt = now;
+            playSE('glue', 0.72);
+            this.shake = Math.max(this.shake, 2.2);
+            const bottomY = hum.bounds ? hum.bounds.max.y : (hum.position.y + 32 * this.sizeScale);
+            this.spawnDustBurst(hum.position.x, bottomY, 'rgba(255,255,255,0.88)', 6);
+          }
         }
-      });
+      }
     });
   }
 
@@ -195,10 +285,10 @@ export class KumitaisoBridgeGame {
   }
 
   getCursorBounds() {
-    const pad = Math.max(115, this.pedestalWidth * 0.5 + 85);
+    const pad = Math.max(125, this.pedestalWidth * 0.5 + 88);
     return {
-      minX: Math.max(100, WORLD_CENTER_X - pad),
-      maxX: Math.min(620, WORLD_CENTER_X + pad)
+      minX: Math.max(96, WORLD_CENTER_X - pad),
+      maxX: Math.min(624, WORLD_CENTER_X + pad)
     };
   }
 
@@ -227,14 +317,14 @@ export class KumitaisoBridgeGame {
     if (!this.canIControlNow()) return;
     const { minX } = this.getCursorBounds();
     this.cursorX = Math.max(minX, this.cursorX - 18);
-    playSE('cursor', 0.55);
+    playSE('cursor', 0.52);
   }
 
   moveRight() {
     if (!this.canIControlNow()) return;
     const { maxX } = this.getCursorBounds();
     this.cursorX = Math.min(maxX, this.cursorX + 18);
-    playSE('cursor', 0.55);
+    playSE('cursor', 0.52);
   }
 
   dropCurrentHuman() {
@@ -249,7 +339,7 @@ export class KumitaisoBridgeGame {
   getTopTowerY() {
     let minY = PEDESTAL_TOP_Y;
     for (const h of this.stackedHumans) {
-      const topOfBody = h.bounds ? h.bounds.min.y : (h.position.y - 44 * this.sizeScale);
+      const topOfBody = h.bounds ? h.bounds.min.y : (h.position.y - 46 * this.sizeScale);
       if (topOfBody < minY) minY = topOfBody;
     }
     return minY;
@@ -263,7 +353,7 @@ export class KumitaisoBridgeGame {
     if (settledHumans.length === 0) return 0;
     let minY = PEDESTAL_TOP_Y;
     for (const h of settledHumans) {
-      const topY = h.bounds ? h.bounds.min.y : (h.position.y - 44 * this.sizeScale);
+      const topY = h.bounds ? h.bounds.min.y : (h.position.y - 46 * this.sizeScale);
       if (topY < minY) minY = topY;
     }
     return Math.max(0, (PEDESTAL_TOP_Y - minY) / PX_PER_METER);
@@ -287,7 +377,7 @@ export class KumitaisoBridgeGame {
     const subHudH = 28;
     const hudSafeBottomPx = hudTopY + hudH + subHudH + 10;
 
-    // PCは縦幅基準で広くパノラマ表示、スマホ縦画面は横幅540pxをフルに使って縦の視界を大きく確保！
+    // PCは縦幅基準で広くパノラマ表示、スマホ縦画面は横幅520pxをフルに使って縦の視界を大きく確保！
     const scale = isCompact
       ? Math.min(cssW / 520, cssH / 700)
       : Math.min(cssH / 730, cssW / 680);
@@ -312,14 +402,13 @@ export class KumitaisoBridgeGame {
 
   getDropWorldY(view) {
     const topY = this.getTopTowerY();
-    const desired = topY - Math.round(146 * Math.max(0.95, this.sizeScale));
-    const minScreenY = view.hudSafeBottomPx + Math.round(54 * this.sizeScale * view.scale);
+    const desired = topY - Math.round(154 * Math.max(0.95, this.sizeScale));
+    const minScreenY = view.hudSafeBottomPx + Math.round(62 * this.sizeScale * view.scale);
     const minWorldY = this.cameraY + (minScreenY - view.originY) / view.scale;
-    return Math.max(minWorldY, Math.min(PEDESTAL_TOP_Y - 175, desired));
+    return Math.max(minWorldY, Math.min(PEDESTAL_TOP_Y - 185, desired));
   }
 
   computeLandingGuideY(x, startWorldY) {
-    // 投下予定位置の真下にある一番高い支点（人間 or 台座）を簡易レイキャストで取得
     let bestY = PEDESTAL_TOP_Y;
     const halfPed = this.pedestalWidth * 0.5;
     if (Math.abs(x - WORLD_CENTER_X) > halfPed) {
@@ -329,7 +418,7 @@ export class KumitaisoBridgeGame {
     }
     for (const h of this.stackedHumans) {
       if (!h.bounds) continue;
-      if (x >= h.bounds.min.x - 10 && x <= h.bounds.max.x + 10) {
+      if (x >= h.bounds.min.x - 6 && x <= h.bounds.max.x + 6) {
         if (h.bounds.min.y > startWorldY && h.bounds.min.y < bestY) {
           bestY = h.bounds.min.y;
         }
@@ -338,49 +427,105 @@ export class KumitaisoBridgeGame {
     return bestY;
   }
 
+  /**
+   * 見た目（スプライト画像）と1〜2px以内で完全一致する剛体ボディを生成する。
+   * - 厳密な重心オフセット (spriteOffsetX, spriteOffsetY) を保持し、描画時に完全同期！
+   * - 反発 0.0 / 摩擦 0.78 / 静摩擦 1.15 で本家どうぶつタワーバトルの重厚＆引っ掛かり挙動を再現！
+   */
+  createExactHumanBody(spriteCenterX, spriteCenterY, angle, fighter, ownerLabel) {
+    const spriteSize = BASE_SPRITE_SIZE * this.sizeScale;
+    const drawable = getFighterDrawable(fighter, false);
+    const boxes = extractSilhouetteBoxes(drawable);
+    const dens = (0.0014 + ((fighter.stats?.weight || 65) / 100) * 0.0014) * this.sizeScale;
+
+    let body = null;
+    let spriteOffsetX = 0;
+    let spriteOffsetY = 0;
+
+    if (boxes && boxes.length > 0) {
+      const partOpts = {
+        friction: 0.78,
+        frictionStatic: 1.15,
+        restitution: 0.0,
+        slop: 0.008,
+        density: dens
+      };
+      const parts = boxes.map((bx) =>
+        Matter.Bodies.rectangle(
+          bx.cx * spriteSize,
+          bx.cy * spriteSize,
+          Math.max(2.5, bx.w * spriteSize),
+          Math.max(2.5, bx.h * spriteSize),
+          partOpts
+        )
+      );
+      body = Matter.Body.create({
+        parts,
+        friction: 0.78,
+        frictionStatic: 1.15,
+        restitution: 0.0,
+        slop: 0.008,
+        frictionAir: 0.018
+      });
+      // Matter.Body.create は全パーツの重心へ body.position を設定するため、
+      // スプライト中心(0,0) - 重心(body.position) が厳密な描画オフセットになる！
+      spriteOffsetX = -body.position.x;
+      spriteOffsetY = -body.position.y;
+    } else {
+      body = Matter.Bodies.rectangle(0, 0, spriteSize * 0.68, spriteSize * 0.88, {
+        friction: 0.78,
+        frictionStatic: 1.15,
+        restitution: 0.0,
+        slop: 0.008,
+        frictionAir: 0.018,
+        density: dens
+      });
+    }
+
+    // 待機ゴーストと1pxもズレずにその場から自然落下するよう、回転後の重心位置へ配置！
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const rotOffX = spriteOffsetX * cosA - spriteOffsetY * sinA;
+    const rotOffY = spriteOffsetX * sinA + spriteOffsetY * cosA;
+    Matter.Body.setPosition(body, {
+      x: spriteCenterX - rotOffX,
+      y: spriteCenterY - rotOffY
+    });
+    Matter.Body.setAngle(body, angle);
+    Matter.Body.setVelocity(body, { x: 0, y: 0 });
+    Matter.Body.setAngularVelocity(body, 0);
+
+    body.isTowerHuman = true;
+    body.fighter = fighter;
+    body.owner = ownerLabel;
+    body.sizeScale = this.sizeScale;
+    body.spriteSize = spriteSize;
+    body.spriteOffsetX = spriteOffsetX;
+    body.spriteOffsetY = spriteOffsetY;
+    body.landedOnce = false;
+    body.landedAt = 0;
+    return body;
+  }
+
   spawnTowerHuman(x, angle, ownerLabel, fighterOverride = null) {
     const f = fighterOverride || this.currentDropFighter || (ownerLabel === 'p1' ? this.p1Fighter : this.p2Fighter);
     const view = this.computeViewLayout();
     const dropY = this.getDropWorldY(view);
-    const r = 46 * this.sizeScale;
-    const verts = f.hull.map((p) => ({ x: p.x * r, y: p.y * r }));
-    const dens = (0.0011 + ((f.stats?.weight || 60) / 100) * 0.0014) * this.sizeScale;
-    let b = Matter.Bodies.fromVertices(x, dropY, [verts], {
-      friction: 0.95,
-      frictionStatic: 1.0,
-      restitution: 0.03,
-      frictionAir: 0.024,
-      density: dens
-    });
-    if (!b) {
-      b = Matter.Bodies.rectangle(x, dropY, 82 * this.sizeScale, 46 * this.sizeScale, {
-        friction: 0.95,
-        frictionStatic: 1.0,
-        restitution: 0.03,
-        frictionAir: 0.024,
-        density: dens
-      });
-    }
-    Matter.Body.setAngle(b, angle);
-    b.isTowerHuman = true;
-    b.fighter = f;
-    b.owner = ownerLabel;
-    b.sizeScale = this.sizeScale;
-    b.landedOnce = false;
-    b.squashAt = 0;
 
+    const b = this.createExactHumanBody(x, dropY, angle, f, ownerLabel);
     this.stackedHumans.push(b);
     Matter.Composite.add(this.engine.world, b);
 
     this.lastDropper = ownerLabel;
     this.waitingSettle = true;
     this.settleTimer = performance.now();
+    this.calmFrames = 0;
     this.hadDangerDuringSettle = false;
     this.wobbleDanger = false;
 
-    playSE('pop', 0.85);
+    playSE('pop', 0.82);
     const whoName = ownerLabel === 'p1' ? this.p1Name : this.p2Name;
-    announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}人目を投下だァ!!`, { minGapMs: 550 });
+    announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}人目を投下！`, { minGapMs: 650 });
     this.callbacks.onTurn?.(`バランス判定中（現在 ${this.stackedHumans.length}人積み）`);
   }
 
@@ -401,20 +546,20 @@ export class KumitaisoBridgeGame {
     this.targetWindStrength = Math.min(1.0, base + extra * Math.random());
   }
 
-  spawnDustBurst(x, y, color, count = 10) {
+  spawnDustBurst(x, y, color, count = 8) {
     const now = performance.now();
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 1.4 + Math.random() * 3.2;
+      const a = -Math.PI * Math.random();
+      const sp = 0.8 + Math.random() * 2.0;
       this.particles.push({
-        x,
+        x: x + (Math.random() - 0.5) * 18,
         y,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 1.2,
-        r: 3 + Math.random() * 4.5,
+        vy: Math.sin(a) * sp - 0.4,
+        r: 2.5 + Math.random() * 3.5,
         color,
         born: now,
-        dur: 460 + Math.random() * 220
+        dur: 380 + Math.random() * 180
       });
     }
   }
@@ -495,7 +640,7 @@ export class KumitaisoBridgeGame {
       this.pointerActive = false;
       this.pointerId = null;
       try { this.canvas.releasePointerCapture?.(e.pointerId); } catch (_) {}
-      // 誤爆ゼロ設計：キャンバス単タップは「22.5°回転」のみ！投下は下の「人間を投下！」ボタンかSpaceキー専用！
+      // 誤爆ゼロ設計：キャンバス単タップは「45°回転」のみ！投下は下の「人間を投下！」ボタンかSpaceキー専用！
       if (wasTap && this.canIControlNow()) {
         this.rotateRight();
       }
@@ -510,30 +655,26 @@ export class KumitaisoBridgeGame {
   chooseSmartCpuDrop() {
     const { minX, maxX } = this.getCursorBounds();
     const halfPed = this.pedestalWidth * 0.5;
-    let targetX = WORLD_CENTER_X + (Math.random() - 0.5) * Math.min(72, halfPed * 0.6);
-    let targetAngle = (Math.floor(Math.random() * 8) * Math.PI) / 4;
+    let targetX = WORLD_CENTER_X + (Math.random() - 0.5) * Math.min(68, halfPed * 0.52);
+    const cleanAngles = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI / 4, (3 * Math.PI) / 4];
+    let targetAngle = cleanAngles[Math.floor(Math.random() * cleanAngles.length)];
 
     if (this.stageMode === 'seesaw' && this.pedestal) {
-      // シーソーが傾いている場合、高い側（反対側）へ落として絶妙にバランスを取る！
       const ang = this.pedestal.angle || 0;
-      if (Math.abs(ang) > 0.05) {
+      if (Math.abs(ang) > 0.04) {
         const counterSide = ang > 0 ? -1 : 1;
         targetX = WORLD_CENTER_X + counterSide * (36 + Math.random() * 44);
       } else {
-        targetX = WORLD_CENTER_X + (Math.random() - 0.5) * 48;
+        targetX = WORLD_CENTER_X + (Math.random() - 0.5) * 44;
       }
     } else if (this.stackedHumans.length > 0) {
-      // 現在のタワー最上部〜安定支持点を分析し、中心寄りの安定した足場を狙う！
       const sortedByTop = this.stackedHumans
         .slice()
         .sort((a, b) => (a.bounds?.min.y ?? a.position.y) - (b.bounds?.min.y ?? b.position.y));
-      const anchor = sortedByTop[Math.random() < 0.72 ? 0 : Math.min(1, sortedByTop.length - 1)];
-      const biasToCenter = (WORLD_CENTER_X - anchor.position.x) * 0.25;
-      const jitter = (Math.random() - 0.5) * (this.stageMode === 'narrow' ? 24 : 38);
+      const anchor = sortedByTop[Math.random() < 0.74 ? 0 : Math.min(1, sortedByTop.length - 1)];
+      const biasToCenter = (WORLD_CENTER_X - anchor.position.x) * 0.28;
+      const jitter = (Math.random() - 0.5) * (this.stageMode === 'narrow' ? 22 : 34);
       targetX = Math.max(minX + 18, Math.min(maxX - 18, anchor.position.x + biasToCenter + jitter));
-      // 比較的平らに置きやすい角度を好む
-      const cleanAngles = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI / 4, -Math.PI / 4];
-      targetAngle = cleanAngles[Math.floor(Math.random() * cleanAngles.length)];
     }
 
     return {
@@ -555,27 +696,24 @@ export class KumitaisoBridgeGame {
       text: `${whoName} の番！`,
       color: this.turnOwner === 'p1' ? '#00b4ff' : '#ff477e',
       born: performance.now(),
-      dur: 860
+      dur: 760
     };
-    this.callbacks.onTurn?.(`${whoName}の番！スライド＆回転して積もう`);
+    this.callbacks.onTurn?.(`${whoName}の番！スライド＆45°回転で積もう`);
 
     if (this.turnOwner === 'p2' && !this.isOnline && !this.isLocal2P && !this.finished) {
       if (this.cpuTimer) clearTimeout(this.cpuTimer);
       const plan = this.chooseSmartCpuDrop();
-      // CPUが目標位置へスライドして回転する動きを見せてから投下！
       const startX = this.cursorX;
       const startAng = this.cursorAngle;
       const animStart = performance.now();
-      const animDur = 680;
+      const animDur = 640;
       const tickAnim = () => {
         if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle) return;
         const p = Math.min(1, (performance.now() - animStart) / animDur);
         const ease = 1 - Math.pow(1 - p, 3);
         this.cursorX = startX + (plan.x - startX) * ease;
         this.cursorAngle = startAng + (plan.angle - startAng) * ease;
-        if (p < 1) {
-          requestAnimationFrame(tickAnim);
-        }
+        if (p < 1) requestAnimationFrame(tickAnim);
       };
       requestAnimationFrame(tickAnim);
 
@@ -584,7 +722,7 @@ export class KumitaisoBridgeGame {
         this.cursorX = plan.x;
         this.cursorAngle = plan.angle;
         this.spawnTowerHuman(this.cursorX, this.cursorAngle, 'p2', this.currentDropFighter);
-      }, 920);
+      }, 860);
     }
   }
 
@@ -596,13 +734,25 @@ export class KumitaisoBridgeGame {
   isAllSettled() {
     const now = performance.now();
     const elapsed = now - this.settleTimer;
-    if (elapsed < 760) return false;
+    if (elapsed < 720) return false;
     if (elapsed > 3400) return true;
+
+    const latest = this.stackedHumans[this.stackedHumans.length - 1];
+    if (latest && !latest.landedOnce && latest.position.y < FALL_OUT_Y) {
+      this.calmFrames = 0;
+      return false;
+    }
+
     const humansCalm = this.stackedHumans.every(
-      (h) => Matter.Body.getSpeed(h) < 0.28 && Math.abs(h.angularVelocity) < 0.036
+      (h) => Matter.Body.getSpeed(h) < 0.22 && Math.abs(h.angularVelocity) < 0.025
     );
-    const seesawCalm = this.stageMode !== 'seesaw' || !this.pedestal || Math.abs(this.pedestal.angularVelocity) < 0.018;
-    return humansCalm && seesawCalm;
+    const seesawCalm = this.stageMode !== 'seesaw' || !this.pedestal || Math.abs(this.pedestal.angularVelocity) < 0.015;
+    if (humansCalm && seesawCalm) {
+      this.calmFrames++;
+      return this.calmFrames >= 12; // 約0.2秒しっかり静止を確認してから次ターンへ！
+    }
+    this.calmFrames = 0;
+    return false;
   }
 
   start() {
@@ -611,14 +761,12 @@ export class KumitaisoBridgeGame {
       if (!this.running) return;
       const now = performance.now();
       if (!this.readyLocked && !this.finished) {
-        // 風の強さを目標値へ滑らかに補間
         this.windStrength += (this.targetWindStrength - this.windStrength) * 0.05;
 
-        // 2xサブステップ物理更新で凹ポリゴン人間同士のめり込み・ガタつきを防止
-        const subDt = FIXED_DT / 2;
-        for (let s = 0; s < 2; s++) {
+        // 4倍サブステップ＋落下終端速度制限で着地バウンド＆めり込みを完全解消！
+        const subDt = FIXED_DT / SUB_STEPS;
+        for (let s = 0; s < SUB_STEPS; s++) {
           if (this.stageMode === 'seesaw' && this.pedestal) {
-            // シーソーの復元バネ＆最大傾き制限（±28°）
             const ang = this.pedestal.angle;
             const springTorque = -ang * 0.16 - this.pedestal.angularVelocity * 0.72;
             this.pedestal.torque += springTorque;
@@ -633,11 +781,28 @@ export class KumitaisoBridgeGame {
 
           if (this.windStrength > 0.04) {
             const gust = 0.72 + 0.28 * Math.sin(now * 0.0032);
-            const fx = this.windDir * this.windStrength * gust * 0.00022;
+            const fx = this.windDir * this.windStrength * gust * 0.00018;
             for (const h of this.stackedHumans) {
               Matter.Body.applyForce(h, h.position, { x: fx, y: 0 });
             }
           }
+
+          // 落下速度の上限キャップ（高空から落ちても衝突エネルギーが暴発して跳ねない！）
+          for (const h of this.stackedHumans) {
+            if (h.velocity.y > 9.5) {
+              Matter.Body.setVelocity(h, { x: h.velocity.x, y: 9.5 });
+            }
+            // 着地済みの人間が微小ソルバー振動で勝手にズレるのを抑えるデッドゾーン減衰
+            if (h.landedOnce && !this.wobbleDanger) {
+              const spd = Matter.Body.getSpeed(h);
+              const av = Math.abs(h.angularVelocity);
+              if (spd < 0.09 && av < 0.006) {
+                Matter.Body.setVelocity(h, { x: h.velocity.x * 0.55, y: h.velocity.y * 0.55 });
+                Matter.Body.setAngularVelocity(h, h.angularVelocity * 0.55);
+              }
+            }
+          }
+
           Matter.Engine.update(this.engine, subDt);
         }
 
@@ -651,7 +816,6 @@ export class KumitaisoBridgeGame {
   }
 
   updateTimerAndCamera(now) {
-    // 持ち時間チェック（10秒 / 15秒、0は無制限）
     if (!this.waitingSettle && this.turnTimeLimitSec > 0 && this.canIControlNow()) {
       const remSec = this.turnTimeLimitSec - (now - this.turnStartAt) / 1000;
       const ceilSec = Math.ceil(remSec);
@@ -665,10 +829,10 @@ export class KumitaisoBridgeGame {
       }
     }
 
-    // タワー高度に応じた自動カメラ上昇
+    // 本家どうぶつタワーバトル準拠の滑らか自動カメラ上昇
     const view = this.computeViewLayout();
     const topY = this.getTopTowerY();
-    const desiredTopScreenY = view.hudSafeBottomPx + Math.round(230 * view.scale);
+    const desiredTopScreenY = view.hudSafeBottomPx + Math.round(236 * view.scale);
     const targetCamY = Math.min(0, topY - (desiredTopScreenY - view.originY) / view.scale);
     this.cameraY += (targetCamY - this.cameraY) * 0.085;
 
@@ -676,9 +840,9 @@ export class KumitaisoBridgeGame {
     if (this.waitingSettle && now - this.settleTimer > 420) {
       const halfPed = this.pedestalWidth * 0.5;
       const risky = this.stackedHumans.some((h) => {
-        const fastSpin = Math.abs(h.angularVelocity) > 0.048;
+        const fastSpin = Math.abs(h.angularVelocity) > 0.042;
         const edgeHang = Math.abs(h.position.x - WORLD_CENTER_X) > halfPed + 14 && h.position.y < PEDESTAL_TOP_Y + 20;
-        return fastSpin || (edgeHang && Matter.Body.getSpeed(h) > 0.65);
+        return fastSpin || (edgeHang && Matter.Body.getSpeed(h) > 0.55);
       });
       this.wobbleDanger = risky;
       if (risky) this.hadDangerDuringSettle = true;
@@ -686,7 +850,6 @@ export class KumitaisoBridgeGame {
       this.wobbleDanger = false;
     }
 
-    // 自己ベスト更新の祝福チェック
     const curM = this.getCurrentTowerHeightMeters();
     if (curM > this.peakHeightM) this.peakHeightM = curM;
     const settledCount = this.waitingSettle ? Math.max(0, this.stackedHumans.length - 1) : this.stackedHumans.length;
@@ -697,7 +860,7 @@ export class KumitaisoBridgeGame {
     }
   }
 
-  checkCollapseOrNextTurn(now) {
+  checkCollapseOrNextTurn() {
     if (this.finished) return;
     const fallen = this.stackedHumans.find((h) => h.position.y > FALL_OUT_Y);
     if (fallen) {
@@ -706,7 +869,7 @@ export class KumitaisoBridgeGame {
       const winner = culprit === 'p1' ? 'p2' : 'p1';
       this.winnerLabel = winner;
       this.culpritName = culprit === 'p1' ? this.p1Name : this.p2Name;
-      this.shake = 24;
+      this.shake = 20;
       this.spawnWaterSplash(fallen.position.x, LAVA_Y);
 
       playSE('chiin', 0.95);
@@ -724,7 +887,7 @@ export class KumitaisoBridgeGame {
       this.finishTimer = setTimeout(() => {
         if (!this.running) return;
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
-      }, 1350);
+      }, 1300);
       return;
     }
 
@@ -759,64 +922,63 @@ export class KumitaisoBridgeGame {
   }
 
   drawSkyAndBackdrop(ctx, view, now) {
-    const { cssW, cssH, originX, originY, scale } = view;
-    // 上空へ登るほど爽やかな青空→成層圏ブルーへグラデーション変化！
-    const altitudeRatio = Math.min(1, Math.max(0, -this.cameraY / 1100));
+    const { cssW, cssH, originY, scale, isCompact } = view;
+    // 本家どうぶつタワーバトル風の爽快＆高コントラスト青空（実写キャラの輪郭が一番クッキリ見える！）
+    const altitudeRatio = Math.min(1, Math.max(0, -this.cameraY / 1200));
     const skyGrad = ctx.createLinearGradient(0, 0, 0, cssH);
-    skyGrad.addColorStop(0, altitudeRatio > 0.55 ? '#1b3a8a' : '#4cc3ff');
-    skyGrad.addColorStop(0.55, altitudeRatio > 0.55 ? '#4ca8ff' : '#a8e9ff');
-    skyGrad.addColorStop(1, '#fff6dc');
+    skyGrad.addColorStop(0, altitudeRatio > 0.55 ? '#1c4299' : '#3ec7f7');
+    skyGrad.addColorStop(0.6, altitudeRatio > 0.55 ? '#48a4f8' : '#7ae0ff');
+    skyGrad.addColorStop(1, '#c9f3ff');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    // 地上付近は既存の昼バラエティスタジオ背景をシームレスに馴染ませる
-    if (this.bgImg.complete && this.bgImg.naturalWidth > 0) {
-      const bgWorldTop = -160;
-      const bgWorldH = 880;
-      const bgWorldW = 880;
-      const drawY = originY + (bgWorldTop - this.cameraY) * scale;
-      const drawH = bgWorldH * scale;
-      const drawW = Math.max(cssW, bgWorldW * scale);
-      const drawX = (cssW - drawW) / 2;
-      if (drawY < cssH && drawY + drawH > 0) {
-        ctx.save();
-        ctx.globalAlpha = 0.72;
-        ctx.drawImage(this.bgImg, drawX, drawY, drawW, drawH);
-        // 上端を青空へ綺麗にフェードさせて継ぎ目を消す
-        const fadeG = ctx.createLinearGradient(0, drawY, 0, drawY + 130 * scale);
-        fadeG.addColorStop(0, altitudeRatio > 0.55 ? '#4ca8ff' : '#80dcff');
-        fadeG.addColorStop(1, 'rgba(128, 220, 255, 0)');
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = fadeG;
-        ctx.fillRect(0, drawY - 4, cssW, 134 * scale);
-        ctx.restore();
-      }
-    }
-
-    // パララックスふわふわ雲（カメラ上昇で空を登っている爽快感を演出！）
+    // 太陽（右上空でゆったり回転するポップなサンバースト）
     ctx.save();
-    for (let i = 0; i < 8; i++) {
-      const cloudWorldY = 260 - i * 240;
+    const sunX = cssW - (isCompact ? 56 : 112);
+    const sunY = view.hudSafeBottomPx + (isCompact ? 34 : 42);
+    const sunR = isCompact ? 26 : 34;
+    ctx.translate(sunX, sunY);
+    ctx.rotate(now * 0.00025);
+    ctx.fillStyle = 'rgba(255, 232, 92, 0.36)';
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate((Math.PI * 2) / 12);
+      ctx.beginPath();
+      ctx.moveTo(-6, -sunR - 3);
+      ctx.lineTo(0, -sunR - 15);
+      ctx.lineTo(6, -sunR - 3);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffe552';
+    ctx.beginPath();
+    ctx.arc(0, 0, sunR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // ふわふわパララックス雲（高さの上昇が気持ちよくわかる！）
+    ctx.save();
+    for (let i = 0; i < 9; i++) {
+      const cloudWorldY = 340 - i * 220;
       const cy = originY + (cloudWorldY - this.cameraY * 0.65) * scale;
       if (cy < -60 || cy > cssH + 60) continue;
-      const drift = ((now * (0.012 + (i % 3) * 0.005) * (i % 2 === 0 ? 1 : -1)) + i * 210) % (cssW + 240);
-      const cx = (drift < -120 ? drift + cssW + 240 : drift) - 60;
-      const cr = (24 + (i % 3) * 10) * scale;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      const drift = ((now * (0.011 + (i % 3) * 0.004) * (i % 2 === 0 ? 1 : -1)) + i * 230) % (cssW + 260);
+      const cx = (drift < -130 ? drift + cssW + 260 : drift) - 65;
+      const cr = (22 + (i % 3) * 9) * scale;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.beginPath();
       ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-      ctx.arc(cx + cr * 0.9, cy - cr * 0.25, cr * 0.82, 0, Math.PI * 2);
-      ctx.arc(cx + cr * 1.7, cy + cr * 0.05, cr * 0.72, 0, Math.PI * 2);
+      ctx.arc(cx + cr * 0.88, cy - cr * 0.24, cr * 0.82, 0, Math.PI * 2);
+      ctx.arc(cx + cr * 1.66, cy + cr * 0.04, cr * 0.72, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
-    // 高度マイルストーン線（2m, 4m, 6m, 8m...）を左右端にスッキリ表示
+    // 高度マイルストーン線（2.0m, 4.0m, 6.0m...）
     ctx.save();
     for (let m = 2; m <= 40; m += 2) {
       const wy = PEDESTAL_TOP_Y - m * PX_PER_METER;
       const sy = originY + (wy - this.cameraY) * scale;
-      if (sy < view.hudSafeBottomPx + 8 || sy > cssH - 44) continue;
+      if (sy < view.hudSafeBottomPx + 8 || sy > cssH - 46) continue;
       ctx.strokeStyle = 'rgba(28, 16, 59, 0.14)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([8, 8]);
@@ -827,13 +989,13 @@ export class KumitaisoBridgeGame {
       ctx.setLineDash([]);
 
       ctx.font = '800 12px "Lilita One", sans-serif';
-      ctx.fillStyle = 'rgba(28, 16, 59, 0.55)';
+      ctx.fillStyle = 'rgba(28, 16, 59, 0.56)';
       ctx.textAlign = 'left';
       ctx.fillText(`${m}.0m`, 14, sy - 5);
     }
     ctx.restore();
 
-    // 強風エフェクト（画面を横切る爽快な風ライン）
+    // 強風エフェクト
     if (this.windStrength > 0.06) {
       if (this.windStreaks.length < 12 && Math.random() < 0.32) {
         this.windStreaks.push({
@@ -841,7 +1003,7 @@ export class KumitaisoBridgeGame {
           y: view.hudSafeBottomPx + Math.random() * Math.max(80, cssH - view.hudSafeBottomPx - 80),
           len: 55 + Math.random() * 75,
           spd: (8 + this.windStrength * 11) * this.windDir,
-          alpha: 0.28 + this.windStrength * 0.35
+          alpha: 0.34 + this.windStrength * 0.35
         });
       }
       ctx.save();
@@ -869,105 +1031,109 @@ export class KumitaisoBridgeGame {
     const pedW = this.pedestalWidth;
     const pedH = this.pedestalHeight;
 
-    // 1. 台座の支柱（熱湯の下まで伸びるスリムな鉄骨脚・シーソーは三角支点）
     ctx.save();
     ctx.translate(originX, originY - this.cameraY * scale);
     ctx.scale(scale, scale);
 
     if (this.stageMode === 'seesaw') {
-      // 三角支点
+      // シーソーの三角支点
       const pivY = PEDESTAL_TOP_Y + pedH / 2;
       ctx.fillStyle = '#33255c';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
       ctx.moveTo(WORLD_CENTER_X, pivY);
-      ctx.lineTo(WORLD_CENTER_X - 36, LAVA_Y + 20);
-      ctx.lineTo(WORLD_CENTER_X + 36, LAVA_Y + 20);
+      ctx.lineTo(WORLD_CENTER_X - 34, LAVA_Y + 20);
+      ctx.lineTo(WORLD_CENTER_X + 34, LAVA_Y + 20);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else {
-      // 左右2本のスリム鉄骨脚
-      const legOffset = Math.max(40, pedW * 0.34);
-      ctx.fillStyle = '#3d2f6b';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
-      for (const lx of [WORLD_CENTER_X - legOffset, WORLD_CENTER_X + legOffset]) {
-        ctx.beginPath();
-        ctx.roundRect(lx - 11, PEDESTAL_TOP_Y + pedH - 6, 22, LAVA_Y - PEDESTAL_TOP_Y + 30, 6);
-        ctx.fill();
-        ctx.stroke();
-      }
     }
 
-    // 2. メイン台座本体（標準・極細・シーソーで見た目を明確に差別化！）
+    // メイン台座本体（上面の水平エッジを物理と1px狂わず一致させる！）
     ctx.save();
     ctx.translate(this.pedestal.position.x, this.pedestal.position.y);
     ctx.rotate(this.pedestal.angle || 0);
 
     if (this.stageMode === 'narrow') {
-      // 極細台座：イエロー＆黒のスリル注意ビーム
+      // 極細台座：黄黒スリルビーム
       ctx.fillStyle = '#ffd034';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.roundRect(-pedW / 2, -pedH / 2, pedW, pedH, 12);
+      ctx.roundRect(-pedW / 2, -pedH / 2, pedW, pedH, 6);
       ctx.fill();
       ctx.stroke();
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(-pedW / 2 + 4, -pedH / 2 + 4, pedW - 8, pedH - 8, 9);
+      ctx.roundRect(-pedW / 2 + 3, -pedH / 2 + 3, pedW - 6, pedH - 6, 4);
       ctx.clip();
-      ctx.fillStyle = 'rgba(28, 16, 59, 0.22)';
-      for (let sx = -pedW; sx < pedW; sx += 26) {
+      ctx.fillStyle = 'rgba(28, 16, 59, 0.24)';
+      for (let sx = -pedW; sx < pedW; sx += 24) {
         ctx.beginPath();
         ctx.moveTo(sx, -pedH);
-        ctx.lineTo(sx + 12, -pedH);
-        ctx.lineTo(sx - 6, pedH);
-        ctx.lineTo(sx - 18, pedH);
+        ctx.lineTo(sx + 11, -pedH);
+        ctx.lineTo(sx - 5, pedH);
+        ctx.lineTo(sx - 16, pedH);
         ctx.closePath();
         ctx.fill();
       }
       ctx.restore();
     } else if (this.stageMode === 'seesaw') {
-      // シーソー台座：ポップな紫＆オレンジのシーソー板＋中央ボルト
+      // シーソー台座
       const plankGrad = ctx.createLinearGradient(-pedW / 2, 0, pedW / 2, 0);
       plankGrad.addColorStop(0, '#ff6b9d');
       plankGrad.addColorStop(0.5, '#ffe047');
       plankGrad.addColorStop(1, '#3ec8ff');
       ctx.fillStyle = plankGrad;
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.roundRect(-pedW / 2, -pedH / 2, pedW, pedH, 13);
+      ctx.roundRect(-pedW / 2, -pedH / 2, pedW, pedH, 8);
       ctx.fill();
       ctx.stroke();
-      // 中央の支点ピン
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else {
-      // 標準台座：昼バラエティ風クッション台座
-      ctx.fillStyle = '#4cd8ff';
+      // 標準台座：本家どうぶつタワーバトルオマージュの「完全水平フラット芝生トップ＋ギザギザ浮島」！
+      const topY = -pedH / 2;
+      const botY = pedH / 2;
+      const teeth = 7;
+      const toothW = pedW / teeth;
+
+      // 下部の濃い緑ギザギザ
+      ctx.fillStyle = '#1e9e49';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.roundRect(-pedW / 2, -pedH / 2, pedW, pedH, 14);
+      ctx.moveTo(-pedW / 2, topY);
+      ctx.lineTo(pedW / 2, topY);
+      ctx.lineTo(pedW / 2, topY + 14);
+      for (let i = teeth - 1; i >= 0; i--) {
+        const txMid = -pedW / 2 + (i + 0.5) * toothW;
+        const txLeft = -pedW / 2 + i * toothW;
+        ctx.lineTo(txMid, botY + 8);
+        ctx.lineTo(txLeft, topY + 14);
+      }
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#ff7eb3';
+
+      // 上面の鮮やかな芝生フラットバー（着地ラインが1px単位でクッキリ見える！）
+      ctx.fillStyle = '#4de05e';
       ctx.beginPath();
-      ctx.roundRect(-pedW / 2 + 3, -pedH / 2 + 2, pedW - 6, 17, 10);
+      ctx.roundRect(-pedW / 2, topY, pedW, 13, 3);
       ctx.fill();
       ctx.stroke();
     }
     ctx.restore();
     ctx.restore();
 
-    // 3. 熱湯アウトラインエリア（台座の下 y=642 に完全分離して重なりゼロ！）
+    // 熱湯アウトラインエリア（台座の下に完全分離して重なりゼロ！）
     const lavaScreenY = originY + (LAVA_Y - this.cameraY) * scale;
     if (lavaScreenY < cssH + 20) {
       ctx.save();
@@ -987,8 +1153,7 @@ export class KumitaisoBridgeGame {
       ctx.closePath();
       ctx.fill();
 
-      // 白波ハイライトライン
-      ctx.strokeStyle = 'rgba(255, 245, 220, 0.85)';
+      ctx.strokeStyle = 'rgba(255, 245, 220, 0.88)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       for (let wx = 0; wx <= cssW + 24; wx += 24) {
@@ -998,17 +1163,16 @@ export class KumitaisoBridgeGame {
       }
       ctx.stroke();
 
-      // 熱湯テキスト（熱湯エリア中央・台座と完全に分離して見やすく表示！）
       const textY = Math.min(cssH - 12, lavaScreenY + 26);
       if (textY < cssH - 2) {
         ctx.font = '800 13px "M PLUS Rounded 1c", sans-serif';
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4.2;
+        ctx.lineWidth = 4;
         ctx.fillStyle = '#fff9d6';
-        ctx.strokeText('熱湯エリア（落ちたら負け！）', cssW / 2, textY);
-        ctx.fillText('熱湯エリア（落ちたら負け！）', cssW / 2, textY);
+        ctx.strokeText('落下アウトライン（落ちたら負け！）', cssW / 2, textY);
+        ctx.fillText('落下アウトライン（落ちたら負け！）', cssW / 2, textY);
       }
       ctx.restore();
     }
@@ -1019,7 +1183,6 @@ export class KumitaisoBridgeGame {
     const settledCount = this.waitingSettle ? Math.max(0, this.stackedHumans.length - 1) : this.stackedHumans.length;
     const heightM = this.getCurrentTowerHeightMeters();
 
-    // 上部HUD全体幅（PCは設定ボタンと完全干渉ゼロの中央配置、スマホは設定ボタンの下にフル幅配置）
     const maxHudW = isCompact ? (cssW - 16) : Math.min(680, cssW - 220);
     const hudLeft = (cssW - maxHudW) / 2;
     const cardW = isCompact ? Math.floor(maxHudW * 0.28) : 168;
@@ -1093,7 +1256,6 @@ export class KumitaisoBridgeGame {
     ctx.fillStyle = '#6be8ff';
     ctx.fillText(`${heightM.toFixed(1)}m`, centerX + centerW * 0.78, hudTopY + (isCompact ? 28 : 30), centerW * 0.38);
 
-    // 下段サブステータス（判定中 or ステージ名）
     ctx.font = `800 ${isCompact ? 10 : 11}px "M PLUS Rounded 1c", sans-serif`;
     ctx.fillStyle = this.waitingSettle ? '#ff9f1c' : '#e2dbff';
     const stageName = this.stageMode === 'narrow' ? '極細台座' : (this.stageMode === 'seesaw' ? 'シーソー台座' : '標準台座');
@@ -1103,7 +1265,7 @@ export class KumitaisoBridgeGame {
     ctx.fillText(subTxt, centerX + centerW / 2, hudTopY + hudH - 7, centerW - 14);
     ctx.restore();
 
-    // サブHUD行（持ち時間タイマー＆風向きゲージ — HUD真下の専用領域で重なりゼロ！）
+    // サブHUD行（持ち時間タイマー＆風向きゲージ）
     const subY = hudTopY + hudH + 6;
     const pills = [];
     if (this.turnTimeLimitSec > 0 && !this.finished) {
@@ -1175,92 +1337,96 @@ export class KumitaisoBridgeGame {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    if (this.shake > 0.3) {
+    if (this.shake > 0.25) {
       if (getAppSettings().screenShake !== false) {
         ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
       }
-      this.shake *= 0.86;
+      this.shake *= 0.84;
     }
 
-    // 1. 空・スタジオ背景・雲・高度ライン・風ライン
+    // 1. 爽快な青空・太陽・雲・高度線・風ライン
     this.drawSkyAndBackdrop(ctx, view, now);
 
-    // 2. 台座＆熱湯エリア
+    // 2. 台座＆落下アウトエリア
     this.drawPedestalAndHotSpring(ctx, view, now);
 
-    // 3. ワールド空間のエンティティ描画（投下ガイド・待機人間・積まれた人間・吹き出し・パーティクル）
+    // 3. ワールド空間エンティティ
     ctx.save();
     ctx.translate(originX, originY - this.cameraY * scale);
     ctx.scale(scale, scale);
 
-    // 投下待ちゴースト＆着地ガイドライン
+    // 投下待ち人間＆着地ガイドライン（待機位置と落下開始位置が1pxもズレない！）
     if (!this.finished && !this.waitingSettle && !this.readyLocked) {
       const pf = this.currentDropFighter;
       const dropY = this.getDropWorldY(view);
       const landY = this.computeLandingGuideY(this.cursorX, dropY + 20);
       const teamCol = this.turnOwner === 'p1' ? '#0077ff' : '#e0115f';
+      const halfSz = (BASE_SPRITE_SIZE * this.sizeScale) / 2;
 
-      // 点線ガイド＋着地ターゲットリング
       ctx.save();
       ctx.strokeStyle = teamCol;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 6]);
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 6]);
       ctx.beginPath();
-      ctx.moveTo(this.cursorX, dropY + 28 * this.sizeScale);
+      ctx.moveTo(this.cursorX, dropY + halfSz * 0.45);
       ctx.lineTo(this.cursorX, landY);
       ctx.stroke();
       ctx.setLineDash([]);
 
       ctx.fillStyle = teamCol;
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = 0.25;
       ctx.beginPath();
-      ctx.ellipse(this.cursorX, landY, 24 * this.sizeScale, 7 * this.sizeScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(this.cursorX, landY, 20 * this.sizeScale, 6 * this.sizeScale, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
 
-      // 回転操作直後の角度リング演出
+      // 45°回転直後の角度フィードバック
       const rotAge = now - this.rotateFlashAt;
-      if (rotAge >= 0 && rotAge < 360) {
-        ctx.globalAlpha = (1 - rotAge / 360) * 0.75;
+      if (rotAge >= 0 && rotAge < 420) {
+        const deg = (((Math.round((this.cursorAngle * 180) / Math.PI) % 360) + 360) % 360);
+        ctx.globalAlpha = Math.max(0, 1 - rotAge / 420);
         ctx.strokeStyle = '#ffe047';
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(this.cursorX, dropY, 56 * this.sizeScale, 0, Math.PI * 2);
+        ctx.arc(this.cursorX, dropY, halfSz + 6, 0, Math.PI * 2);
         ctx.stroke();
+
+        ctx.font = '900 15px "Lilita One", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeText(`${deg}°`, this.cursorX, dropY - halfSz - 10);
+        ctx.fillText(`${deg}°`, this.cursorX, dropY - halfSz - 10);
       }
 
-      // 投下待機中の人間（半透明＋チーム色オーラなしのスッキリ表示）
-      ctx.globalAlpha = 0.84;
+      // 投下待機中の人間（くっきり不透明寄りで角度・輪郭を読みやすく！）
+      ctx.globalAlpha = 0.94;
       ctx.translate(this.cursorX, dropY);
       ctx.rotate(this.cursorAngle);
       const pfSrc = getFighterDrawable(pf, false);
-      const halfSz = 52 * this.sizeScale;
       if (pfSrc) ctx.drawImage(pfSrc, -halfSz, -halfSz, halfSz * 2, halfSz * 2);
       ctx.restore();
     }
 
-    // 積まれた実写人間たち
+    // 積まれた実写人間たち（重心オフセット完全同期・ゼリー跳ね無し・ゼロめり込み！）
     this.stackedHumans.forEach((h) => {
       ctx.save();
       ctx.translate(h.position.x, h.position.y);
-      const sqAge = now - (h.squashAt || 0);
-      if (sqAge >= 0 && sqAge < 400) {
-        const w = Math.exp(-(sqAge / 400) * 4.5) * Math.cos((sqAge / 400) * Math.PI * 3.5) * 0.36;
-        ctx.scale(1 + w, 1 - w);
-      }
       ctx.rotate(h.angle);
-      const sc = h.sizeScale || this.sizeScale;
-      const halfSz = 52 * sc;
-      const isFalling = h.position.y > PEDESTAL_TOP_Y + 34;
+      const spriteSize = h.spriteSize || (BASE_SPRITE_SIZE * (h.sizeScale || this.sizeScale));
+      const halfSz = spriteSize / 2;
+      const offX = h.spriteOffsetX || 0;
+      const offY = h.spriteOffsetY || 0;
+      const isFalling = h.position.y > PEDESTAL_TOP_Y + 42;
       const hfSrc = getFighterDrawable(h.fighter, isFalling);
-      if (hfSrc) ctx.drawImage(hfSrc, -halfSz, -halfSz, halfSz * 2, halfSz * 2);
+      if (hfSrc) {
+        ctx.drawImage(hfSrc, -halfSz + offX, -halfSz + offY, spriteSize, spriteSize);
+      }
       ctx.restore();
 
       // グラつき危険時のベクター汗ドロップ演出
-      if (this.wobbleDanger && Math.abs(h.angularVelocity) > 0.04) {
+      if (this.wobbleDanger && Math.abs(h.angularVelocity) > 0.038) {
         ctx.save();
         const dropPhase = (now * 0.008) % 1;
         ctx.translate(h.position.x + 34 * (h.sizeScale || 1), h.position.y - 36 + dropPhase * 12);
@@ -1277,28 +1443,7 @@ export class KumitaisoBridgeGame {
       }
     });
 
-    // 着地プロレス吹き出し
-    this.balloons = this.balloons.filter((b) => now - b.born < 1250);
-    this.balloons.forEach((b) => {
-      const p = (now - b.born) / 1250;
-      ctx.save();
-      ctx.globalAlpha = p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1;
-      ctx.translate(b.x, b.y - p * 18);
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = b.col;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.roundRect(-78, -17, 156, 32, 16);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = '800 13px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillStyle = '#1c103b';
-      ctx.textAlign = 'center';
-      ctx.fillText(b.text, 0, 4, 142);
-      ctx.restore();
-    });
-
-    // ポップアップ文字（耐えたァ!! / 自己ベスト更新!! など）
+    // ポップアップ文字（耐えたァ!! / 自己ベスト更新!!）
     this.popups = this.popups.filter((p) => now - p.born < p.dur);
     this.popups.forEach((p) => {
       const t = (now - p.born) / p.dur;
@@ -1334,10 +1479,10 @@ export class KumitaisoBridgeGame {
 
     ctx.restore();
 
-    // 4. スクリーン固定HUD（重なりゼロ！）
+    // 4. スクリーン固定HUD
     this.drawTopHUD(ctx, view, now);
 
-    // 5. ターン交代カットイン帯（おはじきと統一感のある半透明横帯＋極太文字）
+    // 5. ターン交代カットイン帯
     if (this.turnCutin && !this.finished) {
       const el = now - this.turnCutin.born;
       if (el < this.turnCutin.dur) {
@@ -1346,16 +1491,16 @@ export class KumitaisoBridgeGame {
         const bandY = Math.round(cssH * 0.44);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = 'rgba(20, 11, 46, 0.54)';
-        ctx.fillRect(0, bandY - 34, cssW, 68);
-        ctx.font = `900 ${view.isCompact ? 32 : 42}px "Lilita One", "Dela Gothic One", sans-serif`;
+        ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
+        ctx.fillRect(0, bandY - 32, cssW, 64);
+        ctx.font = `900 ${view.isCompact ? 30 : 40}px "Lilita One", "Dela Gothic One", sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 8;
         ctx.fillStyle = this.turnCutin.color;
-        ctx.strokeText(this.turnCutin.text, cssW / 2, bandY + 13, cssW - 36);
-        ctx.fillText(this.turnCutin.text, cssW / 2, bandY + 13, cssW - 36);
+        ctx.strokeText(this.turnCutin.text, cssW / 2, bandY + 12, cssW - 36);
+        ctx.fillText(this.turnCutin.text, cssW / 2, bandY + 12, cssW - 36);
         ctx.restore();
       } else {
         this.turnCutin = null;
