@@ -571,7 +571,7 @@ export class KumitaisoBridgeGame {
     playSE('pop', 0.82);
     const whoName = ownerLabel === 'p1' ? this.p1Name : this.p2Name;
     announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}人目を投下！`, { minGapMs: 650 });
-    this.callbacks.onTurn?.(`バランス判定中（現在 ${this.stackedHumans.length}人積み）`);
+    this.callbacks.onTurn?.(`バランス判定中（現在 ${this.stackedHumans.length}体積み）`);
   }
 
   isWindActiveNow() {
@@ -996,7 +996,7 @@ export class KumitaisoBridgeGame {
         didIWin ? 'bridge_clear' : 'self_destruct',
         `${this.culpritName}がタワーを崩落させたァ!! ${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ!!`
       );
-      this.callbacks.onHighlight?.('climax', `③ ${this.culpritName}が人間タワーを大崩落!!`, 500);
+      this.callbacks.onHighlight?.('climax', `③ ${this.culpritName}がキャラタワーを大崩落!!`, 500);
       this.finishTimer = setTimeout(() => {
         if (!this.running) return;
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
@@ -1027,7 +1027,7 @@ export class KumitaisoBridgeGame {
       p2Wins: p1Won ? 0 : 1,
       targetWins: 1,
       turnMode: 'turn',
-      funnyAward: `人間タワー記録：${maxCount}人積み（最高 ${this.peakHeightM.toFixed(1)}m）`,
+      funnyAward: `タワー記録：${maxCount}体積み（最高 ${this.peakHeightM.toFixed(1)}m）`,
       stackCount: maxCount,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
@@ -1376,11 +1376,11 @@ export class KumitaisoBridgeGame {
 
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
-    ctx.font = `900 ${isCompact ? 15 : 19}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
+    ctx.font = `900 ${isCompact ? 15 : 19}px "M PLUS Rounded 1c", sans-serif`;
     ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = isCompact ? 2.2 : 3;
+    ctx.lineWidth = isCompact ? 1.8 : 2.2;
     ctx.fillStyle = '#ffe047';
-    const countTxt = `${settledCount}人積み`;
+    const countTxt = `${settledCount}体積み`;
     ctx.strokeText(countTxt, centerX + centerW * 0.34, hudTopY + (isCompact ? 28 : 30), centerW * 0.56);
     ctx.fillText(countTxt, centerX + centerW * 0.34, hudTopY + (isCompact ? 28 : 30), centerW * 0.56);
 
@@ -1435,8 +1435,9 @@ export class KumitaisoBridgeGame {
 
           ctx.font = '800 12px "M PLUS Rounded 1c", sans-serif';
           ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
           ctx.fillStyle = p.urgent ? '#ffe047' : '#ffffff';
-          ctx.fillText(`残り ${Math.ceil(p.rem)}秒`, px + pillW / 2, subY + 16);
+          ctx.fillText(`残り ${Math.ceil(p.rem)}秒`, px + pillW / 2, subY + 12.5);
         } else {
           ctx.fillStyle = 'rgba(14, 116, 180, 0.92)';
           ctx.strokeStyle = '#9ce9ff';
@@ -1450,8 +1451,9 @@ export class KumitaisoBridgeGame {
           const lv = p.str >= 0.72 ? '強風' : '風';
           ctx.font = '800 12px "M PLUS Rounded 1c", sans-serif';
           ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(`${lv} ${arrow.repeat(p.str >= 0.72 ? 2 : 1)}`, px + pillW / 2, subY + 16);
+          ctx.fillText(`${lv} ${arrow.repeat(p.str >= 0.72 ? 2 : 1)}`, px + pillW / 2, subY + 12.5);
         }
         ctx.restore();
         px += pillW + gap;
@@ -1620,34 +1622,35 @@ export class KumitaisoBridgeGame {
     // 5. おはじき共通の3Dゴールドコイントス演出（READY/GO完全消滅後に再生！）
     this.drawCoinTossOverlay(ctx, view, now);
 
-    // 6. ターン交代カットイン帯（コイントス完全消滅後に再生！）
+    // 6. ターン交代カットイン帯（コイントス完全消滅後に再生！プレイ可能領域の完全中央に配置）
     if (this.turnCutin && !this.coinToss && !this.finished) {
       const el = now - this.turnCutin.born;
       if (el < this.turnCutin.dur) {
         const p = el / this.turnCutin.dur;
         const alpha = p < 0.18 ? p / 0.18 : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
-        const bandY = Math.round(cssH * 0.44);
+        const bandY = Math.round(view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.48);
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
-        ctx.fillRect(0, bandY - 32, cssW, 64);
+        ctx.fillRect(0, bandY - 34, cssW, 68);
         ctx.font = `900 ${view.isCompact ? 30 : 40}px "Lilita One", "Dela Gothic One", sans-serif`;
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 8;
         ctx.fillStyle = this.turnCutin.color;
-        ctx.strokeText(this.turnCutin.text, cssW / 2, bandY + 12, cssW - 36);
-        ctx.fillText(this.turnCutin.text, cssW / 2, bandY + 12, cssW - 36);
+        ctx.strokeText(this.turnCutin.text, cssW / 2, bandY + 1, cssW - 36);
+        ctx.fillText(this.turnCutin.text, cssW / 2, bandY + 1, cssW - 36);
         ctx.restore();
       } else {
         this.turnCutin = null;
       }
     }
 
-    // 6. 崩落決着バナー
+    // 6. 崩落決着バナー（プレイ可能領域の完全中央に配置）
     if (this.finished && this.culpritName) {
-      const bandY = Math.round(cssH * 0.46);
+      const bandY = Math.round(view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.48);
       ctx.save();
       ctx.fillStyle = 'rgba(89, 13, 34, 0.88)';
       ctx.fillRect(0, bandY - 40, cssW, 80);
@@ -1659,12 +1662,13 @@ export class KumitaisoBridgeGame {
       ctx.stroke();
       ctx.font = `900 ${view.isCompact ? 22 : 30}px "Dela Gothic One", "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 6;
       ctx.fillStyle = '#ffe047';
-      ctx.strokeText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 10, cssW - 28);
-      ctx.fillText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 10, cssW - 28);
+      ctx.strokeText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 1, cssW - 28);
+      ctx.fillText(`タワー崩壊!! 戦犯：${this.culpritName}`, cssW / 2, bandY + 1, cssW - 28);
       ctx.restore();
     }
 
@@ -1816,7 +1820,7 @@ export class KumitaisoBridgeGame {
     ctx.fillRect(0, 0, cssW, cssH);
     ctx.restore();
 
-    const baseCy = cssH * 0.48;
+    const baseCy = Math.round(view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.46);
     const jumpH = isCompact ? 76 : 98;
     let coinY = baseCy;
     let coinScale = 1.0;

@@ -5183,3 +5183,237 @@ body.bridge-battle-active .canvas-stage-box.has-bridge-dock .hot-commentary-pop 
     font-size: 0.8rem !important;
   }
 }
+
+/* =========================================================================
+   v5.3 UI整理・中央揃え・ロビー再配置・見出し改善・統一「？」ヘルプマーク
+   ========================================================================= */
+
+/* 1. READY... / GO!! / FIGHT!! 文字の完全光学中央揃え（Luckiest Guyの上寄り解消＆HUD考慮） */
+.ready-cutin-card {
+  padding: 18px 36px 10px !important;
+  justify-content: center;
+}
+.ready-cutin-card span {
+  display: block;
+  line-height: 1.0 !important;
+  transform: translateY(0.06em);
+}
+body.bridge-battle-active .ready-cutin {
+  padding-top: 52px;
+}
+body.ohajiki-battle-active .ready-cutin {
+  padding-top: 44px;
+}
+@media (max-width: 820px) {
+  .ready-cutin-card {
+    padding: 13px 24px 7px !important;
+  }
+  body.bridge-battle-active .ready-cutin {
+    padding-top: 68px;
+  }
+  body.ohajiki-battle-active .ready-cutin {
+    padding-top: 56px;
+  }
+}
+
+/* 2. ロビー上部バー（タイトルへ撤去後の美しい中央バランス配置） */
+.lobby-top-bar {
+  justify-content: center !important;
+  margin-bottom: 10px;
+}
+.lobby-top-bar .lobby-top-pills {
+  width: 100%;
+  justify-content: center !important;
+  gap: 10px;
+}
+.lobby-top-bar .lobby-top-pills .mini-pill {
+  padding: 7px 16px;
+  font-size: 0.84rem;
+}
+
+/* 3. ロビー「キャラを作る」「カスタマイズ」バー（プレイヤー名直下・モード切替上） */
+.lobby-quick-actions {
+  max-width: 580px;
+  margin: 0 auto 12px;
+  padding: 9px 12px !important;
+  gap: 12px !important;
+  border-radius: 22px !important;
+  border-width: 3.5px !important;
+  box-shadow: 0 6px 0 #1c103b, 0 10px 20px rgba(28, 16, 59, 0.16) !important;
+}
+.lobby-quick-actions .dock-btn {
+  min-height: 48px !important;
+  font-size: 0.94rem !important;
+  padding: 8px 14px 10px !important;
+}
+
+/* 4. 設定モーダル一番下の「タイトルへ戻る」ボタン */
+.settings-title-back-wrap {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 2.5px dashed rgba(28, 16, 59, 0.22);
+  display: flex;
+  justify-content: center;
+}
+.settings-back-title-btn {
+  width: min(100%, 240px);
+  min-height: 42px !important;
+  padding: 8px 20px 9px !important;
+  font-size: 0.88rem !important;
+}
+
+/* 5. マイキャラデッキ＆対戦スタンプ編集の見出し（潰れ解消＆ボタンとの適切な余白） */
+.deck-top-bar,
+.stamps-top-bar {
+  align-items: center;
+  row-gap: 10px;
+  margin-bottom: 14px;
+}
+.screen-sub-heading {
+  font-family: var(--font-commentary) !important;
+  font-weight: 800;
+  font-size: clamp(1.18rem, 2.5vw, 1.52rem) !important;
+  line-height: 1.4 !important;
+  letter-spacing: 0.06em !important;
+  padding: 4px 12px;
+  -webkit-text-stroke: 3.5px #1c103b !important;
+  text-shadow: 0 3px 0 #1c103b !important;
+}
+
+/* 6. 各画面統一：枠右上「？」円形ヘルプボタン＆文脈別ポップアップ（非干渉設計） */
+.has-ctx-help {
+  position: relative !important;
+}
+.ctx-panel-head {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: 8px;
+  padding-right: 40px;
+}
+.ctx-panel-head-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #1c103b;
+}
+.cutout-ctx-head {
+  margin-bottom: 4px;
+}
+.has-ctx-help > .mp-vs-header,
+.has-ctx-help > .deck-panel-head,
+.has-ctx-help > .fighter-header,
+.has-ctx-help > .stamp-editor-lead {
+  padding-right: 40px;
+}
+.ctx-help-btn {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  z-index: 6;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #1c103b;
+  background: linear-gradient(180deg, #fff48f 0%, #ffd028 100%);
+  color: #1c103b;
+  font-family: 'Lilita One', 'M PLUS Rounded 1c', sans-serif;
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 #1c103b;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.ctx-help-btn:hover {
+  transform: translateY(-1.5px) scale(1.06);
+  background: linear-gradient(180deg, #ffffff 0%, #ffe047 100%);
+  box-shadow: 0 4px 0 #1c103b;
+}
+.ctx-help-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #1c103b;
+}
+.cutout-ctx-help {
+  top: 2px;
+  right: 2px;
+}
+
+.ctx-help-backdrop {
+  z-index: 98 !important;
+}
+.ctx-help-card {
+  width: min(94vw, 500px) !important;
+}
+.ctx-help-body {
+  display: grid;
+  gap: 10px;
+  font-family: var(--font-ui-body);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #2c1e4a;
+}
+.ctx-help-body p {
+  margin: 0;
+}
+.ctx-help-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+}
+.ctx-help-list li strong {
+  color: #1c103b;
+}
+.ctx-help-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+  border-top: 2px dashed rgba(28, 16, 59, 0.16);
+}
+
+@media (max-width: 820px) {
+  .lobby-top-bar .lobby-top-pills {
+    gap: 6px;
+  }
+  .lobby-top-bar .lobby-top-pills .mini-pill {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+  .lobby-quick-actions {
+    margin: 0 auto 10px;
+    padding: 8px 9px !important;
+    gap: 8px !important;
+    border-radius: 18px !important;
+  }
+  .lobby-quick-actions .dock-btn {
+    min-height: 44px !important;
+    font-size: 0.8rem !important;
+    padding: 7px 8px 9px !important;
+  }
+  .screen-sub-heading {
+    margin-top: 8px;
+    margin-bottom: 4px;
+    padding: 4px 8px;
+    font-size: clamp(1.08rem, 4.6vw, 1.28rem) !important;
+    line-height: 1.42 !important;
+    -webkit-text-stroke: 3px #1c103b !important;
+  }
+  .ctx-help-btn {
+    width: 26px;
+    height: 26px;
+    top: 9px;
+    right: 9px;
+    font-size: 0.92rem;
+  }
+  .has-ctx-help > .mp-vs-header,
+  .has-ctx-help > .deck-panel-head,
+  .has-ctx-help > .fighter-header,
+  .has-ctx-help > .stamp-editor-lead,
+  .ctx-panel-head {
+    padding-right: 36px;
+  }
+}

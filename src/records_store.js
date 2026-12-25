@@ -78,7 +78,7 @@ export function recordMatchOutcome(stageMode, didWin, metrics = {}) {
     const st = Math.max(0, Math.round(Number(metrics.stackCount || 0)));
     if (st > (rec.bridgeBestStack || 0) && st >= 1) {
       rec.bridgeBestStack = st;
-      breakthroughs.push(`🏗️ タワー最高記録 ${st}人積み更新！`);
+      breakthroughs.push(`🏗️ タワー最高記録 ${st}体積み更新！`);
     }
   } else if (stageMode === 'ragdoll') {
     if (didWin && dur > 1 && (!rec.ragdollFastestSec || dur < rec.ragdollFastestSec)) {
@@ -118,7 +118,7 @@ export function getLobbyRecordLabel(gameKey, rec = loadRecords()) {
     return '';
   }
   if (gameKey === 'bridge') {
-    return rec.bridgeBestStack > 0 ? `🏆 最高 ${rec.bridgeBestStack}人積み` : '';
+    return rec.bridgeBestStack > 0 ? `🏆 最高 ${rec.bridgeBestStack}体積み` : '';
   }
   if (gameKey === 'ragdoll') {
     return rec.ragdollFastestSec > 0 ? `🏆 最速 ${rec.ragdollFastestSec}秒` : '';

@@ -144,13 +144,13 @@ const GAME_INFO = {
   },
   bridge: {
     num: 'GAME 02',
-    title: '実写人間タワーバトル',
+    title: 'ぐらぐらタワーバトル',
     voiceKey: 'prep_bridge',
     img: '/assets/cards/card_bridge.jpg',
-    rule: '台座の上に交互に実写人間を回転＆スライド投下してどこまでも高く積み上げろ！タワーが伸びると上空へカメラ追従！先に熱湯エリアへ人間を落とした方が負け！',
+    rule: '台座の上に交互にキャラを回転＆スライド投下してどこまでも高く積み上げろ！タワーが伸びると上空へカメラ追従！先に熱湯エリアへキャラを落とした方が負け！',
     controls: [
       { key: '① ドラッグで左右＆15°回転', desc: '画面を横ドラッグで位置合わせ！タップ／回転ボタンで15°ずつ細かく回せる', svg: SVG_ILLUS.bridgeRotate },
-      { key: '② 投下ボタン＆右下全体図', desc: '「人間を投下！▼」で安全投下！右下の全体ミニマップをタップすると引き表示に切替OK', svg: SVG_ILLUS.bridgeDrop }
+      { key: '② 投下ボタン＆右下全体図', desc: '「キャラを投下！▼」で安全投下！右下の全体ミニマップをタップすると引き表示に切替OK', svg: SVG_ILLUS.bridgeDrop }
     ],
     tip: 'デフォルトの「デッキランダム」は毎手ちがうポーズが降ってくる爆笑モード！大の字や四股踏みの凹凸をパズルのように噛み合わせよう！'
   },
@@ -159,7 +159,7 @@ const GAME_INFO = {
     title: '真顔ハリセン大乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: 'バネ関節でグニャグニャ動くペラ人間スマッシュ決戦！ゴム腕でビヨーンと伸びる「💥巨大ハリセン」と「🦵顔面ドロップキック」でダメージ％を溜め、相手をステージから2回張り飛ばしたら勝利！',
+    rule: 'バネ関節でグニャグニャ動くペラキャラスマッシュ決戦！ゴム腕でビヨーンと伸びる「💥巨大ハリセン」と「🦵顔面ドロップキック」でダメージ％を溜め、相手をステージから2回張り飛ばしたら勝利！',
     controls: [
       { key: '① 左右ジャンプ移動', desc: 'ステージ上で間合い調整（ボタン ／ A・Dキー）', svg: SVG_ILLUS.ragJump },
       { key: '② 巨大ハリセン＆キック', desc: '中距離はハリセン（Fキー）、突撃はドロップキック（Space）！', svg: SVG_ILLUS.ragKick }
@@ -171,19 +171,19 @@ const GAME_INFO = {
     title: 'カベ穴シルエット抜け',
     voiceKey: 'prep_wallhole',
     img: '/assets/cards/card_wallhole.jpg',
-    rule: '右から次々と迫ってくるカベの隙間に、自分の実写人間をクルクル回転＆上下移動させて通り抜ける2レーン同時スピード勝負！引っかかるとカベに「人間魚拓」を残してクラッシュ！全6枚で競え！',
+    rule: '右から次々と迫ってくるカベの隙間に、自分のキャラをクルクル回転＆上下移動させて通り抜ける2レーン同時スピード勝負！引っかかるとカベに「キャラ魚拓」を残してクラッシュ！全6枚で競え！',
     controls: [
       { key: '① 回転して一番細い角度へ', desc: 'ポーズが一番細くなる角度へ回転（画面横ドラッグ ／ ↺↻ボタン）', svg: SVG_ILLUS.bridgeRotate },
       { key: '② 上下スライドで穴へ通す', desc: '点線の隙間ラインに合わせて上下移動（縦ドラッグ ／ ▲▼ボタン）', svg: SVG_ILLUS.bounceItem }
     ],
-    tip: '『おはじき』で強い大の字ポーズほどカベに引っかかりやすい！細長いポーズの人間を選ぶか斜め角度を見極めよう！'
+    tip: '『おはじき』で強い大の字ポーズほどカベに引っかかりやすい！細長いポーズのキャラを選ぶか斜め角度を見極めよう！'
   },
   findclone: {
     num: 'GAME 05',
-    title: '増殖！ニセモノ人間さがし',
+    title: '増殖！ニセモノキャラさがし',
     voiceKey: 'prep_findclone',
     img: '/assets/cards/card_findclone.jpg',
-    rule: 'ウジャウジャ逃げ回る30体以上のニセモノ分身軍団（上下逆さま・左右鏡反転・ペシャンコ・色違い）の中から、上のお題と完全一致する「たった1人の本物」を早押しタップで捕まえろ！3本先取！',
+    rule: 'ウジャウジャ逃げ回る30体以上のニセモノ分身軍団（上下逆さま・左右鏡反転・ペシャンコ・色違い）の中から、上のお題と完全一致する「たった1体の本物」を早押しタップで捕まえろ！3本先取！',
     controls: [
       { key: '① 上のお題ポーズを確認', desc: '顔の向き・手足の左右・色・縦横比をしっかり観察！', svg: SVG_ILLUS.gpTour },
       { key: '② 本物だけをタップ捕獲', desc: 'ニセモノを押すと「チーン…」でお手つきフリーズするので注意！', svg: SVG_ILLUS.pullMax }
@@ -192,14 +192,14 @@ const GAME_INFO = {
   },
   grandprix: {
     num: 'PARTY GP',
-    title: '人間グランプリ（連戦ツアー）',
+    title: 'キャラグランプリ（連戦ツアー）',
     voiceKey: 'prep_gp',
     img: '/assets/cards/card_gp.jpg',
     rule: 'アクション・バランス・観察早押しの多彩なバカゲー種目を順番に連戦し、一番多く勝ったプレイヤーが総合チャンピオンに輝くパーティツアー！「厳選3種目」と「全5種目フル制覇」を選べるぞ！',
     controls: [
       { key: '連戦ツアー自動集計', desc: '1種目ごとに勝敗を集計し、最終戦で総合王者を決定！', svg: SVG_ILLUS.gpTour }
     ],
-    tip: '種目ごとに強いポーズが違うため、どんな種目でも扱いやすいバランス型の実写人間を選ぶのが総合優勝の秘訣！'
+    tip: '種目ごとに強いポーズが違うため、どんな種目でも扱いやすいバランス型のキャラを選ぶのが総合優勝の秘訣！'
   }
 };
 
@@ -535,7 +535,7 @@ function syncRuleButtonsUI() {
   if (sumChip) {
     const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
     const stStr = ohajikiStageTheme === 'ice' ? '氷の床' : (ohajikiStageTheme === 'stone' ? '石の床' : '標準土俵');
-    const sizeStr = ohajikiSizeMode === 'big' ? ' / デカ人間' : (ohajikiSizeMode === 'mini' ? ' / ミニ人間' : '');
+    const sizeStr = ohajikiSizeMode === 'big' ? ' / デカキャラ' : (ohajikiSizeMode === 'mini' ? ' / ミニキャラ' : '');
     const trapCount = ohajikiChaosMode === 'gimmick_hell' ? 18 : (GIMMICK_PRESETS[ohajikiGimmickDensity]?.total || 8);
     const dStr = `罠:${trapCount}個`;
     const estMin = ohajikiChaosMode === 'hundred_slash'
@@ -591,8 +591,8 @@ function syncRuleButtonsUI() {
   if (bChip) {
     const stLbl = bridgeStageMode === 'narrow' ? '極細台座' : (bridgeStageMode === 'seesaw' ? 'シーソー台座' : '標準台座');
     const poolLbl = bridgeCharPool === 'fixed' ? 'キャラ固定' : 'デッキランダム';
-    const szLbl = bridgeSizeMode === 'mini' ? ' / ミニ人間' : (bridgeSizeMode === 'big' ? ' / デカ人間' : '');
-    const windLbl = bridgeWindMode === 'always' ? '風:常時' : (bridgeWindMode === 'off' ? '無風' : '風:6人目〜');
+    const szLbl = bridgeSizeMode === 'mini' ? ' / ミニキャラ' : (bridgeSizeMode === 'big' ? ' / デカキャラ' : '');
+    const windLbl = bridgeWindMode === 'always' ? '風:常時' : (bridgeWindMode === 'off' ? '無風' : '風:6体目〜');
     const timeLbl = bridgeTurnSec > 0 ? `${bridgeTurnSec}秒` : '無制限';
     bChip.textContent = `${stLbl} / ${poolLbl}${szLbl} / ${windLbl} / ${timeLbl}`;
   }
@@ -722,6 +722,12 @@ function openSettingsModal() {
   if (quitWrap) {
     const inBattle = document.body.classList.contains('in-battle-mode');
     quitWrap.classList.toggle('hidden', !inBattle);
+  }
+  // タイトル画面以外の全画面から設定を開いた時は一番下に「タイトルへ戻る」を表示！
+  const titleBackWrap = document.getElementById('settings-title-back-wrap');
+  if (titleBackWrap) {
+    const inTitle = document.body.classList.contains('in-title-mode');
+    titleBackWrap.classList.toggle('hidden', inTitle);
   }
   document.getElementById('settings-modal').classList.remove('hidden');
 }
@@ -1120,14 +1126,14 @@ document.getElementById('btn-approve-remote-photo').addEventListener('click', ()
 document.getElementById('btn-force-sample-remote').addEventListener('click', () => {
   if (!p2p.remoteFighter) return;
   const sample = generateSamplePoseCanvas(1);
-  sample.title = '健全サンプル人間';
+  sample.title = '健全サンプルキャラ';
   sample._replacedWithSample = true;
   sample.isSilhouetteMasked = false;
   p2p.remoteFighter = sample;
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
   renderGamePrepScreen();
-  showShareToast('🔄 相手キャラの見た目を健全な初期サンプル人間に差し替えました！');
+  showShareToast('🔄 相手キャラの見た目を健全な初期サンプルキャラに差し替えました！');
 });
 
 document.getElementById('toybox-p1-actor').addEventListener('click', () => {
@@ -1387,7 +1393,141 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
   showScreen('screen-lobby');
 });
 
-document.getElementById('btn-back-title').addEventListener('click', () => showScreen('screen-title'));
+document.getElementById('btn-back-title').addEventListener('click', () => {
+  document.getElementById('settings-modal')?.classList.add('hidden');
+  clearReadyTimers();
+  if (activeGame) {
+    activeGame.destroy();
+    activeGame = null;
+  }
+  showScreen('screen-title');
+});
+
+// =========================================================
+// 各画面の枠右上「？」ヘルプマーク → マッチするガイド情報を即ポップアップ表示
+// =========================================================
+const CONTEXT_HELP_TOPICS = {
+  params: {
+    title: 'キャラパラメータの意味と試合への効き方',
+    html: `
+      <p>切り抜いた写真の<strong>ポーズの輪郭・面積・広がり・縦横比</strong>から4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。</p>
+      <ul class="ctx-help-list">
+        <li><strong>WEIGHT（重さ・踏ん張り）：</strong>四股踏み・しゃがみ等で上昇。高いほど相手にぶつけられても吹っ飛びにくくなります。</li>
+        <li><strong>POWER（吹き飛ばし力）：</strong>肩幅が広い・仁王立ち等で上昇。激突時のダメージ％とノックバック量が増えます。</li>
+        <li><strong>SPEED（初速・伸び）：</strong>直立・スリムな縦長ポーズで上昇。ショット初速が速く減速しにくくなります。</li>
+        <li><strong>SPIN（回転力・暴れ性能）：</strong>大の字・片足上げ等で上昇。相手をグルグル回したり、タワーで手足が引っかかりやすくなります。</li>
+      </ul>
+    `
+  },
+  deck_pack: {
+    title: '配信パック保存・読み込みの使い方',
+    html: `
+      <p>登録したマイキャラ一式（最大16体）を、まるごと別端末へ引っ越したり友達・視聴者へ配布できる機能です。</p>
+      <ul class="ctx-help-list">
+        <li><strong>配信パック保存：</strong>ボタンを押すと登録済みキャラ一式が <code>.json</code> ファイルとして端末へ保存されます。</li>
+        <li><strong>パック読込：</strong>送ってもらった <code>.json</code> ファイルを選ぶだけで、自分のデッキへ一括追加されてすぐ対戦に使えます！</li>
+        <li><strong>保存場所の安心設計：</strong>キャラデータはすべてブラウザ内（ローカル保存）にのみ保存され、外部サーバーへ勝手に送信されません。</li>
+      </ul>
+    `
+  },
+  deck_detail: {
+    title: '変顔写真の効果・キャラ詳細の使い方',
+    html: `
+      <ul class="ctx-help-list">
+        <li><strong>変顔写真の効果：</strong>キャラ作成時に「ぶつかった時の変顔写真」を登録しておくと、<strong>激突した瞬間や落下KOされた瞬間に自動で変顔へ切り替わり</strong>、爆笑4コマにも変顔が残ります！（未登録時は自動マンガ変顔が発動）</li>
+        <li><strong>登録変顔を見る：</strong>キャラ右上のボタンで、通常ポーズと登録済み変顔いつでも切り替え確認できます。</li>
+        <li><strong>一言吹き出し設定：</strong>激突時・被弾時・落下時の3パターンを最大12文字で自由入力できます。</li>
+        <li><strong>キャラパラメータ：</strong>ポーズの輪郭から合計270pt固定で自動診断されます（WEIGHT / POWER / SPEED / SPIN）。</li>
+      </ul>
+    `
+  },
+  cutout: {
+    title: 'キャラ作成・AI切り抜き・変顔・顔隠しガイド',
+    html: `
+      <ul class="ctx-help-list">
+        <li><strong>3秒タイマー全身撮影：</strong>スマホを置いて離れて全身ポーズを撮影可能。PCでは OBS仮想カメラ / VTube Studio にも対応しています。</li>
+        <li><strong>4種の切り抜きモード：</strong>実写人物AI（高速）／二次元・高精細AI／透過PNGそのまま／GB・単色背景透過から選べます。</li>
+        <li><strong>顔だけモザイク・目隠し：</strong>モザイク・黒目線・グラサン・お面は保存時に画像ピクセルへ直接焼き込むため、素顔は一切外に出ません。</li>
+        <li><strong>変顔写真（任意）：</strong>追加登録すると、試合中の強打・落下KO時に自動で変顔へ切り替わる爆笑演出になります！</li>
+      </ul>
+    `
+  },
+  stamps: {
+    title: '対戦スタンプ編集＆バトルでの使い方',
+    html: `
+      <ul class="ctx-help-list">
+        <li><strong>全4枠を自由カスタム：</strong>アイコンと文言（最大8文字）を自由に設定できます。</li>
+        <li><strong>バトル中の表示：</strong>おはじきスマッシュ等の対戦画面下部にあるスタンプボタンを押すと、設定した文言が吹き出しとして画面に表示されます。</li>
+        <li><strong>自動保存：</strong>保存ボタンを押すとブラウザ内に保存され、次回プレイ時もそのまま使えます。</li>
+      </ul>
+    `
+  }
+};
+
+function buildPrepGameHelpContent() {
+  const info = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
+  let extraBullets = '';
+  if (selectedGame === 'ohajiki') {
+    extraBullets = `
+      <li><strong>先攻決定：</strong>開幕は自動コイントスで決定！2ラウンド目以降は直前に1点取られたプレイヤーが先攻です。</li>
+      <li><strong>必殺SP：</strong>100%で発動すると全ギミックを貫通粉砕！敵に当たるとその場でピタッと止まり相手だけを吹っ飛ばします。</li>
+      <li><strong>SP MAX＆どすこい太り：</strong>SP MAXアイテムは即ゲージ100%、どすこい太りは3ターン丸く太って反発が激減します。</li>
+    `;
+  } else if (selectedGame === 'bridge') {
+    extraBullets = `
+      <li><strong>操作と勝敗：</strong>画面横ドラッグで位置調整、タップ／ボタンで15°ずつ回転、「キャラを投下！▼」で落下。先に熱湯へ落とした方が負け！</li>
+      <li><strong>全体図ミニマップ：</strong>高く積まれて土台が見えなくなったら、右下の全体ミニマップをタップすると引き表示へ切替できます。</li>
+      <li><strong>先攻コイントス：</strong>試合開始時は自動コイントスで先攻をランダム決定します。</li>
+    `;
+  }
+  const controlsHtml = (info.controls || [])
+    .map((c) => `<li><strong>${c.key}：</strong>${c.desc}</li>`)
+    .join('');
+  return {
+    title: `${info.title} の遊び方`,
+    html: `
+      <p>${info.rule}</p>
+      <ul class="ctx-help-list">
+        ${controlsHtml}
+        ${extraBullets}
+        <li><strong>攻略のコツ：</strong>${info.tip}</li>
+      </ul>
+    `
+  };
+}
+
+function openContextHelp(topicKey) {
+  const modal = document.getElementById('context-help-modal');
+  const titleEl = document.getElementById('ctx-help-title');
+  const bodyEl = document.getElementById('ctx-help-body');
+  if (!modal || !titleEl || !bodyEl) return;
+  const data = topicKey === 'prep_game'
+    ? buildPrepGameHelpContent()
+    : (CONTEXT_HELP_TOPICS[topicKey] || CONTEXT_HELP_TOPICS.params);
+  titleEl.textContent = data.title;
+  bodyEl.innerHTML = data.html;
+  playSE('pop', 0.72);
+  modal.classList.remove('hidden');
+}
+
+function closeContextHelp() {
+  document.getElementById('context-help-modal')?.classList.add('hidden');
+}
+
+document.querySelectorAll('.ctx-help-btn').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openContextHelp(btn.dataset.helpTopic);
+  });
+});
+document.getElementById('btn-close-ctx-help')?.addEventListener('click', closeContextHelp);
+document.getElementById('context-help-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'context-help-modal') closeContextHelp();
+});
+document.getElementById('btn-ctx-help-open-guide')?.addEventListener('click', () => {
+  closeContextHelp();
+  openGuideModal();
+});
 
 function setPlayMode(mode) {
   playMode = mode;
@@ -1395,7 +1535,7 @@ function setPlayMode(mode) {
   document.getElementById('tab-multi').classList.toggle('active', mode === 'multi');
   document.getElementById('multi-subbar').classList.toggle('hidden', mode !== 'multi');
   if (mode === 'single') {
-    setLobbyDogSpeech('シングルプレイだワン！CPU相手に自慢のポーズ人間で勝負しよう！');
+    setLobbyDogSpeech('シングルプレイだワン！CPU相手に自慢のポーズキャラで勝負しよう！');
     announceAction('mode_single', 'シングルプレイ！');
   } else {
     setLobbyDogSpeech('マルチプレイだワン！ワンボタン招待リンクを送れば友達が0秒で合流するワン！');
@@ -1426,11 +1566,11 @@ function updateLobbyCounts() {
 
 const LOBBY_DOG_HINTS = {
   ohajiki: 'おはじきスマッシュ！ボクシング式のラウンド先取戦で大激突するワン！',
-  bridge: '実写人間タワーバトル！ポーズ人間を交互に回転投下して積み上げるワン！',
+  bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げるワン！',
   ragdoll: '真顔ハリセン大乱闘！巨大ハリセン＆顔面ドロップキックで吹き飛ばすワン！',
   wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィットさせるワン！',
-  findclone: '増殖！ニセモノ人間さがし！大群衆から本物1人だけを早押し捕獲するワン！',
-  grandprix: '人間グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めるワン！'
+  findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲するワン！',
+  grandprix: 'キャラグランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めるワン！'
 };
 
 document.querySelectorAll('.lobby-game-card').forEach((card) => {
@@ -1760,7 +1900,7 @@ function renderGamePrepScreen() {
   if (isOnline) editingSlot = 'p1';
   tabP1.textContent = `${userNames.p1}（あなた）選択中`;
   tabP2.style.display = isOnline ? 'none' : 'block';
-  tabP2.textContent = playMode === 'single' ? 'CPUの人間を変更' : `${userNames.p2}（2P）の人間を選択`;
+  tabP2.textContent = playMode === 'single' ? 'CPUのキャラを変更' : `${userNames.p2}（2P）のキャラを選択`;
   tabP1.classList.toggle('active', editingSlot === 'p1');
   tabP2.classList.toggle('active', editingSlot === 'p2');
   document.getElementById('matchup-box-p1').classList.toggle('active-slot', editingSlot === 'p1');
@@ -1877,7 +2017,8 @@ function renderFullDeckScreen() {
 
     const tQuips = sanitizeFighterQuips(target.quips, detailIdx);
     target.quips = tQuips;
-    document.getElementById('deck-quip-icon').value = tQuips.icon;
+    const quipIconEl = document.getElementById('deck-quip-icon');
+    if (quipIconEl) quipIconEl.value = tQuips.icon;
     document.getElementById('deck-quip-attack').value = tQuips.attack;
     document.getElementById('deck-quip-hit').value = tQuips.hit;
     document.getElementById('deck-quip-fall').value = tQuips.fall;
@@ -1887,16 +2028,17 @@ function renderFullDeckScreen() {
   }
 }
 
-async function persistCurrentDetailQuips(toastMsg = 'プロレス一言吹き出しを保存しました！') {
+async function persistCurrentDetailQuips(toastMsg = '一言吹き出しを保存しました！') {
   const target = deck[detailIdx];
   if (!target) return;
+  const quipIconEl = document.getElementById('deck-quip-icon');
   target.quips = sanitizeFighterQuips({
-    icon: document.getElementById('deck-quip-icon').value,
+    icon: quipIconEl ? quipIconEl.value : (target.quips?.icon || '💢'),
     attack: document.getElementById('deck-quip-attack').value,
     hit: document.getElementById('deck-quip-hit').value,
     fall: document.getElementById('deck-quip-fall').value
   }, detailIdx);
-  document.getElementById('deck-quip-icon').value = target.quips.icon;
+  if (quipIconEl) quipIconEl.value = target.quips.icon;
   document.getElementById('deck-quip-attack').value = target.quips.attack;
   document.getElementById('deck-quip-hit').value = target.quips.hit;
   document.getElementById('deck-quip-fall').value = target.quips.fall;
@@ -1907,33 +2049,12 @@ async function persistCurrentDetailQuips(toastMsg = 'プロレス一言吹き出
   if (toastMsg) showShareToast(toastMsg);
 }
 
-document.querySelectorAll('.quip-preset-btn').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    const preset = PRO_WRESTLING_PRESETS[btn.dataset.qpreset];
-    if (!preset) return;
-    document.getElementById('deck-quip-icon').value = preset.icon;
-    document.getElementById('deck-quip-attack').value = preset.attack;
-    document.getElementById('deck-quip-hit').value = preset.hit;
-    document.getElementById('deck-quip-fall').value = preset.fall;
-    await persistCurrentDetailQuips(`「${preset.label}」のセリフセットを保存しました！`);
-  });
-});
-
-document.getElementById('btn-deck-random-quips').addEventListener('click', async () => {
-  const rolled = rollRandomFighterQuips();
-  document.getElementById('deck-quip-icon').value = rolled.icon;
-  document.getElementById('deck-quip-attack').value = rolled.attack;
-  document.getElementById('deck-quip-hit').value = rolled.hit;
-  document.getElementById('deck-quip-fall').value = rolled.fall;
-  await persistCurrentDetailQuips('ランダムなプロレス一言セリフをセット＆保存しました！');
-});
-
 document.getElementById('btn-deck-save-quips').addEventListener('click', async () => {
-  await persistCurrentDetailQuips('この人間のプロレス一言セリフを保存しました！');
+  await persistCurrentDetailQuips('このキャラの一言吹き出しを保存しました！');
 });
 
-['deck-quip-icon', 'deck-quip-attack', 'deck-quip-hit', 'deck-quip-fall'].forEach((id) => {
-  document.getElementById(id).addEventListener('change', () => {
+['deck-quip-attack', 'deck-quip-hit', 'deck-quip-fall'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('change', () => {
     persistCurrentDetailQuips('');
   });
 });
@@ -1946,7 +2067,7 @@ document.getElementById('btn-deck-apply-border').addEventListener('click', async
   const target = deck[detailIdx];
   if (!target) return;
   if (!target.cleanDataUrl && !target.cleanImg && !target.cleanCanvas) {
-    alert('旧バージョンで保存されたキャラのため、フチなし元画像がありません。新しく作成した人間では何度でもフチ幅を変更できます！');
+    alert('旧バージョンで保存されたキャラのため、フチなし元画像がありません。新しく作成したキャラでは何度でもフチ幅を変更できます！');
     return;
   }
   const newOpts = {
@@ -1990,11 +2111,11 @@ document.getElementById('btn-detail-rename').addEventListener('click', async () 
 });
 document.getElementById('btn-detail-delete').addEventListener('click', async () => {
   if (deck.length <= 1) {
-    alert('デッキには最低1体の人間が必要です。');
+    alert('デッキには最低1体のキャラが必要です。');
     return;
   }
   const target = deck[detailIdx];
-  if (confirm(`「${target.title}」を通報・デッキから削除しますか？`)) {
+  if (confirm(`「${target.title}」をデッキから削除しますか？`)) {
     deck.splice(detailIdx, 1);
     detailIdx = 0;
     p1Idx = 0;
@@ -2013,7 +2134,7 @@ document.getElementById('pack-import-input').addEventListener('change', async (e
   p1Idx = 0;
   renderFullDeckScreen();
   updateLobbyCounts();
-  alert('配布パックの人間たちをデッキに追加しました！');
+  alert('配布パックのキャラたちをデッキに追加しました！');
 });
 
 // =========================================================
@@ -2148,7 +2269,7 @@ function openCutoutEditor() {
   document.getElementById('chroma-controls-row')?.classList.add('hidden');
   document.getElementById('hurt-photo-badge').textContent = '自動マンガ変顔';
   document.getElementById('fighter-custom-name').value = '';
-  document.getElementById('cutout-status').textContent = '写真を選ぶだけで背景が複雑でも人間だけ自動切り抜き！';
+  document.getElementById('cutout-status').textContent = '写真を選ぶだけで背景が複雑でもキャラだけ自動切り抜き！';
 
   syncBorderControlsUI();
   syncFaceCensorUI();
@@ -2279,7 +2400,7 @@ const POSE_GACHA_LIST = [
   { prompt: '重力に敗北した片足フラミンゴ', nick: '限界フラミンゴ' },
   { prompt: '謎の中国拳法の最終奥義ポーズ', nick: '謎拳法の達人' },
   { prompt: '強風で傘が裏返ったサラリーマン', nick: '暴風雨マン' },
-  { prompt: 'UFOに吸い上げられている途中の人間', nick: 'UFO誘拐中' },
+  { prompt: 'UFOに吸い上げられている途中のキャラ', nick: 'UFO誘拐中' },
   { prompt: '寝坊して食パンくわえて曲がり角ダッシュ', nick: '遅刻ダッシュ' },
   { prompt: '歌舞伎の全力「見得（みえ）」ポーズ', nick: '全力歌舞伎' },
   { prompt: 'ボディービルの審査員にアピール中', nick: '仕上がってる人' },
@@ -2831,7 +2952,7 @@ document.getElementById('btn-save-fighter').addEventListener('click', async () =
   p1Idx = 0;
   detailIdx = 0;
   await saveDeck(deck);
-  announceAction('entry_done', 'マイ人間、参戦決定！');
+  announceAction('entry_done', 'マイキャラ、参戦決定！');
 
   if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
   updateLobbyCounts();

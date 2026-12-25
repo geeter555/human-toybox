@@ -683,7 +683,7 @@ export function refineCanvasEdgesWithRGB(originalCanvas, maskedCanvas, passes = 
 }
 
 export async function segmentHumanFast(originalCanvas, onProgress) {
-  if (onProgress) onProgress('人物認識AIが人間と背景を分離しています...');
+  if (onProgress) onProgress('人物認識AIがキャラと背景を分離しています...');
   const segmenter = await getHumanSegmenter();
   const result = segmenter.segment(originalCanvas);
   const masks = result.confidenceMasks;
@@ -1043,7 +1043,7 @@ export function analyzePoseStats(cleanSourceCanvas) {
     return {
       stats: { weight: 68, power: 68, speed: 67, spin: 67 },
       total: STATS_TOTAL_TARGET,
-      autoTitle: 'バランス人間',
+      autoTitle: 'バランスキャラ',
       reason: 'ポーズ骨格から自動計算（バランス型）',
       hull: defaultHull
     };
@@ -1207,10 +1207,10 @@ export function analyzePoseStats(cleanSourceCanvas) {
   // バカゲー感満載の「クセ強二つ名＆バラエティ番組風ツッコミ寸評」（姿勢の数値シードから決定的に選出）
   const seedHash = Math.abs(Math.round(vals[0] * 7 + vals[1] * 13 + vals[2] * 19 + vals[3] * 29));
   const funnyTitlePools = [
-    ['腰に爆弾を抱える重戦車', '動かざること冷蔵庫のごとし', '重力に愛されすぎた人間', '四股踏み横綱モンスター'],
-    ['当たり判定だけ一人前', '歩く凶器（物理）', 'リーチの暴力・関節無視', 'タンスの角より痛い人間'],
-    ['絶妙にダサい音速弾丸', '空気抵抗ゼロのペラ人間', 'ブレーキ壊れた人間魚雷', '作画崩壊スピードスター'],
-    ['歩く放送事故スピナー', '手足バタバタ人間扇風機', '遠心力で脳みそシェイク', '目が回る大車輪ポーズ']
+    ['腰に爆弾を抱える重戦車', '動かざること冷蔵庫のごとし', '重力に愛されすぎたキャラ', '四股踏み横綱モンスター'],
+    ['当たり判定だけ一人前', '歩く凶器（物理）', 'リーチの暴力・関節無視', 'タンスの角より痛いキャラ'],
+    ['絶妙にダサい音速弾丸', '空気抵抗ゼロのペラキャラ', 'ブレーキ壊れた突撃魚雷', '作画崩壊スピードスター'],
+    ['歩く放送事故スピナー', '手足バタバタ扇風機キャラ', '遠心力で脳みそシェイク', '目が回る大車輪ポーズ']
   ];
   const funnyReasons = [
     '【バラエティ骨格診断】下半身の圧が異常！ちょっとやそっとじゃ吹っ飛ばないWEIGHT特化の重戦車ボディ！',
@@ -1515,7 +1515,7 @@ export async function deserializeFighter(obj) {
     hull,
     stats,
     statsVersion: STATS_VERSION,
-    title: autoTitle || 'マイ人間',
+    title: autoTitle || 'マイキャラ',
     quips: sanitizeFighterQuips(obj.quips, (stats?.power || 60) + (stats?.spin || 60)),
     allowShare: obj.allowShare !== false
   };

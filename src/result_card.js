@@ -159,7 +159,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillText('👑 WINNER!!', winX, 553);
   ctx.font = 'bold 25px "Dela Gothic One", "Mochiy Pop One", sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${winName}（${winFighter?.title || 'マイ人間'}）`, winX, 584, 276);
+  ctx.fillText(`${winName}（${winFighter?.title || 'マイキャラ'}）`, winX, 584, 276);
 
   // 4. Right Showcase: LOSER Flying Hurt-Face Cutout + Dizzy Stars!
   const loseX = 915, loseY = 360;
@@ -194,7 +194,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillText('RING OUT...', loseX, 552);
   ctx.font = 'bold 23px "Dela Gothic One", "Mochiy Pop One", sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${loseName}（${loseFighter?.title || '相手人間'}）`, loseX, 583, 258);
+  ctx.fillText(`${loseName}（${loseFighter?.title || '相手キャラ'}）`, loseX, 583, 258);
 
   // 5. Center Scoreboard Plaque
   ctx.fillStyle = 'rgba(28, 16, 59, 0.95)';

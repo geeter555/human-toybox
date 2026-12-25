@@ -168,7 +168,7 @@ export class WallHoleGame {
 
   unlockAfterGo() {
     this.readyLocked = false;
-    this.callbacks.onTurn('🧱 迫るカベ穴に引っかからないよう、ドラッグまたはボタンで人間を回転＆上下移動！');
+    this.callbacks.onTurn('🧱 迫るカベ穴に引っかからないよう、ドラッグまたはボタンでキャラを回転＆上下移動！');
   }
 
   evaluateWallPass(key, fighter, now) {
@@ -195,7 +195,7 @@ export class WallHoleGame {
       const stamp = getFighterInkStamp(fighter);
       if (stamp) ln.splats.push({ stamp, y: ln.y, angle: ln.angle, born: now });
       ln.balloon = { text: `💥激突!「${q.hit}」`, col: '#ff2442', born: now };
-      this.callbacks.onHighlight?.('clash', '② カベに顔面激突!! 人間魚拓が残った！', 180);
+      this.callbacks.onHighlight?.('clash', '② カベに顔面激突!! キャラ魚拓が残った！', 180);
     }
   }
 

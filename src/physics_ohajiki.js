@@ -103,7 +103,7 @@ const ITEM_TYPES = [
 
 const HAPPENING_EVENTS = [
   { id: 'ice_floor', badge: '🧊 ツルツル氷の床ラウンド!!', floorCol: '#dff5ff', voice: 'ツルツル氷の床ラウンド！止まれないワン！' },
-  { id: 'big_everyone', badge: '🎈 全員デカ人間バルーンラウンド!!', floorCol: '#efe9dc', voice: '全員デカ人間ラウンド！狭いワン！' },
+  { id: 'big_everyone', badge: '🎈 全員デカキャラバルーンラウンド!!', floorCol: '#efe9dc', voice: '全員デカキャララウンド！狭いワン！' },
   { id: 'hyper_pinball', badge: '⚡ 超反発ピンボールラウンド!!', floorCol: '#fff3dc', voice: '超反発ピンボールラウンド！跳ねまくるワン！' },
   { id: 'normal', badge: '', floorCol: '#efe9dc', voice: '' }
 ];
@@ -660,7 +660,7 @@ export class OhajikiGame {
     }
     if (Math.max(rot1, rot2) >= 4) {
       const who = rot1 >= rot2 ? this.p1Name : this.p2Name;
-      return `🌀 目が回る人間扇風機で賞：${who}（試合中に合計 ${Math.max(rot1, rot2)}大回転！）`;
+      return `🌀 目が回る扇風機キャラで賞：${who}（試合中に合計 ${Math.max(rot1, rot2)}大回転！）`;
     }
     const who = s1.wallHits >= s2.wallHits ? this.p1Name : this.p2Name;
     const wCnt = Math.max(1, s1.wallHits, s2.wallHits);
