@@ -804,8 +804,8 @@ function syncRuleButtonsUI() {
   if (densBlock) densBlock.classList.toggle('rule-subblock-dimmed', ohajikiChaosMode === 'gimmick_hell');
   if (winLabel) {
     winLabel.textContent = ohajikiChaosMode === 'hundred_slash'
-      ? '勝利条件（100人斬りサバイバル固定：1回落ちたら終了！）'
-      : '勝利条件（ボクシング式・時間無制限で場外決着！）';
+      ? '勝利条件（1回落ちたら終了）'
+      : '勝利条件（時間無制限）';
   }
 
   document.querySelectorAll('.win-opt-btn').forEach((b) => {
