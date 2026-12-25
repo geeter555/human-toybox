@@ -582,7 +582,7 @@ export class KumitaisoBridgeGame {
 
     playSE('pop', 0.82);
     const whoName = ownerLabel === 'p1' ? this.p1Name : this.p2Name;
-    announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}体目投下ァ！`, { minGapMs: 650 });
+    announceAction('bridge_drop', `${whoName}、\n${this.stackedHumans.length}体目投下ァ！`, { minGapMs: 650 });
     this.callbacks.onTurn?.(`バランス判定中（現在 ${this.stackedHumans.length}体積み）`);
   }
 
@@ -1127,7 +1127,7 @@ export class KumitaisoBridgeGame {
       battleShaderFX.triggerShockwave({ normX: 0.5, normY: 0.62, strength: 1.15, chroma: 1.25, rainbow: 0.85, durationMs: 460 });
       announceAction(
         'bridge_finish',
-        `フィニッシュゥ！${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ！`
+        `フィニッシュゥ！\n${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ！`
       );
       this.callbacks.onHighlight?.('climax', `③ タワー崩壊!! FINISH!!`, 500);
       return;

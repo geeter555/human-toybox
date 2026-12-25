@@ -189,7 +189,7 @@ export class FindCloneGame {
     } else {
       playSE('cheer_round', 0.82);
       playJingle('milestone', 0.42);
-      announceAction('clone_found', `${wName}が本物発見だァ！次の群衆が来るゾォ！`);
+      announceAction('clone_found', `${wName}が本物発見だァ！\n次の群衆が来るゾォ！`);
       this.pendingTimers.push(setTimeout(() => {
         if (!this.finished && this.running) this.setupRound();
       }, 1500));

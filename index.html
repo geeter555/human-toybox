@@ -48,19 +48,19 @@
          ================================================================= -->
     <section id="screen-title" class="screen active">
       <div class="title-stage">
-        <!-- B-5: Overcooked 2風 おもちゃ箱・昼バラエティお祭りガーランド装飾 -->
+        <!-- B-5: Overcooked 2風 おもちゃ箱・昼バラエティお祭りガーランド装飾（紐曲線と全10旗の接点を数学計算で完全一致！） -->
         <svg class="title-bunting-garland" viewBox="0 0 1200 72" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0,10 Q300,48 600,14 T1200,10" fill="none" stroke="#1c103b" stroke-width="4" />
-          <polygon points="75,20 125,25 96,60" fill="#ff477e" stroke="#1c103b" stroke-width="3" />
-          <polygon points="185,29 235,32 208,66" fill="#ffe047" stroke="#1c103b" stroke-width="3" />
-          <polygon points="300,32 350,31 325,65" fill="#00b4ff" stroke="#1c103b" stroke-width="3" />
-          <polygon points="420,25 470,21 448,57" fill="#2ee6b8" stroke="#1c103b" stroke-width="3" />
-          <polygon points="540,16 590,14 566,50" fill="#ff9f1c" stroke="#1c103b" stroke-width="3" />
-          <polygon points="660,18 710,23 682,57" fill="#ff477e" stroke="#1c103b" stroke-width="3" />
-          <polygon points="780,29 830,32 802,65" fill="#ffe047" stroke="#1c103b" stroke-width="3" />
-          <polygon points="900,32 950,30 925,64" fill="#00b4ff" stroke="#1c103b" stroke-width="3" />
-          <polygon points="1020,24 1070,19 1048,54" fill="#9d4edd" stroke="#1c103b" stroke-width="3" />
-          <polygon points="1125,14 1175,11 1152,46" fill="#2ee6b8" stroke="#1c103b" stroke-width="3" />
+          <polygon points="48,11.9 108,17.9 78,48" fill="#ff477e" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="156,21.7 216,25 186,56" fill="#ffe047" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="264,26.5 324,27 294,59" fill="#00b4ff" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="372,26.4 432,24.2 402,57" fill="#2ee6b8" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="480,21.4 540,16.4 510,50" fill="#ff9f1c" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="660,16.4 720,21.4 690,50" fill="#ff477e" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="768,24.2 828,26.4 798,57" fill="#ffe047" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="876,27 936,26.5 906,59" fill="#00b4ff" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="984,25 1044,21.7 1014,56" fill="#9d4edd" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <polygon points="1092,17.9 1152,11.9 1122,48" fill="#2ee6b8" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
+          <path d="M0,6 Q300,46 600,10 Q900,46 1200,6" fill="none" stroke="#1c103b" stroke-width="4.2" stroke-linecap="round" />
         </svg>
         <div class="title-top-tools">
           <span class="brand-badge">Ver.3.8</span>
@@ -450,17 +450,16 @@
           </div>
 
           <div id="ragdoll-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">遊び方スタイル</div>
-            <div class="chaos-mode-grid" style="grid-template-columns:1fr;">
-              <button id="btn-ragdoll-reset-std" class="mini-pill active-tool">ふつうに遊ぶ<small>標準リング・2本先取</small></button>
+            <div class="mp-label">真顔ハリセン設定</div>
+            <div class="bridge-quick-bar">
+              <button id="btn-ragdoll-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
-
-            <details class="mp-detail-accordion" id="ragdoll-detail-accordion">
-              <summary class="mp-detail-summary">
-                <span>ルールを細かく変える</span>
-                <small id="ragdoll-rule-summary-chip" class="rule-summary-chip">2本先取 / 標準リング</small>
+            <details id="ragdoll-detail-accordion" class="rule-accordion">
+              <summary class="rule-accordion-summary">
+                <span class="rule-acc-title">ルールを細かく変える</span>
+                <b id="ragdoll-rule-summary-chip" class="rule-summary-chip">2本先取 / 標準リング</b>
               </summary>
-              <div class="mp-detail-body">
+              <div class="rule-accordion-body">
                 <div class="mp-label">勝利条件（先取本数）</div>
                 <div class="density-rule-btns">
                   <button class="mini-pill rag-wins-opt" data-rwins="1">1本勝負<small>一撃決着!</small></button>
@@ -479,17 +478,16 @@
           </div>
 
           <div id="wallhole-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">遊び方スタイル</div>
-            <div class="chaos-mode-grid" style="grid-template-columns:1fr;">
-              <button id="btn-wallhole-reset-std" class="mini-pill active-tool">ふつうに遊ぶ<small>全6枚・標準スピード</small></button>
+            <div class="mp-label">カベ穴シルエット設定</div>
+            <div class="bridge-quick-bar">
+              <button id="btn-wallhole-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
-
-            <details class="mp-detail-accordion" id="wallhole-detail-accordion">
-              <summary class="mp-detail-summary">
-                <span>ルールを細かく変える</span>
-                <small id="wallhole-rule-summary-chip" class="rule-summary-chip">全6枚 / ふつう</small>
+            <details id="wallhole-detail-accordion" class="rule-accordion">
+              <summary class="rule-accordion-summary">
+                <span class="rule-acc-title">ルールを細かく変える</span>
+                <b id="wallhole-rule-summary-chip" class="rule-summary-chip">全6枚 / ふつう</b>
               </summary>
-              <div class="mp-detail-body">
+              <div class="rule-accordion-body">
                 <div class="mp-label">カベの総枚数</div>
                 <div class="density-rule-btns">
                   <button class="mini-pill wh-walls-opt" data-whwalls="4">全4枚<small>サクッと勝負</small></button>
@@ -507,17 +505,16 @@
           </div>
 
           <div id="findclone-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">遊び方スタイル</div>
-            <div class="chaos-mode-grid" style="grid-template-columns:1fr;">
-              <button id="btn-findclone-reset-std" class="mini-pill active-tool">ふつうに遊ぶ<small>3本先取・標準群衆</small></button>
+            <div class="mp-label">ニセモノさがし設定</div>
+            <div class="bridge-quick-bar">
+              <button id="btn-findclone-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
-
-            <details class="mp-detail-accordion" id="findclone-detail-accordion">
-              <summary class="mp-detail-summary">
-                <span>ルールを細かく変える</span>
-                <small id="findclone-rule-summary-chip" class="rule-summary-chip">3本先取 / 標準群衆</small>
+            <details id="findclone-detail-accordion" class="rule-accordion">
+              <summary class="rule-accordion-summary">
+                <span class="rule-acc-title">ルールを細かく変える</span>
+                <b id="findclone-rule-summary-chip" class="rule-summary-chip">3本先取 / 標準群衆</b>
               </summary>
-              <div class="mp-detail-body">
+              <div class="rule-accordion-body">
                 <div class="mp-label">勝利条件（先取本数）</div>
                 <div class="density-rule-btns">
                   <button class="mini-pill fc-wins-opt" data-fcwins="2">2本先取<small>サクッと</small></button>
@@ -1232,13 +1229,13 @@
         </div>
 
         <div class="guide-hero-banner">
-          <span class="guide-hero-chip">アプリ不要・登録不要・スマホ＆PCブラウザで即対戦</span>
+          <span class="guide-hero-chip">アプリ不要・登録不要・スマホ＆PCブラウザで即プレイ</span>
           <h3>全力ポーズ写真がそのまま物理演算で大激突！</h3>
-          <p>全身写真をAIが2秒で自動切り抜き。ポーズの輪郭がそのまま当たり判定と4つの能力値になり、全5種目のパーティバトルで戦います。知りたい項目をタップして開いてください。</p>
+          <p>撮った全身写真をAIが自動切り抜き。ポーズの輪郭そのままの物理当たり判定と4つの能力値で、全5種目＋H-1グランプリに挑戦できます。知りたい項目をタップして開いてください。</p>
         </div>
 
         <div class="help-accordion-list">
-          <!-- 1. 基本の遊び方（初期全閉じ仕様） -->
+          <!-- 1. はじめての遊び方 -->
           <details class="help-accordion">
             <summary class="help-accordion-summary">1. はじめての遊び方（かんたん3ステップ）</summary>
             <div class="help-accordion-body">
@@ -1246,22 +1243,22 @@
                 <div class="guide-step-row">
                   <span class="guide-step-num">STEP 1</span>
                   <div>
-                    <strong>マイキャラを用意しよう（サンプルキャラで即プレイもOK）</strong>
-                    <small>最初からサンプルキャラが3体入っているので0秒で対戦可能！ロビーの「キャラを作る」から自分のポーズ写真を取り込めます。</small>
+                    <strong>マイキャラを用意しよう（サンプル3体ですぐ遊べる！）</strong>
+                    <small>最初からサンプルキャラが3体登録済みなので0秒で対戦OK。ロビーの「キャラを作る」から、自分の全身ポーズ写真やVTuber透過PNGを自由に追加できます。</small>
                   </div>
                 </div>
                 <div class="guide-step-row">
                   <span class="guide-step-num">STEP 2</span>
                   <div>
-                    <strong>モードとゲーム種目をえらぶ</strong>
-                    <small>「シングルプレイ（VS CPU）」「同じ端末で2P」「オンライン招待対戦」から選び、5種目またはグランプリに挑戦！</small>
+                    <strong>プレイモード・種目・ルールをえらぶ</strong>
+                    <small>「シングルプレイ（VS CPU）」または「マルチプレイ（この端末で2P対戦）」を選び、全5種目＋H-1グランプリへ！準備画面では「ルールを細かく変える」や「ランダム（?）」キャラ選択も楽しめます。</small>
                   </div>
                 </div>
                 <div class="guide-step-row">
                   <span class="guide-step-num">STEP 3</span>
                   <div>
-                    <strong>引っ張って発射＆ギミック活用で相手を撃墜！</strong>
-                    <small>おはじきでは画面どこを引っ張っても狙えます（元の位置に戻すとキャンセル）。決着後は「爆笑4コマ」や「勝敗カード」を保存して友達に送ろう！</small>
+                    <strong>試合中に操作を忘れても安心！決着後は勝敗カードを保存</strong>
+                    <small>試合中に右上の「設定」を開くと、現在の種目の1行操作ガイド＆詳しい操作ガイドへすぐ飛べます。決着後はSSRホロ箔押し仕様の「勝敗カード」を画像保存してSNSでシェアしよう！</small>
                   </div>
                 </div>
               </div>
@@ -1272,85 +1269,90 @@
           <details class="help-accordion">
             <summary class="help-accordion-summary">2. キャラパラメータの意味と試合への効き方（WEIGHT / POWER / SPEED / SPIN）</summary>
             <div class="help-accordion-body">
-              <p class="help-lead">切り抜いた写真の<strong>「ポーズの輪郭・面積・広がり・縦横比」</strong>から、4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。どれかがカンスト（100）近くまで伸びるほど別項目が下がるため、個性的なポーズ探しを楽しもう！</p>
+              <p class="help-lead">切り抜いた写真の<strong>「ポーズの輪郭・面積・広がり・縦横比」</strong>から、4つの能力値（各最大100／<strong>合計270pt固定のトレードオフ型</strong>）が自動計算されます。どれかが100近くまで伸びるほど別項目が下がるため、最強ポーズ探しを楽しもう！</p>
               <div class="help-param-grid">
                 <div class="help-param-card">
                   <div class="help-param-head"><span class="param-pill pp-weight">WEIGHT</span><strong>重さ・踏ん張り</strong></div>
                   <p><b>伸びやすいポーズ：</b>四股踏み・しゃがみ・ガッチリ体格など塗り面積が大きいポーズ</p>
-                  <p><b>試合への作用：</b>値が高いほど<strong>相手にぶつけられても吹っ飛びにくく</strong>なり、重戦車のように土俵に踏みとどまれます。</p>
+                  <p><b>試合への作用：</b>値が高いほど<strong>吹っ飛びにくく</strong>なり、おはじきやハリセン大乱闘で場外に耐えやすくなります。</p>
                 </div>
                 <div class="help-param-card">
                   <div class="help-param-head"><span class="param-pill pp-power">POWER</span><strong>吹き飛ばし力・ダメージ</strong></div>
                   <p><b>伸びやすいポーズ：</b>肩幅が広い・仁王立ち・両腕を横に張るどっしりポーズ</p>
-                  <p><b>試合への作用：</b>値が高いほど<strong>激突時に相手へ与えるダメージ％とノックバック量</strong>が大きく増加します。</p>
+                  <p><b>試合への作用：</b>値が高いほど<strong>激突・ハリセン命中時のダメージ％とノックバック量</strong>が大きく増加します。</p>
                 </div>
                 <div class="help-param-card">
-                  <div class="help-param-head"><span class="param-pill pp-speed">SPEED</span><strong>初速・伸び・空気抵抗</strong></div>
+                  <div class="help-param-head"><span class="param-pill pp-speed">SPEED</span><strong>初速・伸び・機動力</strong></div>
                   <p><b>伸びやすいポーズ：</b>直立・細身・ジャンプ・スッと縦長のスリムなポーズ</p>
-                  <p><b>試合への作用：</b>値が高いほど<strong>ショットの初速が速く、減速しにくく</strong>なり、長距離スナイプやカベ抜けで有利になります。</p>
+                  <p><b>試合への作用：</b>値が高いほど<strong>おはじきの初速・減速しにくさ、ハリセンの移動・ジャンプ速度</strong>がアップします。</p>
                 </div>
                 <div class="help-param-card">
                   <div class="help-param-head"><span class="param-pill pp-spin">SPIN</span><strong>回転力・暴れ性能</strong></div>
                   <p><b>伸びやすいポーズ：</b>大の字・バンザイ・片足上げなど手足が大きく広がったポーズ</p>
-                  <p><b>試合への作用：</b>値が高いほど<strong>激突時に相手をグルグル回転させて軌道を乱しやすく</strong>、タワーバトルでは手足が引っかかりやすくなります。</p>
+                  <p><b>試合への作用：</b>値が高いほど<strong>激突時の回転吹き飛ばし力</strong>が上がり、タワーバトルでは手足が引っかかりやすくなります。</p>
                 </div>
               </div>
             </div>
           </details>
 
-          <!-- 3. おはじきスマッシュ徹底ガイド -->
+          <!-- 3. GAME 01 おはじきスマッシュ徹底ガイド -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">3. おはじきスマッシュの重要仕様（必殺SP・どすこい太り・壁破壊）</summary>
+            <summary class="help-accordion-summary">3. GAME 01 おはじきスマッシュ徹底ガイド（必殺SP・アイテム・ギミック・ステージ）</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>必殺SPゲージ（上部カード下端に常設）：</strong>被弾や激突で溜まり、100%になると上部スコアカードが虹色・金色に発光し、土俵上のキャラも金色に輝きます。</li>
-                <li><strong>必殺ショットの超効果：</strong>フィールド直下の必殺ボタンを押して発射すると、<strong>画面上のすべての設置物（壁・星・柱・もち床・ルーレット・ハリセン）を一撃粉砕しながら速度を落とさず直進</strong>します（使用回数：1〜3勝ルールは1試合1回／4〜5勝ルールは1試合2回）。さらに<strong>敵キャラに命中すると、打ったキャラはその場でピタッと止まり（ビリヤードのストップショット）相手だけを豪快に吹っ飛ばします！</strong></li>
-                <li><strong>先攻決定ルール：</strong>試合開始時は自動コイントスで先攻をランダム決定！2ラウンド目以降は、直前のラウンドで1点取られてしまったプレイヤーが先に動けます。</li>
-                <li><strong>SP MAXアイテム：</strong>ステージ上にランダム出現する超レアアイテム（1試合に1回取得可能／取られず消えた場合は再出現）。拾った瞬間に必殺SPゲージが一気に100%満タンになります！</li>
-                <li><strong>どすこい太りアイテム：</strong>取得すると3ターンの間、キャラが横に丸く太って<strong>何かにぶつかった時の跳ね返り（反発）が大幅に弱く</strong>なります。重い壁のように居座る戦法に最適！</li>
-                <li><strong>クッション壁＆サドンデス：</strong>外周の壁はダメージを与えるとヒビ割れて崩壊（5ターン後修復）。12手経過で全壁が壊れ、土俵が縮まるサドンデスへ突入します。</li>
+                <li><strong>先攻コイントス＆交互ターン：</strong>開幕は自動3Dコイントスで先攻決定！2ラウンド目以降は直前に1点取られた側が先攻になります。画面どこを引っ張っても狙え、元の位置へ戻すと発射キャンセルできます。</li>
+                <li><strong>必殺SPゲージ＆ストップショット：</strong>被弾・激突で溜まり100%になると上部カードと自キャラが黄金発光！必殺ボタンを押して打つと<strong>全設置物（壁・罠）を一撃貫通粉砕</strong>し、敵キャラ命中時は<strong>打ったキャラがその場でピタッと止まり相手だけを吹っ飛ばします</strong>（使用回数：1〜3勝ルール＝1試合1回／4〜5勝ルール＝1試合2回）。</li>
+                <li><strong>全5種アイテム（アイコンで出現）：</strong>
+                  <br>・<strong>どすこい太り：</strong>3ターンの間まるく太り、ぶつかった時の跳ね返りが大幅に減少！
+                  <br>・<strong>スピード強化：</strong>次の発射スピードが爆速アップ！
+                  <br>・<strong>分身の術：</strong>本体とそっくりな分身を1体召喚（分身が落ちても負けになりません）。
+                  <br>・<strong>完全回復：</strong>ダメージ％が一気に0%へ全回復！
+                  <br>・<strong>SP MAX（超レア）：</strong>1試合1回出現（未取得消滅時は再出現）。拾った瞬間に必殺ゲージ100%満タン！</li>
+                <li><strong>全5種ステージギミック（バトルごとにランダム分散配置）：</strong>星バンパー（強反発）／ミニ支柱（軌道変化）／ネバネバもちもち床（強ブレーキ）／ルーレットマス（ランダム方向へ高速射出）／巨大ハリセン（自動スパーン反撃）。</li>
+                <li><strong>ルール＆ステージカスタマイズ：</strong>勝利数（★1〜5勝）、ステージ（<strong>標準土俵 / ツルツル氷の床 / ゴツゴツ石の床</strong>）、キャラサイズ（<strong>ミニ / 通常 / デカ</strong>）、罠数（5/8/12個）に加え、<strong>カオスモード（全員超吹っ飛び・ギミック地獄・100人斬り耐久）</strong>も遊べます。</li>
+                <li><strong>クッション壁破壊＆サドンデス：</strong>外周の壁はダメージでヒビ→ボロノイ破片になって崩壊（5ターン後修復）。12ショット経過で全壁崩壊＆リング縮小のサドンデスへ突入します。</li>
               </ul>
             </div>
           </details>
 
-          <!-- 4. 全5種目のルール一覧 -->
+          <!-- 4. GAME 02〜05 ＆ H-1グランプリ最新ガイド -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">4. 収録されている全5種目＋グランプリ一覧</summary>
+            <summary class="help-accordion-summary">4. GAME 02〜05 ＆ H-1グランプリ 最新ルール＆攻略ガイド</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>GAME 01 おはじきスマッシュ：</strong>引っ張って弾く王道場外バトル。標準ルールに加え一撃必殺・ギミック地獄・100人斬りも搭載。</li>
-                <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>交互にキャラを15°回転＆投下して台座に積み上げ。先に熱湯ラインへ落とした方が負け。右下の全体図タップで引き表示に切替OK！</li>
-                <li><strong>GAME 03 真顔ハリセン大乱闘：</strong>ゴム腕の巨大ハリセン＆顔面ドロップキックで2本先取。</li>
-                <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転フィット。引っかかるとキャラ魚拓クラッシュ！</li>
-                <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>30体以上のニセモノ群衆から「本物1体」を早押し捕獲（3本先取）。</li>
-                <li><strong>PARTY GP H-1グランプリ：</strong>3種または全5種目を連戦して総合チャンピオンを決定！</li>
+                <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！ルールで<strong>台座（標準 / 極細 / 最大傾斜25°シーソー）</strong>・降るキャラ・サイズ・強風・持ち時間（20秒/30秒/無制限）を変更できます。</li>
+                <li><strong>GAME 03 真顔ハリセン大乱闘：</strong>切り抜きポーズそのままの輪郭物理で戦う2Dスマッシュ乱闘！下段の◀▶長押し移動＆▲2段ジャンプ復帰を駆使し、上段の「巨大ハリセン」「ドロップキック」で％を溜めて四方の場外へ張り飛ばそう！画面外へ飛んでも虫眼鏡インジケーターで位置が分かります。ルールで<strong>先取本数（1〜3本）＆ステージ（標準リング / 2段足場 / ツルツル氷）</strong>を選択可能。</li>
+                <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転＆上下スライドでフィット！キャラ左側のラインが<strong>緑色</strong>に光っていれば通過OKの合図。引っかかるとキャラ魚拓を残してライフ減少。ルールで<strong>総枚数（4/6/8枚）＆スピード（ふつう/爆速）</strong>を変更可能。</li>
+                <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。ルールで<strong>先取本数（2/3/5本）＆群衆数（標準/カオス大群）</strong>を選択可能。</li>
+                <li><strong>PARTY GP H-1グランプリ：</strong>厳選3種目ツアー、または全5種目フル制覇コースを連戦して総合チャンピオンを決定！</li>
               </ul>
             </div>
           </details>
 
-          <!-- 5. 写真切り抜き・変顔・配信パック・配信セーフ -->
+          <!-- 5. 写真切り抜き・変顔・配信パック・対戦スタンプ -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">5. 写真切り抜き・変顔の効果・配信パック共有の使い方</summary>
+            <summary class="help-accordion-summary">5. キャラ作成・変顔・配信パック・対戦スタンプ・安心保護機能</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>3秒タイマー全身撮影：</strong>スマホを置いて離れて全身ポーズを撮れます。PCでは OBS仮想カメラ / VTube Studio にも対応。</li>
-                <li><strong>変顔写真の効果：</strong>キャラ作成時に「＋ぶつかった時の変顔写真（任意）」を登録しておくと、<strong>試合中に強く激突した瞬間や落下KOされた瞬間に自動で変顔写真へ切り替わり</strong>、爆笑4コマにも変顔が残ります！未登録のままでも自動でコミカルなマンガ変顔が発動します。マイキャラデッキ詳細の「登録変顔を見る」でいつでも確認できます。</li>
-                <li><strong>配信パック保存・読み込みの使い方：</strong>マイキャラデッキ一覧の<strong>「配信パック保存」</strong>を押すと、登録済みキャラ一式を `.json` ファイルとして書き出せます。別端末への引っ越しや、友達・視聴者へ配布したファイルを<strong>「パック読込」</strong>から選ぶだけで、相手のデッキに丸ごと追加して同じキャラで遊べます！</li>
-                <li><strong>顔だけモザイク・目隠し：</strong>モザイク・黒目線・グラサン・お面を保存時に画像ピクセルへ直接焼き込むため、オンライン対戦相手にも素顔データは一切送信されません。</li>
-                <li><strong>配信者セーフモード：</strong>設定またはオンライン画面でONにすると、対戦相手を最初は「黒塗りシルエット」で表示し、手元で確認・承認してから実写を解禁できます。</li>
+                <li><strong>AI切り抜き＆自動薄フチ：</strong>全身写真を自動で切り抜き、ポーズの輪郭を活かす薄い白フチをシステム側で自動付与します。透過PNG（VTuber・イラスト素材）やGBクロマキー透過、3秒タイマー全身撮影・OBS仮想カメラにも対応！</li>
+                <li><strong>変顔写真の効果：</strong>作成時に「ぶつかった時の変顔写真（任意）」を登録しておくと、激突時やKO時に自動で変顔へ切り替わります（未登録時も自動マンガ変顔が発動）。</li>
+                <li><strong>配信パック保存・読込：</strong>マイキャラデッキ一覧の<strong>「配信パック保存」</strong>で登録キャラ一式を `.json` ファイルとして書き出し、別端末や友達の<strong>「パック読込」</strong>で丸ごと共有できます。</li>
+                <li><strong>対戦スタンプ編集：</strong>ロビーの「カスタマイズ → 対戦スタンプ編集」から4枠のアイコンとセリフ（最大8文字）を自由に変更できます。試合中はアイコンのみ表示され、押すと文章が吹き出しで飛び出します。</li>
+                <li><strong>顔モザイク焼き込み＆配信セーフモード：</strong>モザイク・黒目線・グラサン・お面は保存時にピクセルへ直接焼き込まれるため素顔データは残りません。配信セーフモードON時は対戦相手をシルエット保護します。</li>
               </ul>
             </div>
           </details>
 
-          <!-- 6. よくある質問（FAQ・トラブル解決） -->
+          <!-- 6. 設定・アクセシビリティ・よくある質問 -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">6. よくある質問（カメラ・通信・データ保存）</summary>
+            <summary class="help-accordion-summary">6. 設定・サポート機能・よくある質問（FAQ）</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>Q. オンライン対戦で繋がらない時は？</strong><br>招待リンクを開き直すか、4桁番号を入力し直してください。Wi-Fiとモバイル回線を切り替えると繋がりやすくなる場合があります。</li>
-                <li><strong>Q. 登録したキャラデータはどこに保存される？</strong><br>すべてお使いのスマホ・PCブラウザ内（ローカル保存）のみに保存され、外部サーバーへ勝手に保存されることはありません。別端末へ移したい時は「マイキャラデッキ一覧 → 配信パック保存」で書き出せます。</li>
-                <li><strong>Q. スタンプの文章は変えられる？</strong><br>ロビーの「カスタマイズ → 対戦スタンプ編集」から4枠すべて自由に編集できます。</li>
-                <li><strong>クレジット：</strong>実況ボイスに <b>VOICEVOX:玄野武宏</b>、一部ベクターアイコン素材に <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a>（CC BY 3.0）を使用しています。</li>
+                <li><strong>バトル中の設定メニュー：</strong>対戦中に右上の「設定」を開くと、現在の種目の1行ガイド確認・音量調整・試合中止が行えます。</li>
+                <li><strong>アクセシビリティ設定：</strong>設定画面から「画面揺れ演出」「点滅・フラッシュ控えめ」「色覚サポート（1Pに★・2Pに◆併記＋ニセモノさがし色違いに破線リング）」をいつでも切り替えられます。</li>
+                <li><strong>Q. 登録したキャラや記録はどこに保存される？</strong><br>すべてお使いのスマホ・PCブラウザ内（ローカル保存）のみに保存され、外部サーバーへ勝手に保存されることはありません。別端末へ移す場合は「配信パック保存」をご利用ください。</li>
+                <li><strong>Q. オンライン対戦はいつ遊べる？</strong><br>現在、リアルタイム同期の本格オンライン対戦へパワーアップ準備中です。公開までシングルプレイ＆同じ端末での2P対戦をお楽しみください！</li>
+                <li><strong>クレジット：</strong>実況ボイスに <b>VOICEVOX:玄野武宏</b>、ベクターアイコンに <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a>（CC BY 3.0）、フォントに Google Fonts（SIL OFL）、物理演算に Planck.js / Matter.js（MIT）を使用しています。</li>
               </ul>
             </div>
           </details>

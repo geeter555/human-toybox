@@ -663,8 +663,9 @@ let currentTurnGuidance = 'レディ…！';
 let mcShoutRevertTimer = null;
 
 // 試合中の盛り上がる瞬間だけ画面上部にポップする「暑苦しい熱血実況吹き出し」
-function toHotBloodedShout(raw) {
-  return String(raw || '')
+// 文章のキリが良い位置（！・？・、・＆）でのみ自然に改行し、単語の途中割れを完全防止！
+function formatHotCommentaryLines(raw) {
+  let s = String(raw || '')
     .replace(/だワン！+/g, 'だァァ!!')
     .replace(/だワン/g, 'だァァ!!')
     .replace(/するワン！*/g, 'するぞォォ!!')
@@ -674,6 +675,35 @@ function toHotBloodedShout(raw) {
     .replace(/ワン\.\.\./g, 'ァァ…!!')
     .replace(/ワン！*/g, 'ぞォォ!!')
     .trim();
+  if (!s) return '';
+
+  // 既に明示改行がある場合はそのまま尊重しつつ、各行が長すぎる場合だけ自然な句読点で分割
+  const splitNaturalLine = (line) => {
+    const trimmed = line.trim();
+    if (trimmed.length <= 14) return trimmed;
+    // 「！」や「？」の直後に文が続く場合はそこを最優先で改行
+    const punctMatch = trimmed.match(/^(.+?[！？!?])(.+)$/);
+    if (punctMatch && punctMatch[1].length >= 4 && punctMatch[2].length >= 3) {
+      return `${punctMatch[1]}\n${splitNaturalLine(punctMatch[2])}`;
+    }
+    // 「、」で2分割できる場合は読点直後で改行
+    const commaIdx = trimmed.indexOf('、');
+    if (commaIdx >= 2 && commaIdx < trimmed.length - 3) {
+      return `${trimmed.slice(0, commaIdx + 1)}\n${splitNaturalLine(trimmed.slice(commaIdx + 1))}`;
+    }
+    // 「＆」で連結された長文は「＆」の後で改行
+    const ampIdx = trimmed.indexOf('＆');
+    if (ampIdx >= 4 && ampIdx < trimmed.length - 3) {
+      return `${trimmed.slice(0, ampIdx + 1)}\n${trimmed.slice(ampIdx + 1)}`;
+    }
+    return trimmed;
+  };
+
+  return s.split('\n').map(splitNaturalLine).join('\n');
+}
+
+function toHotBloodedShout(raw) {
+  return formatHotCommentaryLines(raw);
 }
 
 function setMcDogSpeech(text, isActionShout = false) {
@@ -850,14 +880,19 @@ function syncSettingsModalUI() {
     muteBtn.classList.toggle('danger-pill', st.masterMuted);
   }
 
-  document.getElementById('slider-bgm-vol').value = String(st.bgmVolume);
-  document.getElementById('val-bgm-vol').textContent = `${st.bgmVolume}%`;
-
-  document.getElementById('slider-se-vol').value = String(st.seVolume);
-  document.getElementById('val-se-vol').textContent = `${st.seVolume}%`;
-
-  document.getElementById('slider-voice-vol').value = String(st.voiceVolume);
-  document.getElementById('val-voice-vol').textContent = `${st.voiceVolume}%`;
+  const setVolSlider = (sliderId, valId, val) => {
+    const sl = document.getElementById(sliderId);
+    const vl = document.getElementById(valId);
+    const pct = Math.max(0, Math.min(100, Number(val) || 0));
+    if (sl) {
+      sl.value = String(pct);
+      sl.style.setProperty('--slider-pct', `${pct}%`);
+    }
+    if (vl) vl.textContent = `${pct}%`;
+  };
+  setVolSlider('slider-bgm-vol', 'val-bgm-vol', st.bgmVolume);
+  setVolSlider('slider-se-vol', 'val-se-vol', st.seVolume);
+  setVolSlider('slider-voice-vol', 'val-voice-vol', st.voiceVolume);
 
   const shakeBtn = document.getElementById('btn-settings-shake');
   if (shakeBtn) {

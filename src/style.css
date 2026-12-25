@@ -7109,3 +7109,118 @@ body.findclone-battle-active .battle-stamp-dock {
     padding: 7px 16px;
   }
 }
+
+
+/* =========================================================================
+   v7.0 最終ポリッシュ（音量黄色進捗バー・実況自然改行・タイトル下部等間隔）
+   ========================================================================= */
+
+/* 1. サウンド設定：伸びた部分が鮮やかな黄色で塗られる進捗スライダー */
+.vol-slider-row input[type="range"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 100%;
+  height: 12px !important;
+  border-radius: 999px !important;
+  border: 2.5px solid #1c103b !important;
+  background: linear-gradient(
+    90deg,
+    #ffe047 0%,
+    #ffbe0b var(--slider-pct, 60%),
+    #edf1fb var(--slider-pct, 60%),
+    #edf1fb 100%
+  ) !important;
+  cursor: pointer;
+  outline: none;
+}
+.vol-slider-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 100%;
+  border-radius: 999px;
+  background: transparent;
+}
+.vol-slider-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -7.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff8cc 0%, #ffe047 55%, #ff9f1c 100%);
+  border: 3px solid #1c103b;
+  box-shadow: 0 2px 0 #1c103b;
+  cursor: pointer;
+}
+.vol-slider-row input[type="range"]::-moz-range-track {
+  height: 12px;
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+}
+.vol-slider-row input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff8cc 0%, #ffe047 55%, #ff9f1c 100%);
+  border: 3px solid #1c103b;
+  box-shadow: 0 2px 0 #1c103b;
+  cursor: pointer;
+}
+
+/* 2. 熱血実況吹き出し：キリが良い位置での明示改行のみ＆途中割れ厳禁 */
+.hot-commentary-pop {
+  max-width: min(94vw, 520px) !important;
+}
+.hot-commentary-text {
+  white-space: pre-line !important;
+  word-break: keep-all !important;
+  overflow-wrap: normal !important;
+  text-align: center !important;
+  line-height: 1.32 !important;
+}
+@media (max-width: 820px) {
+  .hot-commentary-pop {
+    max-width: 94vw !important;
+    padding: 7px 14px !important;
+  }
+  .hot-commentary-text {
+    font-size: clamp(0.76rem, 3.35vw, 0.94rem) !important;
+  }
+}
+
+/* 3. タイトル画面：下部3要素（スタート・なにするゲーム・利用規約）を心地よく等間隔配置 */
+.title-cta-stack {
+  gap: 20px !important;
+  margin-top: 10px !important;
+}
+.title-note {
+  margin-top: 20px !important;
+}
+@media (max-width: 820px) {
+  .title-cta-stack {
+    gap: 18px !important;
+    margin-top: 8px !important;
+  }
+  .title-note {
+    margin-top: 18px !important;
+  }
+}
+
+/* 4. GAME 3〜5 の詳細ルール選択ボタンを GAME 1・2 と同じ縦2段（ラベル＋補足）へ完全統一 */
+.rule-accordion-body .density-rule-btns .mini-pill,
+.rule-accordion-body .turnmode-rule-btns .mini-pill {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 8px 6px !important;
+  text-align: center !important;
+  line-height: 1.25 !important;
+}
+.rule-accordion-body .density-rule-btns .mini-pill small,
+.rule-accordion-body .turnmode-rule-btns .mini-pill small {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  opacity: 0.85;
+}

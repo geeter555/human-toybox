@@ -364,9 +364,9 @@ export class RagdollBrawlGame {
         rainbow: 0.72,
         durationMs: 360
       });
-      announceAction('harisen_hit', '巨大ハリセン炸裂ゥ！スパーンと顔面直撃だァ！', { minGapMs: 700 });
+      announceAction('harisen_hit', '巨大ハリセン炸裂ゥ！\nスパーンと顔面直撃だァ！', { minGapMs: 700 });
     } else if (victim.damage >= 100) {
-      announceAction('danger', '危険域ッ！次の一発で場外へ吹っ飛ぶゾォ！', { minGapMs: 850 });
+      announceAction('danger', '危険域ッ！\n次の一発で場外へ吹っ飛ぶゾォ！', { minGapMs: 850 });
     }
 
     this.syncDynamicBgm();
@@ -711,7 +711,7 @@ export class RagdollBrawlGame {
       playSE('hit_heavy', 0.96);
       playSE('cheer_round', 0.86);
       const scorer = p1Scored ? this.p1Name : this.p2Name;
-      announceAction('rag_round', `${scorer}が1本先取だァ！次いくゾォ！`);
+      announceAction('rag_round', `${scorer}が1本先取だァ！\n次いくゾォ！`);
       this.roundPauseUntil = now + 1250;
       this.roundTimer = setTimeout(() => {
         if (!this.finished && this.running) this.resetPositionsForNextRound();

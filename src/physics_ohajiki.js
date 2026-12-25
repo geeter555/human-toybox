@@ -677,7 +677,7 @@ export class OhajikiGame {
       if (this.isLocal2P || actorLabel === this.myLabel) {
         playSE('confirm_big', 0.92);
         playComicFoley('sp_charge_max', 0.62);
-        announceAction('sp_ready', `${this.getPlayerDisplayTag(actorLabel)}、必殺SP MAXだァ！`, { minGapMs: 700 });
+        announceAction('sp_ready', `${this.getPlayerDisplayTag(actorLabel)}、\n必殺SP MAXだァ！`, { minGapMs: 700 });
       }
     }
     this.notifySpUI();
@@ -1134,7 +1134,7 @@ export class OhajikiGame {
       this.spawnHitFlash(CENTER, ARENA_Y, 180, '#ff2a5f');
       this.shake = 18;
     }
-    announceAction('climax_open', 'サドンデス突入ゥ！全クッション崩壊＆リング縮小だァ！');
+    announceAction('climax_open', 'サドンデス突入ゥ！\n全クッション崩壊＆\nリング縮小だァ！');
     this.addPopup('🔥 SUDDEN DEATH!! 全壁崩壊 & リング縮小!', CENTER, ARENA_Y, '#ff2a5f');
   }
 
@@ -1325,7 +1325,7 @@ export class OhajikiGame {
             this.spawnBurst(mx, my, '#ffe047', 26);
             this.addPopup('相殺!!', mx, my - 18, '#ffe047');
             battleShaderFX.triggerShockwave({ normX: mx / STAGE_SIZE, normY: my / STAGE_SIZE, strength: 1.05, chroma: 1.15, rainbow: 0.95, durationMs: 420 });
-            announceAction('clash_cancel', 'ウォォォ！正面衝突で相殺クラッシュだァ！', { minGapMs: 350 });
+            announceAction('clash_cancel', 'ウォォォ！\n正面衝突で相殺クラッシュだァ！', { minGapMs: 350 });
             this.callbacks.onHighlight?.('clash', '② 魂の正面相殺クラッシュ!! 両者SPチャージ！', 320);
             return;
           }
@@ -1999,7 +1999,7 @@ export class OhajikiGame {
           this.addPopup('どすこい!!', px, py, '#ff5429');
         } else if (pickedId === 'turbo') {
           b.turboReady = true;
-          announceAction('item_speed', `${actorName}、次の発射が爆速ゥ！`, { minGapMs: 550 });
+          announceAction('item_speed', `${actorName}、\n次の発射が爆速ゥ！`, { minGapMs: 550 });
           this.shockRings.push({ x: px, y: py, maxR: 85, color: '#00b4ff', born: performance.now(), dur: 320 });
           this.speedBursts.push({ x: px, y: py, angle: -Math.PI / 2, born: performance.now(), dur: 360 });
         } else if (pickedId === 'bunshin') {
@@ -2009,7 +2009,7 @@ export class OhajikiGame {
           this.addPopup('分身!!', px, py, '#9b5de5');
         } else if (pickedId === 'heal') {
           b.damage = 0;
-          announceAction('item_heal', `${actorName}、完全回復元気ハツラツゥ！`, { minGapMs: 550 });
+          announceAction('item_heal', `${actorName}、完全回復\n元気ハツラツゥ！`, { minGapMs: 550 });
           this.shockRings.push({ x: px, y: py, maxR: 88, color: '#1fd173', born: performance.now(), dur: 340 });
           this.addPopup('全回復 0%!', px, py, '#1fd173');
         } else if (pickedId === 'sp_max') {
@@ -2018,7 +2018,7 @@ export class OhajikiGame {
           if (rem > 0) {
             this.addSpGauge(b, 100);
             playSE('confirm_big', 0.96);
-            announceAction('item_sp_max', `${actorName}が必殺ゲージ満タンだぜェェ！`, { minGapMs: 350 });
+            announceAction('item_sp_max', `${actorName}が\n必殺ゲージ満タンだぜェェ！`, { minGapMs: 350 });
             this.addPopup('SP MAX!!', px, py, '#ffe047');
             this.shockRings.push({ x: px, y: py, maxR: 122, color: '#ffe047', born: performance.now(), dur: 400 });
             this.spawnBurst(px, py, '#ffe047', 22);
@@ -2946,7 +2946,7 @@ export class OhajikiGame {
       if (myTurnActive) {
         this.hurryWarned = true;
         playSE('cursor', 0.8);
-        announceAction('hurry_up', '急げ！残り3秒だァ！', { minGapMs: 800 });
+        announceAction('hurry_up', '急げ！\n残り3秒だァ！', { minGapMs: 800 });
       }
     }
 
@@ -3390,10 +3390,10 @@ export class OhajikiGame {
     playSE('hit_heavy', 0.96);
     if (this.p1Wins % 10 === 0) {
       playSE('cheer_win', 0.88);
-      announceAction('slash_milestone', `スゲェェ！${this.p1Wins}人斬り達成だァ！`);
+      announceAction('slash_milestone', `スゲェェ！\n${this.p1Wins}人斬り達成だァ！`);
     } else {
       playSE('cheer_round', 0.78);
-      announceAction('slash_next', `${this.p1Wins}人斬り！次の刺客が来るゾォ！`, { minGapMs: 500 });
+      announceAction('slash_next', `${this.p1Wins}人斬り！\n次の刺客が来るゾォ！`, { minGapMs: 500 });
     }
 
     Matter.Body.setVelocity(this.p1, { x: 0, y: 0 });
@@ -3547,7 +3547,7 @@ export class OhajikiGame {
       playComicFoley('slide_whistle_fall', 0.68);
       announceAction(
         'self_destruct',
-        `${fallenTag}これは恥ずかしィィーー！`
+        `${fallenTag}\nこれは恥ずかしィィーー！`
       );
     } else if (isMatchOver) {
       // 最終決着時のゴング＆歓声は全ゲーム共通「FINISH!!」カットインと完全同期再生する！
@@ -3878,7 +3878,7 @@ export class OhajikiGame {
           this.miracleBeams.push({ x: b.position.x, y: b.position.y, born: now, dur: 650 });
           this.addPopup('奇跡の生還!!', b.position.x, b.position.y - 26, '#ffe047');
           playComicFoley('crowd_gasp', 0.65);
-          announceAction('miracle_save', `${this.getPlayerDisplayTag(label)}、崖際ギリギリ奇跡の生還だァ！`, { minGapMs: 750 });
+          announceAction('miracle_save', `${this.getPlayerDisplayTag(label)}、崖際ギリギリ\n奇跡の生還だァ！`, { minGapMs: 750 });
         }
       }
 
