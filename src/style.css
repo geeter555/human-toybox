@@ -3593,11 +3593,6 @@ input, select, button {
 .prep-guide-fold[open] .prep-guide-fold-summary::after {
   transform: rotate(180deg);
 }
-@media (min-width: 861px) {
-  .prep-guide-fold-summary {
-    display: none;
-  }
-}
 
 .prep-mobile-sticky-cta {
   display: none;

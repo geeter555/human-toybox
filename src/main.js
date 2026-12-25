@@ -1013,8 +1013,14 @@ document.getElementById('btn-settings-shake').addEventListener('click', () => {
 
 
 document.getElementById('btn-tier-normal').addEventListener('click', () => {
+  // 「ふつうに遊ぶ」を押すたびに標準仕様ルール（★3勝 / 標準土俵 / 通常サイズ / 罠8個）へリセット！
   ohajikiStyleTier = 'normal';
   ohajikiChaosMode = 'standard';
+  ohajikiTargetWins = 3;
+  ohajikiStageTheme = 'standard';
+  ohajikiBigEveryone = false;
+  ohajikiGimmickDensity = 'normal';
+  ohajikiTurnMode = 'turn';
   syncRuleButtonsUI();
 });
 document.getElementById('btn-tier-chaos').addEventListener('click', () => {
@@ -1563,10 +1569,14 @@ function renderGamePrepScreen() {
   document.getElementById('prep-rule-text').textContent = info.rule;
   document.getElementById('prep-tip-text').textContent = info.tip;
 
-  // On mobile viewports, keep the detailed controls/tips folded initially so players reach fighters & start CTA fast
+  // 画面へ入る／戻るたびにプルダウン（ルール詳細・操作方法ガイド）を毎回閉じた状態へ戻す
+  const detailAcc = document.getElementById('ohajiki-detail-accordion');
+  if (detailAcc) {
+    detailAcc.open = false;
+  }
   const guideFold = document.getElementById('prep-guide-fold');
   if (guideFold) {
-    guideFold.open = window.innerWidth > 860;
+    guideFold.open = false;
   }
 
   // Show stock volume selector on Ohajiki & Grand Prix, and GP course selector on Grand Prix
