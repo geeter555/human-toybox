@@ -16,9 +16,10 @@ const P2_SPAWN_Y = ARENA_Y - 200;
 const WALL_BASE_COLOR = '#3ec6ff';
 const WALL_CRACKED_COLOR = '#ff7b29';
 const WALL_REPAIRED_COLOR = '#ff9f1c';
-const MAX_PULL_DIST = 90;
+const MAX_PULL_DIST = 124;
+const BASE_PULL_SCALE = 90; // 100%引っ張り時の基準出力レンジ（既存バランス完全互換）
 const MIN_PULL_DIST = 16;
-const CANCEL_PULL_DIST = 17;
+const CANCEL_PULL_DIST = 18;
 const FIXED_DT = 1000 / 60;
 const CAT_FIGHTER = 0x0001;
 const CAT_GIMMICK = 0x0002;
@@ -234,7 +235,9 @@ export class OhajikiGame {
     this.dragAnchor = { x: 0, y: 0 };
     this.dragPos = { x: 0, y: 0 };
     this.dragPeakDist = 0;
+    this.dragHitMax = false;
     this.trajectoryCache = null;
+    this.lastTrajCalcAt = 0;
 
     this.shake = 0;
     this.hitStopUntil = 0;
@@ -751,6 +754,30 @@ export class OhajikiGame {
         w.repairTurns--;
         if (w.repairTurns <= 0) {
           const rebuilt = this.createSingleWallBody(i, 1, true);
+          // 修復セーフティ：穴のフチにキャラ・分身・護衛が居座っていたら、壁に挟まれないようそっと内側へ退避！
+          const allMovers = [this.p1, this.p2, ...this.clones, ...this.raidAllies].filter(Boolean);
+          for (const mb of allMovers) {
+            const distToWall = Math.hypot(mb.position.x - rebuilt.position.x, mb.position.y - rebuilt.position.y);
+            if (distToWall < 74 * (mb.scaleMult || 1.0)) {
+              const inAng = Math.atan2(ARENA_Y - mb.position.y, CENTER - mb.position.x);
+              const safeR = Math.max(120, WALL_RADIUS - 68 * (mb.scaleMult || 1.0));
+              const curR = Math.hypot(mb.position.x - CENTER, mb.position.y - ARENA_Y);
+              if (curR > safeR) {
+                const fromC = Math.atan2(mb.position.y - ARENA_Y, mb.position.x - CENTER);
+                Matter.Body.setPosition(mb, {
+                  x: CENTER + Math.cos(fromC) * safeR,
+                  y: ARENA_Y + Math.sin(fromC) * safeR
+                });
+              } else {
+                Matter.Body.setPosition(mb, {
+                  x: mb.position.x + Math.cos(inAng) * 28,
+                  y: mb.position.y + Math.sin(inAng) * 28
+                });
+              }
+              Matter.Body.setVelocity(mb, { x: 0, y: 0 });
+              this.spawnBurst(mb.position.x, mb.position.y, '#2ee6b8', 8);
+            }
+          }
           this.walls[i] = rebuilt;
           Matter.Composite.add(this.engine.world, rebuilt);
           this.spawnBurst(rebuilt.position.x, rebuilt.position.y, '#2ee6b8', 14);
@@ -1030,6 +1057,17 @@ export class OhajikiGame {
               Math.atan2(gim.position.y - actor.position.y, gim.position.x - actor.position.x),
               0.78
             );
+            // 実写ポーズ端かすり大回転：バンパー・柱に腕や足先がオフセンター接触した時のリアルな回転モーメント！
+            if (actor.label === 'p1' || actor.label === 'p2') {
+              const rx = gim.position.x - actor.position.x;
+              const ry = gim.position.y - actor.position.y;
+              const cross = rx * actor.velocity.y - ry * actor.velocity.x;
+              const spinStat = (actor.fighter?.stats?.spin || 60) / 100;
+              if (Math.abs(cross) > 40) {
+                const glanceSpin = Math.sign(cross) * Math.min(0.32, (Math.abs(cross) / 2400) * (0.24 + spinStat * 0.28));
+                Matter.Body.setAngularVelocity(actor, Math.max(-0.62, Math.min(0.62, actor.angularVelocity + glanceSpin)));
+              }
+            }
           }
           playSE('bumper', 0.76);
           if (labels.includes('bumper')) {
@@ -1142,7 +1180,9 @@ export class OhajikiGame {
           const atkPow = (attacker.fighter.stats.power || 60) * (attacker.scaleMult > 1.1 ? 1.25 : 1.0);
           const defWgt = (defender.fighter.stats.weight || 60) * (defender.scaleMult > 1.1 ? 1.25 : 1.0);
 
-          const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, impactSpd * 0.36));
+          // 高速回転アタック判定（ポーズの端が引っ掛かって大回転ヒットした時の追加ボーナス＆演出！）
+          const isHighSpinCrush = !isSpHit && Math.abs(attacker.angularVelocity || 0) >= 0.24;
+          const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, impactSpd * 0.36) + (isHighSpinCrush ? 5 : 0));
           const dmgGain = isSpHit ? baseDmg + 30 : baseDmg;
           defender.damage = Math.min(300, defender.damage + dmgGain);
           attacker.damage = Math.min(300, attacker.damage + 4);
@@ -1162,7 +1202,8 @@ export class OhajikiGame {
           const oneHitMult = this.chaosMode === 'one_hit' ? 2.35 : 1.0;
           const bossArmorMult = (this.chaosMode === 'boss_raid' && defender === this.p1) ? 0.44 : 1.0;
           const bossStrikeMult = (this.chaosMode === 'boss_raid' && attacker === this.p1) ? 1.32 : 1.0;
-          const dmgMultiplier = (0.78 + (defender.damage / 100) * 1.10) * suddenBoost * spKnockMult * oneHitMult * bossArmorMult * bossStrikeMult;
+          const spinKnockBonus = isHighSpinCrush ? 1.12 : 1.0;
+          const dmgMultiplier = (0.78 + (defender.damage / 100) * 1.10) * suddenBoost * spKnockMult * oneHitMult * bossArmorMult * bossStrikeMult * spinKnockBonus;
           const maxCap = isSpHit ? 48.0 : (this.chaosMode === 'one_hit' ? 42.0 : 28.5);
           const spFlatBonus = isSpHit ? 8.5 : 0;
           const bonusKnock = Math.min(maxCap, 3.1 * powerWeightRatio * dmgMultiplier + spFlatBonus);
@@ -1171,8 +1212,19 @@ export class OhajikiGame {
             x: defender.velocity.x + (nx / nLen) * bonusKnock,
             y: defender.velocity.y + (ny / nLen) * bonusKnock
           });
-          const spinTorque = ((attacker.fighter.stats.spin || 60) / 100) * 0.32 * (Math.random() > 0.5 ? 1 : -1);
-          Matter.Body.setAngularVelocity(defender, defender.angularVelocity + spinTorque);
+          // 実写ポーズ端かすりトルク：接触点と速度の外積から自然な大回転を生む！
+          const crossClash = nx * attacker.velocity.y - ny * attacker.velocity.x;
+          const spinDir = Math.abs(crossClash) > 35 ? Math.sign(crossClash) : (Math.random() > 0.5 ? 1 : -1);
+          const glanceFactor = 1.0 + Math.min(0.85, Math.abs(crossClash) / 1400);
+          const spinTorque = ((attacker.fighter.stats.spin || 60) / 100) * 0.36 * glanceFactor * spinDir;
+          Matter.Body.setAngularVelocity(defender, Math.max(-0.72, Math.min(0.72, defender.angularVelocity + spinTorque)));
+          if (!isSpHit) {
+            Matter.Body.setAngularVelocity(attacker, Math.max(-0.62, Math.min(0.62, attacker.angularVelocity - spinTorque * 0.45)));
+          }
+          if (isHighSpinCrush) {
+            this.shockRings.push({ x: (attacker.position.x + defender.position.x) / 2, y: (attacker.position.y + defender.position.y) / 2, maxR: 112, color: '#00e5ff', born: now, dur: 320 });
+            this.addPopup('大回転ヒット!', (attacker.position.x + defender.position.x) / 2, (attacker.position.y + defender.position.y) / 2 - 44, '#00e5ff');
+          }
 
           // 必殺ショット命中時：ビリヤードのストップショットのように、打ったキャラはその場で推進をピタッと止める！
           if (isSpHit) {
@@ -1921,13 +1973,20 @@ export class OhajikiGame {
     return null;
   }
 
+  computeEffectivePull(clampedDist) {
+    const ratio = Math.max(0, Math.min(1, clampedDist / MAX_PULL_DIST));
+    // 非線形カーブ：弱〜中引っ張りは精密コントロールしやすく、引き切ると既存と同じフルパワー(90相当)へ！
+    return Math.pow(ratio, 1.24) * BASE_PULL_SCALE;
+  }
+
   computeVelocityForShot(actor, dx, dy, clampedDist, useSp = false) {
     const ang = Math.atan2(dy, dx);
     const st = actor.fighter.stats;
     const turboBoost = actor.turboReady ? 1.38 : 1.0;
     const spBoost = useSp ? 1.52 : 1.0;
     const mult = (0.31 + ((st.speed || 60) / 100) * 0.13 + ((st.power || 60) / 100) * 0.075) * turboBoost * spBoost;
-    const vel = { x: Math.cos(ang) * clampedDist * mult, y: Math.sin(ang) * clampedDist * mult };
+    const effectivePull = this.computeEffectivePull(clampedDist);
+    const vel = { x: Math.cos(ang) * effectivePull * mult, y: Math.sin(ang) * effectivePull * mult };
     // 発射時はガイドラインと100%完全一致させるため無回転で直進し、衝突時の物理トルクで回転させる
     const angVel = 0;
     return { vel, angVel };
@@ -1935,28 +1994,36 @@ export class OhajikiGame {
 
   /**
    * 実際のMatter.js物理ボディ（ポーズ輪郭・サイズ・反発係数・壁・柱・バンパー・相手位置）を
-   * 軽量シャドウワールドで数フレーム先までシミュレートし、実挙動と完全一致する軌道ガイドを算出！
+   * 実機と同一サブステップの軽量シャドウワールドでシミュレートし、完全一致する軌道ガイドを算出！
+   * （スマホ60fps維持のため、量子化キャッシュ＋28ms間引き付き）
    */
-  simulateShotTrajectory(actor, dx, dy, clampedDist, useSp) {
+  simulateShotTrajectory(actor, dx, dy, clampedDist, useSp, bypassThrottle = false) {
     const wallSig = this.walls.map((w) => (w.hp > 0 ? 1 : 0)).join('');
     const opp = actor === this.p1 ? this.p2 : this.p1;
     const cacheKey = [
       actor.label,
-      Math.round(actor.position.x),
-      Math.round(actor.position.y),
-      Math.round(actor.angle * 20),
-      Math.round(dx * 2),
-      Math.round(dy * 2),
-      Math.round(clampedDist * 2),
+      Math.round(actor.position.x / 2),
+      Math.round(actor.position.y / 2),
+      Math.round(actor.angle * 16),
+      Math.round(dx / 4),
+      Math.round(dy / 4),
+      Math.round(clampedDist / 3),
       useSp ? 1 : 0,
       this.turnMode,
       wallSig,
-      opp ? `${Math.round(opp.position.x)},${Math.round(opp.position.y)}` : ''
+      opp ? `${Math.round(opp.position.x / 2)},${Math.round(opp.position.y / 2)}` : ''
     ].join('|');
 
-    if (this.trajectoryCache && this.trajectoryCache.key === cacheKey) {
-      return this.trajectoryCache.result;
+    const nowMs = performance.now();
+    if (this.trajectoryCache) {
+      if (this.trajectoryCache.key === cacheKey) {
+        return this.trajectoryCache.result;
+      }
+      if (!bypassThrottle && nowMs - (this.lastTrajCalcAt || 0) < 28 && this.trajectoryCache.actorLabel === actor.label) {
+        return this.trajectoryCache.result;
+      }
     }
+    this.lastTrajCalcAt = nowMs;
 
     const { vel, angVel } = this.computeVelocityForShot(actor, dx, dy, clampedDist, useSp);
     const simEngine = Matter.Engine.create({ gravity: { x: 0, y: 0 } });
@@ -2012,6 +2079,7 @@ export class OhajikiGame {
     Matter.Composite.add(simEngine.world, bodiesToAdd);
 
     let firstHit = false;
+    let hitLabel = '';
     Matter.Events.on(simEngine, 'collisionStart', (ev) => {
       if (firstHit) return;
       for (const pair of ev.pairs) {
@@ -2019,6 +2087,7 @@ export class OhajikiGame {
         const b = pair.bodyB.parent || pair.bodyB;
         if (a.label === 'sim_me' || b.label === 'sim_me') {
           firstHit = true;
+          hitLabel = a.label === 'sim_me' ? b.label : a.label;
           break;
         }
       }
@@ -2029,14 +2098,18 @@ export class OhajikiGame {
     let hitPoint = null;
     let preDist = 0;
     let postDist = 0;
-    let dashedOnce = false;
+    let wentRingOut = false;
     const maxPreDist = 340 + (clampedDist / MAX_PULL_DIST) * 160;
-    const maxPostDist = 130;
+    const maxPostDist = 135;
+    const simSubDiv = Math.hypot(vel.x, vel.y) > 18 ? 3 : 2;
+    const simSubDt = FIXED_DT / simSubDiv;
 
     for (let step = 0; step < 36; step++) {
       const prevX = simMe.position.x;
       const prevY = simMe.position.y;
-      Matter.Engine.update(simEngine, FIXED_DT);
+      for (let sub = 0; sub < simSubDiv; sub++) {
+        Matter.Engine.update(simEngine, simSubDt);
+      }
 
       // ネバネバもちもち床の上を通過する場合は実機と同じブレーキ減速を反映
       if (!useSp && this.mochiPads?.length) {
@@ -2053,6 +2126,9 @@ export class OhajikiGame {
 
       const nx = simMe.position.x;
       const ny = simMe.position.y;
+      if (Math.hypot(nx - CENTER, ny - ARENA_Y) > this.currentRingOutRadius - 12) {
+        wentRingOut = true;
+      }
       const segD = Math.hypot(nx - prevX, ny - prevY);
 
       if (!firstHit) {
@@ -2075,9 +2151,14 @@ export class OhajikiGame {
       prePoints,
       hitPoint,
       postPoints,
-      bounced: Boolean(hitPoint && postPoints.length >= 2)
+      bounced: Boolean(hitPoint && postPoints.length >= 2),
+      hitLabel,
+      wentRingOut,
+      endPos: { x: simMe.position.x, y: simMe.position.y }
     };
-    this.trajectoryCache = { key: cacheKey, result };
+    if (!bypassThrottle) {
+      this.trajectoryCache = { key: cacheKey, actorLabel: actor.label, result };
+    }
     return result;
   }
 
@@ -2364,6 +2445,7 @@ export class OhajikiGame {
       this.dragAnchor = { x: pt.x, y: pt.y };
       this.dragPos = { x: pt.x, y: pt.y };
       this.dragPeakDist = 0;
+      this.dragHitMax = false;
     };
 
     this.onMove = (e) => {
@@ -2372,6 +2454,14 @@ export class OhajikiGame {
       this.dragPos = getPt(e);
       const d = Math.hypot(this.dragAnchor.x - this.dragPos.x, this.dragAnchor.y - this.dragPos.y);
       if (d > this.dragPeakDist) this.dragPeakDist = d;
+      const pullRatio = Math.min(1, d / MAX_PULL_DIST);
+      if (pullRatio >= 0.94 && !this.dragHitMax) {
+        this.dragHitMax = true;
+        playSE('cursor', 0.34);
+        Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+      } else if (pullRatio < 0.84) {
+        this.dragHitMax = false;
+      }
     };
 
     this.onUp = () => {
@@ -2854,23 +2944,35 @@ export class OhajikiGame {
           this.physicsAccum += frameDelta;
           let subSteps = 0;
           while (this.physicsAccum >= FIXED_DT && subSteps < 3) {
-            Matter.Engine.update(this.engine, FIXED_DT);
-            // 必殺ショット命中後のビリヤード式ストップショット：衝突解決直後に打ったキャラの反動を完全ゼロ停止！
-            for (const f of [this.p1, this.p2]) {
-              if (f && f._spStopAtImpact) {
-                f._spStopAtImpact = false;
-                Matter.Body.setVelocity(f, { x: 0, y: 0 });
-                Matter.Body.setAngularVelocity(f, 0);
-                f.spActiveShot = false;
-                this.setSpPassThrough(f, false);
+            // トンネリング防止：高速移動（必殺・超強打）時は3分割、通常時も2分割サブステップで正確に衝突解決！
+            const maxDynSpd = Math.max(
+              Matter.Body.getSpeed(this.p1),
+              Matter.Body.getSpeed(this.p2),
+              ...this.clones.map((c) => Matter.Body.getSpeed(c)),
+              ...this.raidAllies.map((a) => Matter.Body.getSpeed(a))
+            );
+            const subDiv = maxDynSpd > 18 ? 3 : 2;
+            const subDt = FIXED_DT / subDiv;
+            for (let sd = 0; sd < subDiv; sd++) {
+              Matter.Engine.update(this.engine, subDt);
+              // 必殺ショット命中後のビリヤード式ストップショット：衝突解決直後に打ったキャラの反動を完全ゼロ停止！
+              for (const f of [this.p1, this.p2]) {
+                if (f && f._spStopAtImpact) {
+                  f._spStopAtImpact = false;
+                  Matter.Body.setVelocity(f, { x: 0, y: 0 });
+                  Matter.Body.setAngularVelocity(f, 0);
+                  f.spActiveShot = false;
+                  this.setSpPassThrough(f, false);
+                }
               }
-            }
-            this.checkSpGimmickSmash(realNow);
-            if (this.pendingBodyRemovals.length > 0) {
-              const toRem = this.pendingBodyRemovals.splice(0);
-              toRem.forEach((rmBody) => {
-                try { Matter.Composite.remove(this.engine.world, rmBody); } catch (_) {}
-              });
+              this.checkSpGimmickSmash(realNow);
+              if (this.pendingBodyRemovals.length > 0) {
+                const toRem = this.pendingBodyRemovals.splice(0);
+                toRem.forEach((rmBody) => {
+                  try { Matter.Composite.remove(this.engine.world, rmBody); } catch (_) {}
+                });
+              }
+              if (this.finished || this.koSequence || performance.now() <= this.hitStopUntil) break;
             }
             this.matchStats.p1.spinsRad += Math.abs(this.p1.angularVelocity) * (FIXED_DT / 1000) * 60 * 0.0167;
             this.matchStats.p2.spinsRad += Math.abs(this.p2.angularVelocity) * (FIXED_DT / 1000) * 60 * 0.0167;
@@ -3273,37 +3375,88 @@ export class OhajikiGame {
   }
 
   computeCpuAimVector() {
-    let targetX = this.p1.position.x;
-    let targetY = this.p1.position.y;
+    const useSp = Boolean(this.p2.spArmed && this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) >= 100);
+    const openWalls = this.walls.filter((w) => w.hp <= 0);
+    const candidates = [];
 
-    if (this.activeItem && (this.p2.damage >= 60 || Math.random() < 0.32)) {
-      targetX = this.activeItem.x;
-      targetY = this.activeItem.y;
-    } else {
-      const openWalls = this.walls.filter((w) => w.hp <= 0);
-      if (openWalls.length > 0) {
-        let bestGap = openWalls[0];
-        let bestD = 99999;
-        openWalls.forEach((w) => {
-          const gx = CENTER + Math.cos(w.theta) * WALL_RADIUS;
-          const gy = ARENA_Y + Math.sin(w.theta) * WALL_RADIUS;
-          const d = Math.hypot(gx - this.p1.position.x, gy - this.p1.position.y);
-          if (d < bestD) { bestD = d; bestGap = w; }
-        });
-        const gx = CENTER + Math.cos(bestGap.theta) * (WALL_RADIUS + 20);
-        const gy = ARENA_Y + Math.sin(bestGap.theta) * (WALL_RADIUS + 20);
-        const pushAng = Math.atan2(gy - this.p1.position.y, gx - this.p1.position.x);
-        targetX = this.p1.position.x - Math.cos(pushAng) * 18;
-        targetY = this.p1.position.y - Math.sin(pushAng) * 18;
+    // 1. 相手を狙う本命ルート（壊れた壁があれば、相手をその穴の方向へ押し出す角度を優先！）
+    let aimX = this.p1.position.x;
+    let aimY = this.p1.position.y;
+    if (openWalls.length > 0) {
+      let bestGap = openWalls[0];
+      let bestD = 99999;
+      openWalls.forEach((w) => {
+        const gx = CENTER + Math.cos(w.theta) * WALL_RADIUS;
+        const gy = ARENA_Y + Math.sin(w.theta) * WALL_RADIUS;
+        const d = Math.hypot(gx - this.p1.position.x, gy - this.p1.position.y);
+        if (d < bestD) { bestD = d; bestGap = w; }
+      });
+      const gx = CENTER + Math.cos(bestGap.theta) * (WALL_RADIUS + 20);
+      const gy = ARENA_Y + Math.sin(bestGap.theta) * (WALL_RADIUS + 20);
+      const pushAng = Math.atan2(gy - this.p1.position.y, gx - this.p1.position.x);
+      aimX = this.p1.position.x - Math.cos(pushAng) * 18;
+      aimY = this.p1.position.y - Math.sin(pushAng) * 18;
+    }
+    const baseOppAng = Math.atan2(aimY - this.p2.position.y, aimX - this.p2.position.x);
+    candidates.push({ ang: baseOppAng, power: 0.94, kind: 'opp_direct' });
+    candidates.push({ ang: baseOppAng + 0.14, power: 0.88, kind: 'opp_side' });
+    candidates.push({ ang: baseOppAng - 0.14, power: 0.88, kind: 'opp_side' });
+
+    // 2. アイテム回収ルート（SP MAXアイテムが出現中でSP残数があれば最優先級で狙いに行く！）
+    if (this.activeItem) {
+      const itAng = Math.atan2(this.activeItem.y - this.p2.position.y, this.activeItem.x - this.p2.position.x);
+      const itDist = Math.hypot(this.activeItem.x - this.p2.position.x, this.activeItem.y - this.p2.position.y);
+      const itPower = Math.max(0.52, Math.min(0.88, itDist / 360));
+      candidates.push({ ang: itAng, power: itPower, kind: this.activeItem.typeId === 'sp_max' ? 'item_sp_max' : 'item' });
+    }
+
+    // 3. 崖際セーフティ回避ルート（自分が壊れた穴に近い時は中央方向への復帰案も候補に）
+    const p2FromC = Math.hypot(this.p2.position.x - CENTER, this.p2.position.y - ARENA_Y);
+    if (p2FromC > 265 && openWalls.length > 0) {
+      const centerAng = Math.atan2(ARENA_Y - this.p2.position.y, CENTER - this.p2.position.x);
+      candidates.push({ ang: centerAng, power: 0.65, kind: 'recover' });
+    }
+
+    // 物理予測エンジンで各候補を軽量評価し、自爆を避けつつベストな1手を選ぶ！
+    let bestCand = candidates[0];
+    let bestScore = -1e9;
+    for (const c of candidates) {
+      const pullDist = MAX_PULL_DIST * c.power;
+      const dx = Math.cos(c.ang) * pullDist;
+      const dy = Math.sin(c.ang) * pullDist;
+      const sim = this.simulateShotTrajectory(this.p2, dx, dy, pullDist, useSp, true);
+
+      let score = 0;
+      if (sim.wentRingOut) {
+        score -= 180; // 自爆ルートは強く回避！
+      }
+      if (sim.hitLabel === 'sim_opp') {
+        score += (c.kind === 'opp_direct' ? 115 : 95);
+        if (useSp) score += 60;
+      }
+      if (c.kind === 'item_sp_max' && this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) < 100) {
+        score += 125;
+      } else if (c.kind === 'item') {
+        score += (this.p2.damage >= 55 ? 82 : 42);
+      } else if (c.kind === 'recover') {
+        score += 36;
+      }
+      // 予測終点が中央寄りなら安定加点
+      const endDistC = Math.hypot((sim.endPos?.x ?? CENTER) - CENTER, (sim.endPos?.y ?? ARENA_Y) - ARENA_Y);
+      score += Math.max(-40, (320 - endDistC) * 0.12);
+      // 人間味のある僅かなランダム揺らぎ
+      score += (Math.random() - 0.5) * 18;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestCand = c;
       }
     }
 
-    const dx = targetX - this.p2.position.x;
-    const dy = targetY - this.p2.position.y;
-    const jitter = (Math.random() - 0.5) * 0.16;
-    const ang = Math.atan2(dy, dx) + jitter;
-    const pullDist = MAX_PULL_DIST * (0.78 + Math.random() * 0.22);
-    return { dx: Math.cos(ang) * pullDist, dy: Math.sin(ang) * pullDist, pullDist };
+    const jitter = (Math.random() - 0.5) * 0.08;
+    const finalAng = bestCand.ang + jitter;
+    const finalPull = MAX_PULL_DIST * Math.max(0.45, Math.min(1.0, bestCand.power + (Math.random() - 0.5) * 0.06));
+    return { dx: Math.cos(finalAng) * finalPull, dy: Math.sin(finalAng) * finalPull, pullDist: finalPull };
   }
 
   computeSmartCpuShot() {
@@ -3364,7 +3517,14 @@ export class OhajikiGame {
     const d2 = Math.hypot(this.p2.position.x - CENTER, this.p2.position.y - ARENA_Y);
 
     if (d1 > this.currentRingOutRadius || d2 > this.currentRingOutRadius) {
-      this.triggerRoundDecision(d2 > this.currentRingOutRadius ? 'p2' : 'p1', now);
+      // 公正な同時場外判定：両者同時に出た場合は、より大きくリング外へ飛び出した（先に落ちた）側を敗者とする！
+      let fallenLabel;
+      if (d1 > this.currentRingOutRadius && d2 > this.currentRingOutRadius) {
+        fallenLabel = d1 > d2 ? 'p1' : 'p2';
+      } else {
+        fallenLabel = d2 > this.currentRingOutRadius ? 'p2' : 'p1';
+      }
+      this.triggerRoundDecision(fallenLabel, now);
       return;
     }
 
@@ -3437,7 +3597,7 @@ export class OhajikiGame {
         setTimeout(() => {
           if (this.finished || !this.running || this.koSequence) return;
           this.computeSmartCpuShot();
-        }, 1120);
+        }, 1260);
       }
     }
   }
@@ -4160,17 +4320,23 @@ export class OhajikiGame {
     const pullX = me.position.x - dirX * clampedDist;
     const pullY = me.position.y - dirY * clampedDist;
     const isSp = Boolean(me.spArmed && this.getSpRemainingUses(me) > 0 && (me.spGauge || 0) >= 100);
-    const arrowCol = isSp ? '#ff0055' : (ratio >= 0.94 ? '#ff2a5f' : ratio >= 0.55 ? '#ff9f1c' : '#2bb8ff');
+    const arrowCol = isSp ? '#ff0055' : (ratio >= 0.94 ? '#ff2442' : ratio >= 0.45 ? '#ff9f1c' : '#00b4ff');
 
-    // 1. Matter.js実物理シャドウシミュレーションによる完全一致・反射予測ガイド線！
+    // 1. Matter.js実物理シャドウシミュレーションによる完全一致・反射予測ガイド線！（3段階パワー色分け）
     const traj = this.simulateShotTrajectory(me, rawDx, rawDy, clampedDist, isSp);
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.setLineDash([9, 9]);
     ctx.lineDashOffset = -(now * 0.045) % 18;
-    ctx.strokeStyle = isSp ? 'rgba(255, 0, 85, 0.82)' : 'rgba(28, 16, 59, 0.68)';
-    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = isSp
+      ? 'rgba(255, 0, 85, 0.85)'
+      : ratio >= 0.94
+        ? 'rgba(255, 36, 66, 0.78)'
+        : ratio >= 0.45
+          ? 'rgba(230, 120, 0, 0.74)'
+          : 'rgba(0, 136, 224, 0.74)';
+    ctx.lineWidth = ratio >= 0.94 ? 5.0 : 4.4;
     if (traj.prePoints.length >= 2) {
       ctx.beginPath();
       ctx.moveTo(traj.prePoints[0].x, traj.prePoints[0].y);
@@ -4240,23 +4406,31 @@ export class OhajikiGame {
     ctx.stroke();
     ctx.restore();
 
-    if (isSp || ratio >= 0.94) {
-      ctx.save();
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.miterLimit = 2;
-      ctx.font = 'bold 18px Lilita One, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
-      ctx.fillStyle = isSp ? '#ff3864' : '#ffe047';
-      const pTxt = isSp ? '🔥 SP MAX SMASH!!' : 'MAX POWER!';
-      const safeTipX = Math.max(95, Math.min(STAGE_SIZE - 95, tipX));
-      const safeTipY = Math.max(132, Math.min(STAGE_SIZE - 22, tipY - 16));
-      ctx.strokeText(pTxt, safeTipX, safeTipY);
-      ctx.fillText(pTxt, safeTipX, safeTipY);
-      ctx.restore();
-    }
+    // 3段階パワー表記（弱 / 中 / MAX POWER! / SP MAX SMASH!!）を矢印先端へスッキリ表示
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
+    ctx.font = (isSp || ratio >= 0.94)
+      ? 'bold 18px Lilita One, sans-serif'
+      : 'bold 14px "M PLUS Rounded 1c", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = (isSp || ratio >= 0.94) ? 5 : 4;
+    ctx.fillStyle = isSp ? '#ff3864' : (ratio >= 0.94 ? '#ffe047' : ratio >= 0.45 ? '#ffd166' : '#7ae7ff');
+    const powerPct = Math.round(Math.pow(ratio, 1.24) * 100);
+    const pTxt = isSp
+      ? 'SP MAX SMASH!!'
+      : ratio >= 0.94
+        ? 'MAX POWER!'
+        : ratio >= 0.45
+          ? `中パワー ${powerPct}%`
+          : `微調整 ${powerPct}%`;
+    const safeTipX = Math.max(95, Math.min(STAGE_SIZE - 95, tipX + dirX * 18));
+    const safeTipY = Math.max(132, Math.min(STAGE_SIZE - 22, tipY + (dirY < 0 ? -20 : 26)));
+    ctx.strokeText(pTxt, safeTipX, safeTipY);
+    ctx.fillText(pTxt, safeTipX, safeTipY);
+    ctx.restore();
   }
 
   drawWinStar(ctx, x, y, won, outerR = 12) {
