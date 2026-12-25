@@ -1,5 +1,6 @@
 import { playSE, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, getFighterInkStamp, sanitizeFighterQuips } from './cutout.js';
+import { extractSmoothHumanColliders } from './tower_physics.js';
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 987654321;
@@ -53,11 +54,28 @@ export class WallHoleGame {
     let minY = 999, maxY = -999;
     const cosA = Math.cos(angleRad);
     const sinA = Math.sin(angleRad);
-    (fighter.hull || []).forEach((pt) => {
-      const py = (pt.x * sinA + pt.y * cosA) * radius;
-      if (py < minY) minY = py;
-      if (py > maxY) maxY = py;
-    });
+    // 64x64 滑らか実写輪郭ポリゴンから回転後の厳密な上下幅を投影計算（手足・頭の1pxレベル一致！）
+    const drawable = getFighterDrawable(fighter, false);
+    const profile = extractSmoothHumanColliders(drawable);
+    if (profile && profile.fixtures && profile.fixtures.length > 0) {
+      const spriteSize = 108;
+      for (const fx of profile.fixtures) {
+        if (!fx.verts) continue;
+        for (let i = 0; i < fx.verts.length; i++) {
+          const px = fx.verts[i][0] * spriteSize;
+          const py = fx.verts[i][1] * spriteSize;
+          const rotY = px * sinA + py * cosA;
+          if (rotY < minY) minY = rotY;
+          if (rotY > maxY) maxY = rotY;
+        }
+      }
+    } else {
+      (fighter.hull || []).forEach((pt) => {
+        const py = (pt.x * sinA + pt.y * cosA) * radius;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      });
+    }
     if (minY > maxY) return { minY: -36, maxY: 36 };
     return { minY, maxY };
   }

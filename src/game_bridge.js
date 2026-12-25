@@ -14,6 +14,7 @@ const SUB_STEPS = 3; // Box2D 3倍サブステップ × 12/8反復で高積み�
 const PX_PER_METER = PTM;
 const ROT_STEP_RAD = Math.PI / 12; // 15°刻み（24段階で繊細に角度調整可能）
 const BASE_SPRITE_SIZE = 112; // 画面上での基準キャラサイズ（112px ≒ 実寸1.65m）
+const SEESAW_MAX_ANGLE = (25 * Math.PI) / 180; // シーソー最大傾斜角：25°（スリルと立て直しの黄金バランス）
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 123456789;
@@ -178,7 +179,7 @@ export class KumitaisoBridgeGame {
       );
       this.seesawPivot = this.world.createJoint(
         RevoluteJoint(
-          { enableLimit: true, lowerAngle: -0.32, upperAngle: 0.32 }, // 最大傾斜 ±18.3° で踏ん張り＆立て直しが可能！
+          { enableLimit: true, lowerAngle: -SEESAW_MAX_ANGLE, upperAngle: SEESAW_MAX_ANGLE }, // 最大傾斜 ±25° で迫力ある傾き＆カウンターウェイト戦！
           this.pedestalAnchor,
           this.pedestalBody,
           Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM)
@@ -965,10 +966,10 @@ export class KumitaisoBridgeGame {
         const subDt = FIXED_DT_SEC / SUB_STEPS;
         for (let s = 0; s < SUB_STEPS; s++) {
           if (this.stageMode === 'seesaw' && this.pedestalBody) {
-            // プログレッシブ復元バネ（浅い傾きは自然に傾き、深い傾きほどグッと踏ん張って即決着を防ぐ！）
+            // プログレッシブ復元バネ（最大25°まで迫力ある傾きを見せつつ、深い傾きほどグッと踏ん張って即決着を防ぐ！）
             const ang = this.pedestalBody.getAngle();
             const angVel = this.pedestalBody.getAngularVelocity();
-            const restoringTorque = -(ang * 64.0 + ang * ang * ang * 340.0) - angVel * 22.0;
+            const restoringTorque = -(ang * 52.0 + ang * ang * ang * 210.0) - angVel * 20.0;
             this.pedestalBody.applyTorque(restoringTorque, true);
           }
 
@@ -1337,7 +1338,7 @@ export class KumitaisoBridgeGame {
       ctx.fill();
 
       // 中央ピボット＋傾き状態カラー（緑=水平 / 黄=傾き中 / 赤=限界付近）
-      const tiltRatio = Math.min(1, Math.abs(this.pedestal.angle || 0) / 0.32);
+      const tiltRatio = Math.min(1, Math.abs(this.pedestal.angle || 0) / SEESAW_MAX_ANGLE);
       const tiltCol = tiltRatio < 0.35 ? '#2ee6b8' : (tiltRatio < 0.72 ? '#ffe047' : '#ff3864');
       ctx.fillStyle = tiltCol;
       ctx.beginPath();
@@ -1958,7 +1959,7 @@ export class KumitaisoBridgeGame {
     const { cssW, cssH, isCompact, originY, scale } = view;
     const lavaScreenY = Math.min(cssH - 42, originY + (LAVA_Y - this.cameraY) * scale);
     const seesawRisePx = this.stageMode === 'seesaw'
-      ? Math.round((this.pedestalWidth * 0.5) * Math.sin(0.32) * scale)
+      ? Math.min(54, Math.round((this.pedestalWidth * 0.5) * Math.sin(SEESAW_MAX_ANGLE) * scale))
       : 0;
     const pedestalScreenY = originY + (PEDESTAL_TOP_Y - this.cameraY) * scale - seesawRisePx;
     const mw = isCompact ? 74 : 122;

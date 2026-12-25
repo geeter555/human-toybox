@@ -3,6 +3,7 @@ import decomp from 'poly-decomp';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { playSE, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
+import { extractSmoothHumanColliders } from './tower_physics.js';
 
 Matter.Common.setDecomp(decomp);
 
@@ -304,16 +305,7 @@ export class OhajikiGame {
 
   createBody(x, y, fighter, label, scaleMult = 1.0, isClone = false, isFatRound = false) {
     const r = 45 * scaleMult;
-    const verts = fighter.hull.map((p) => {
-      if (isFatRound) {
-        // どすこい太り中：当たり判定ポリゴン自体を丸い○形に近づけてドシッと転がる感触に！
-        const len = Math.max(0.001, Math.hypot(p.x, p.y));
-        const cx = (p.x / len) * 1.18;
-        const cy = (p.y / len) * 1.12;
-        return { x: (p.x * 0.25 + cx * 0.75) * r, y: (p.y * 0.25 + cy * 0.75) * r };
-      }
-      return { x: p.x * r, y: p.y * r };
-    });
+    const drawSize = 108 * scaleMult;
     const baseDrag = 0.024 - ((fighter.stats.speed || 60) / 100) * 0.010;
     const airDrag = baseDrag * this.getStageDragMult();
     const isRaidAlly = label === 'raid_ally';
@@ -325,21 +317,88 @@ export class OhajikiGame {
         : (0.0014 + ((fighter.stats.weight || 60) / 100) * 0.0026) * scaleMult * miniDensityMult;
     const rest = this.getStageRestitution(isFatRound, isClone);
 
-    let body = isFatRound
-      ? Matter.Bodies.circle(x, y, 47 * scaleMult, {
-          restitution: rest,
-          frictionAir: airDrag * 1.18,
-          density: bodyDensity * 1.18,
-          collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
-          label
-        })
-      : Matter.Bodies.fromVertices(x, y, [verts], {
+    let body = null;
+    let spriteOffsetX = 0;
+    let spriteOffsetY = 0;
+
+    if (isFatRound) {
+      // どすこい太り中：丸い○形コライダーでドシッと低反発に転がる
+      body = Matter.Bodies.circle(x, y, 47 * scaleMult, {
+        restitution: rest,
+        frictionAir: airDrag * 1.18,
+        density: bodyDensity * 1.18,
+        collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
+        label
+      });
+    } else {
+      // タワーバトル共通の「64x64 滑らか凹輪郭＋3D厚み・人体質量分布」で高精度剛体を生成！
+      // 脇・股・手足の凹凸と「胴体ヘビー／手足ライト」の重心・慣性モーメントがそのままおはじき挙動に活きる！
+      const drawable = getFighterDrawable(fighter, false);
+      const profile = extractSmoothHumanColliders(drawable);
+      if (profile && profile.fixtures && profile.fixtures.length > 0) {
+        const subParts = [];
+        for (const fx of profile.fixtures) {
+          if (!fx.verts || fx.verts.length < 3) continue;
+          const pts = fx.verts.map(([nx, ny]) => ({ x: nx * drawSize, y: ny * drawSize }));
+          // ポリゴンの厳密な面積重心を算出し、スプライト中心(0,0)基準の正しい座標へ配置
+          let sArea = 0;
+          let pcx = 0;
+          let pcy = 0;
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            const cross = a.x * b.y - b.x * a.y;
+            sArea += cross;
+            pcx += (a.x + b.x) * cross;
+            pcy += (a.y + b.y) * cross;
+          }
+          if (Math.abs(sArea) < 4) continue;
+          const cx = pcx / (3 * sArea);
+          const cy = pcy / (3 * sArea);
+          const sub = Matter.Bodies.fromVertices(cx, cy, [pts], {
+            restitution: rest,
+            friction: Math.max(0.18, (fx.friction || 0.72) * 0.44),
+            density: bodyDensity * Math.max(0.35, fx.densityFactor || 1.0),
+            collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
+            label
+          }, true);
+          if (sub) {
+            const flatSubs = (sub.parts && sub.parts.length > 1) ? sub.parts.slice(1) : [sub];
+            for (const sp of flatSubs) {
+              sp.thicknessRatio = fx.thicknessRatio ?? 0.5;
+              sp.densityFactor = fx.densityFactor ?? 1.0;
+              sp.collisionFilter.category = CAT_FIGHTER;
+              sp.collisionFilter.mask = MASK_NORMAL;
+              subParts.push(sp);
+            }
+          }
+        }
+        if (subParts.length > 0) {
+          body = Matter.Body.create({
+            parts: subParts,
+            restitution: rest,
+            frictionAir: airDrag,
+            collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
+            label
+          });
+          // Matter.Body.create が算出した真の重心(body.position)から描画オフセットを厳密同期！
+          spriteOffsetX = -body.position.x;
+          spriteOffsetY = -body.position.y;
+          Matter.Body.setPosition(body, { x, y });
+        }
+      }
+
+      if (!body) {
+        const verts = fighter.hull.map((p) => ({ x: p.x * r, y: p.y * r }));
+        body = Matter.Bodies.fromVertices(x, y, [verts], {
           restitution: rest,
           frictionAir: airDrag,
           density: bodyDensity,
           collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
           label
         });
+      }
+    }
     if (!body) {
       body = Matter.Bodies.circle(x, y, 38 * scaleMult, {
         restitution: rest,
@@ -358,6 +417,8 @@ export class OhajikiGame {
     body.fighter = fighter;
     body.isClone = isClone;
     body.isFatRound = Boolean(isFatRound);
+    body.spriteOffsetX = spriteOffsetX;
+    body.spriteOffsetY = spriteOffsetY;
     body.hurtUntil = 0;
     body.damage = 0;
     body.scaleMult = scaleMult;
@@ -1239,7 +1300,19 @@ export class OhajikiGame {
           const oneHitMult = this.chaosMode === 'one_hit' ? 2.35 : 1.0;
           const bossArmorMult = (this.chaosMode === 'boss_raid' && defender === this.p1) ? 0.44 : 1.0;
           const bossStrikeMult = (this.chaosMode === 'boss_raid' && attacker === this.p1) ? 1.32 : 1.0;
-          const spinKnockBonus = isHighSpinCrush ? 1.12 : 1.0;
+          // 部位別衝突特性（体幹・お尻の芯直撃＝重ヒット / 手足先端カス当たり＝てこ大回転スピン！）
+          const atkPart = rootA === attacker ? pair.bodyA : pair.bodyB;
+          const defPart = rootA === defender ? pair.bodyA : pair.bodyB;
+          const atkThick = atkPart?.thicknessRatio ?? 0.55;
+          const defThick = defPart?.thicknessRatio ?? 0.55;
+          const contactPt = pair.collision?.supports?.[0] || null;
+          const leverDist = contactPt
+            ? Math.hypot(contactPt.x - defender.position.x, contactPt.y - defender.position.y)
+            : 0;
+          const isCoreSmash = !isSpHit && atkThick >= 0.52 && defThick >= 0.52 && leverDist < 28 * defScale;
+          const isLimbClip = !isSpHit && (defThick < 0.44 || leverDist >= 30 * defScale);
+
+          const spinKnockBonus = (isHighSpinCrush ? 1.12 : 1.0) * (isCoreSmash ? 1.09 : (isLimbClip ? 0.94 : 1.0));
           const dmgMultiplier = (0.78 + (defender.damage / 100) * 1.10) * suddenBoost * spKnockMult * oneHitMult * bossArmorMult * bossStrikeMult * spinKnockBonus;
           const maxCap = isSpHit ? 48.0 : (this.chaosMode === 'one_hit' ? 42.0 : 28.5);
           const spFlatBonus = isSpHit ? 8.5 : 0;
@@ -1248,10 +1321,13 @@ export class OhajikiGame {
           const nextDefVx = defender.velocity.x + (nx / nLen) * bonusKnock;
           const nextDefVy = defender.velocity.y + (ny / nLen) * bonusKnock;
           Matter.Body.setVelocity(defender, { x: nextDefVx, y: nextDefVy });
-          // 実写ポーズ端かすりトルク：接触点と速度の外積から自然な大回転を生む！
-          const crossClash = nx * attacker.velocity.y - ny * attacker.velocity.x;
-          const spinDir = Math.abs(crossClash) > 35 ? Math.sign(crossClash) : (Math.random() > 0.5 ? 1 : -1);
-          const glanceFactor = 1.0 + Math.min(0.85, Math.abs(crossClash) / 1400);
+          // 実写ポーズ端かすりトルク：接触点（手足先端ほど大きいテコ腕）×速度の外積でリアルな大回転を生む！
+          const rx = contactPt ? (contactPt.x - defender.position.x) : nx;
+          const ry = contactPt ? (contactPt.y - defender.position.y) : ny;
+          const crossClash = rx * attacker.velocity.y - ry * attacker.velocity.x;
+          const spinDir = Math.abs(crossClash) > 25 ? Math.sign(crossClash) : (Math.random() > 0.5 ? 1 : -1);
+          const limbWhipBoost = isLimbClip ? 1.38 : 1.0;
+          const glanceFactor = (1.0 + Math.min(0.95, Math.abs(crossClash) / 1100)) * limbWhipBoost;
           const spinTorque = ((attacker.fighter.stats.spin || 60) / 100) * 0.36 * glanceFactor * spinDir;
           Matter.Body.setAngularVelocity(defender, Math.max(-0.72, Math.min(0.72, defender.angularVelocity + spinTorque)));
           if (!isSpHit) {
@@ -6112,7 +6188,7 @@ export class OhajikiGame {
         if (isCloneFat) {
           drawBulgedSprite(cSprite, cHalf, Math.sin(now * 0.011) * 0.06);
         } else {
-          ctx.drawImage(cSprite, -cHalf, -cHalf, cHalf * 2, cHalf * 2);
+          ctx.drawImage(cSprite, -cHalf + (cl.spriteOffsetX || 0), -cHalf + (cl.spriteOffsetY || 0), cHalf * 2, cHalf * 2);
         }
         ctx.restore();
 
@@ -6220,7 +6296,9 @@ export class OhajikiGame {
           if (isFatBody) {
             drawBulgedSprite(sprite, drawHalf, Math.sin(now * 0.011) * 0.06);
           } else {
-            ctx.drawImage(sprite, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);
+            const offX = (b.spriteOffsetX || 0) * respawnScale;
+            const offY = (b.spriteOffsetY || 0) * respawnScale;
+            ctx.drawImage(sprite, -drawHalf + offX, -drawHalf + offY, drawHalf * 2, drawHalf * 2);
           }
         }
 
