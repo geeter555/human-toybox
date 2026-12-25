@@ -412,7 +412,6 @@
             <div id="matchup-box-p1" class="matchup-fighter active-slot">
               <div class="matchup-top-tags">
                 <input type="text" id="prep-p1-username" class="card-uname-input p1-uname" maxlength="6" placeholder="プレイヤー1" title="あなたのネーム（最大6文字）" />
-                <span id="prep-p1-total" class="total-chip mini-total-chip">TOTAL 240</span>
               </div>
               <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img" alt="1P人間プレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p1-name" class="matchup-name-chip">手足バタバタ風車</strong>
@@ -431,7 +430,6 @@
               <div class="matchup-top-tags">
                 <span id="prep-p2-tag" class="p-tag p2-tag">CPU</span>
                 <input type="text" id="prep-p2-username" class="card-uname-input p2-uname hidden" maxlength="6" placeholder="プレイヤー2" title="2Pのネーム（最大6文字）" />
-                <span id="prep-p2-total" class="total-chip mini-total-chip">TOTAL 240</span>
               </div>
               <div class="poke-avatar-wrap" id="prep-poke-p2" title="タップでつつく！"><img id="prep-p2-img" class="fighter-preview-img" alt="2P人間プレビュー" draggable="false" /><span id="prep-bubble-p2" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p2-name" class="matchup-name-chip">四股踏み重戦車</strong>
@@ -506,7 +504,7 @@
             <img id="detail-fighter-img" class="detail-fighter-img" alt="人間詳細プレビュー" draggable="false" />
           </div>
 
-          <div id="detail-pose-reason" class="pose-reason-note">ポーズ骨格から自動計算（標準バランス・合計240pt基準）</div>
+          <div id="detail-pose-reason" class="pose-reason-note">ポーズ骨格から自動計算（バランス型）</div>
 
           <div class="stats-grid">
             <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="d-bar-weight"></i></div><b id="d-val-weight">60</b></div>
@@ -641,7 +639,6 @@
           <div class="live-stat-card">
             <div class="live-stat-head">
               <span id="live-pose-title" class="title-chip">手足バタバタ風車</span>
-              <span id="live-stat-total" class="total-chip">TOTAL 240</span>
             </div>
             <div id="live-pose-reason" class="live-reason-txt">ポーズのシルエット比率から標準バランスで自動計算中</div>
             <div class="stats-grid compact-stats">
@@ -1133,7 +1130,7 @@
           <details class="help-accordion">
             <summary class="help-accordion-summary">2. 人間パラメータの意味と試合への効き方（WEIGHT / POWER / SPEED / SPIN）</summary>
             <div class="help-accordion-body">
-              <p class="help-lead">切り抜いた写真の<strong>「ポーズの輪郭・面積・広がり・縦横比」</strong>から、合計240pt基準のバランス型で4つの能力値が自動計算されます。</p>
+              <p class="help-lead">切り抜いた写真の<strong>「ポーズの輪郭・面積・広がり・縦横比」</strong>から、4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。どれかがカンスト（100）近くまで伸びるほど別項目が下がるため、個性的なポーズ探しを楽しもう！</p>
               <div class="help-param-grid">
                 <div class="help-param-card">
                   <div class="help-param-head"><span class="param-pill pp-weight">WEIGHT</span><strong>重さ・踏ん張り</strong></div>

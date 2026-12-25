@@ -1001,8 +1001,11 @@ export function renderLiveBorderBackdrop(sourceCanvas, backdropCanvas, borderOpt
 }
 
 // =========================================================
-// 標準バランス（合計240ptトレードオフ型）ポーズ骨格診断エンジン
+// 標準バランス（合計270pt・各最大100トレードオフ型）ポーズ骨格診断エンジン
 // =========================================================
+export const STATS_TOTAL_TARGET = 270;
+export const STATS_VERSION = 23;
+
 export function analyzePoseStats(cleanSourceCanvas) {
   const probeSize = 220;
   const probe = document.createElement('canvas');
@@ -1038,10 +1041,10 @@ export function analyzePoseStats(cleanSourceCanvas) {
       return { x: Math.cos(a) * 0.5, y: Math.sin(a) * 0.5 };
     });
     return {
-      stats: { weight: 60, power: 60, speed: 60, spin: 60 },
-      total: 240,
+      stats: { weight: 68, power: 68, speed: 67, spin: 67 },
+      total: STATS_TOTAL_TARGET,
       autoTitle: 'バランス人間',
-      reason: '標準バランス（合計240pt）',
+      reason: 'ポーズ骨格から自動計算（バランス型）',
       hull: defaultHull
     };
   }
@@ -1156,18 +1159,37 @@ export function analyzePoseStats(cleanSourceCanvas) {
   const variance = raws.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / 4;
   const std = Math.max(7.0, Math.sqrt(variance));
 
-  // 標準バランス (Standard: spread 19.5, range 26..94, sum ~240)
-  const spread = 19.5;
-  const lo = 26, hi = 94;
+  // 個性重視バランス (spread 24.5, range 22..100, exact sum 270)
+  const baseMean = STATS_TOTAL_TARGET / 4; // 67.5
+  const spread = 24.5;
+  const lo = 22, hi = 100;
 
-  let vals = raws.map((r) => {
-    const s = 60 + ((r - mean) / std) * spread;
-    return Math.max(lo, Math.min(hi, s));
+  const zScores = raws.map((r) => (r - mean) / std);
+  let vals = zScores.map((z) => {
+    const s = baseMean + z * spread;
+    return Math.round(Math.max(lo, Math.min(hi, s)));
   });
 
-  const sum1 = vals[0] + vals[1] + vals[2] + vals[3];
-  const adj = (240 - sum1) / 4;
-  vals = vals.map((v) => Math.round(Math.max(lo, Math.min(hi, v + adj))));
+  // 上限100・下限22を守りながら合計を厳密に STATS_TOTAL_TARGET (270) へ揃える
+  const orderAsc = [0, 1, 2, 3].sort((a, b) => zScores[a] - zScores[b]);
+  const orderDesc = [...orderAsc].reverse();
+  for (let guard = 0; guard < 120; guard++) {
+    const curSum = vals[0] + vals[1] + vals[2] + vals[3];
+    const diff = STATS_TOTAL_TARGET - curSum;
+    if (diff === 0) break;
+    const step = diff > 0 ? 1 : -1;
+    const order = diff > 0 ? orderDesc : orderAsc;
+    let moved = false;
+    for (const idx of order) {
+      const next = vals[idx] + step;
+      if (next >= lo && next <= hi) {
+        vals[idx] = next;
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) break;
+  }
 
   const stats = {
     weight: vals[0],
@@ -1345,7 +1367,7 @@ export function buildStickerAndStats(sourceCanvas, opts = {}) {
     poseReason: analysis.reason,
     hull: analysis.hull,
     stats: analysis.stats,
-    statsVersion: 22,
+    statsVersion: STATS_VERSION,
     title,
     quips: sanitizeFighterQuips(opts.quips, Math.floor(Math.random() * 100)),
     allowShare: opts.allowShare !== false
@@ -1373,6 +1395,7 @@ export function restyleExistingFighter(fighter, newBorderOpts) {
 
     const analysis = analyzePoseStats(clean);
     fighter.stats = analysis.stats;
+    fighter.statsVersion = STATS_VERSION;
     fighter.hull = analysis.hull;
     fighter.poseReason = analysis.reason;
     releaseTempCanvas(clean);
@@ -1465,9 +1488,9 @@ export async function deserializeFighter(obj) {
   let poseReason = obj.poseReason;
   let autoTitle = obj.title;
 
-  if (obj.statsVersion !== 22 || !stats || !Array.isArray(hull) || hull.length < 3 || !poseReason) {
+  if (obj.statsVersion !== STATS_VERSION || !stats || !Array.isArray(hull) || hull.length < 3 || !poseReason) {
     const analysis = analyzePoseStats(cleanImg || img);
-    if (obj.statsVersion !== 22 || !stats) stats = analysis.stats;
+    if (obj.statsVersion !== STATS_VERSION || !stats) stats = analysis.stats;
     if (!Array.isArray(hull) || hull.length < 3) hull = analysis.hull;
     if (!poseReason) poseReason = analysis.reason;
     if (!autoTitle) autoTitle = analysis.autoTitle;
@@ -1488,10 +1511,10 @@ export async function deserializeFighter(obj) {
     cleanHurtCanvas: cleanHurtImg,
     cleanHurtDataUrl: obj.cleanHurtDataUrl || null,
     borderOpts: obj.borderOpts || { ...DEFAULT_BORDER_OPTS },
-    poseReason: poseReason || 'ポーズ骨格から自動計算（標準バランス・合計240pt基準）',
+    poseReason: poseReason || 'ポーズ骨格から自動計算（バランス型）',
     hull,
     stats,
-    statsVersion: 22,
+    statsVersion: STATS_VERSION,
     title: autoTitle || 'マイ人間',
     quips: sanitizeFighterQuips(obj.quips, (stats?.power || 60) + (stats?.spin || 60)),
     allowShare: obj.allowShare !== false

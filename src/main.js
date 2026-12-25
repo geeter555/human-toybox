@@ -1619,9 +1619,7 @@ function renderGamePrepScreen() {
   });
 
   const fillFighterGraph = (prefix, fighter) => {
-    const st = fighter.stats || { weight: 60, power: 60, speed: 60, spin: 60 };
-    const tot = (st.weight || 0) + (st.power || 0) + (st.speed || 0) + (st.spin || 0);
-    document.getElementById(`prep-${prefix}-total`).textContent = `TOTAL ${tot}`;
+    const st = fighter.stats || { weight: 68, power: 68, speed: 67, spin: 67 };
     document.getElementById(`${prefix}-bar-weight`).style.width = `${st.weight}%`;
     document.getElementById(`${prefix}-bar-power`).style.width = `${st.power}%`;
     document.getElementById(`${prefix}-bar-speed`).style.width = `${st.speed}%`;
@@ -1760,7 +1758,7 @@ function renderFullDeckScreen() {
     document.getElementById('detail-fighter-title').textContent = target.title;
     document.getElementById('detail-rename-input').value = target.title;
     document.getElementById('detail-pose-reason').textContent =
-      target.poseReason || 'ポーズ骨格から自動計算（標準バランス・合計240pt基準）';
+      target.poseReason || 'ポーズ骨格から自動計算（バランス型）';
     applyFighterPreview(target, document.getElementById('detail-fighter-img'), showingHurtPreview);
 
     document.getElementById('d-bar-weight').style.width = `${target.stats.weight}%`;
@@ -2006,7 +2004,6 @@ function refreshLiveBorderAndStats() {
 
   const res = analyzePoseStats(cutoutCanvas);
   document.getElementById('live-pose-title').textContent = res.autoTitle;
-  document.getElementById('live-stat-total').textContent = `TOTAL ${res.total}`;
   document.getElementById('live-pose-reason').textContent = res.reason;
 
   document.getElementById('c-bar-weight').style.width = `${res.stats.weight}%`;

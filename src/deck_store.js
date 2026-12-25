@@ -1,4 +1,4 @@
-import { generateSamplePoseCanvas, deserializeFighter } from './cutout.js';
+import { generateSamplePoseCanvas, deserializeFighter, STATS_VERSION } from './cutout.js';
 
 const DB_NAME = 'NingenBattleHD_DB';
 const STORE_NAME = 'deck_store';
@@ -28,9 +28,13 @@ export async function loadSavedDeck() {
       req.onerror = () => reject(req.error);
     });
     if (!Array.isArray(arr) || arr.length === 0) return await createDefaultDeck();
+    const needsMigration = arr.slice(0, 16).some((item) => item?.statsVersion !== STATS_VERSION);
     const loaded = [];
     for (const item of arr.slice(0, 16)) {
       loaded.push(await deserializeFighter(item));
+    }
+    if (needsMigration) {
+      await saveDeck(loaded);
     }
     return loaded;
   } catch (_) {
@@ -54,7 +58,7 @@ export async function saveDeck(deck) {
       id: f.id,
       title: f.title,
       stats: f.stats,
-      statsVersion: 22,
+      statsVersion: STATS_VERSION,
       hull: f.hull,
       dataUrl: f.dataUrl,
       cleanDataUrl: f.cleanDataUrl || null,
@@ -84,7 +88,7 @@ export function exportDeckAsPack(deck) {
       id: f.id,
       title: f.title,
       stats: f.stats,
-      statsVersion: 22,
+      statsVersion: STATS_VERSION,
       hull: f.hull,
       dataUrl: f.dataUrl,
       cleanDataUrl: f.cleanDataUrl || null,

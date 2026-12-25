@@ -1141,7 +1141,7 @@ body.in-title-mode #app {
 
 .matchup-top-tags {
   width: 100%;
-  display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: nowrap;
+  display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: nowrap;
   margin-bottom: 3px;
   min-width: 0;
 }
@@ -1174,7 +1174,7 @@ body.in-title-mode #app {
   box-sizing: border-box;
 }
 .prep-fighter-graph .stat-row-num {
-  grid-template-columns: 48px minmax(0, 1fr) 22px !important;
+  grid-template-columns: 48px minmax(0, 1fr) 28px !important;
   gap: 4px !important;
   font-size: 0.68rem !important;
 }
@@ -3677,7 +3677,7 @@ input, select, button {
     font-size: 0.68rem;
   }
   #screen-cutout .live-stat-card .stat-row-num {
-    grid-template-columns: 48px 1fr 22px !important;
+    grid-template-columns: 48px 1fr 28px !important;
     gap: 4px !important;
   }
   #screen-cutout .live-stat-card .bar {
