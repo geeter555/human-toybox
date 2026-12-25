@@ -1,7 +1,8 @@
 import planck from 'planck';
-import { playSE, announceAction, getAppSettings } from './audio.js';
+import { playSE, playComboChime, playComicFoley, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable } from './cutout.js';
 import { PTM, createPlanckHumanBody, computeBodyWorldBoundsPx, getHumanLocalComPx } from './tower_physics.js';
+import { TraumaCamera, EASINGS } from './juice.js';
 
 const { World, Vec2, Box, RevoluteJoint } = planck;
 
@@ -112,7 +113,9 @@ export class KumitaisoBridgeGame {
     this.popups = [];
     this.particles = [];
     this.windStreaks = [];
-    this.shake = 0;
+    this.camShake = new TraumaCamera({ maxPx: 18, maxRot: 0.012, decayPerSec: 2.2 });
+    this._shakeLegacy = 0;
+    this.stackPopAt = 0;
     this.wobbleDanger = false;
     this.hadDangerDuringSettle = false;
     this.prevSeesawTiltAbs = 0;
@@ -141,6 +144,18 @@ export class KumitaisoBridgeGame {
     this.setupPedestal();
     this.bindCollisionEvents();
     this.bindInput();
+  }
+
+  get shake() {
+    return this._shakeLegacy || 0;
+  }
+
+  set shake(val) {
+    const v = Number(val) || 0;
+    this._shakeLegacy = v;
+    if (v > 0.4 && this.camShake) {
+      this.camShake.addFromLegacyShake(v, 0, 1);
+    }
   }
 
   setupPedestal() {
@@ -357,14 +372,14 @@ export class KumitaisoBridgeGame {
     if (!this.canIControlNow()) return;
     this.cursorAngle -= ROT_STEP_RAD;
     this.rotateFlashAt = performance.now();
-    playSE('cursor', 0.68);
+    playComicFoley('rot_click', 0.56);
   }
 
   rotateRight() {
     if (!this.canIControlNow()) return;
     this.cursorAngle += ROT_STEP_RAD;
     this.rotateFlashAt = performance.now();
-    playSE('cursor', 0.68);
+    playComicFoley('rot_click', 0.56);
   }
 
   moveLeft() {
@@ -633,7 +648,7 @@ export class KumitaisoBridgeGame {
     const now = performance.now();
     this.emoteBubbles = this.emoteBubbles.filter((b) => b.actor !== actorLabel);
     this.emoteBubbles.push({ actor: actorLabel, text: cleanText, born: now, dur: 2000 });
-    playSE('pop', 0.72);
+    playComicFoley('stamp_pop', 0.58);
     if (!fromRemote && this.isOnline) {
       this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
     }
@@ -1094,6 +1109,8 @@ export class KumitaisoBridgeGame {
     if (this.waitingSettle && this.isAllSettled()) {
       this.waitingSettle = false;
       this.wobbleDanger = false;
+      this.stackPopAt = now;
+      playComboChime(this.stackedHumans.length, 0.44);
       const latest = this.stackedHumans[this.stackedHumans.length - 1];
       const topY = this.getTopTowerY();
       const halfPed = this.pedestalWidth * 0.5;
@@ -1106,17 +1123,21 @@ export class KumitaisoBridgeGame {
 
       if (recoveredSeesaw) {
         playSE('confirm_big', 0.86);
+        playComicFoley('crowd_gasp', 0.62);
         this.addPopup('ナイス水平!!', WORLD_CENTER_X, topY - 38, '#38ef7d');
       } else if (isEdgeMiracle && this.stackedHumans.length >= 2) {
         playSE('confirm_big', 0.84);
+        playComicFoley('crowd_gasp', 0.62);
         this.addPopup('神バランス!!', latestComX, topY - 36, '#ffe047');
         this.spawnDustBurst(latestComX, latest.position.y, '#ffe047', 10);
       } else if (this.hadDangerDuringSettle) {
         playSE('confirm_big', 0.78);
+        playComicFoley('crowd_gasp', 0.58);
         this.addPopup('耐えたァ!!', WORLD_CENTER_X, topY - 34, '#2ee6b8');
       } else if (hitMilestone >= 5 && hitMilestone > this.lastMilestoneM) {
         this.lastMilestoneM = hitMilestone;
         playSE('confirm_big', 0.85);
+        playComicFoley('crowd_gasp', 0.62);
         this.addPopup(`${hitMilestone}m突破!!`, WORLD_CENTER_X, topY - 38, '#5ce1ff');
       }
       this.hadDangerDuringSettle = false;
@@ -1485,10 +1506,13 @@ export class KumitaisoBridgeGame {
       ctx.restore();
     };
 
+    const appSt = getAppSettings();
     const p1Active = !this.finished && this.turnOwner === 'p1';
     const p2Active = !this.finished && this.turnOwner === 'p2';
-    drawPlayerCard(hudLeft, this.p1Name, true, p1Active);
-    drawPlayerCard(hudLeft + maxHudW - cardW, this.p2Name, false, p2Active);
+    const p1Lbl = appSt.colorblindAssist ? `★ ${this.p1Name}` : this.p1Name;
+    const p2Lbl = appSt.colorblindAssist ? `◆ ${this.p2Name}` : this.p2Name;
+    drawPlayerCard(hudLeft, p1Lbl, true, p1Active);
+    drawPlayerCard(hudLeft + maxHudW - cardW, p2Lbl, false, p2Active);
 
     // 中央スコア＆高度パネル（「〇体積み  〇m」を左右完全に中央揃え！）
     ctx.save();
@@ -1514,8 +1538,18 @@ export class KumitaisoBridgeGame {
     const scaledTotalW = (countW + pairGap + heightW) * pairScale;
     const pairStartX = centerX + (centerW - scaledTotalW) / 2;
     const rowY = hudTopY + (isCompact ? 22 : 24);
+    let stackPopSc = 1.0;
+    if (this.stackPopAt > 0 && !appSt.reduceFlash) {
+      const spAge = (now - this.stackPopAt) / 380;
+      if (spAge >= 0 && spAge < 1) {
+        stackPopSc = 1.0 + (1.0 - EASINGS.easeOutElastic(spAge)) * 0.34;
+      }
+    }
 
     ctx.save();
+    ctx.translate(centerX + centerW / 2, rowY);
+    ctx.scale(stackPopSc, stackPopSc);
+    ctx.translate(-(centerX + centerW / 2), -rowY);
     ctx.translate(pairStartX, rowY);
     ctx.scale(pairScale, pairScale);
     ctx.textAlign = 'left';
@@ -1645,12 +1679,13 @@ export class KumitaisoBridgeGame {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    if (this.shake > 0.25) {
-      if (getAppSettings().screenShake !== false) {
-        ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
-      }
-      this.shake *= 0.84;
+    const camSample = this.camShake ? this.camShake.sample(now, getAppSettings()) : { x: 0, y: 0, rot: 0, active: false };
+    if (camSample.active) {
+      ctx.translate(cssW / 2 + camSample.x, cssH / 2 + camSample.y);
+      if (camSample.rot) ctx.rotate(camSample.rot);
+      ctx.translate(-cssW / 2, -cssH / 2);
     }
+    this._shakeLegacy = 0;
 
     // 1. 爽快な青空・太陽・雲・高度線・風ライン
     this.drawSkyAndBackdrop(ctx, view, now);

@@ -1,0 +1,15 @@
+HUMAN TOYBOX — Bundled & Google Fonts License Information (SIL Open Font License 1.1)
+
+All display and UI fonts used in HUMAN TOYBOX are provided under the SIL Open Font License, Version 1.1 (OFL-1.1), which permits commercial distribution and bundling inside paid applications (excluding standalone resale of the font files themselves):
+
+1. Lilita One (Bundled locally: /assets/fonts/LilitaOne-Regular.woff2)
+   Copyright (c) 2011, Juan Montoreano (SIL OFL 1.1)
+2. Luckiest Guy (Bundled locally: /assets/fonts/LuckiestGuy-Regular.woff2)
+   Copyright (c) 2010, Brian J. Bonislawsky DBA Astigmatic (AOETI) (Apache 2.0 / Google Fonts)
+3. Reggae One — Fontworks Inc. (SIL OFL 1.1)
+4. RocknRoll One — Fontworks Inc. (SIL OFL 1.1)
+5. Potta One — Fontworks Inc. (SIL OFL 1.1)
+6. Dela Gothic One — Artakana (SIL OFL 1.1)
+7. M PLUS Rounded 1c — Coji Morishita / M+ FONTS PROJECT (SIL OFL 1.1)
+
+Full SIL OFL 1.1 text: https://scripts.sil.org/OFL

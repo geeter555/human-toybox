@@ -1,9 +1,10 @@
 import Matter from 'matter-js';
 import decomp from 'poly-decomp';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { playSE, announceAction, getAppSettings } from './audio.js';
+import { playSE, playComboChime, playComicFoley, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
 import { extractSmoothHumanColliders } from './tower_physics.js';
+import { TraumaCamera, EASINGS } from './juice.js';
 
 Matter.Common.setDecomp(decomp);
 
@@ -216,7 +217,8 @@ export class OhajikiGame {
     this.trajectoryCache = null;
     this.lastTrajCalcAt = 0;
 
-    this.shake = 0;
+    this.camShake = new TraumaCamera({ maxPx: 26, maxRot: 0.015, decayPerSec: 2.0 });
+    this._shakeLegacy = 0;
     this.hitStopUntil = 0;
     this.finishZoom = null; // スマブラ風 王手フィニッシュズーム演出
     this.finished = false;
@@ -612,6 +614,18 @@ export class OhajikiGame {
     }
   }
 
+  get shake() {
+    return this._shakeLegacy || 0;
+  }
+
+  set shake(val) {
+    const v = Number(val) || 0;
+    this._shakeLegacy = v;
+    if (v > 0.5 && this.camShake) {
+      this.camShake.addFromLegacyShake(v);
+    }
+  }
+
   addSpGauge(body, gain) {
     if (!body) return;
     if (this.getSpRemainingUses(body) <= 0) {
@@ -634,6 +648,7 @@ export class OhajikiGame {
       this.spawnBurst(body.position.x, body.position.y, '#ffe047', 22);
       if (this.isLocal2P || actorLabel === this.myLabel) {
         playSE('confirm_big', 0.92);
+        playComicFoley('sp_charge_max', 0.62);
         announceAction('sp_ready', `${this.getPlayerDisplayTag(actorLabel)}、必殺SP MAXだァ！`, { minGapMs: 700 });
       }
     }
@@ -692,7 +707,7 @@ export class OhajikiGame {
       born: now,
       dur: 2200
     });
-    playSE('pop', 0.72);
+    playComicFoley('stamp_pop', 0.58);
     if (!fromRemote && this.isOnline) {
       this.net.send({ kind: 'emote', actor: cleanLabel, icon, text });
     }
@@ -1283,7 +1298,17 @@ export class OhajikiGame {
           const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, impactSpd * 0.36) + (isHighSpinCrush ? 5 : 0));
           const dmgGain = isSpHit ? baseDmg + 30 : baseDmg;
           defender.damage = Math.min(300, defender.damage + dmgGain);
+          defender.dmgPopAt = now;
           attacker.damage = Math.min(300, attacker.damage + 4);
+          attacker.dmgPopAt = now;
+          playComboChime(this.comboHits, 0.42);
+          // 衝突方向への方向性キックバック付き Trauma² シェイク！
+          this.camShake?.add(
+            isSpHit ? 0.88 : Math.min(0.68, 0.24 + impactSpd * 0.022),
+            defender.position.x - attacker.position.x,
+            defender.position.y - attacker.position.y,
+            isSpHit ? 15 : Math.min(11, 4 + impactSpd * 0.35)
+          );
 
           // SPゲージ蓄積（試合バランスに合わせて少しゆっくり蓄積、被弾側が多め！）
           if (!defender.spActiveShot) this.addSpGauge(defender, dmgGain * 0.72);
@@ -1547,7 +1572,7 @@ export class OhajikiGame {
           pad.squishAt = now;
           if (now - (b.lastMochiAt || 0) > 420) {
             b.lastMochiAt = now;
-            playSE('glue', 0.68);
+            playComicFoley('mochi_squelch', 0.64);
             this.spawnBurst(b.position.x, b.position.y, '#ff9ecd', 7);
             this.shockRings.push({ x: pad.x, y: pad.y, maxR: pad.r + 24, color: '#ff85c0', born: now, dur: 260 });
           }
@@ -1621,11 +1646,11 @@ export class OhajikiGame {
       const curAng = h.startAng + h.totalSweep * ease;
       h.pad.displayAngle = curAng;
 
-      // 回転中のチッチッチッ音（約60度ごと）
+      // 回転中のチッチッチッ音（約60度ごと・コミカルなルーレット木片クリック！）
       const tickStep = Math.floor((h.totalSweep * ease) / (Math.PI / 3));
       if (tickStep > h.lastTickStep && t < 0.96) {
         h.lastTickStep = tickStep;
-        playSE('cancel', 0.28);
+        playComicFoley('roulette_tick', 0.48);
       }
 
       if (t < 1) {
@@ -1876,6 +1901,7 @@ export class OhajikiGame {
         const actorName = this.getPlayerDisplayTag(label);
         if (pickedId === 'big') {
           b.bigTurns = 3;
+          playComicFoley('balloon_inflate', 0.72);
           const bigScale = this.getFatScale(label);
           this.applyFighterScale(label, bigScale);
           const refreshed = label === 'p1' ? this.p1 : this.p2;
@@ -3420,6 +3446,7 @@ export class OhajikiGame {
       if (isMatchOver) {
         setTimeout(() => playSE('gong_end', 0.92), 320);
       }
+      playComicFoley('slide_whistle_fall', 0.68);
       announceAction(
         'self_destruct',
         `${fallenTag}これは恥ずかしィィーー！`
@@ -3759,6 +3786,7 @@ export class OhajikiGame {
           this.shockRings.push({ x: b.position.x, y: b.position.y, maxR: 96, color: '#ffe047', born: now, dur: 380 });
           this.miracleBeams.push({ x: b.position.x, y: b.position.y, born: now, dur: 650 });
           this.addPopup('奇跡の生還!!', b.position.x, b.position.y - 26, '#ffe047');
+          playComicFoley('crowd_gasp', 0.65);
           announceAction('miracle_save', `${this.getPlayerDisplayTag(label)}、崖際ギリギリ奇跡の生還だァ！`, { minGapMs: 750 });
         }
       }
@@ -5822,12 +5850,14 @@ export class OhajikiGame {
         }
       }
 
-      if (this.shake > 0.3) {
-        if (allowShake) {
-          ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
-        }
-        this.shake *= 0.86;
+      const appSt = getAppSettings();
+      const camSample = this.camShake ? this.camShake.sample(now, appSt) : { x: 0, y: 0, rot: 0, active: false };
+      if (camSample.active) {
+        ctx.translate(CENTER + camSample.x, ARENA_Y + camSample.y);
+        if (camSample.rot) ctx.rotate(camSample.rot);
+        ctx.translate(-CENTER, -ARENA_Y);
       }
+      this._shakeLegacy = 0;
 
       // 外周四隅のおもちゃ箱紙吹雪＆コミック星アクセント（リング外の落下空間を賑やかに！）
       const cornerDecos = [
@@ -6093,8 +6123,9 @@ export class OhajikiGame {
         ctx.restore();
       });
 
-      // 共通ヘルパー：頭上2段表示（上段＝％段階色＋淡赤点滅発光／下段＝チーム色プレイヤー名）
-      const drawOverheadTag = (posX, posY, halfH, dmgValRaw, tagStr, isP1Side) => {
+      // 共通ヘルパー：頭上2段表示（上段＝％段階色＋弾性ポップ＋点滅控えめ対応／下段＝チーム色＆色覚サポート記号）
+      const drawOverheadTag = (posX, posY, halfH, dmgValRaw, tagStr, isP1Side, popAt = 0) => {
+        const appSt = getAppSettings();
         const dmgVal = Math.round(dmgValRaw || 0);
         const labelX = Math.max(78, Math.min(STAGE_SIZE - 78, posX));
         const nameY = Math.max(138, posY - halfH - 10);
@@ -6111,36 +6142,52 @@ export class OhajikiGame {
         const pctFontPx = isCritical ? 29 : (isDanger ? 27 : 25);
         ctx.font = `900 ${pctFontPx}px Lilita One, sans-serif`;
 
+        // ダメージ増加時の弾性ポップ（easings.net: easeOutElastic）
+        let popSc = 1.0;
+        if (popAt > 0 && !appSt.reduceFlash) {
+          const popAge = (now - popAt) / 360;
+          if (popAge >= 0 && popAge < 1) {
+            popSc = 1.0 + (1.0 - EASINGS.easeOutElastic(popAge)) * 0.42;
+          }
+        }
+
+        ctx.save();
+        ctx.translate(labelX, pctY);
+        ctx.scale(popSc, popSc);
         if (isDanger) {
           const pulseSpd = isCritical ? 0.011 : 0.007;
-          const pulse = 0.5 + 0.5 * Math.sin(now * pulseSpd);
+          const pulse = appSt.reduceFlash ? 0.35 : (0.5 + 0.5 * Math.sin(now * pulseSpd));
           const gCh = Math.round((isCritical ? 36 : 56) + pulse * (isCritical ? 88 : 96));
           const bCh = Math.round((isCritical ? 54 : 74) + pulse * (isCritical ? 84 : 90));
           const pctFill = `rgb(255, ${gCh}, ${bCh})`;
           ctx.save();
-          ctx.shadowColor = `rgba(255, 58, 86, ${(0.35 + pulse * 0.52).toFixed(2)})`;
-          ctx.shadowBlur = (isCritical ? 12 : 9) + pulse * 12;
+          if (!appSt.reduceFlash) {
+            ctx.shadowColor = `rgba(255, 58, 86, ${(0.35 + pulse * 0.52).toFixed(2)})`;
+            ctx.shadowBlur = (isCritical ? 12 : 9) + pulse * 12;
+          }
           ctx.strokeStyle = '#1c103b';
           ctx.lineWidth = 6.5;
-          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.strokeText(`${dmgVal}%`, 0, 0, 150);
           ctx.fillStyle = pctFill;
-          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.fillText(`${dmgVal}%`, 0, 0, 150);
           ctx.restore();
         } else {
           const pctFill = isWarn ? '#ffe047' : '#ffffff';
           ctx.strokeStyle = '#1c103b';
           ctx.lineWidth = 6.5;
-          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.strokeText(`${dmgVal}%`, 0, 0, 150);
           ctx.fillStyle = pctFill;
-          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.fillText(`${dmgVal}%`, 0, 0, 150);
         }
+        ctx.restore();
 
+        const dispName = appSt.colorblindAssist ? `${isP1Side ? '★' : '◆'} ${tagStr}` : tagStr;
         ctx.font = '800 15px "M PLUS Rounded 1c", sans-serif';
         ctx.strokeStyle = '#1c103b';
         ctx.lineWidth = 4.6;
         ctx.fillStyle = isP1Side ? '#5ce1ff' : '#ff8cb8';
-        ctx.strokeText(tagStr, labelX, nameY, 150);
-        ctx.fillText(tagStr, labelX, nameY, 150);
+        ctx.strokeText(dispName, labelX, nameY, 150);
+        ctx.fillText(dispName, labelX, nameY, 150);
         ctx.restore();
       };
 
@@ -6400,7 +6447,8 @@ export class OhajikiGame {
           drawHalf,
           b.damage,
           this.getPlayerDisplayTag(label),
-          idx === 0
+          idx === 0,
+          b.dmgPopAt || 0
         );
       });
 

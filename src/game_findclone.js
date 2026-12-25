@@ -1,4 +1,4 @@
-import { playSE, announceAction } from './audio.js';
+import { playSE, playComboChime, playComicFoley, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
 
 function mulberry32(seed) {
@@ -119,6 +119,7 @@ export class FindCloneGame {
     this.roundRevealUntil = now + 1550;
 
     playSE('confirm_big', 0.95);
+    playComboChime(this.p1Wins + this.p2Wins, 0.46);
     this.callbacks.onHighlight?.('clash', `② ${wName}がニセモノ大群衆から本物を発見!!`, 200);
     if (this.p1Wins >= this.targetWins || this.p2Wins >= this.targetWins) {
       this.pendingTimers.push(setTimeout(() => {
@@ -156,7 +157,7 @@ export class FindCloneGame {
     const now = performance.now();
     this.emoteBubbles = this.emoteBubbles.filter((b) => b.actor !== actorLabel);
     this.emoteBubbles.push({ actor: actorLabel, text: cleanText, born: now, dur: 1950 });
-    playSE('pop', 0.72);
+    playComicFoley('stamp_pop', 0.58);
     if (!fromRemote && this.isOnline) {
       this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
     }
@@ -264,6 +265,17 @@ export class FindCloneGame {
 
       const sz = (isRevealing && c.isReal) ? 116 : 88;
       ctx.drawImage(src, -sz / 2, -sz / 2, sz, sz);
+      // 色覚サポートON時：色違いニセモノ(purple_ninja)に破線リングの副次手がかりを添えて公平性を担保！
+      if (c.fakeType === 'purple_ninja' && getAppSettings().colorblindAssist) {
+        ctx.filter = 'none';
+        ctx.strokeStyle = '#7c3aed';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
 
       if (c.poofAt && now - c.poofAt < 700) {

@@ -1,6 +1,7 @@
-import { playSE, announceAction, getAppSettings } from './audio.js';
+import { playSE, playComboChime, playComicFoley, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, getFighterInkStamp, sanitizeFighterQuips } from './cutout.js';
 import { extractSmoothHumanColliders } from './tower_physics.js';
+import { TraumaCamera } from './juice.js';
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 987654321;
@@ -31,7 +32,8 @@ export class WallHoleGame {
 
     this.readyLocked = true;
     this.finished = false;
-    this.shake = 0;
+    this.camShake = new TraumaCamera({ maxPx: 18, maxRot: 0.012, decayPerSec: 2.3 });
+    this._shakeLegacy = 0;
 
     this.lanes = {
       p1: { centerY: 230, minY: 132, maxY: 328, y: 230, angle: 0, hearts: 3, passed: 0, hurtUntil: 0, splats: [], balloon: null, emote: null },
@@ -48,6 +50,16 @@ export class WallHoleGame {
 
     this.spawnNextWall();
     this.bindInput();
+  }
+
+  get shake() {
+    return this._shakeLegacy || 0;
+  }
+
+  set shake(val) {
+    const v = Number(val) || 0;
+    this._shakeLegacy = v;
+    if (v > 0.4 && this.camShake) this.camShake.addFromLegacyShake(v, -1, 0);
   }
 
   computeProjectedSpanY(fighter, angleRad, radius = 48) {
@@ -159,7 +171,7 @@ export class WallHoleGame {
     if (!ln) return;
     const cleanText = String(text || 'ナイス!').slice(0, 16);
     ln.emote = { text: cleanText, born: performance.now(), dur: 1950 };
-    playSE('pop', 0.72);
+    playComicFoley('stamp_pop', 0.58);
     if (!fromRemote && this.isOnline) {
       this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
     }
@@ -219,6 +231,7 @@ export class WallHoleGame {
     if (cleanFit) {
       ln.passed++;
       playSE('confirm_big', 0.86);
+      playComboChime(ln.passed, 0.45);
       ln.balloon = { text: `✨フィット!「${q.attack}」`, col: '#1fd173', born: now };
     } else {
       ln.hearts = Math.max(0, ln.hearts - 1);
@@ -317,12 +330,13 @@ export class WallHoleGame {
     ctx.imageSmoothingQuality = 'high';
     ctx.scale((this.canvas.width || 1080) / 720, (this.canvas.height || 1080) / 720);
 
-    if (this.shake > 0.3) {
-      if (getAppSettings().screenShake !== false) {
-        ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
-      }
-      this.shake *= 0.85;
+    const camSample = this.camShake ? this.camShake.sample(now, getAppSettings()) : { x: 0, y: 0, rot: 0, active: false };
+    if (camSample.active) {
+      ctx.translate(360 + camSample.x, 360 + camSample.y);
+      if (camSample.rot) ctx.rotate(camSample.rot);
+      ctx.translate(-360, -360);
     }
+    this._shakeLegacy = 0;
 
     ctx.fillStyle = '#241848';
     ctx.fillRect(0, 0, 720, 720);

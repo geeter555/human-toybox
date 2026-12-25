@@ -823,6 +823,17 @@ function syncSettingsModalUI() {
     shakeBtn.textContent = st.screenShake ? 'ON（迫力シェイク）' : 'OFF（揺れなし）';
     shakeBtn.classList.toggle('active-tool', st.screenShake);
   }
+  const flashBtn = document.getElementById('btn-settings-reduce-flash');
+  if (flashBtn) {
+    flashBtn.textContent = st.reduceFlash ? 'ON（控えめ）' : 'OFF';
+    flashBtn.classList.toggle('active-tool', Boolean(st.reduceFlash));
+  }
+  const cbBtn = document.getElementById('btn-settings-colorblind');
+  if (cbBtn) {
+    cbBtn.textContent = st.colorblindAssist ? 'ON（★ / ◆ 併記）' : 'OFF';
+    cbBtn.classList.toggle('active-tool', Boolean(st.colorblindAssist));
+  }
+  document.body.classList.toggle('reduce-flash-mode', Boolean(st.reduceFlash));
   syncSafeModeUI();
 }
 
@@ -1277,6 +1288,18 @@ document.getElementById('btn-test-voice').addEventListener('click', () => {
 document.getElementById('btn-settings-shake').addEventListener('click', () => {
   const cur = getAppSettings();
   updateAppSettings({ screenShake: !cur.screenShake });
+  syncSettingsModalUI();
+});
+
+document.getElementById('btn-settings-reduce-flash')?.addEventListener('click', () => {
+  const cur = getAppSettings();
+  updateAppSettings({ reduceFlash: !cur.reduceFlash });
+  syncSettingsModalUI();
+});
+
+document.getElementById('btn-settings-colorblind')?.addEventListener('click', () => {
+  const cur = getAppSettings();
+  updateAppSettings({ colorblindAssist: !cur.colorblindAssist });
   syncSettingsModalUI();
 });
 

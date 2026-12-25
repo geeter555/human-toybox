@@ -1343,11 +1343,19 @@
           </div>
         </div>
 
-        <!-- ② 画面演出 ＆ 配信安全設定 -->
+        <!-- ② 画面演出・アクセシビリティ ＆ 配信安全設定 -->
         <div class="settings-group">
           <div class="settings-inline-toggle">
             <span>激突・KO時の画面揺れ（シェイク演出）</span>
             <button id="btn-settings-shake" class="mini-pill active-tool">ON</button>
+          </div>
+          <div class="settings-inline-toggle" style="margin-top:8px;">
+            <span>フラッシュ・点滅控えめ（画面酔い対策）</span>
+            <button id="btn-settings-reduce-flash" class="mini-pill">OFF</button>
+          </div>
+          <div class="settings-inline-toggle" style="margin-top:8px;">
+            <span>色覚サポート（1P ★ ／ 2P ◆ 記号を併記）</span>
+            <button id="btn-settings-colorblind" class="mini-pill">OFF</button>
           </div>
           <div class="settings-inline-toggle" style="margin-top:8px;">
             <span>🛡️ 配信者セーフモード（オンライン相手をシルエット保護）</span>
@@ -1359,15 +1367,18 @@
           </div>
         </div>
 
-        <!-- ③ サウンド・素材クレジット表記（実況配信・公開安心仕様） -->
+        <!-- ③ サウンド・素材クレジット表記（商用・実況配信安心仕様） -->
         <div class="settings-group credits-group">
           <div class="settings-group-head">
-            <span>サウンド・素材クレジット</span>
+            <span>サウンド・素材・ライセンスクレジット</span>
           </div>
           <ul class="credits-list">
             <li><b>BGM：</b>OpenTracks（旧 DOVA-SYNDROME）<br>「どうぶつ大運動会」 作曲：MAKOOTO</li>
-            <li><b>効果音（SE）：</b>効果音ラボ（Sound Effect Lab）</li>
+            <li><b>効果音（SE）：</b>効果音ラボ（Sound Effect Lab） / WebAudio プロシージャル合成</li>
             <li><b>実況ボイス：</b>VOICEVOX:玄野武宏</li>
+            <li><b>アイコン：</b>game-icons.net（Lorc, Delapouite, Skoll, Caro Asercion 他 / CC BY 3.0）</li>
+            <li><b>フォント：</b>Google Fonts（Reggae One / Luckiest Guy / Potta One / RocknRoll One / Lilita One / M PLUS Rounded 1c / SIL OFL）</li>
+            <li><b>物理演算：</b>Planck.js (Box2D / MIT), Matter.js (MIT)</li>
           </ul>
         </div>
 

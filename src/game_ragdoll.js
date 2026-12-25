@@ -1,6 +1,7 @@
 import Matter from 'matter-js';
-import { playSE, announceAction, getAppSettings } from './audio.js';
+import { playSE, playComicFoley, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
+import { TraumaCamera } from './juice.js';
 
 export class RagdollBrawlGame {
   constructor(canvas, p1Fighter, p2Fighter, callbacks, opts = {}) {
@@ -23,7 +24,8 @@ export class RagdollBrawlGame {
     this.readyLocked = true;
     this.finished = false;
     this.roundPauseUntil = 0;
-    this.shake = 0;
+    this.camShake = new TraumaCamera({ maxPx: 20, maxRot: 0.014, decayPerSec: 2.2 });
+    this._shakeLegacy = 0;
     this.harisenHitsCount = { p1: 0, p2: 0 };
     this.balloons = [];
     this.emoteBubbles = [];
@@ -59,6 +61,16 @@ export class RagdollBrawlGame {
         }
       });
     });
+  }
+
+  get shake() {
+    return this._shakeLegacy || 0;
+  }
+
+  set shake(val) {
+    const v = Number(val) || 0;
+    this._shakeLegacy = v;
+    if (v > 0.4 && this.camShake) this.camShake.addFromLegacyShake(v);
   }
 
   createRagdoll(x, y, fighter, limbCol, owner) {
@@ -170,7 +182,7 @@ export class RagdollBrawlGame {
     const now = performance.now();
     this.emoteBubbles = this.emoteBubbles.filter((b) => b.actor !== actorLabel);
     this.emoteBubbles.push({ actor: actorLabel, text: cleanText, born: now, dur: 1950 });
-    playSE('pop', 0.72);
+    playComicFoley('stamp_pop', 0.58);
     if (!fromRemote && this.isOnline) {
       this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
     }
@@ -371,12 +383,13 @@ export class RagdollBrawlGame {
     ctx.imageSmoothingQuality = 'high';
     ctx.scale((this.canvas.width || 1080) / 720, (this.canvas.height || 1080) / 720);
 
-    if (this.shake > 0.3) {
-      if (getAppSettings().screenShake !== false) {
-        ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
-      }
-      this.shake *= 0.85;
+    const camSample = this.camShake ? this.camShake.sample(now, getAppSettings()) : { x: 0, y: 0, rot: 0, active: false };
+    if (camSample.active) {
+      ctx.translate(360 + camSample.x, 360 + camSample.y);
+      if (camSample.rot) ctx.rotate(camSample.rot);
+      ctx.translate(-360, -360);
     }
+    this._shakeLegacy = 0;
     ctx.clearRect(0, 0, 720, 720);
     if (this.bgImg.complete) ctx.drawImage(this.bgImg, 0, 0, 720, 720);
 

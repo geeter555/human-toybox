@@ -51,7 +51,9 @@ export const DEFAULT_APP_SETTINGS = {
   bgmVolume: 60,         // 0..100
   seVolume: 85,          // 0..100
   voiceVolume: 90,       // 0..100
-  screenShake: true      // true | false
+  screenShake: true,     // true | false
+  reduceFlash: false,    // 点滅・フラッシュ控えめ（アクセシビリティ）
+  colorblindAssist: false // 1P(★)/2P(◆)シンボル併用サポート
 };
 
 function sanitizeSettings(raw = {}) {
@@ -64,7 +66,9 @@ function sanitizeSettings(raw = {}) {
     bgmVolume: clampInt(raw.bgmVolume, 0, 100, DEFAULT_APP_SETTINGS.bgmVolume),
     seVolume: clampInt(raw.seVolume, 0, 100, DEFAULT_APP_SETTINGS.seVolume),
     voiceVolume: clampInt(raw.voiceVolume, 0, 100, DEFAULT_APP_SETTINGS.voiceVolume),
-    screenShake: raw.screenShake !== undefined ? Boolean(raw.screenShake) : DEFAULT_APP_SETTINGS.screenShake
+    screenShake: raw.screenShake !== undefined ? Boolean(raw.screenShake) : DEFAULT_APP_SETTINGS.screenShake,
+    reduceFlash: raw.reduceFlash !== undefined ? Boolean(raw.reduceFlash) : DEFAULT_APP_SETTINGS.reduceFlash,
+    colorblindAssist: raw.colorblindAssist !== undefined ? Boolean(raw.colorblindAssist) : DEFAULT_APP_SETTINGS.colorblindAssist
   };
 }
 
@@ -331,6 +335,187 @@ export function playSE(key, volume = 0.85, opts = {}) {
     node.volume = finalVol;
     node.play().catch(() => {});
   }
+}
+
+// ペンタトニック上昇音階（ド・レ・ミ・ソ・ラ…：コンボや高積みで中毒性のある快感チャイム！）
+const COMBO_PENTATONIC_HZ = [
+  523.25, 587.33, 659.25, 783.99, 880.00,
+  1046.50, 1174.66, 1318.51, 1567.98, 1760.00, 2093.00
+];
+
+/**
+ * コンボ数／積み上げ体数に応じて音階が気持ちよく上がっていくマイクロSE（sfxr着想のWebAudio合成・ゼロ遅延）
+ */
+export function playComboChime(stepIndex = 1, volume = 0.42) {
+  if (appSettings.masterMuted || appSettings.seVolume <= 0) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const idx = Math.max(0, Math.min(COMBO_PENTATONIC_HZ.length - 1, Math.floor(stepIndex) - 1));
+    const freq = COMBO_PENTATONIC_HZ[idx];
+    const t0 = ctx.currentTime;
+    const vol = Math.min(0.65, volume * (appSettings.seVolume / 100));
+
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const g = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t0);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.015, t0 + 0.09);
+
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq * 2.0, t0);
+
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.26, t0);
+
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+
+    osc.connect(g);
+    osc2.connect(g2);
+    g2.connect(g);
+    g.connect(ctx.destination);
+
+    osc.start(t0);
+    osc2.start(t0);
+    osc.stop(t0 + 0.26);
+    osc2.stop(t0 + 0.26);
+  } catch (_) {}
+}
+
+/**
+ * 実写バカゲー特化のコミカル・フォーリー＆マイクロSE（sfxr / freesound着想のゼロ遅延WebAudio合成）
+ * kind: 'balloon_inflate' | 'mochi_squelch' | 'roulette_tick' | 'slide_whistle_fall' | 'crowd_gasp' | 'stamp_pop' | 'sp_charge_max' | 'rot_click'
+ */
+export function playComicFoley(kind, volume = 0.55) {
+  if (appSettings.masterMuted || appSettings.seVolume <= 0) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const t0 = ctx.currentTime;
+    const vol = Math.min(0.85, volume * (appSettings.seVolume / 100));
+
+    if (kind === 'balloon_inflate') {
+      // どすこい太り：風船がプゥゥ〜ッと膨らんでボヨッと決まる！
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(420, t0);
+      lp.frequency.exponentialRampToValueAtTime(1600, t0 + 0.26);
+      osc.frequency.setValueAtTime(160, t0);
+      osc.frequency.exponentialRampToValueAtTime(520, t0 + 0.24);
+      osc.frequency.exponentialRampToValueAtTime(340, t0 + 0.34);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol * 0.55, t0 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+      osc.connect(lp); lp.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.38);
+    } else if (kind === 'mochi_squelch') {
+      // ネバネバもちもち床：ベチャッ・ネチョッのバンドパス・スクエルチ音
+      const osc = ctx.createOscillator();
+      const bp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(240, t0);
+      osc.frequency.exponentialRampToValueAtTime(92, t0 + 0.14);
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(980, t0);
+      bp.frequency.exponentialRampToValueAtTime(280, t0 + 0.14);
+      bp.Q.value = 3.2;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol * 0.85, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+      osc.connect(bp); bp.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.18);
+    } else if (kind === 'roulette_tick') {
+      // ルーレットマス：軽快なカラカラ木片クリック
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      const pitch = 880 + Math.random() * 240;
+      osc.frequency.setValueAtTime(pitch, t0);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.55, t0 + 0.032);
+      g.gain.setValueAtTime(vol * 0.32, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.038);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.042);
+    } else if (kind === 'slide_whistle_fall') {
+      // 自爆落下：コミカルな「ヒュ〜…（下降スライドホイッスル）」
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1180, t0);
+      osc.frequency.exponentialRampToValueAtTime(230, t0 + 0.48);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol * 0.52, t0 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.52);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.54);
+    } else if (kind === 'crowd_gasp') {
+      // 崖際生還・ギリギリ耐え：爽快な3和音キラッと＋歓声風ノイズ
+      [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        const st = t0 + i * 0.042;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(hz, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(vol * 0.34, st + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.24);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(st); osc.stop(st + 0.26);
+      });
+    } else if (kind === 'stamp_pop') {
+      // スタンプ連打：押すたびにピッチが少し変わって気持ちいいポコッ音
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const baseHz = 420 + (Math.random() - 0.5) * 90;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseHz, t0);
+      osc.frequency.exponentialRampToValueAtTime(baseHz * 1.65, t0 + 0.07);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol * 0.55, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.095);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.11);
+    } else if (kind === 'sp_charge_max') {
+      // 必殺SP MAX到達：シャキーン!!（高音スイープ＋パワー和音）
+      [587.33, 880, 1174.66].forEach((hz, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        const st = t0 + i * 0.035;
+        osc.type = 'sawtooth';
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(2400, st);
+        osc.frequency.setValueAtTime(hz, st);
+        osc.frequency.exponentialRampToValueAtTime(hz * 1.12, st + 0.22);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(vol * 0.24, st + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.28);
+        osc.connect(lp); lp.connect(g); g.connect(ctx.destination);
+        osc.start(st); osc.stop(st + 0.30);
+      });
+    } else if (kind === 'rot_click') {
+      // タワー15°回転：おもちゃ歯車風の心地よい「カチッ」
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(920, t0);
+      osc.frequency.exponentialRampToValueAtTime(420, t0 + 0.028);
+      g.gain.setValueAtTime(vol * 0.42, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.036);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.04);
+    }
+  } catch (_) {}
 }
 
 function stopCurrentVoice() {
