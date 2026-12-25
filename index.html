@@ -335,15 +335,9 @@
             <details id="ohajiki-detail-accordion" class="rule-accordion">
               <summary class="rule-accordion-summary">
                 <span class="rule-acc-title">ルールを細かく変える</span>
-                <b id="rule-summary-chip" class="rule-summary-chip">交互 / ★3勝 / 罠:普通 / ハプニングOFF</b>
+                <b id="rule-summary-chip" class="rule-summary-chip">★3勝 / 標準土俵 / 罠:8個 / 約2分</b>
               </summary>
               <div class="rule-accordion-body">
-                <div class="mp-label">ショット方式（ターンルール）</div>
-                <div class="turnmode-rule-btns" style="margin-bottom:8px;">
-                  <button class="mini-pill turnmode-opt-btn active-tool" data-turnmode="turn">交互ターン制<small>じっくり狙い撃ち</small></button>
-                  <button class="mini-pill turnmode-opt-btn" data-turnmode="simul">同時発射！<small>待ち0秒・空中激突</small></button>
-                </div>
-
                 <div id="win-rule-subblock">
                   <div id="win-rule-label" class="mp-label">勝利条件（場外決着）</div>
                   <div class="stock-rule-btns">
@@ -355,19 +349,25 @@
                   </div>
                 </div>
 
-                <div id="density-rule-subblock">
-                  <div class="mp-label" style="margin-top:8px;">ステージギミック量</div>
-                  <div class="density-rule-btns">
-                    <button class="mini-pill density-opt-btn" data-density="low">少（5個）<small>星2・柱1・もち1・運1</small></button>
-                    <button class="mini-pill density-opt-btn active-tool" data-density="normal">普通（8個）<small>星3・柱2・もち1・運1・扇1</small></button>
-                    <button class="mini-pill density-opt-btn" data-density="high">多（12個）<small>星3・柱2・もち2・運2・扇3</small></button>
-                  </div>
+                <div class="mp-label" style="margin-top:8px;">ステージ選択</div>
+                <div class="turnmode-rule-btns">
+                  <button class="mini-pill stage-opt-btn active-tool" data-stage="standard">標準土俵<small>王道バランス床</small></button>
+                  <button class="mini-pill stage-opt-btn" data-stage="ice">ツルツル氷の床<small>超スリップ床</small></button>
                 </div>
 
-                <div class="mp-label" style="margin-top:8px;">ハプニングラウンド（2R目以降）</div>
+                <div class="mp-label" style="margin-top:8px;">特別ルール（キャラサイズ）</div>
                 <div class="turnmode-rule-btns">
-                  <button class="mini-pill happening-opt-btn" data-happening="on">ハプニング ON<small>氷床・太り・超反発</small></button>
-                  <button class="mini-pill happening-opt-btn active-tool" data-happening="off">ハプニング OFF<small>毎ラウンド通常床</small></button>
+                  <button class="mini-pill bigmode-opt-btn active-tool" data-bigmode="off">通常サイズ<small>標準バランス</small></button>
+                  <button class="mini-pill bigmode-opt-btn" data-bigmode="on">全員デカ人間<small>開幕から超巨大</small></button>
+                </div>
+
+                <div id="density-rule-subblock">
+                  <div class="mp-label" style="margin-top:8px;">罠ギミック数（全5種からランダム分散）</div>
+                  <div class="density-rule-btns">
+                    <button class="mini-pill density-opt-btn" data-density="low">少（5個）<small>ランダム5個配置</small></button>
+                    <button class="mini-pill density-opt-btn active-tool" data-density="normal">普通（8個）<small>ランダム8個配置</small></button>
+                    <button class="mini-pill density-opt-btn" data-density="high">多（12個）<small>ランダム12個配置</small></button>
+                  </div>
                 </div>
               </div>
             </details>

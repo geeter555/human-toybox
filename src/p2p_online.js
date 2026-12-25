@@ -191,9 +191,11 @@ export class P2PRoomManager {
           msg.matchSeed,
           msg.gimmickDensity,
           msg.turnMode || 'turn',
-          msg.happeningOn !== false,
+          msg.happeningOn === true,
           msg.chaosMode || 'standard',
-          msg.gpCourse || '3'
+          msg.gpCourse || '3',
+          msg.stageTheme || 'standard',
+          Boolean(msg.bigEveryone)
         );
       } else if (msg.type === 'game_action') {
         this.gameEventHandler?.(msg.payload);
@@ -251,7 +253,7 @@ export class P2PRoomManager {
     });
   }
 
-  sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = true, chaosMode = 'standard', gpCourse = '3') {
+  sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = false, chaosMode = 'standard', gpCourse = '3', stageTheme = 'standard', bigEveryone = false) {
     if (this.conn?.open) {
       this.conn.send({
         type: 'start_match',
@@ -263,7 +265,9 @@ export class P2PRoomManager {
         turnMode,
         happeningOn,
         chaosMode,
-        gpCourse
+        gpCourse,
+        stageTheme,
+        bigEveryone
       });
     }
   }

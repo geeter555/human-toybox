@@ -211,8 +211,9 @@ let playMode = 'single';
 let selectedGame = 'ohajiki';
 let ohajikiTargetWins = 3;
 let ohajikiGimmickDensity = 'normal';
-let ohajikiTurnMode = 'turn'; // 'turn' | 'simul'
-let ohajikiHappeningOn = false;
+let ohajikiTurnMode = 'turn';
+let ohajikiStageTheme = 'standard'; // 'standard' | 'ice'
+let ohajikiBigEveryone = false;
 let ohajikiChaosMode = 'standard';
 let ohajikiStyleTier = 'normal';
 let gpCourseMode = '3';
@@ -524,10 +525,11 @@ function syncRuleButtonsUI() {
 
   const sumChip = document.getElementById('rule-summary-chip');
   if (sumChip) {
-    const tStr = ohajikiTurnMode === 'simul' ? '同時発射' : '交互';
     const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
-    const dStr = ohajikiChaosMode === 'gimmick_hell' ? '罠:地獄18' : `罠:${GIMMICK_PRESETS[ohajikiGimmickDensity]?.label || '普通'}`;
-    const hStr = ohajikiHappeningOn ? 'ハプニングON' : 'ハプニングOFF';
+    const stStr = ohajikiStageTheme === 'ice' ? '氷の床' : '標準土俵';
+    const bigStr = ohajikiBigEveryone ? ' / 全員デカ' : '';
+    const trapCount = ohajikiChaosMode === 'gimmick_hell' ? 18 : (GIMMICK_PRESETS[ohajikiGimmickDensity]?.total || 8);
+    const dStr = `罠:${trapCount}個`;
     const estMin = ohajikiChaosMode === 'hundred_slash'
       ? '約3〜5分'
       : ohajikiTargetWins <= 1
@@ -537,7 +539,7 @@ function syncRuleButtonsUI() {
           : ohajikiTargetWins === 3
             ? '約2分'
             : '約3分';
-    sumChip.textContent = `${tStr} / ${wStr} / ${dStr} / ${hStr} / ⏱${estMin}`;
+    sumChip.textContent = `${wStr} / ${stStr}${bigStr} / ${dStr} / ${estMin}`;
   }
 
   document.querySelectorAll('.gp-course-btn').forEach((b) => {
@@ -571,11 +573,11 @@ function syncRuleButtonsUI() {
   document.querySelectorAll('.density-opt-btn').forEach((b) => {
     b.classList.toggle('active-tool', b.dataset.density === ohajikiGimmickDensity);
   });
-  document.querySelectorAll('.turnmode-opt-btn').forEach((b) => {
-    b.classList.toggle('active-tool', b.dataset.turnmode === ohajikiTurnMode);
+  document.querySelectorAll('.stage-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', b.dataset.stage === ohajikiStageTheme);
   });
-  document.querySelectorAll('.happening-opt-btn').forEach((b) => {
-    b.classList.toggle('active-tool', (b.dataset.happening === 'on') === ohajikiHappeningOn);
+  document.querySelectorAll('.bigmode-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', (b.dataset.bigmode === 'on') === ohajikiBigEveryone);
   });
   syncStreamerCounterUI();
   syncSafeModeUI();
@@ -919,7 +921,7 @@ const p2p = new P2PRoomManager({
       renderGamePrepScreen();
     }
   },
-  onRemoteStartMatch: (mode, remoteWins, remoteSeed, remoteDensity, remoteTurnMode, remoteHappeningOn = true, remoteChaosMode = 'standard', remoteGpCourse = '3') => {
+  onRemoteStartMatch: (mode, remoteWins, remoteSeed, remoteDensity, _remoteTurnMode, _remoteHappeningOn = false, remoteChaosMode = 'standard', remoteGpCourse = '3', remoteStageTheme = 'standard', remoteBigEveryone = false) => {
     document.getElementById('share-modal').classList.add('hidden');
     document.getElementById('settings-modal').classList.add('hidden');
     document.getElementById('guide-modal').classList.add('hidden');
@@ -927,8 +929,9 @@ const p2p = new P2PRoomManager({
     selectedGame = mode;
     if (remoteWins) ohajikiTargetWins = Math.max(1, Math.min(5, Number(remoteWins) || 3));
     if (remoteDensity && GIMMICK_PRESETS[remoteDensity]) ohajikiGimmickDensity = remoteDensity;
-    if (remoteTurnMode === 'simul' || remoteTurnMode === 'turn') ohajikiTurnMode = remoteTurnMode;
-    ohajikiHappeningOn = remoteHappeningOn !== false;
+    ohajikiTurnMode = 'turn';
+    ohajikiStageTheme = remoteStageTheme === 'ice' ? 'ice' : 'standard';
+    ohajikiBigEveryone = Boolean(remoteBigEveryone);
     if (CHAOS_MODES[remoteChaosMode]) {
       ohajikiChaosMode = remoteChaosMode;
       ohajikiStyleTier = remoteChaosMode === 'standard' ? 'normal' : 'chaos';
@@ -1461,18 +1464,16 @@ document.querySelectorAll('.density-opt-btn').forEach((btn) => {
   });
 });
 
-document.querySelectorAll('.turnmode-opt-btn').forEach((btn) => {
+document.querySelectorAll('.stage-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const tm = btn.dataset.turnmode;
-    if (tm !== 'turn' && tm !== 'simul') return;
-    ohajikiTurnMode = tm;
+    ohajikiStageTheme = btn.dataset.stage === 'ice' ? 'ice' : 'standard';
     syncRuleButtonsUI();
   });
 });
 
-document.querySelectorAll('.happening-opt-btn').forEach((btn) => {
+document.querySelectorAll('.bigmode-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    ohajikiHappeningOn = btn.dataset.happening === 'on';
+    ohajikiBigEveryone = btn.dataset.bigmode === 'on';
     syncRuleButtonsUI();
   });
 });
@@ -3131,7 +3132,7 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
   lastLaunchWasRematch = Boolean(isQuickRematch);
   currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
   if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
-    p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, ohajikiTurnMode, ohajikiHappeningOn, ohajikiChaosMode, gpCourseMode);
+    p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, 'turn', false, ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiBigEveryone);
   }
   if (mode === 'grandprix') {
     gpActive = true;
@@ -3398,8 +3399,9 @@ function launchSingleStage(stageMode) {
     p2Name: p2DisplayName,
     targetWins: ohajikiTargetWins,
     gimmickDensity: ohajikiGimmickDensity,
-    turnMode: ohajikiTurnMode,
-    happeningOn: ohajikiHappeningOn,
+    turnMode: 'turn',
+    stageTheme: ohajikiStageTheme,
+    bigEveryone: ohajikiBigEveryone,
     chaosMode: stageMode === 'ohajiki' ? ohajikiChaosMode : 'standard',
     rosterPool: deck,
     streamerCounterOn: streamerStreakState.enabled,

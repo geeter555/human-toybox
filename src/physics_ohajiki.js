@@ -72,50 +72,32 @@ export const CHAOS_MODES = {
 const HELL_GIMMICK_CONFIG = {
   id: 'hell',
   label: '地獄',
-  bumpers: 4,
-  pillars: 3,
-  mochiPads: 3,
-  roulettePads: 3,
-  harisens: 5,
   total: 18,
-  desc: '特盛18個（星4・柱3・もち3・ルーレット3・扇5）'
+  desc: '特盛ランダム18個（全5種からランダム分散）'
 };
 
 export const GIMMICK_PRESETS = {
   low: {
     id: 'low',
     label: '少',
-    bumpers: 2,
-    pillars: 1,
-    mochiPads: 1,
-    roulettePads: 1,
-    harisens: 0,
     total: 5,
-    desc: '計5個（星2・柱1・もち1・ルーレット1）読み合い重視'
+    desc: 'ランダム5個（読み合い重視）'
   },
   normal: {
     id: 'normal',
     label: '普通',
-    bumpers: 3,
-    pillars: 2,
-    mochiPads: 1,
-    roulettePads: 1,
-    harisens: 1,
     total: 8,
-    desc: '計8個（星3・柱2・もち1・ルーレット1・扇1）王道バランス'
+    desc: 'ランダム8個（王道バランス）'
   },
   high: {
     id: 'high',
     label: '多',
-    bumpers: 3,
-    pillars: 2,
-    mochiPads: 2,
-    roulettePads: 2,
-    harisens: 3,
     total: 12,
-    desc: '計12個（星3・柱2・もち2・ルーレット2・扇3）カオス大乱闘'
+    desc: 'ランダム12個（カオス大乱闘）'
   }
 };
+
+const TRAP_TYPE_POOL = ['bumper', 'mini_pillar', 'mochi_pad', 'roulette_pad', 'harisen'];
 
 const ITEM_TYPES = [
   { id: 'big', tag: 'どすこい太り!', color: '#ff5429', rim: '#ffe047', badgeBg: '#fff3e0' },
@@ -244,8 +226,13 @@ export class OhajikiGame {
     this.finishZoom = null; // スマブラ風 王手フィニッシュズーム演出
     this.finished = false;
 
-    this.happeningEnabled = opts.happeningOn !== false;
-    this.activeHappening = HAPPENING_EVENTS[HAPPENING_EVENTS.length - 1];
+    // ステージ選択（標準土俵 / ツルツル氷の床）＆特別ルール（全員デカ人間）
+    this.stageTheme = opts.stageTheme === 'ice' ? 'ice' : 'standard';
+    this.bigEveryone = Boolean(opts.bigEveryone);
+    this.happeningEnabled = false;
+    this.activeHappening = this.stageTheme === 'ice'
+      ? HAPPENING_EVENTS[0]
+      : HAPPENING_EVENTS[HAPPENING_EVENTS.length - 1];
 
     this.activeShotTurnShooter = null;
     this.fighterTouchedDuringTurn = false;
@@ -297,15 +284,24 @@ export class OhajikiGame {
 
   getNaturalBaseScale(label) {
     if (this.chaosMode === 'boss_raid' && label === 'p1') return 1.66;
-    if (this.activeHappening?.id === 'big_everyone') return 1.46;
+    if (this.bigEveryone) return 1.44;
     return 1.14;
   }
 
-  createBody(x, y, fighter, label, scaleMult = 1.0, isClone = false) {
+  createBody(x, y, fighter, label, scaleMult = 1.0, isClone = false, isFatRound = false) {
     const r = 45 * scaleMult;
-    const verts = fighter.hull.map((p) => ({ x: p.x * r, y: p.y * r }));
+    const verts = fighter.hull.map((p) => {
+      if (isFatRound) {
+        // どすこい太り中：当たり判定ポリゴン自体を丸い○形に近づけてドシッと転がる感触に！
+        const len = Math.max(0.001, Math.hypot(p.x, p.y));
+        const cx = (p.x / len) * 1.18;
+        const cy = (p.y / len) * 1.12;
+        return { x: (p.x * 0.25 + cx * 0.75) * r, y: (p.y * 0.25 + cy * 0.75) * r };
+      }
+      return { x: p.x * r, y: p.y * r };
+    });
     const baseDrag = 0.024 - ((fighter.stats.speed || 60) / 100) * 0.010;
-    const iceMult = this.activeHappening?.id === 'ice_floor' ? 0.38 : 1.0;
+    const iceMult = this.stageTheme === 'ice' ? 0.38 : 1.0;
     const airDrag = baseDrag * iceMult;
     const isRaidBoss = this.chaosMode === 'boss_raid' && label === 'p1' && !isClone;
     const isRaidAlly = label === 'raid_ally';
@@ -314,15 +310,23 @@ export class OhajikiGame {
       : isRaidAlly
         ? 0.0016
         : (0.0014 + ((fighter.stats.weight || 60) / 100) * 0.0026) * scaleMult * (isRaidBoss ? 2.45 : 1.0);
-    const rest = this.activeHappening?.id === 'hyper_pinball' ? 1.04 : (isClone ? 1.02 : 0.91);
+    const rest = isFatRound ? 0.32 : (isClone ? 1.02 : 0.91);
 
-    let body = Matter.Bodies.fromVertices(x, y, [verts], {
-      restitution: rest,
-      frictionAir: airDrag,
-      density: bodyDensity,
-      collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
-      label
-    });
+    let body = isFatRound
+      ? Matter.Bodies.circle(x, y, 47 * scaleMult, {
+          restitution: rest,
+          frictionAir: airDrag * 1.18,
+          density: bodyDensity * 1.18,
+          collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
+          label
+        })
+      : Matter.Bodies.fromVertices(x, y, [verts], {
+          restitution: rest,
+          frictionAir: airDrag,
+          density: bodyDensity,
+          collisionFilter: { category: CAT_FIGHTER, mask: MASK_NORMAL },
+          label
+        });
     if (!body) {
       body = Matter.Bodies.circle(x, y, 38 * scaleMult, {
         restitution: rest,
@@ -340,6 +344,7 @@ export class OhajikiGame {
     }
     body.fighter = fighter;
     body.isClone = isClone;
+    body.isFatRound = Boolean(isFatRound);
     body.hurtUntil = 0;
     body.damage = 0;
     body.scaleMult = scaleMult;
@@ -366,11 +371,9 @@ export class OhajikiGame {
     if (!body) return;
     const isFat = (body.bigTurns || 0) > 0;
     const baseDrag = 0.024 - ((body.fighter.stats.speed || 60) / 100) * 0.010;
-    body.frictionAir = baseDrag * (this.activeHappening?.id === 'ice_floor' ? 0.38 : 1.0) * (isFat ? 1.18 : 1.0);
-    // 太り中は跳ね返り（反発）を大幅に弱くしてドシッと鈍い動きにする
-    body.restitution = isFat
-      ? 0.34
-      : (this.activeHappening?.id === 'hyper_pinball' ? 1.04 : 0.91);
+    body.frictionAir = baseDrag * (this.stageTheme === 'ice' ? 0.38 : 1.0) * (isFat ? 1.18 : 1.0);
+    // 太り中は跳ね返り（反発）を大幅に弱くしてドシッと丸く鈍い動きにする
+    body.restitution = isFat ? 0.32 : 0.91;
   }
 
   triggerJellySquash(body, worldImpactAng, power = 0.8) {
@@ -393,27 +396,38 @@ export class OhajikiGame {
   spawnBunshinClones(ownerLabel) {
     const owner = ownerLabel === 'p1' ? this.p1 : this.p2;
     if (!owner) return;
-    while (this.clones.length >= 4) {
-      const oldest = this.clones.shift();
-      try { Matter.Composite.remove(this.engine.world, oldest); } catch (_) {}
-    }
+    // 同じプレイヤーの古い分身があれば入れ替え（分身は1体だけ召喚し、本物と見分けがつかない心理戦に！）
+    this.clones = this.clones.filter((cl) => {
+      if (cl.ownerLabel === ownerLabel) {
+        try { Matter.Composite.remove(this.engine.world, cl); } catch (_) {}
+        return false;
+      }
+      return true;
+    });
+
     const baseAng = Math.atan2(ARENA_Y - owner.position.y, CENTER - owner.position.x);
-    for (const side of [-1, 1]) {
-      const a = baseAng + side * 0.72;
-      const cx = Math.max(150, Math.min(STAGE_SIZE - 150, owner.position.x + Math.cos(a) * 82));
-      const cy = Math.max(ARENA_Y - 310, Math.min(ARENA_Y + 310, owner.position.y + Math.sin(a) * 82));
-      const cl = this.createBody(cx, cy, owner.fighter, 'clone', 0.86, true);
-      cl.ownerLabel = ownerLabel;
-      cl.turnsLeft = 2;
-      Matter.Body.setAngle(cl, owner.angle + side * 0.4);
-      Matter.Body.setVelocity(cl, { x: Math.cos(a) * 6.5, y: Math.sin(a) * 6.5 });
-      Matter.Body.setAngularVelocity(cl, side * 0.25);
-      Matter.Composite.add(this.engine.world, cl);
-      this.clones.push(cl);
-      this.spawnBurst(cx, cy, '#d0a8ff', 14);
-      this.spawnSmokePuff(cx, cy, 125);
-    }
-    this.matchStats[ownerLabel].clonesSpawned += 2;
+    const side = Math.random() > 0.5 ? 1 : -1;
+    const a = baseAng + side * 0.85;
+    const cx = Math.max(150, Math.min(STAGE_SIZE - 150, owner.position.x + Math.cos(a) * 92));
+    const cy = Math.max(ARENA_Y - 300, Math.min(ARENA_Y + 300, owner.position.y + Math.sin(a) * 92));
+    const ownerScale = owner.scaleMult || this.getNaturalBaseScale(ownerLabel);
+    const ownerFat = (owner.bigTurns || 0) > 0;
+    const cl = this.createBody(cx, cy, owner.fighter, 'clone', ownerScale, true, ownerFat);
+    cl.ownerLabel = ownerLabel;
+    cl.turnsLeft = 3;
+    cl.damage = owner.damage || 0;
+    cl.bigTurns = owner.bigTurns || 0;
+    Matter.Body.setAngle(cl, owner.angle);
+    Matter.Body.setVelocity(cl, { x: Math.cos(a) * 5.8, y: Math.sin(a) * 5.8 });
+    Matter.Body.setAngularVelocity(cl, side * 0.16);
+    Matter.Composite.add(this.engine.world, cl);
+    this.clones.push(cl);
+
+    // 本物と分身の両方から煙パフを出して「どっちが本物!?」の駆け引きを演出！
+    this.spawnBurst(cx, cy, '#d0a8ff', 14);
+    this.spawnSmokePuff(cx, cy, 130);
+    this.spawnSmokePuff(owner.position.x, owner.position.y, 130);
+    this.matchStats[ownerLabel].clonesSpawned += 1;
   }
 
   spawnProQuipBalloon(fighter, slotKey, kind, x, y, offsetSide = 0) {
@@ -479,14 +493,15 @@ export class OhajikiGame {
 
   applyFighterScale(label, newScale) {
     const oldBody = label === 'p1' ? this.p1 : this.p2;
-    if (Math.abs((oldBody.scaleMult || 1) - newScale) < 0.02) return;
+    const wantFatRound = (oldBody.bigTurns || 0) > 0;
+    if (Math.abs((oldBody.scaleMult || 1) - newScale) < 0.02 && Boolean(oldBody.isFatRound) === wantFatRound) return;
     const pos = { x: oldBody.position.x, y: oldBody.position.y };
     const vel = { x: oldBody.velocity.x, y: oldBody.velocity.y };
     const ang = oldBody.angle;
     const angVel = oldBody.angularVelocity;
 
     Matter.Composite.remove(this.engine.world, oldBody);
-    const rebuilt = this.createBody(pos.x, pos.y, oldBody.fighter, label, newScale);
+    const rebuilt = this.createBody(pos.x, pos.y, oldBody.fighter, label, newScale, false, wantFatRound);
     rebuilt.damage = oldBody.damage;
     rebuilt.bigTurns = oldBody.bigTurns;
     rebuilt.turboReady = oldBody.turboReady;
@@ -815,96 +830,105 @@ export class OhajikiGame {
   generateRandomObstacles(seedVal, avoidPoints = null) {
     this.clearRandomObstacles();
     const rng = mulberry32(seedVal);
-    const cfg = this.gimmickConfig;
+    const totalCount = Math.max(0, Number(this.gimmickConfig?.total) || 8);
     const safeSpots = avoidPoints || [
       { x: CENTER, y: P1_SPAWN_Y, r: 108 },
       { x: CENTER, y: P2_SPAWN_Y, r: 108 }
     ];
     const placed = [];
 
-    const placeExactCount = (targetCount, itemR, baseExtraGap, minRad, maxRad) => {
-      const coords = [];
-      const gapPasses = [baseExtraGap, baseExtraGap * 0.70, baseExtraGap * 0.42, 12, 4];
-      for (const extraGap of gapPasses) {
-        let attempts = 0;
-        while (coords.length < targetCount && attempts < 185) {
-          attempts++;
-          const ang = rng() * Math.PI * 2;
-          const rad = minRad + Math.sqrt(rng()) * (maxRad - minRad);
-          const x = Math.round(CENTER + Math.cos(ang) * rad);
-          const y = Math.round(ARENA_Y + Math.sin(ang) * rad);
-
-          if (Math.hypot(x - CENTER, y - ARENA_Y) > 356 - itemR) continue;
-
-          let safeOk = true;
-          for (const s of safeSpots) {
-            if (Math.hypot(x - s.x, y - s.y) < s.r + itemR) {
-              safeOk = false;
-              break;
-            }
-          }
-          if (!safeOk) continue;
-
-          for (const p of placed) {
-            if (Math.hypot(x - p.x, y - p.y) < p.r + itemR + extraGap) {
-              safeOk = false;
-              break;
-            }
-          }
-          if (safeOk) {
-            coords.push({ x, y, angle: rng() * Math.PI * 2 });
-            placed.push({ x, y, r: itemR });
-          }
-        }
-        if (coords.length >= targetCount) break;
-      }
-      return coords;
-    };
-
-    const bumperCoords = placeExactCount(cfg.bumpers, 32, 50, 40, 315);
-    bumperCoords.forEach(({ x, y }) => {
-      const b = Matter.Bodies.circle(x, y, 31, {
-        isStatic: true,
-        restitution: 1.26,
-        collisionFilter: { category: CAT_GIMMICK, mask: MASK_NORMAL },
-        label: 'bumper'
-      });
-      this.bumpers.push(b);
-    });
-
-    // ダッシュパネルは廃止 → 代わりに「ネバネバもちもち床」＆「ルーレットマス」を配置！
-    this.dashPads = [];
-    const mochiCoords = placeExactCount(cfg.mochiPads || 0, 40, 44, 52, 312);
-    mochiCoords.forEach(({ x, y }) => {
-      this.mochiPads.push({ x, y, r: 40, squishAt: 0 });
-    });
-
-    const rouletteCoords = placeExactCount(cfg.roulettePads || 0, 40, 48, 56, 304);
-    rouletteCoords.forEach(({ x, y, angle }, idx) => {
-      this.roulettePads.push({ x, y, r: 40, idx, displayAngle: angle, launchFlashAt: 0 });
-    });
-
-    const isHyper = this.activeHappening?.id === 'hyper_pinball';
-    if (isHyper) {
-      this.bumpers.forEach((b) => { b.restitution = 1.42; });
+    // 全5種から重複OKでランダムに総数分ピックアップ！
+    const pickedKinds = [];
+    for (let i = 0; i < totalCount; i++) {
+      pickedKinds.push(TRAP_TYPE_POOL[Math.floor(rng() * TRAP_TYPE_POOL.length)]);
     }
 
-    const pillarCoords = placeExactCount(cfg.pillars, 18, 40, 66, 324);
-    pillarCoords.forEach(({ x, y }) => {
-      const p = Matter.Bodies.circle(x, y, 17, {
-        isStatic: true,
-        restitution: isHyper ? 1.35 : 1.18,
-        collisionFilter: { category: CAT_GIMMICK, mask: MASK_NORMAL },
-        label: 'mini_pillar'
-      });
-      p.pillarColor = '#ffd034';
-      this.miniPillars.push(p);
-    });
+    const radiusForKind = (kind) => {
+      if (kind === 'bumper') return 32;
+      if (kind === 'mini_pillar') return 18;
+      if (kind === 'mochi_pad') return 40;
+      if (kind === 'roulette_pad') return 40;
+      return 34; // harisen
+    };
 
-    const harisenCoords = placeExactCount(cfg.harisens || 0, 34, 48, 62, 296);
-    harisenCoords.forEach(({ x, y, angle }) => {
-      this.harisens.push({ x, y, r: 44, restAngle: angle, swingAt: 0 });
-    });
+    // 最大最小距離サンプリング（Blue-Noise分散配置）：一か所に固まらずステージ全体へ均等にバラける！
+    const pickDispersedPoint = (itemR) => {
+      let bestPt = null;
+      let bestScore = -1e9;
+      const sampleCount = 54;
+
+      for (let s = 0; s < sampleCount; s++) {
+        const ang = rng() * Math.PI * 2;
+        const minR = 46;
+        const maxR = Math.max(120, 344 - itemR);
+        const rad = minR + Math.sqrt(rng()) * (maxR - minR);
+        const x = Math.round(CENTER + Math.cos(ang) * rad);
+        const y = Math.round(ARENA_Y + Math.sin(ang) * rad);
+
+        // 初期スポーン位置（1P/2P）とは絶対に干渉しない
+        let safeOk = true;
+        for (const sp of safeSpots) {
+          if (Math.hypot(x - sp.x, y - sp.y) < sp.r + itemR + 8) {
+            safeOk = false;
+            break;
+          }
+        }
+        if (!safeOk) continue;
+
+        // 既に配置済みの罠との最小クリアランスを計算（遠いほど高スコア！）
+        let minClearance = 999;
+        for (const p of placed) {
+          const clearance = Math.hypot(x - p.x, y - p.y) - (p.r + itemR);
+          if (clearance < minClearance) minClearance = clearance;
+        }
+        // スポーン付近や外周ギリギリより、全体へバランスよく散らばる座標を優先
+        const edgeBonus = Math.min(36, (344 - itemR - rad) * 0.25);
+        const score = minClearance + edgeBonus;
+        if (score > bestScore) {
+          bestScore = score;
+          bestPt = { x, y, angle: rng() * Math.PI * 2 };
+        }
+      }
+
+      if (bestPt && (placed.length === 0 || bestScore > 8)) {
+        placed.push({ x: bestPt.x, y: bestPt.y, r: itemR });
+        return bestPt;
+      }
+      return bestPt ? (placed.push({ x: bestPt.x, y: bestPt.y, r: itemR }), bestPt) : null;
+    };
+
+    this.dashPads = [];
+    let rouletteIdx = 0;
+    for (const kind of pickedKinds) {
+      const itemR = radiusForKind(kind);
+      const pt = pickDispersedPoint(itemR);
+      if (!pt) continue;
+
+      if (kind === 'bumper') {
+        const b = Matter.Bodies.circle(pt.x, pt.y, 31, {
+          isStatic: true,
+          restitution: 1.26,
+          collisionFilter: { category: CAT_GIMMICK, mask: MASK_NORMAL },
+          label: 'bumper'
+        });
+        this.bumpers.push(b);
+      } else if (kind === 'mini_pillar') {
+        const p = Matter.Bodies.circle(pt.x, pt.y, 17, {
+          isStatic: true,
+          restitution: 1.18,
+          collisionFilter: { category: CAT_GIMMICK, mask: MASK_NORMAL },
+          label: 'mini_pillar'
+        });
+        p.pillarColor = '#ffd034';
+        this.miniPillars.push(p);
+      } else if (kind === 'mochi_pad') {
+        this.mochiPads.push({ x: pt.x, y: pt.y, r: 40, squishAt: 0 });
+      } else if (kind === 'roulette_pad') {
+        this.roulettePads.push({ x: pt.x, y: pt.y, r: 40, idx: rouletteIdx++, displayAngle: pt.angle, launchFlashAt: 0 });
+      } else if (kind === 'harisen') {
+        this.harisens.push({ x: pt.x, y: pt.y, r: 44, restAngle: pt.angle, swingAt: 0 });
+      }
+    }
 
     Matter.Composite.add(this.engine.world, [...this.bumpers, ...this.miniPillars]);
   }
@@ -1208,10 +1232,9 @@ export class OhajikiGame {
           const spFlatBonus = isSpHit ? 8.5 : 0;
           const bonusKnock = Math.min(maxCap, 3.1 * powerWeightRatio * dmgMultiplier + spFlatBonus);
 
-          Matter.Body.setVelocity(defender, {
-            x: defender.velocity.x + (nx / nLen) * bonusKnock,
-            y: defender.velocity.y + (ny / nLen) * bonusKnock
-          });
+          const nextDefVx = defender.velocity.x + (nx / nLen) * bonusKnock;
+          const nextDefVy = defender.velocity.y + (ny / nLen) * bonusKnock;
+          Matter.Body.setVelocity(defender, { x: nextDefVx, y: nextDefVy });
           // 実写ポーズ端かすりトルク：接触点と速度の外積から自然な大回転を生む！
           const crossClash = nx * attacker.velocity.y - ny * attacker.velocity.x;
           const spinDir = Math.abs(crossClash) > 35 ? Math.sign(crossClash) : (Math.random() > 0.5 ? 1 : -1);
@@ -1236,11 +1259,16 @@ export class OhajikiGame {
           const midX = (this.p1.position.x + this.p2.position.x) / 2;
           const midY = (this.p1.position.y + this.p2.position.y) / 2;
 
-          // スマブラ風「王手フィニッシュズーム」判定（マッチポイント強打 or 必殺SPの豪快ヒット！）
+          // スマブラ式「真・王手フィニッシュズーム」判定：
+          // ① マッチポイント時に、激突後の実物理軌道予測で「このまま場外KOになる！」と確定したショット
+          // ② 高ダメージ相手（45%以上）への必殺SPスマッシュ命中
           const attackerWins = attacker === this.p1 ? this.p1Wins : this.p2Wins;
+          const isLethalMatchPointKO =
+            attackerWins === this.targetWins - 1 &&
+            this.predictDefenderRingOut(defender, nextDefVx, nextDefVy);
+          const isHeavySpBlow = isSpHit && defender.damage >= 45;
           const isMatchPointBlow =
-            ((attackerWins === this.targetWins - 1 && defender.damage >= 84 && bonusKnock >= 10.8) ||
-              (isSpHit && defender.damage >= 45)) &&
+            (isLethalMatchPointKO || isHeavySpBlow) &&
             (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
           const isHeavySmash = isSpHit || isMatchPointBlow || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
@@ -1749,12 +1777,12 @@ export class OhajikiGame {
         playSE('glue', 0.9);
 
         if (pickedId === 'big') {
-          b.bigTurns = 2;
+          b.bigTurns = 3;
           const bigScale = Math.min(1.85, Math.max(1.34, this.getNaturalBaseScale(label) * 1.18));
           this.applyFighterScale(label, bigScale);
           const refreshed = label === 'p1' ? this.p1 : this.p2;
           this.refreshBodyPhysicsForHappening(refreshed);
-          announceAction('item_get', 'どすこい太り化!! 体重ドーンで跳ね返り激減だァ!!', { minGapMs: 550 });
+          announceAction('item_get', 'どすこい太り化!! 3ターンまん丸重量級で跳ね返り激減だァ!!', { minGapMs: 550 });
           this.addPopup('どすこい!!', px, py, '#ff5429');
         } else if (pickedId === 'turbo') {
           b.turboReady = true;
@@ -1764,13 +1792,13 @@ export class OhajikiGame {
         } else if (pickedId === 'bunshin') {
           playSE('clone_poof', 0.95);
           this.spawnBunshinClones(label);
-          announceAction('bunshin_cast', '分身の術!! 同じ人間が増殖したァァ!!', { minGapMs: 550 });
+          announceAction('bunshin_cast', '分身の術!! そっくりな偽物が出現、どっちが本物だァァ!!', { minGapMs: 550 });
           this.addPopup('分身!!', px, py, '#9b5de5');
         } else if (pickedId === 'heal') {
-          b.damage = Math.max(0, b.damage - 35);
-          announceAction('item_get', '回復アイテム!! ダメージがグッと減ったぞォ!!', { minGapMs: 550 });
-          this.shockRings.push({ x: px, y: py, maxR: 82, color: '#1fd173', born: performance.now(), dur: 320 });
-          this.addPopup('-35%', px, py, '#1fd173');
+          b.damage = 0;
+          announceAction('item_get', '完全回復!! 吹っ飛び率が0%にリセットだァ!!', { minGapMs: 550 });
+          this.shockRings.push({ x: px, y: py, maxR: 88, color: '#1fd173', born: performance.now(), dur: 340 });
+          this.addPopup('全回復 0%!', px, py, '#1fd173');
         } else if (pickedId === 'sp_max') {
           this.spMaxItemPicked = true;
           const rem = this.getSpRemainingUses(b);
@@ -1990,6 +2018,131 @@ export class OhajikiGame {
     // 発射時はガイドラインと100%完全一致させるため無回転で直進し、衝突時の物理トルクで回転させる
     const angVel = 0;
     return { vel, angVel };
+  }
+
+  /**
+   * スマブラ式「撃墜確定フィニッシュズーム」軌道予測：
+   * 激突直後の相手速度でシャドウ物理シミュレーションを走らせ、
+   * 現在の壁・バンパー・もち床を踏まえて本当にリング外へ落ちる時だけ true を返す！
+   */
+  predictDefenderRingOut(defender, postVx, postVy) {
+    const startSpd = Math.hypot(postVx, postVy);
+    if (startSpd < 9.5) return false;
+
+    const simEngine = Matter.Engine.create({ gravity: { x: 0, y: 0 } });
+    const simWalls = [];
+    this.walls.forEach((w) => {
+      if (w.hp <= 0) return;
+      const wBody = Matter.Bodies.rectangle(w.position.x, w.position.y, w.segLen || 230, w.segThick || 28, {
+        isStatic: true,
+        angle: w.angle,
+        restitution: w.restitution,
+        friction: w.friction,
+        label: 'pred_wall'
+      });
+      wBody.simHp = w.hp;
+      wBody.theta = w.theta;
+      simWalls.push(wBody);
+    });
+
+    const statics = [...simWalls];
+    this.cornerPosts.forEach((cp) => {
+      statics.push(Matter.Bodies.circle(cp.position.x, cp.position.y, 14, {
+        isStatic: true,
+        restitution: cp.restitution,
+        label: 'pred_post'
+      }));
+    });
+    this.bumpers.forEach((b) => {
+      statics.push(Matter.Bodies.circle(b.position.x, b.position.y, 31, {
+        isStatic: true,
+        restitution: b.restitution,
+        label: 'pred_bumper'
+      }));
+    });
+    this.miniPillars.forEach((p) => {
+      statics.push(Matter.Bodies.circle(p.position.x, p.position.y, 17, {
+        isStatic: true,
+        restitution: p.restitution,
+        label: 'pred_pillar'
+      }));
+    });
+
+    const simDef = this.createBody(
+      defender.position.x,
+      defender.position.y,
+      defender.fighter,
+      'pred_def',
+      defender.scaleMult || 1.0,
+      false,
+      Boolean(defender.isFatRound)
+    );
+    simDef.damage = defender.damage;
+    simDef.frictionAir = defender.frictionAir;
+    simDef.restitution = defender.restitution;
+    Matter.Body.setAngle(simDef, defender.angle);
+    Matter.Body.setVelocity(simDef, { x: postVx, y: postVy });
+    Matter.Composite.add(simEngine.world, [...statics, simDef]);
+
+    const pendingRem = [];
+    Matter.Events.on(simEngine, 'collisionStart', (ev) => {
+      for (const pair of ev.pairs) {
+        const a = pair.bodyA.parent || pair.bodyA;
+        const b = pair.bodyB.parent || pair.bodyB;
+        if (a.label === 'pred_wall' || b.label === 'pred_wall') {
+          const w = a.label === 'pred_wall' ? a : b;
+          const spd = Matter.Body.getSpeed(simDef);
+          const heavyBreak = this.chaosMode === 'one_hit' || (simDef.damage >= 90 && spd >= 14.0);
+          if (heavyBreak || (w.simHp <= 1 && (spd >= 5.5 || simDef.damage >= 65))) {
+            w.simHp -= heavyBreak ? 2 : 1;
+            if (w.simHp <= 0 && !w._predRemoved) {
+              w._predRemoved = true;
+              pendingRem.push(w);
+              if (heavyBreak) {
+                const outX = Math.cos(w.theta);
+                const outY = Math.sin(w.theta);
+                Matter.Body.setVelocity(simDef, {
+                  x: outX * Math.max(14, spd * 0.85),
+                  y: outY * Math.max(14, spd * 0.85)
+                });
+              }
+            }
+          }
+        }
+      }
+    });
+
+    const subDiv = startSpd > 18 ? 3 : 2;
+    const subDt = FIXED_DT / subDiv;
+    for (let step = 0; step < 58; step++) {
+      for (let sd = 0; sd < subDiv; sd++) {
+        Matter.Engine.update(simEngine, subDt);
+        if (pendingRem.length > 0) {
+          pendingRem.splice(0).forEach((rm) => {
+            try { Matter.Composite.remove(simEngine.world, rm); } catch (_) {}
+          });
+        }
+      }
+      if (this.mochiPads?.length) {
+        const spd = Matter.Body.getSpeed(simDef);
+        if (spd >= 0.5) {
+          for (const pad of this.mochiPads) {
+            if (Math.hypot(simDef.position.x - pad.x, simDef.position.y - pad.y) < pad.r + 22) {
+              Matter.Body.setVelocity(simDef, { x: simDef.velocity.x * 0.80, y: simDef.velocity.y * 0.80 });
+              break;
+            }
+          }
+        }
+      }
+      const d = Math.hypot(simDef.position.x - CENTER, simDef.position.y - ARENA_Y);
+      if (d > this.currentRingOutRadius) {
+        return true;
+      }
+      if (Matter.Body.getSpeed(simDef) < 0.35) {
+        return false;
+      }
+    }
+    return false;
   }
 
   /**
@@ -3269,25 +3422,20 @@ export class OhajikiGame {
       this.pendingShots = { p1: null, p2: null };
       this.simulLocalStep = 'p1';
 
-      // 🎲 気まぐれハプニングラウンド抽選（シード固定なのでオンラインP2Pでも両者完全一致！）
-      if (this.happeningEnabled) {
-        const hRng = mulberry32(this.baseSeed + this.roundIndex * 3571);
-        const hPick = Math.floor(hRng() * HAPPENING_EVENTS.length);
-        this.activeHappening = HAPPENING_EVENTS[hPick] || HAPPENING_EVENTS[HAPPENING_EVENTS.length - 1];
-      } else {
-        this.activeHappening = HAPPENING_EVENTS[HAPPENING_EVENTS.length - 1];
-      }
+      // 気まぐれハプニングは廃止：選択されたステージ（標準土俵 / 氷の床）と全員デカ人間ルールを毎ラウンド維持！
+      this.activeHappening = this.stageTheme === 'ice'
+        ? HAPPENING_EVENTS[0]
+        : HAPPENING_EVENTS[HAPPENING_EVENTS.length - 1];
 
       this.restoreAllWallsFull();
 
-      const startBig = this.activeHappening.id === 'big_everyone';
       const isOneHit = this.chaosMode === 'one_hit';
       const isRaid = this.chaosMode === 'boss_raid';
 
       if (!isRaid) {
         this.p1.damage = isOneHit ? 300 : 0;
       }
-      this.p1.bigTurns = startBig ? 99 : 0;
+      this.p1.bigTurns = 0;
       this.p1.turboReady = false;
       this.p1.spActiveShot = false;
       this.p1.rouletteHold = null;
@@ -3301,7 +3449,7 @@ export class OhajikiGame {
       }
 
       this.p2.damage = isOneHit ? 300 : 0;
-      this.p2.bigTurns = startBig ? 99 : 0;
+      this.p2.bigTurns = 0;
       this.p2.turboReady = false;
       this.p2.spActiveShot = false;
       this.p2.rouletteHold = null;
@@ -3334,9 +3482,7 @@ export class OhajikiGame {
 
       const isMatchPoint =
         this.p1Wins === this.targetWins - 1 || this.p2Wins === this.targetWins - 1;
-      if (this.activeHappening?.id !== 'normal' && this.activeHappening?.voice) {
-        announceAction('happening_event', `ハプニング発生！${this.activeHappening.voice}`);
-      } else if (isMatchPoint) {
+      if (isMatchPoint) {
         announceAction('match_point', `ROUND ${this.currentRound} マッチポイント!! あと1勝で決着だァァ!!`);
       } else {
         announceAction('next_round', `ROUND ${this.currentRound} リスポーン完了！準備はいいかワン！`);
@@ -3553,8 +3699,8 @@ export class OhajikiGame {
       this.setSpPassThrough(this.p2, false);
       const nat1 = this.getNaturalBaseScale('p1');
       const nat2 = this.getNaturalBaseScale('p2');
-      if (this.p1.bigTurns <= 0 && Math.abs((this.p1.scaleMult || 1) - nat1) > 0.05) this.applyFighterScale('p1', nat1);
-      if (this.p2.bigTurns <= 0 && Math.abs((this.p2.scaleMult || 1) - nat2) > 0.05) this.applyFighterScale('p2', nat2);
+      if (this.p1.bigTurns <= 0 && (Math.abs((this.p1.scaleMult || 1) - nat1) > 0.05 || this.p1.isFatRound)) this.applyFighterScale('p1', nat1);
+      if (this.p2.bigTurns <= 0 && (Math.abs((this.p2.scaleMult || 1) - nat2) > 0.05 || this.p2.isFatRound)) this.applyFighterScale('p2', nat2);
       this.refreshBodyPhysicsForHappening(this.p1);
       this.refreshBodyPhysicsForHappening(this.p2);
       // 分身ダミーの寿命ターン経過
@@ -4145,32 +4291,50 @@ export class OhajikiGame {
     ctx.beginPath(); ctx.roundRect(-boxR + 5, -boxR + 4, (boxR - 5) * 2, 14, 8); ctx.fill();
 
     if (it.typeId === 'bunshin') {
-      // 分身の術：双子シルエット2体＋手裏剣キラキラ
-      for (const ox of [-9, 9]) {
-        ctx.fillStyle = ox < 0 ? '#ffe047' : '#ffffff';
+      // 分身の術：同じ人型が2人に増えるシルエット＋煙雲＆「×2」で直感的に表現！
+      for (const [ox, col] of [[-11, '#ffffff'], [10, '#ffe047']]) {
+        ctx.fillStyle = col;
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(ox, -5, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.roundRect(ox - 8.5, 3, 17, 13, 5); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(ox, -9, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(ox - 7.5, -1, 15, 13, 5); ctx.fill(); ctx.stroke();
       }
+      ctx.font = '900 13px Lilita One, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 3.8;
+      ctx.fillStyle = '#ffe047';
+      ctx.strokeText('×2', 0, 17);
+      ctx.fillText('×2', 0, 17);
     } else if (it.typeId === 'big') {
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = 'round';
-      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        ctx.beginPath();
-        ctx.moveTo(sx * 7, sy * 7);
-        ctx.lineTo(sx * 19, sy * 19);
-        ctx.moveTo(sx * 19, sy * 11);
-        ctx.lineTo(sx * 19, sy * 19);
-        ctx.lineTo(sx * 11, sy * 19);
-        ctx.stroke();
-      }
+      // どすこい太り：まん丸ぷっくりお相撲さん風フォルム＋外向き膨張矢印で直感的に表現！
       ctx.fillStyle = '#ffe047';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, 2, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.roundRect(-11, 9, 22, 11, 5); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 2.6;
+      // ぷっくり丸いお腹ボディ
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 17, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // ちょこんと可愛い頭
+      ctx.beginPath();
+      ctx.arc(0, -11, 7.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 左右への膨張矢印（太る表現！）
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sx * 14, 6);
+        ctx.lineTo(sx * 23, 6);
+        ctx.moveTo(sx * 19, 1);
+        ctx.lineTo(sx * 23, 6);
+        ctx.lineTo(sx * 19, 11);
+        ctx.stroke();
+      }
     } else if (it.typeId === 'sp_max') {
       // SP MAXアイテム：虹金オーラ＆8芒星スパーク＋「SP」エンブレム！
       const spPulse = 1 + 0.08 * Math.sin(now * 0.015);
@@ -4234,18 +4398,7 @@ export class OhajikiGame {
       ctx.fill();
     }
 
-    ctx.fillStyle = '#1c103b';
-    ctx.beginPath(); ctx.roundRect(-48, boxR + 5, 96, 23, 11); ctx.fill();
-    ctx.fillStyle = meta.badgeBg;
-    ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.roundRect(-48, boxR + 3, 96, 23, 11); ctx.fill(); ctx.stroke();
-
-    ctx.font = 'bold 12.5px "Mochiy Pop One", sans-serif';
-    ctx.fillStyle = '#1c103b';
-    ctx.textAlign = 'center';
-    ctx.fillText(meta.tag, 0, boxR + 19);
-
+    // 全アイテム名称ラベルは非表示（アイコン絵柄のみでスッキリ直感判断！）
     ctx.restore();
   }
 
@@ -4846,8 +4999,6 @@ export class OhajikiGame {
       drawSubPill(196, '#ff6a00', '#ffffff', `通算 ${this.streamerStreakBase}人斬り!`, 'bold 11.5px "M PLUS Rounded 1c", sans-serif');
     } else if (this.climaxTriggered) {
       drawSubPill(168, '#ff2442', '#ffe047', 'SUDDEN DEATH!!', '400 12px "Reggae One", "M PLUS Rounded 1c", sans-serif');
-    } else if (this.activeHappening && this.activeHappening.id !== 'normal') {
-      drawSubPill(204, '#9b5de5', '#ffe047', this.activeHappening.badge, 'bold 11.5px "M PLUS Rounded 1c", sans-serif');
     } else {
       const remToSd = Math.max(1, SUDDEN_DEATH_TURNS - this.roundTurnCount);
       if (isRaid || remToSd <= 3) {
@@ -5529,13 +5680,9 @@ export class OhajikiGame {
       ctx.strokeText(mainHeadline, 0, 28);
       ctx.fillText(mainHeadline, 0, 28);
 
-      // マッチポイント／ハプニング時だけサブ1行（壁リセット等の不要文言は出さない）
+      // マッチポイント時だけサブ1行
       if (!isFightBeat) {
-        const subNote = (this.activeHappening && this.activeHappening.id !== 'normal')
-          ? this.activeHappening.badge
-          : isMatchPoint
-            ? 'MATCH POINT!'
-            : '';
+        const subNote = isMatchPoint ? 'MATCH POINT!' : '';
         if (subNote) {
           ctx.font = 'bold 26px "Mochiy Pop One", sans-serif';
           ctx.strokeStyle = '#1c103b';
@@ -5699,8 +5846,8 @@ export class OhajikiGame {
       ctx.fill();
       ctx.stroke();
 
-      // 3. 丸型メイン土俵フィールド（実写切り抜きが最も映える明るいクリーム木目調＋コミック土俵ライン！）
-      const isIce = this.activeHappening?.id === 'ice_floor';
+      // 3. 丸型メイン土俵フィールド（標準クリーム木目調 ／ ツルツル氷の床ステージ！）
+      const isIce = this.stageTheme === 'ice';
       const floorGrad = ctx.createRadialGradient(CENTER, ARENA_Y - 30, 40, CENTER, ARENA_Y, WALL_RADIUS - 12);
       if (isIce) {
         floorGrad.addColorStop(0, '#f0fbff');
@@ -5824,12 +5971,87 @@ export class OhajikiGame {
         ctx.restore();
       });
 
-      // 「分身の術」で増殖したハリボテ人間ダミーの描画！
+      // 共通ヘルパー：頭上2段表示（上段＝％段階色＋淡赤点滅発光／下段＝チーム色プレイヤー名）
+      const drawOverheadTag = (posX, posY, halfH, dmgValRaw, tagStr, isP1Side) => {
+        const dmgVal = Math.round(dmgValRaw || 0);
+        const labelX = Math.max(78, Math.min(STAGE_SIZE - 78, posX));
+        const nameY = Math.max(138, posY - halfH - 10);
+        const pctY = nameY - 22;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        const isCritical = dmgVal >= 140;
+        const isDanger = dmgVal >= 100;
+        const isWarn = dmgVal >= 50;
+        const pctFontPx = isCritical ? 29 : (isDanger ? 27 : 25);
+        ctx.font = `900 ${pctFontPx}px Lilita One, sans-serif`;
+
+        if (isDanger) {
+          const pulseSpd = isCritical ? 0.011 : 0.007;
+          const pulse = 0.5 + 0.5 * Math.sin(now * pulseSpd);
+          const gCh = Math.round((isCritical ? 36 : 56) + pulse * (isCritical ? 88 : 96));
+          const bCh = Math.round((isCritical ? 54 : 74) + pulse * (isCritical ? 84 : 90));
+          const pctFill = `rgb(255, ${gCh}, ${bCh})`;
+          ctx.save();
+          ctx.shadowColor = `rgba(255, 58, 86, ${(0.35 + pulse * 0.52).toFixed(2)})`;
+          ctx.shadowBlur = (isCritical ? 12 : 9) + pulse * 12;
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 6.5;
+          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.fillStyle = pctFill;
+          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.restore();
+        } else {
+          const pctFill = isWarn ? '#ffe047' : '#ffffff';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 6.5;
+          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.fillStyle = pctFill;
+          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
+        }
+
+        ctx.font = '800 15px "M PLUS Rounded 1c", sans-serif';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4.6;
+        ctx.fillStyle = isP1Side ? '#5ce1ff' : '#ff8cb8';
+        ctx.strokeText(tagStr, labelX, nameY, 150);
+        ctx.fillText(tagStr, labelX, nameY, 150);
+        ctx.restore();
+      };
+
+      // どすこい太り用：実写キャラをまん丸○バルーン体型へぷっくり膨らませる16分割球面バルジ描画！
+      const drawBulgedSprite = (sprite, halfSz, wobble) => {
+        const sw = sprite.naturalWidth || sprite.width || 128;
+        const sh = sprite.naturalHeight || sprite.height || 128;
+        const slices = 16;
+        const dstH = halfSz * 2.04;
+        const topY = -dstH / 2;
+        const sliceSrcH = sh / slices;
+        const sliceDstH = dstH / slices;
+        for (let i = 0; i < slices; i++) {
+          const t = (i + 0.5) / slices; // 0(頭) 〜 0.5(お腹最大!) 〜 1(足)
+          const belly = Math.sin(t * Math.PI);
+          const roundW = halfSz * 2 * (1.16 + 0.72 * Math.pow(belly, 0.75) + wobble * belly);
+          ctx.drawImage(
+            sprite,
+            0, i * sliceSrcH, sw, sliceSrcH + 0.6,
+            -roundW / 2, topY + i * sliceDstH, roundW, sliceDstH + 0.7
+          );
+        }
+      };
+
+      // 「分身の術」で召喚した完全擬態分身（本体と100%同じ見た目・％・名前で心理戦！）
       this.clones.forEach((cl) => {
-        const cSc = cl.scaleMult || 0.86;
+        const ownerBody = cl.ownerLabel === 'p1' ? this.p1 : this.p2;
+        const cSc = cl.scaleMult || ownerBody?.scaleMult || 1.14;
         const cHalf = 54 * cSc;
         const cSprite = getFighterDrawable(cl.fighter, false);
         if (!cSprite) return;
+        const isCloneFat = (ownerBody?.bigTurns || cl.bigTurns || 0) > 0;
+
         ctx.save();
         ctx.translate(cl.position.x, cl.position.y);
         const sqAge = now - (cl.squashAt || 0);
@@ -5841,20 +6063,17 @@ export class OhajikiGame {
           ctx.rotate(-(cl.squashAng || 0));
         }
         ctx.rotate(cl.angle);
-        ctx.globalAlpha = 0.90;
-        ctx.drawImage(cSprite, -cHalf, -cHalf, cHalf * 2, cHalf * 2);
+        if (isCloneFat) {
+          drawBulgedSprite(cSprite, cHalf, Math.sin(now * 0.011) * 0.06);
+        } else {
+          ctx.drawImage(cSprite, -cHalf, -cHalf, cHalf * 2, cHalf * 2);
+        }
         ctx.restore();
 
-        ctx.save();
-        ctx.font = 'bold 12px "Mochiy Pop One", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#9b5de5';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3;
-        const clTag = `${this.getPlayerDisplayTag(cl.ownerLabel)}の分身`;
-        ctx.strokeText(clTag, cl.position.x, cl.position.y - cHalf - 6, 130);
-        ctx.fillText(clTag, cl.position.x, cl.position.y - cHalf - 6, 130);
-        ctx.restore();
+        // 本体と100%同一の2段表示（本体の最新％・チームカラー名を表示し、偽物と一目でバレない！）
+        const cloneTag = this.getPlayerDisplayTag(cl.ownerLabel);
+        const cloneDmg = ownerBody ? ownerBody.damage : (cl.damage || 0);
+        drawOverheadTag(cl.position.x, cl.position.y, cHalf, cloneDmg, cloneTag, cl.ownerLabel === 'p1');
       });
 
       [this.p1, this.p2].forEach((b, idx) => {
@@ -5932,7 +6151,7 @@ export class OhajikiGame {
         }
 
         // 太り化中（どすこい状態）：金色の枠は表示せず、人間そのものが横幅ドーンと太って見えるコミカル変形！
-        const isFatBody = b.bigTurns > 0 || this.activeHappening?.id === 'big_everyone';
+        const isFatBody = b.bigTurns > 0;
 
         // ① 顔面ペシャンコ＆ビヨーン弾力変形 ＋ 被弾マンガ落書き（特大タンコブ・鼻血・ぐるぐる目）
         ctx.save();
@@ -5948,14 +6167,16 @@ export class OhajikiGame {
         }
 
         ctx.rotate(b.angle);
-        if (isFatBody) {
-          const wob = Math.sin(now * 0.011) * 0.045;
-          ctx.scale(1.52 + wob, 0.96 - wob * 0.5);
-        }
         const isHurt = now < b.hurtUntil;
         const hasCustomHurt = Boolean(b.fighter.hurtDataUrl || b.fighter.hurtImg || b.fighter.hurtCanvas);
         const sprite = getFighterDrawable(b.fighter, isHurt && hasCustomHurt);
-        if (sprite) ctx.drawImage(sprite, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);
+        if (sprite) {
+          if (isFatBody) {
+            drawBulgedSprite(sprite, drawHalf, Math.sin(now * 0.011) * 0.06);
+          } else {
+            ctx.drawImage(sprite, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);
+          }
+        }
 
         if (isHurt) {
           // 頭上のぷっくり特大タンコブ（絆創膏つき）
@@ -6048,59 +6269,15 @@ export class OhajikiGame {
           ctx.restore();
         }
 
-        // 頭上の2段表示：上段＝大きく見やすい吹っ飛び％（白⇒黄色⇒淡い赤点滅発光）／下段＝固定チーム色のプレイヤー名！
-        const tag = this.getPlayerDisplayTag(label);
-        const dmgVal = Math.round(b.damage || 0);
-        const labelX = Math.max(78, Math.min(STAGE_SIZE - 78, b.position.x));
-        const nameY = Math.max(138, b.position.y + dropOffsetY - drawHalf - 10);
-        const pctY = nameY - 22;
-
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-
-        // 上段：吹っ飛び％（0-49% 白 / 50-99% 黄色 / 100-139% 赤＋淡い点滅発光 / 140%+ 真紅＋強め点滅発光）
-        const isCritical = dmgVal >= 140;
-        const isDanger = dmgVal >= 100;
-        const isWarn = dmgVal >= 50;
-        const pctFontPx = isCritical ? 29 : (isDanger ? 27 : 25);
-        ctx.font = `900 ${pctFontPx}px Lilita One, sans-serif`;
-
-        let pctFill = '#ffffff';
-        if (isDanger) {
-          const pulseSpd = isCritical ? 0.011 : 0.007;
-          const pulse = 0.5 + 0.5 * Math.sin(now * pulseSpd);
-          // 淡く赤色に滑らか点滅発光（白みのある淡赤 ⇔ 鮮烈な赤をサイン波で連続補間）
-          const gCh = Math.round((isCritical ? 36 : 56) + pulse * (isCritical ? 88 : 96));
-          const bCh = Math.round((isCritical ? 54 : 74) + pulse * (isCritical ? 84 : 90));
-          pctFill = `rgb(255, ${gCh}, ${bCh})`;
-          ctx.save();
-          ctx.shadowColor = `rgba(255, 58, 86, ${(0.35 + pulse * 0.52).toFixed(2)})`;
-          ctx.shadowBlur = (isCritical ? 12 : 9) + pulse * 12;
-          ctx.strokeStyle = '#1c103b';
-          ctx.lineWidth = 6.5;
-          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
-          ctx.fillStyle = pctFill;
-          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
-          ctx.restore();
-        } else {
-          pctFill = isWarn ? '#ffe047' : '#ffffff';
-          ctx.strokeStyle = '#1c103b';
-          ctx.lineWidth = 6.5;
-          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
-          ctx.fillStyle = pctFill;
-          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
-        }
-
-        // 下段：プレイヤー名（ダメージが上がっても黄色にせず各チームカラーで固定！）
-        ctx.font = '800 15px "M PLUS Rounded 1c", sans-serif';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4.6;
-        ctx.fillStyle = idx === 0 ? '#5ce1ff' : '#ff8cb8';
-        ctx.strokeText(tag, labelX, nameY, 150);
-        ctx.fillText(tag, labelX, nameY, 150);
-        ctx.restore();
+        // 頭上の2段表示（共通ヘルパーで分身とも100%完全同一の見た目！）
+        drawOverheadTag(
+          b.position.x,
+          b.position.y + dropOffsetY,
+          drawHalf,
+          b.damage,
+          this.getPlayerDisplayTag(label),
+          idx === 0
+        );
       });
 
       // 衝撃波リング描画（半径下限保護つき）
