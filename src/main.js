@@ -2606,7 +2606,7 @@ document.getElementById('btn-deck-return-game')?.addEventListener('click', () =>
   renderGamePrepScreen();
   showScreen('screen-game-prep');
 });
-document.getElementById('btn-deck-add-photo').addEventListener('click', () => {
+document.getElementById('btn-deck-add-photo')?.addEventListener('click', () => {
   returnScreenFromCutout = 'screen-deck';
   openCutoutEditor();
 });

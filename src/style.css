@@ -7224,3 +7224,69 @@ body.findclone-battle-active .battle-stamp-dock {
   font-weight: 700;
   opacity: 0.85;
 }
+
+
+/* =========================================================================
+   v7.1 タイトル画面フッター最下部固定・LET'S PLAY!!非干渉・デッキ上部バー整列
+   ========================================================================= */
+
+/* 1. タイトル画面：利用規約を画面最下部へ配置 */
+.title-bottom-legal {
+  align-self: center;
+  margin-top: auto !important;
+  margin-bottom: calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+  position: relative;
+  z-index: 3;
+}
+
+/* 2. ゲームスタート遷移「HUMAN TOYBOX / LET'S PLAY!!」上下非干渉のゆとり設計 */
+.tlt-badge {
+  gap: 12px !important;
+  padding: 20px 38px 18px !important;
+}
+.tlt-badge small {
+  line-height: 1.25 !important;
+  display: block;
+}
+.tlt-badge strong {
+  line-height: 1.08 !important;
+  transform: translateY(0.06em) !important;
+}
+@media (max-width: 820px) {
+  .tlt-badge {
+    gap: 10px !important;
+    padding: 16px 26px 14px !important;
+  }
+}
+
+/* 3. マイキャラデッキ＆スタンプ編集ヘッダー：スマホでも1列目左右ボタン＋2列目中央見出しでピタッと整列 */
+@media (max-width: 820px) {
+  .deck-top-bar,
+  .stamps-top-bar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    row-gap: 8px !important;
+    column-gap: 8px !important;
+  }
+  .deck-top-bar .deck-top-left-btns,
+  .stamps-top-bar > #btn-stamps-back {
+    order: 1;
+    flex: 0 0 auto;
+  }
+  .deck-top-bar .top-right-pills,
+  .stamps-top-bar .top-right-pills {
+    order: 2;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .deck-top-bar .screen-sub-heading,
+  .stamps-top-bar .screen-sub-heading {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    text-align: center;
+    padding: 2px 4px !important;
+  }
+}
