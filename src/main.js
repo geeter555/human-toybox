@@ -841,7 +841,27 @@ function showShareToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
 }
 
+const ONLINE_COMING_SOON = true;
+
+function showOnlineComingSoonToast() {
+  showShareToast('オンライン対戦は現在パワーアップ準備中です！全5種目の完成後に公開予定！');
+}
+
 function syncOnlineShareLabels() {
+  if (ONLINE_COMING_SOON) {
+    const lobbyShareTxt = document.getElementById('lobby-oneclick-room-txt');
+    if (lobbyShareTxt) lobbyShareTxt.textContent = 'オンライン対戦（準備中）';
+    const prepInviteBtn = document.getElementById('btn-prep-quick-invite');
+    if (prepInviteBtn) {
+      prepInviteBtn.classList.add('is-coming-soon');
+      const sp = prepInviteBtn.querySelector('span');
+      if (sp) sp.textContent = 'オンライン対戦（準備中）';
+      else prepInviteBtn.textContent = 'オンライン対戦（準備中）';
+    }
+    const statusEl = document.getElementById('multi-room-status');
+    if (statusEl) statusEl.textContent = '同じ端末で2P対戦が遊べます！（オンライン対戦は現在パワーアップ準備中）';
+    return;
+  }
   const code = p2p.roomCode;
   const onlineTxt = code ? `ルーム ${code} 管理` : '4桁番号入力 / 設定';
   document.getElementById('online-room-btn-txt').textContent = onlineTxt;
@@ -1602,7 +1622,7 @@ function renderGamePrepScreen() {
         : 'マルチプレイ（この端末で2P対戦）';
 
   const onlineBtn = document.getElementById('btn-prep-online');
-  onlineBtn.classList.toggle('hidden', playMode !== 'multi');
+  onlineBtn.classList.toggle('hidden', ONLINE_COMING_SOON || playMode !== 'multi');
 
   syncRuleButtonsUI();
 
@@ -2852,6 +2872,10 @@ async function invokeNativeShareFromButton(payload) {
 
 // 各画面のワンボタン招待トリガー（ゲーム紹介シェア vs 対戦ルーム招待を明確に分離！）
 document.getElementById('btn-title-room-share')?.addEventListener('click', () => {
+  if (ONLINE_COMING_SOON) {
+    showOnlineComingSoonToast();
+    return;
+  }
   ensureBGM();
   updateLobbyCounts();
   showScreen('screen-lobby');
@@ -2862,10 +2886,18 @@ document.getElementById('btn-lobby-invite')?.addEventListener('click', () => {
   openOneClickShare({ mode: 'game', lockMode: 'game', gameHint: null, tryNative: true });
 });
 document.getElementById('btn-lobby-oneclick-room')?.addEventListener('click', () => {
+  if (ONLINE_COMING_SOON) {
+    showOnlineComingSoonToast();
+    return;
+  }
   // マルチプレイ内は「4桁対戦ルーム自動作成＆0秒合流招待専用」
   openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: null, tryNative: true });
 });
 document.getElementById('btn-prep-quick-invite')?.addEventListener('click', () => {
+  if (ONLINE_COMING_SOON) {
+    showOnlineComingSoonToast();
+    return;
+  }
   openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: selectedGame, tryNative: true });
   renderGamePrepScreen();
 });
