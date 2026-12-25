@@ -233,20 +233,20 @@ const GAME_INFO = {
     title: '真顔ハリセン大乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: 'バネ関節でグニャグニャ動くペラキャラスマッシュ決戦！ゴム腕でビヨーンと伸びる「巨大ハリセン」と「顔面ドロップキック」でダメージ％を溜め、相手をステージから2回張り飛ばしたら勝利！',
+    rule: '切り抜いたポーズのまま暴れ回る2Dスマッシュ大乱闘！ゴム腕で伸びる「巨大ハリセン」と「ドロップキック」でダメージ％を溜め、相手を場外へ規定本数吹っ飛ばせば勝利！',
     ruleLines: [
-      'バネ関節でグニャグニャ動く、はちゃめちゃ2D乱闘バトル！',
-      '攻撃でダメージ％を溜めて、相手をステージ外へ2回吹っ飛ばせば勝利！'
+      '実写ポーズのまま暴れる、はちゃめちゃ2Dスマッシュ乱闘バトル！',
+      '攻撃でダメージ％を溜めて、相手を場外へ吹っ飛ばし規定本数を先取せよ！'
     ],
     controls: [
-      { key: '① 左右ジャンプ移動', desc: 'ステージ上で間合いを調整しよう。<br>（下部ボタン ／ キーボード A・Dキー）', svg: SVG_ILLUS.ragJump },
-      { key: '② 巨大ハリセン＆キック', desc: '中距離は「巨大ハリセン」（Fキー）、<br>一気に攻めるなら「ドロップキック」（Space）！', svg: SVG_ILLUS.ragKick }
+      { key: '① 左右移動＆2段ジャンプ', desc: '下段の◀▶ボタン長押しで移動、▲ボタンで2段ジャンプ＆復帰！<br>（キーボード A・D移動 / Wジャンプ）', svg: SVG_ILLUS.ragJump },
+      { key: '② 巨大ハリセン＆キック', desc: '上段の「巨大ハリセン」（Fキー）でリーチ攻撃、<br>「ドロップキック」（Space）で一気に吹っ飛ばせ！', svg: SVG_ILLUS.ragKick }
     ],
     tips: [
       '<strong>ハリセン主力戦法：</strong>巨大ハリセンはリーチが長く、当てると特大タンコブ＆高ダメージ！',
-      '<strong>トドメの一撃：</strong>ダメージ％が溜まった相手にドロップキックを叩き込んで場外へ飛ばそう！'
+      '<strong>2段ジャンプ復帰：</strong>吹っ飛ばされても2段ジャンプと左右移動でリングへ戻れるぞ！'
     ],
-    tip: '巨大ハリセンはリーチが長く、当たると「スパーン!!」と特大タンコブ＆高ダメージを与えられる主力ツッコミ技だ！'
+    tip: '巨大ハリセンで％を溜め、ドロップキックや強打で場外へ吹っ飛ばそう！'
   },
   wallhole: {
     num: 'GAME 04',
@@ -330,6 +330,10 @@ let bridgeCharPool = 'random'; // 'random' | 'fixed'
 let bridgeSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
 let bridgeWindMode = 'off'; // 'off' | 'late' | 'always'
 let bridgeTurnSec = 20; // 20 | 30 | 0 (無制限)
+
+// GAME 03 真顔ハリセン大乱闘設定
+let ragdollTargetWins = 2; // 1 | 2 | 3
+let ragdollStageMode = 'standard'; // 'standard' | 'platforms' | 'ice'
 
 const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
 let streamerSafeMode = (() => {
@@ -797,6 +801,16 @@ function syncRuleButtonsUI() {
   document.querySelectorAll('.bridge-wind-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bwind === bridgeWindMode));
   document.querySelectorAll('.bridge-time-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.btime) === bridgeTurnSec));
 
+  const rChip = document.getElementById('ragdoll-rule-summary-chip');
+  if (rChip) {
+    const rStLbl = ragdollStageMode === 'platforms' ? '2段足場' : (ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準リング');
+    rChip.textContent = `${ragdollTargetWins}本先取 / ${rStLbl}`;
+  }
+  const isRagStd = ragdollTargetWins === 2 && ragdollStageMode === 'standard';
+  document.getElementById('btn-ragdoll-reset-std')?.classList.toggle('active-tool', isRagStd);
+  document.querySelectorAll('.rag-wins-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.rwins) === ragdollTargetWins));
+  document.querySelectorAll('.rag-stage-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.rstage === ragdollStageMode));
+
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
@@ -969,6 +983,7 @@ function showScreen(id) {
   if (id !== 'screen-battle') {
     document.body.classList.remove('ohajiki-battle-active');
     document.body.classList.remove('bridge-battle-active');
+    document.body.classList.remove('ragdoll-battle-active');
   }
   window.scrollTo(0, 0);
   gsap.fromTo(
@@ -2055,6 +2070,26 @@ document.querySelectorAll('.bridge-time-opt').forEach((btn) => {
   });
 });
 
+// GAME 03 真顔ハリセン大乱闘ルール選択イベント
+document.getElementById('btn-ragdoll-reset-std')?.addEventListener('click', () => {
+  ragdollTargetWins = 2;
+  ragdollStageMode = 'standard';
+  syncRuleButtonsUI();
+});
+document.querySelectorAll('.rag-wins-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ragdollTargetWins = Math.max(1, Math.min(3, Number(btn.dataset.rwins) || 2));
+    syncRuleButtonsUI();
+  });
+});
+document.querySelectorAll('.rag-stage-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = btn.dataset.rstage;
+    ragdollStageMode = (v === 'platforms' || v === 'ice') ? v : 'standard';
+    syncRuleButtonsUI();
+  });
+});
+
 const CHAOS_VOICE_CALLS = {
   standard: ['prep_ohajiki', '通常カスタムルール！'],
   one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだワン！'],
@@ -2169,8 +2204,12 @@ function renderGamePrepScreen() {
   if (bridgeAcc) {
     bridgeAcc.open = false;
   }
+  const ragdollAcc = document.getElementById('ragdoll-detail-accordion');
+  if (ragdollAcc) {
+    ragdollAcc.open = false;
+  }
 
-  // Show stock volume selector on Ohajiki & Grand Prix, bridge rules on Bridge, and GP course selector on Grand Prix
+  // Show stock volume selector on Ohajiki & Grand Prix, bridge rules on Bridge, ragdoll rules on Ragdoll, and GP course selector on Grand Prix
   document.getElementById('ohajiki-rule-picker').classList.toggle(
     'hidden',
     selectedGame !== 'ohajiki' && selectedGame !== 'grandprix'
@@ -2178,6 +2217,10 @@ function renderGamePrepScreen() {
   document.getElementById('bridge-rule-picker')?.classList.toggle(
     'hidden',
     selectedGame !== 'bridge'
+  );
+  document.getElementById('ragdoll-rule-picker')?.classList.toggle(
+    'hidden',
+    selectedGame !== 'ragdoll'
   );
   document.getElementById('gp-rule-picker')?.classList.toggle(
     'hidden',
@@ -3604,8 +3647,54 @@ function clearReadyTimers() {
   }
   const freezeStage = document.getElementById('ko-freeze-stage');
   if (freezeStage) freezeStage.classList.add('hidden');
+  const finishOv = document.getElementById('universal-finish-overlay');
+  if (finishOv) {
+    gsap.killTweensOf([
+      finishOv,
+      finishOv.querySelector('.ufo-band'),
+      finishOv.querySelector('.ufo-ring'),
+      finishOv.querySelector('.ufo-text')
+    ]);
+    finishOv.classList.add('hidden');
+  }
   stopVictoryConfetti();
   stopVictoryLottie();
+}
+
+function playUniversalFinishCutin(onComplete) {
+  const ov = document.getElementById('universal-finish-overlay');
+  if (!ov) {
+    onComplete();
+    return;
+  }
+  const band = ov.querySelector('.ufo-band');
+  const ring = ov.querySelector('.ufo-ring');
+  const text = ov.querySelector('.ufo-text');
+  gsap.killTweensOf([ov, band, ring, text]);
+
+  ov.classList.remove('hidden');
+  playSE('gong_end', 1.0);
+  battleShaderFX.triggerShockwave({
+    normX: 0.5,
+    normY: 0.5,
+    strength: 1.05,
+    chroma: 1.15,
+    rainbow: 0.85,
+    durationMs: 440
+  });
+
+  const tl = gsap.timeline({
+    onComplete: () => {
+      ov.classList.add('hidden');
+      gsap.set([ov, band, ring, text], { clearProps: 'all' });
+      onComplete();
+    }
+  });
+  tl.fromTo(band, { opacity: 0 }, { opacity: 1, duration: 0.16, ease: 'power2.out' }, 0)
+    .fromTo(ring, { scale: 0.35, opacity: 0.72 }, { scale: 2.35, opacity: 0, duration: 0.52, ease: 'power2.out' }, 0)
+    .fromTo(text, { scale: 0.28, opacity: 0 }, { scale: 1.04, opacity: 1, duration: 0.32, ease: 'back.out(1.75)' }, 0)
+    .to(text, { scale: 1.24, opacity: 0, duration: 0.30, ease: 'power2.in' }, 1.12)
+    .to(band, { opacity: 0, duration: 0.30, ease: 'power2.in' }, 1.12);
 }
 
 function playKoFreezeDramatic(loserFighter, loserName, onComplete) {
@@ -3695,13 +3784,15 @@ function launchSingleStage(stageMode) {
   const showSharedStamps = stageMode !== 'bridge';
   const stageBox = document.getElementById('battle-stage-box');
   if (stageBox) {
-    stageBox.classList.toggle('has-sub-controls', stageMode === 'ragdoll' || stageMode === 'wallhole');
+    stageBox.classList.toggle('has-sub-controls', stageMode === 'wallhole');
     stageBox.classList.toggle('has-ohajiki-stack', stageMode === 'ohajiki');
     stageBox.classList.toggle('has-bridge-dock', stageMode === 'bridge');
-    stageBox.classList.toggle('has-stamp-dock', showSharedStamps && stageMode !== 'ohajiki');
+    stageBox.classList.toggle('has-ragdoll-dock', stageMode === 'ragdoll');
+    stageBox.classList.toggle('has-stamp-dock', showSharedStamps && stageMode !== 'ohajiki' && stageMode !== 'ragdoll');
   }
   document.body.classList.toggle('ohajiki-battle-active', stageMode === 'ohajiki');
   document.body.classList.toggle('bridge-battle-active', stageMode === 'bridge');
+  document.body.classList.toggle('ragdoll-battle-active', stageMode === 'ragdoll');
 
   const hotPop = document.getElementById('hot-commentary-pop');
   if (hotPop) hotPop.classList.add('hidden');
@@ -3911,15 +4002,15 @@ function launchSingleStage(stageMode) {
         gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.52, ease: 'elastic.out(1.1, 0.4)' });
       };
 
-      if (stageMode === 'ohajiki' || stageMode === 'bridge') {
-        // おはじき＆タワーバトルの最終決着時は「チーン」演出を挟まずそのままリザルト画面を表示！
+      if (stageMode === 'bridge') {
+        // タワーバトルは崩落物理と同時に自身のFINISH!!演出を再生済みのためそのままリザルト画面へ！
         revealResultOverlay();
       } else {
-        // 他ミニゲームはモノクロ顔ズーム「チーン… 完」演出のあとにリザルト表示
-        const p1WonMatch = (lastFinishedSummary?.p1Wins || 0) >= (lastFinishedSummary?.p2Wins || 0);
-        const loserFighter = p1WonMatch ? p2F : p1F;
-        const loserName = p1WonMatch ? p2DisplayName : p1DisplayName;
-        playKoFreezeDramatic(loserFighter, loserName, revealResultOverlay);
+        // おはじき・ハリセン・カベ穴・ニセモノさがし全種目でタワーバトル統一「FINISH!!」＋ゴング演出を再生 → 完全消滅後にリザルト表示！
+        playUniversalFinishCutin(() => {
+          playSE(finalWin ? 'cheer_win' : 'clap_lose', 0.9);
+          revealResultOverlay();
+        });
       }
     },
     onStampFabLayout: (layout) => {
@@ -3944,6 +4035,8 @@ function launchSingleStage(stageMode) {
     bridgeSizeMode,
     bridgeWindMode,
     bridgeTurnSec,
+    ragdollTargetWins,
+    ragdollStage: ragdollStageMode,
     bestStackCount: loadRecords().bestTowerStack || 0,
     rosterPool: deck,
     streamerCounterOn: streamerStreakState.enabled,
@@ -4193,10 +4286,28 @@ attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 110);
 attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 110);
 document.getElementById('btn-tower-drop').addEventListener('click', () => activeGame?.dropCurrentHuman?.());
 
-document.getElementById('btn-rag-left').addEventListener('click', () => activeGame?.jumpLeft?.());
-document.getElementById('btn-rag-right').addEventListener('click', () => activeGame?.jumpRight?.());
-document.getElementById('btn-rag-harisen').addEventListener('click', () => activeGame?.harisenSlap?.());
-document.getElementById('btn-rag-kick').addEventListener('click', () => activeGame?.dropKick?.());
+function attachContinuousMoveButton(id, dir) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const startMove = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (activeGame?.setMoveInput) activeGame.setMoveInput(dir);
+    else if (dir < 0) activeGame?.moveLeft?.();
+    else activeGame?.moveRight?.();
+  };
+  const stopMove = () => {
+    if (activeGame?.setMoveInput) activeGame.setMoveInput(0);
+  };
+  el.addEventListener('pointerdown', startMove);
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((evName) => {
+    el.addEventListener(evName, stopMove);
+  });
+}
+attachContinuousMoveButton('btn-rag-left', -1);
+attachContinuousMoveButton('btn-rag-right', 1);
+document.getElementById('btn-rag-jump')?.addEventListener('pointerdown', () => activeGame?.jump?.());
+document.getElementById('btn-rag-harisen')?.addEventListener('pointerdown', () => activeGame?.harisenSlap?.());
+document.getElementById('btn-rag-kick')?.addEventListener('pointerdown', () => activeGame?.dropKick?.());
 
 document.getElementById('btn-wh-up').addEventListener('click', () => activeGame?.moveUp?.());
 document.getElementById('btn-wh-down').addEventListener('click', () => activeGame?.moveDown?.());
@@ -4208,25 +4319,36 @@ window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (e.key === 'a' || e.key === 'A') {
-    if (activeGame.moveLeft) activeGame.moveLeft();
+    if (activeGame.setMoveInput) activeGame.setMoveInput(-1);
+    else if (activeGame.moveLeft) activeGame.moveLeft();
     else { activeGame.jumpLeft?.(); activeGame.rotateLeft?.(); }
   }
   if (e.key === 'd' || e.key === 'D') {
-    if (activeGame.moveRight) activeGame.moveRight();
+    if (activeGame.setMoveInput) activeGame.setMoveInput(1);
+    else if (activeGame.moveRight) activeGame.moveRight();
     else { activeGame.jumpRight?.(); activeGame.rotateRight?.(); }
   }
   if (e.key === 'q' || e.key === 'Q') { activeGame.rotateLeft?.(); }
   if (e.key === 'e' || e.key === 'E') { activeGame.rotateRight?.(); }
-  if (e.key === 'w' || e.key === 'W') { activeGame.moveUp?.(); }
+  if (e.key === 'w' || e.key === 'W') {
+    if (activeGame.jump && !e.repeat) activeGame.jump();
+    else activeGame.moveUp?.();
+  }
   if (e.key === 's' || e.key === 'S') { activeGame.moveDown?.(); }
   if (e.key === 'f' || e.key === 'F') { activeGame.harisenSlap?.(); }
   if (e.key === ' ') { e.preventDefault(); activeGame.dropKick?.(); activeGame.dropCurrentHuman?.(); }
 
   if (activeGame.isLocal2P && activeGame.local2PMove) {
-    if (e.key === 'ArrowLeft') activeGame.local2PMove('left');
-    if (e.key === 'ArrowRight') activeGame.local2PMove('right');
-    if (e.key === 'ArrowUp') activeGame.local2PMove('up');
-    if (e.key === 'ArrowDown') activeGame.local2PMove('down');
+    if (e.key === 'ArrowLeft') {
+      if (activeGame.setMoveInput) activeGame.setMoveInput(-1, 'p2');
+      else activeGame.local2PMove('left');
+    }
+    if (e.key === 'ArrowRight') {
+      if (activeGame.setMoveInput) activeGame.setMoveInput(1, 'p2');
+      else activeGame.local2PMove('right');
+    }
+    if (e.key === 'ArrowUp' && !e.repeat) { e.preventDefault(); activeGame.local2PMove('up'); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.local2PMove('down'); }
     if (e.key === '/' || e.key === 'Shift') activeGame.local2PMove('harisen');
     if (e.key === 'Enter') activeGame.local2PMove('kick');
   } else if (activeGame.dropCurrentHuman) {
@@ -4237,10 +4359,31 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); activeGame.dropCurrentHuman?.(); }
     if (e.key === 'z' || e.key === 'Z') { activeGame.toggleOverviewZoom?.(); }
   } else {
-    if (e.key === 'ArrowLeft') { activeGame.jumpLeft?.(); activeGame.rotateLeft?.(); }
-    if (e.key === 'ArrowRight') { activeGame.jumpRight?.(); activeGame.rotateRight?.(); }
-    if (e.key === 'ArrowUp') { e.preventDefault(); activeGame.moveUp?.(); }
+    if (e.key === 'ArrowLeft') {
+      if (activeGame.setMoveInput) activeGame.setMoveInput(-1);
+      else { activeGame.jumpLeft?.(); activeGame.rotateLeft?.(); }
+    }
+    if (e.key === 'ArrowRight') {
+      if (activeGame.setMoveInput) activeGame.setMoveInput(1);
+      else { activeGame.jumpRight?.(); activeGame.rotateRight?.(); }
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (activeGame.jump && !e.repeat) activeGame.jump();
+      else activeGame.moveUp?.();
+    }
     if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.moveDown?.(); }
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (!activeGame?.setMoveInput) return;
+  if (e.key === 'a' || e.key === 'A' || e.key === 'd' || e.key === 'D') {
+    activeGame.setMoveInput(0);
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (activeGame.isLocal2P) activeGame.setMoveInput(0, 'p2');
+    else activeGame.setMoveInput(0);
   }
 });
 

@@ -254,11 +254,7 @@ export class WallHoleGame {
     const p2Score = l2.passed * 10 + l2.hearts * 3;
     const p1Won = p1Score >= p2Score;
 
-    playSE('gong_end', 0.95);
     const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
-    this.cheerTimer = setTimeout(() => {
-      if (this.running) playSE(didIWin ? 'cheer_win' : 'clap_lose', 0.9);
-    }, 260);
     this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
   }
 

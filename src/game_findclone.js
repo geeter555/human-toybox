@@ -125,12 +125,8 @@ export class FindCloneGame {
       this.pendingTimers.push(setTimeout(() => {
         if (!this.running || this.finished) return;
         this.finished = true;
-        playSE('gong_end', 0.95);
         const p1Won = this.p1Wins >= this.targetWins;
         const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
-        this.pendingTimers.push(setTimeout(() => {
-          if (this.running) playSE(didIWin ? 'cheer_win' : 'clap_lose', 0.9);
-        }, 250));
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
       }, 1450));
     } else {

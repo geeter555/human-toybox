@@ -429,6 +429,35 @@
             </details>
           </div>
 
+          <div id="ragdoll-rule-picker" class="mp-info-block hidden">
+            <div class="mp-label">遊び方スタイル</div>
+            <div class="chaos-mode-grid" style="grid-template-columns:1fr;">
+              <button id="btn-ragdoll-reset-std" class="mini-pill active-tool">ふつうに遊ぶ<small>標準リング・2本先取</small></button>
+            </div>
+
+            <details class="mp-detail-accordion" id="ragdoll-detail-accordion">
+              <summary class="mp-detail-summary">
+                <span>ルールを細かく変える</span>
+                <small id="ragdoll-rule-summary-chip" class="rule-summary-chip">2本先取 / 標準リング</small>
+              </summary>
+              <div class="mp-detail-body">
+                <div class="mp-label">勝利条件（先取本数）</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill rag-wins-opt" data-rwins="1">1本勝負<small>一撃決着!</small></button>
+                  <button class="mini-pill rag-wins-opt active-tool" data-rwins="2">2本先取<small>スタンダード</small></button>
+                  <button class="mini-pill rag-wins-opt" data-rwins="3">3本先取<small>長期大乱闘!</small></button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">リングステージ</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill rag-stage-opt active-tool" data-rstage="standard">標準リング<small>王道タイマン</small></button>
+                  <button class="mini-pill rag-stage-opt" data-rstage="platforms">2段足場<small>空中奇襲アリ!</small></button>
+                  <button class="mini-pill rag-stage-opt" data-rstage="ice">ツルツル氷<small>超スリップ乱闘!</small></button>
+                </div>
+              </div>
+            </details>
+          </div>
+
           <div id="gp-rule-picker" class="mp-info-block hidden">
             <div class="mp-label">グランプリ連戦コース選択</div>
             <div class="turnmode-rule-btns">
@@ -1007,6 +1036,14 @@
             <div class="ko-freeze-stamp">完</div>
           </div>
 
+          <!-- ⑦-b 全ゲーム共通：決着「FINISH!!」アニメーションオーバーレイ（タワーバトルと完全統一！） -->
+          <div id="universal-finish-overlay" class="universal-finish-overlay hidden" aria-hidden="true">
+            <div class="ufo-band">
+              <div class="ufo-ring"></div>
+              <div class="ufo-text">FINISH!!</div>
+            </div>
+          </div>
+
           <!-- ⑧ 決着オーバーレイ：YOU WIN! (3連Lottie演出：全面紙吹雪＋頭上王冠＋残るトロフィー) / YOU LOSE... (青系) -->
           <div id="ko-overlay" class="ko-overlay hidden">
             <div id="lottie-confetti" class="lottie-confetti-bg" aria-hidden="true"></div>
@@ -1059,12 +1096,17 @@
           </div>
         </div>
 
-        <!-- GAME 3: 真顔ハリセン大乱闘操作バー -->
-        <div id="ragdoll-controls" class="sub-controls hidden">
-          <button id="btn-rag-left" class="img-btn btn-blue"><span>← 左ジャンプ</span></button>
-          <button id="btn-rag-harisen" class="img-btn btn-pink"><span>巨大ハリセン！</span></button>
-          <button id="btn-rag-kick" class="img-btn btn-orange"><span>ドロップキック！</span></button>
-          <button id="btn-rag-right" class="img-btn btn-blue"><span>右ジャンプ →</span></button>
+        <!-- GAME 3: 真顔ハリセン大乱闘 2段エルゴノミクス操作ドック（上段：必殺アクション／下段：左右移動＆ジャンプ） -->
+        <div id="ragdoll-controls" class="ragdoll-controls-dock hidden">
+          <div class="ragdoll-action-row">
+            <button id="btn-rag-harisen" class="img-btn btn-pink rag-act-btn" type="button"><span>巨大ハリセン！</span></button>
+            <button id="btn-rag-kick" class="img-btn btn-orange rag-act-btn" type="button"><span>ドロップキック！</span></button>
+          </div>
+          <div class="ragdoll-move-row">
+            <button id="btn-rag-left" class="img-btn btn-blue rag-move-btn" type="button"><span>◀ 左移動</span></button>
+            <button id="btn-rag-jump" class="img-btn btn-gold rag-jump-btn" type="button"><span>▲ ジャンプ</span></button>
+            <button id="btn-rag-right" class="img-btn btn-blue rag-move-btn" type="button"><span>右移動 ▶</span></button>
+          </div>
         </div>
 
         <!-- GAME 4: カベ穴シルエット抜け操作バー -->

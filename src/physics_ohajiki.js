@@ -3544,26 +3544,14 @@ export class OhajikiGame {
     );
     if (isSelfDestruct) {
       playSE('chiin', 1.0);
-      if (isMatchOver) {
-        setTimeout(() => playSE('gong_end', 0.92), 320);
-      }
       playComicFoley('slide_whistle_fall', 0.68);
       announceAction(
         'self_destruct',
         `${fallenTag}これは恥ずかしィィーー！`
       );
-    } else if (isMatchOver && this.chaosMode === 'boss_raid' && fallenLabel === 'p1') {
-      playSE('gong_end', 0.98);
-      setTimeout(() => playSE('cheer_win', 0.95), 250);
     } else if (isMatchOver) {
-      playSE('gong_end', 0.98);
-      const p1WonMatch = this.p1Wins >= this.targetWins;
-      const didWin = this.isLocal2P
-        ? p1WonMatch
-        : ((this.myLabel === 'p1' && p1WonMatch) || (this.myLabel === 'p2' && !p1WonMatch));
-      setTimeout(() => {
-        playSE(didWin ? 'cheer_win' : 'clap_lose', 0.92);
-      }, 280);
+      // 最終決着時のゴング＆歓声は全ゲーム共通「FINISH!!」カットインと完全同期再生する！
+      playSE('hit_heavy', 1.0);
     } else {
       playSE('hit_heavy', 0.95);
       playSE('cheer_round', 0.84);
