@@ -6048,18 +6048,59 @@ export class OhajikiGame {
           ctx.restore();
         }
 
-        // 頭上のユーザーネーム ＋ ダメージ％タグ（壁際でも見切れないようX座標を安全クランプ）
+        // 頭上の2段表示：上段＝大きく見やすい吹っ飛び％（白⇒黄色⇒淡い赤点滅発光）／下段＝固定チーム色のプレイヤー名！
         const tag = this.getPlayerDisplayTag(label);
-        const badgeTxt = `${tag} ${b.damage}%`;
-        const labelX = Math.max(72, Math.min(STAGE_SIZE - 72, b.position.x));
-        const labelY = Math.max(116, b.position.y + dropOffsetY - drawHalf - 12);
-        ctx.font = 'bold 17px Lilita One, "Mochiy Pop One", sans-serif';
-        ctx.fillStyle = b.damage >= 90 ? '#ffe047' : (idx === 0 ? '#5ce1ff' : '#ff8cb8');
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 5;
+        const dmgVal = Math.round(b.damage || 0);
+        const labelX = Math.max(78, Math.min(STAGE_SIZE - 78, b.position.x));
+        const nameY = Math.max(138, b.position.y + dropOffsetY - drawHalf - 10);
+        const pctY = nameY - 22;
+
+        ctx.save();
         ctx.textAlign = 'center';
-        ctx.strokeText(badgeTxt, labelX, labelY, 160);
-        ctx.fillText(badgeTxt, labelX, labelY, 160);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        // 上段：吹っ飛び％（0-49% 白 / 50-99% 黄色 / 100-139% 赤＋淡い点滅発光 / 140%+ 真紅＋強め点滅発光）
+        const isCritical = dmgVal >= 140;
+        const isDanger = dmgVal >= 100;
+        const isWarn = dmgVal >= 50;
+        const pctFontPx = isCritical ? 29 : (isDanger ? 27 : 25);
+        ctx.font = `900 ${pctFontPx}px Lilita One, sans-serif`;
+
+        let pctFill = '#ffffff';
+        if (isDanger) {
+          const pulseSpd = isCritical ? 0.011 : 0.007;
+          const pulse = 0.5 + 0.5 * Math.sin(now * pulseSpd);
+          // 淡く赤色に滑らか点滅発光（白みのある淡赤 ⇔ 鮮烈な赤をサイン波で連続補間）
+          const gCh = Math.round((isCritical ? 36 : 56) + pulse * (isCritical ? 88 : 96));
+          const bCh = Math.round((isCritical ? 54 : 74) + pulse * (isCritical ? 84 : 90));
+          pctFill = `rgb(255, ${gCh}, ${bCh})`;
+          ctx.save();
+          ctx.shadowColor = `rgba(255, 58, 86, ${(0.35 + pulse * 0.52).toFixed(2)})`;
+          ctx.shadowBlur = (isCritical ? 12 : 9) + pulse * 12;
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 6.5;
+          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.fillStyle = pctFill;
+          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.restore();
+        } else {
+          pctFill = isWarn ? '#ffe047' : '#ffffff';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 6.5;
+          ctx.strokeText(`${dmgVal}%`, labelX, pctY, 150);
+          ctx.fillStyle = pctFill;
+          ctx.fillText(`${dmgVal}%`, labelX, pctY, 150);
+        }
+
+        // 下段：プレイヤー名（ダメージが上がっても黄色にせず各チームカラーで固定！）
+        ctx.font = '800 15px "M PLUS Rounded 1c", sans-serif';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4.6;
+        ctx.fillStyle = idx === 0 ? '#5ce1ff' : '#ff8cb8';
+        ctx.strokeText(tag, labelX, nameY, 150);
+        ctx.fillText(tag, labelX, nameY, 150);
+        ctx.restore();
       });
 
       // 衝撃波リング描画（半径下限保護つき）
