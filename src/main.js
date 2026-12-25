@@ -980,11 +980,20 @@ function openSettingsModal() {
   syncUsernameInputsUI();
   const modal = document.getElementById('settings-modal');
   closeAllAccordions(modal);
-  // 戦闘画面から設定を開いた時だけ「試合を中止する」ボタンを表示！他画面では非表示
+  // 戦闘画面から設定を開いた時だけ「試合を中止する」ボタン＆「この種目の操作・コツ」カードを表示！
+  const inBattle = document.body.classList.contains('in-battle-mode');
   const quitWrap = document.getElementById('settings-battle-quit-wrap');
-  if (quitWrap) {
-    const inBattle = document.body.classList.contains('in-battle-mode');
-    quitWrap.classList.toggle('hidden', !inBattle);
+  if (quitWrap) quitWrap.classList.toggle('hidden', !inBattle);
+  const tipCard = document.getElementById('settings-battle-tip-card');
+  if (tipCard) {
+    tipCard.classList.toggle('hidden', !inBattle);
+    if (inBattle) {
+      const curInfo = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
+      const tTitle = document.getElementById('sbt-game-title');
+      const tTip = document.getElementById('sbt-game-tip');
+      if (tTitle) tTitle.textContent = curInfo.title || 'HUMAN TOYBOX';
+      if (tTip) tTip.textContent = curInfo.tip || curInfo.rule || '';
+    }
   }
   // タイトル画面・バトル画面以外から設定を開いた時だけ一番下に「タイトルへ戻る」を表示！（バトル中は非表示）
   const titleBackWrap = document.getElementById('settings-title-back-wrap');
@@ -2379,6 +2388,32 @@ function renderGamePrepScreen() {
 
   const grid = document.getElementById('prep-deck-grid');
   grid.innerHTML = '';
+
+  // B-7: Mario Party Jamboree風「ランダム（？）」専用クイック選択タイル！
+  if (deck.length >= 2) {
+    const randItem = document.createElement('button');
+    randItem.type = 'button';
+    randItem.id = 'btn-prep-random-fighter';
+    randItem.className = 'deck-pick-item deck-pick-random';
+    randItem.innerHTML = '<div class="random-q-badge">?</div><span>ランダム</span>';
+    randItem.addEventListener('click', () => {
+      playSE('pop', 0.85);
+      const curIdx = editingSlot === 'p1' ? p1Idx : p2Idx;
+      let nextIdx = Math.floor(Math.random() * deck.length);
+      if (nextIdx === curIdx) nextIdx = (curIdx + 1 + Math.floor(Math.random() * (deck.length - 1))) % deck.length;
+      if (editingSlot === 'p1') {
+        p1Idx = nextIdx;
+        if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+      } else {
+        p2Idx = nextIdx;
+      }
+      renderGamePrepScreen();
+      const targetImg = document.getElementById(editingSlot === 'p1' ? 'prep-p1-img' : 'prep-p2-img');
+      if (targetImg) gsap.fromTo(targetImg, { scale: 0.72, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.34, ease: 'back.out(2.2)' });
+    });
+    grid.appendChild(randItem);
+  }
+
   deck.forEach((f, idx) => {
     const item = document.createElement('button');
     const isP1 = idx === p1Idx;
@@ -3851,6 +3886,7 @@ function launchSingleStage(stageMode) {
   koOverlay.classList.add('hidden');
   koSub.classList.add('hidden');
   koAward.classList.add('hidden');
+  document.getElementById('ko-score-ribbon')?.classList.add('hidden');
   if (koRecBadge) koRecBadge.classList.add('hidden');
   document.getElementById('btn-next-gp').classList.add('hidden');
   document.getElementById('fourkoma-modal')?.classList.add('hidden');
@@ -4074,10 +4110,35 @@ function launchSingleStage(stageMode) {
           }
         }
 
+        // B-10: Overcooked 2 × Hi-Fi RUSH風 紙ステッカー2行スコア帯を最新スタッツで更新！
+        const scoreRibbon = document.getElementById('ko-score-ribbon');
+        const scoreMain = document.getElementById('ko-score-main');
+        const scoreStat = document.getElementById('ko-score-stat');
+        if (scoreRibbon && scoreMain && scoreStat && lastFinishedSummary) {
+          const s = lastFinishedSummary;
+          if (stageMode === 'bridge') {
+            const stackCnt = s.stackCount || 0;
+            const meters = Number.isFinite(s.maxHeightMeters) ? `${s.maxHeightMeters.toFixed(1)}m` : '';
+            scoreMain.textContent = `${stackCnt}体積み ${meters}`.trim();
+          } else {
+            scoreMain.textContent = `${s.p1Name}  ${s.p1Wins} - ${s.p2Wins}  ${s.p2Name}`;
+          }
+          const mins = Math.floor(matchDurationSec / 60);
+          const secs = String(Math.floor(matchDurationSec % 60)).padStart(2, '0');
+          const highlightBits = [`試合時間 ${mins}:${secs}`];
+          if (s.maxKmh > 0) highlightBits.unshift(`最高 ${Math.round(s.maxKmh)}km/h`);
+          else if (stageMode === 'wallhole' && Number.isFinite(s.wallsPassed)) highlightBits.unshift(`突破 ${s.wallsPassed}/${s.targetWins}枚`);
+          scoreStat.textContent = highlightBits.join(' ／ ');
+          scoreRibbon.classList.remove('hidden');
+        }
+
         // 一言評価（芸術的自爆王など）は表示せずスッキリさせる
         koAward.classList.add('hidden');
         koOverlay.classList.remove('hidden');
         gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.52, ease: 'elastic.out(1.1, 0.4)' });
+        if (scoreRibbon) {
+          gsap.fromTo(scoreRibbon, { y: 18, opacity: 0, rotation: -4 }, { y: 0, opacity: 1, rotation: -1.4, duration: 0.38, delay: 0.14, ease: 'back.out(1.7)' });
+        }
       };
 
       if (stageMode === 'bridge') {
@@ -4331,6 +4392,10 @@ function exitBattleToPrep() {
 document.getElementById('btn-back-prep').addEventListener('click', exitBattleToPrep);
 document.getElementById('btn-settings-quit-match')?.addEventListener('click', () => {
   document.getElementById('quit-match-confirm-modal')?.classList.remove('hidden');
+});
+document.getElementById('btn-settings-battle-help')?.addEventListener('click', () => {
+  document.getElementById('settings-modal')?.classList.add('hidden');
+  openContextHelpModal('prep_game');
 });
 document.getElementById('btn-confirm-quit-no')?.addEventListener('click', () => {
   document.getElementById('quit-match-confirm-modal')?.classList.add('hidden');
