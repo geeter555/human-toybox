@@ -758,14 +758,14 @@ export class KumitaisoBridgeGame {
     const cutinDur = 820;
     const unlockDelay = 700;
     this.turnCutin = {
-      text: `${whoName} の番！`,
+      text: `${whoName} のターン！`,
       color: this.turnOwner === 'p1' ? '#00b4ff' : '#ff477e',
       born: now,
       dur: cutinDur
     };
     this.turnInputUnlockAt = now + unlockDelay;
     this.turnStartAt = this.turnInputUnlockAt;
-    this.callbacks.onTurn?.(`${whoName}の番！スライド＆15°回転で積もう`);
+    this.callbacks.onTurn?.(`${whoName}のターン！スライド＆15°回転で積もう`);
 
     if (this.turnOwner === 'p2' && !this.isOnline && !this.isLocal2P && !this.finished) {
       if (this.cpuTimer) clearTimeout(this.cpuTimer);

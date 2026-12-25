@@ -3636,11 +3636,13 @@ function launchSingleStage(stageMode) {
   document.getElementById('btn-next-gp').classList.add('hidden');
   document.getElementById('fourkoma-modal')?.classList.add('hidden');
 
+  const showSharedStamps = stageMode !== 'bridge';
   const stageBox = document.getElementById('battle-stage-box');
   if (stageBox) {
     stageBox.classList.toggle('has-sub-controls', stageMode === 'ragdoll' || stageMode === 'wallhole');
     stageBox.classList.toggle('has-ohajiki-stack', stageMode === 'ohajiki');
     stageBox.classList.toggle('has-bridge-dock', stageMode === 'bridge');
+    stageBox.classList.toggle('has-stamp-dock', showSharedStamps && stageMode !== 'ohajiki');
   }
   document.body.classList.toggle('ohajiki-battle-active', stageMode === 'ohajiki');
   document.body.classList.toggle('bridge-battle-active', stageMode === 'bridge');
@@ -3660,6 +3662,7 @@ function launchSingleStage(stageMode) {
   document.getElementById('bridge-controls').classList.toggle('hidden', stageMode !== 'bridge');
   document.getElementById('ragdoll-controls').classList.toggle('hidden', stageMode !== 'ragdoll');
   document.getElementById('wallhole-controls').classList.toggle('hidden', stageMode !== 'wallhole');
+  document.getElementById('battle-stamp-dock')?.classList.toggle('hidden', !showSharedStamps);
 
   currentTurnGuidance = GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX';
   setMcDogSpeech(currentTurnGuidance, false);

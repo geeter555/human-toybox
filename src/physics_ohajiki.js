@@ -2802,15 +2802,15 @@ export class OhajikiGame {
     if (this.isLocal2P) {
       this.callbacks.onTurn(
         this.turn === 'p1'
-          ? `ROUND ${this.currentRound}：${this.p1Name} の番！画面どこでも引っ張って弾こう！`
-          : `ROUND ${this.currentRound}：${this.p2Name} の番！画面どこでも引っ張って弾こう！`
+          ? `ROUND ${this.currentRound}：${this.p1Name} のターン！画面どこでも引っ張って弾こう！`
+          : `ROUND ${this.currentRound}：${this.p2Name} のターン！画面どこでも引っ張って弾こう！`
       );
       return;
     }
     if (this.turn === this.myLabel) {
-      this.callbacks.onTurn(`ROUND ${this.currentRound}：${this.getPlayerDisplayTag(this.myLabel)} の番！画面どこでも引いて発射だワン！`);
+      this.callbacks.onTurn(`ROUND ${this.currentRound}：${this.getPlayerDisplayTag(this.myLabel)} のターン！画面どこでも引いて発射しよう！`);
     } else {
-      this.callbacks.onTurn(`${this.p2Name} がコースを狙ってるワン...`);
+      this.callbacks.onTurn(`${this.p2Name} がコースを狙っている...`);
     }
   }
 
@@ -5277,52 +5277,29 @@ export class OhajikiGame {
       this.turnCutin = null;
       return;
     }
+    // タワーバトルと完全統一（帯色・フォント・1P/2P配色・濃紺フチ・フェード演出）
     const p = elapsed / this.turnCutin.dur;
-    let offsetX = 0;
-    let alpha = 1;
-    if (p < 0.22) {
-      const t = p / 0.22;
-      offsetX = (1 - easeOutBack(t)) * -220;
-      alpha = Math.min(1, t * 1.4);
-    } else if (p > 0.76) {
-      const t = (p - 0.76) / 0.24;
-      offsetX = t * 180;
-      alpha = Math.max(0, 1 - t);
-    }
-
+    const alpha = p < 0.18 ? p / 0.18 : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
     const isP1 = this.turnCutin.label === 'p1';
-    const playerCol = isP1 ? '#00a8ff' : '#ff2d78';
+    const playerCol = isP1 ? '#00b4ff' : '#ff477e';
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(CENTER + offsetX, ARENA_Y - 10);
+    ctx.translate(CENTER, ARENA_Y);
+
+    ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
+    ctx.fillRect(-2000, -56, 4000, 112);
+
+    ctx.font = '400 66px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
     ctx.textAlign = 'center';
-
-    // ROUND2以降カットインと同系統の透過横帯＋上下アクセントライン！
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.34;
-    ctx.fillStyle = '#1c103b';
-    ctx.fillRect(-2000, -70, 4000, 140);
-    ctx.restore();
-
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.85;
-    ctx.fillStyle = playerCol;
-    ctx.fillRect(-2000, -70, 4000, 5);
-    ctx.fillRect(-2000, 65, 4000, 5);
-    ctx.restore();
-
-    ctx.font = '400 72px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
+    ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 14;
-    ctx.strokeStyle = '#ffffff';
-    ctx.shadowColor = 'rgba(28, 16, 59, 0.82)';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 7;
-    const msg = `${this.turnCutin.name} のターン！`;
-    ctx.strokeText(msg, 0, 24, 860);
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = 13;
     ctx.fillStyle = playerCol;
-    ctx.fillText(msg, 0, 24, 860);
+    const msg = `${this.turnCutin.name} のターン！`;
+    ctx.strokeText(msg, 0, 2, 860);
+    ctx.fillText(msg, 0, 2, 860);
     ctx.restore();
   }
 

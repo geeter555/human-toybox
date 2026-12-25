@@ -26,6 +26,7 @@ export class RagdollBrawlGame {
     this.shake = 0;
     this.harisenHitsCount = { p1: 0, p2: 0 };
     this.balloons = [];
+    this.emoteBubbles = [];
     this.flashes = [];
     this.roundTimer = null;
     this.cheerTimer = null;
@@ -160,6 +161,19 @@ export class RagdollBrawlGame {
 
   onNetworkAction(data) {
     if (data.kind === 'rag_move') this.applyMove(data.actor, data.move);
+    if (data.kind === 'emote') this.triggerEmote(data.actor, data.icon, data.text, true);
+  }
+
+  triggerEmote(actorLabel, icon, text, fromRemote = false) {
+    if (this.finished) return;
+    const cleanText = String(text || 'ナイス!').slice(0, 16);
+    const now = performance.now();
+    this.emoteBubbles = this.emoteBubbles.filter((b) => b.actor !== actorLabel);
+    this.emoteBubbles.push({ actor: actorLabel, text: cleanText, born: now, dur: 1950 });
+    playSE('pop', 0.72);
+    if (!fromRemote && this.isOnline) {
+      this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
+    }
   }
 
   sendAndApply(move) {
@@ -398,6 +412,31 @@ export class RagdollBrawlGame {
       ctx.fillStyle = '#1c103b';
       ctx.textAlign = 'center';
       ctx.fillText(b.text, 0, 5, 162);
+      ctx.restore();
+    });
+
+    // リアクションスタンプ吹き出し（文章のみ表示）
+    this.emoteBubbles = this.emoteBubbles.filter((b) => now - b.born < b.dur);
+    this.emoteBubbles.forEach((b) => {
+      const p = (now - b.born) / b.dur;
+      const alpha = p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1;
+      const target = b.actor === 'p1' ? this.p1 : this.p2;
+      const bx = Math.max(96, Math.min(624, target.torso.position.x));
+      const by = Math.max(90, Math.min(620, target.torso.position.y - 108 - Math.min(18, p * 26)));
+      const col = b.actor === 'p1' ? '#0088ff' : '#ff2d78';
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(bx, by);
+      ctx.font = '900 17px "M PLUS Rounded 1c", sans-serif';
+      const tw = Math.min(200, Math.max(76, ctx.measureText(b.text).width + 28));
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(-tw / 2, -20, tw, 40, 20); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1c103b';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.text, 0, 1, tw - 18);
       ctx.restore();
     });
 

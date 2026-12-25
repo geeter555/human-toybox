@@ -33,8 +33,8 @@ export class WallHoleGame {
     this.shake = 0;
 
     this.lanes = {
-      p1: { centerY: 230, minY: 132, maxY: 328, y: 230, angle: 0, hearts: 3, passed: 0, hurtUntil: 0, splats: [], balloon: null },
-      p2: { centerY: 550, minY: 452, maxY: 648, y: 550, angle: 0, hearts: 3, passed: 0, hurtUntil: 0, splats: [], balloon: null }
+      p1: { centerY: 230, minY: 132, maxY: 328, y: 230, angle: 0, hearts: 3, passed: 0, hurtUntil: 0, splats: [], balloon: null, emote: null },
+      p2: { centerY: 550, minY: 452, maxY: 648, y: 550, angle: 0, hearts: 3, passed: 0, hurtUntil: 0, splats: [], balloon: null, emote: null }
     };
 
     this.totalWalls = 6;
@@ -129,6 +129,21 @@ export class WallHoleGame {
     if (data?.kind === 'wh_pose' && this.lanes[data.actor]) {
       this.lanes[data.actor].y = data.y;
       this.lanes[data.actor].angle = data.angle;
+    }
+    if (data?.kind === 'emote') {
+      this.triggerEmote(data.actor, data.icon, data.text, true);
+    }
+  }
+
+  triggerEmote(actorLabel, icon, text, fromRemote = false) {
+    if (this.finished) return;
+    const ln = this.lanes[actorLabel];
+    if (!ln) return;
+    const cleanText = String(text || 'ナイス!').slice(0, 16);
+    ln.emote = { text: cleanText, born: performance.now(), dur: 1950 };
+    playSE('pop', 0.72);
+    if (!fromRemote && this.isOnline) {
+      this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
     }
   }
 
@@ -375,6 +390,27 @@ export class WallHoleGame {
         ctx.fillStyle = '#1c103b';
         ctx.textAlign = 'center';
         ctx.fillText(ln.balloon.text, 290, ln.y - 32, 176);
+      }
+
+      // リアクションスタンプ吹き出し（文章のみ表示・レーン内に収める）
+      if (ln.emote && now - ln.emote.born < ln.emote.dur) {
+        const ep = (now - ln.emote.born) / ln.emote.dur;
+        const eAlpha = ep > 0.76 ? Math.max(0, (1 - ep) / 0.24) : 1;
+        const ex = 278;
+        const ey = Math.max(topY + 66, Math.min(topY + h - 32, ln.y - 46 - Math.min(12, ep * 18)));
+        ctx.save();
+        ctx.globalAlpha = eAlpha;
+        ctx.font = '900 16px "M PLUS Rounded 1c", sans-serif';
+        const tw = Math.min(200, Math.max(82, ctx.measureText(ln.emote.text).width + 26));
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = key === 'p1' ? '#0088ff' : '#ff2d78';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(ex - tw / 2, ey - 19, tw, 38, 19); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1c103b';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ln.emote.text, ex, ey + 1, tw - 16);
+        ctx.restore();
       }
 
       ctx.restore();

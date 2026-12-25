@@ -6188,3 +6188,70 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn .stamp-svg-badge
     transform: rotate(90deg);
   }
 }
+
+/* =========================================================================
+   v5.11 全対応ゲーム共通スタンプドック（おはじき・ハリセン・カベ穴・ニセモノさがし統一）
+   ========================================================================= */
+.battle-stamp-dock {
+  flex: 0 0 auto;
+  width: fit-content !important;
+  max-width: 96vw;
+  margin: 0 auto;
+  padding: 5px 10px !important;
+  border-width: 3px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 3px 0 #1c103b !important;
+}
+.battle-stamp-dock .emote-stamp-row {
+  gap: 12px !important;
+}
+.battle-stamp-dock .emote-stamp-btn {
+  flex: 0 0 48px !important;
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 11px !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.battle-stamp-dock .emote-stamp-btn .stamp-svg-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  max-width: none !important;
+  overflow: visible !important;
+  margin: 0 auto !important;
+}
+
+/* スタンプドック表示時の他ゲーム用ステージ高さ余白確保（PC＆スマホ画面内完全収容） */
+.canvas-stage-box.has-stamp-dock {
+  width: min(95vw, calc(100dvh - 150px), 680px);
+  height: min(95vw, calc(100dvh - 150px), 680px);
+}
+.canvas-stage-box.has-sub-controls.has-stamp-dock {
+  width: min(94vw, calc(100dvh - 224px), 620px);
+  height: min(94vw, calc(100dvh - 224px), 620px);
+}
+
+@media (max-width: 820px) {
+  .battle-stamp-dock {
+    padding: 5px 9px !important;
+    border-width: 2.5px !important;
+    border-radius: 13px !important;
+  }
+  .battle-stamp-dock .emote-stamp-btn {
+    flex: 0 0 46px !important;
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 11px !important;
+  }
+  .canvas-stage-box.has-stamp-dock {
+    width: min(96vw, calc(100dvh - 138px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(96vw, calc(100dvh - 138px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+  .canvas-stage-box.has-sub-controls.has-stamp-dock {
+    width: min(94vw, calc(100dvh - 228px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(94vw, calc(100dvh - 228px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+}

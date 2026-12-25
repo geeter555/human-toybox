@@ -39,6 +39,7 @@ export class FindCloneGame {
     this.wrongAttempts = 0;
 
     this.crowd = [];
+    this.emoteBubbles = [];
     this.targetFighter = this.p1Fighter;
     this.roundWinnerText = '';
     this.cpuSpotTimer = null;
@@ -143,6 +144,21 @@ export class FindCloneGame {
   onNetworkAction(data) {
     if (data?.kind === 'fc_found') {
       this.claimRealTarget(data.actor, true);
+    }
+    if (data?.kind === 'emote') {
+      this.triggerEmote(data.actor, data.icon, data.text, true);
+    }
+  }
+
+  triggerEmote(actorLabel, icon, text, fromRemote = false) {
+    if (this.finished) return;
+    const cleanText = String(text || 'ナイス!').slice(0, 16);
+    const now = performance.now();
+    this.emoteBubbles = this.emoteBubbles.filter((b) => b.actor !== actorLabel);
+    this.emoteBubbles.push({ actor: actorLabel, text: cleanText, born: now, dur: 1950 });
+    playSE('pop', 0.72);
+    if (!fromRemote && this.isOnline) {
+      this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
     }
   }
 
@@ -321,6 +337,33 @@ export class FindCloneGame {
     ctx.fillStyle = '#ffe047';
     ctx.fillText(`${this.p1Name} vs ${this.p2Name} (3先)`, 596, 80, 172);
     ctx.restore();
+
+    // リアクションスタンプ吹き出し（群衆を邪魔しない下部左右にポップアップ表示）
+    this.emoteBubbles = this.emoteBubbles.filter((b) => now - b.born < b.dur);
+    this.emoteBubbles.forEach((b) => {
+      const p = (now - b.born) / b.dur;
+      const alpha = p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1;
+      const isP1 = b.actor === 'p1';
+      const who = isP1 ? this.p1Name : this.p2Name;
+      const col = isP1 ? '#0088ff' : '#ff2d78';
+      const bx = isP1 ? 168 : 552;
+      const by = 666 - Math.min(16, p * 22);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(bx, by);
+      ctx.font = '900 17px "M PLUS Rounded 1c", sans-serif';
+      const label = `${who}：${b.text}`;
+      const tw = Math.min(280, Math.max(120, ctx.measureText(label).width + 30));
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(-tw / 2, -21, tw, 42, 21); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1c103b';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, 1, tw - 18);
+      ctx.restore();
+    });
 
     ctx.restore();
   }
