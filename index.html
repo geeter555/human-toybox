@@ -113,21 +113,33 @@
               <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i>
               <span id="title-start-btn-txt">ゲームスタート！</span>
             </button>
-            <div class="title-sub-btn-row">
-              <button id="btn-title-guide" class="img-btn btn-green title-sub-half-btn">
-                <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/book.svg')" aria-hidden="true"></i>
-                <span>遊び方ガイド</span>
-              </button>
-              <button id="btn-title-room-share" class="img-btn btn-blue title-sub-half-btn is-coming-soon">
-                <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/friends.svg')" aria-hidden="true"></i>
-                <span>オンライン対戦（準備中）</span>
-              </button>
-            </div>
+            <button id="btn-title-whatis" class="img-btn btn-blue title-whatis-btn">
+              <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/stamps/sparkles.svg')" aria-hidden="true"></i>
+              <span>なにするゲーム？？</span>
+            </button>
           </div>
           <p class="title-note"><a href="/privacy.html" target="_blank">利用規約・プライバシーポリシー</a></p>
         </div>
       </div>
     </section>
+
+    <!-- ゲームスタート押下時の1.45秒ポップ遷移演出オーバーレイ（画面跨ぎで滑らかにフェード開放！） -->
+    <div id="title-launch-transition" class="title-launch-transition hidden" aria-hidden="true">
+      <div class="tlt-sunburst"></div>
+      <div class="tlt-burst-ring"></div>
+      <div class="tlt-badge">
+        <small>HUMAN TOYBOX</small>
+        <strong>LET'S PLAY!!</strong>
+      </div>
+      <div class="tlt-stars">
+        <span class="tlt-st s1">★</span>
+        <span class="tlt-st s2">✦</span>
+        <span class="tlt-st s3">★</span>
+        <span class="tlt-st s4">✦</span>
+        <span class="tlt-st s5">★</span>
+        <span class="tlt-st s6">✦</span>
+      </div>
+    </div>
 
     <!-- =================================================================
          ② ロビー画面 (#screen-lobby)
@@ -279,8 +291,6 @@
         <button id="btn-prep-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
         <div id="prep-playmode-badge" class="brand-badge">シングルプレイ（VS CPU）</div>
         <div class="top-right-pills">
-          <button id="btn-prep-quick-invite" class="mini-pill invite-pill is-coming-soon"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/friends.svg')" aria-hidden="true"></i><span>オンライン対戦（準備中）</span></button>
-          <button id="btn-prep-online" class="mini-pill hidden">4桁番号入力</button>
           <button id="btn-prep-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
         </div>
       </header>
@@ -583,7 +593,7 @@
           <div class="detail-edit-row">
             <input type="text" id="detail-rename-input" maxlength="12" placeholder="名前を変更" />
             <button id="btn-detail-rename" class="mini-pill">名前保存</button>
-            <button id="btn-detail-delete" class="mini-pill danger-pill">削除</button>
+            <button id="btn-detail-delete" class="mini-pill danger-pill">キャラ削除</button>
           </div>
         </div>
       </div>
@@ -1081,8 +1091,8 @@
         </div>
 
         <div class="help-accordion-list">
-          <!-- 1. 基本の遊び方（初期オープン） -->
-          <details class="help-accordion" open>
+          <!-- 1. 基本の遊び方（初期全閉じ仕様） -->
+          <details class="help-accordion">
             <summary class="help-accordion-summary">1. はじめての遊び方（かんたん3ステップ）</summary>
             <div class="help-accordion-body">
               <div class="guide-steps-list">
@@ -1405,6 +1415,104 @@
             <strong>対戦スタンプ編集（全4枠）</strong>
             <small>対戦画面で送る応援・ツッコミスタンプのアイコンと文言を自由編集</small>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- タイトル画面「なにするゲーム？？」ビジュアル紹介ポップアップ (#what-is-game-modal) -->
+    <div id="what-is-game-modal" class="share-modal-backdrop ctx-help-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="whatis-modal-title">
+      <div class="share-modal-card whatis-modal-card">
+        <div class="share-modal-head">
+          <strong id="whatis-modal-title">HUMAN TOYBOXって なにするゲーム？？</strong>
+          <button id="btn-close-whatis-modal" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+
+        <div class="whatis-hero-box">
+          <span class="whatis-hero-pill">アプリ不要・登録不要・無料ブラウザ対戦</span>
+          <h3>撮った写真の人物が、<br>そのままゲームに登場して大暴れ!!</h3>
+          <p>自分や友達の全力ポーズ写真をパシャッと撮るだけ！<br>AIが2秒で自動切り抜きし、<strong>ポーズの形のまま物理演算で転がり・積み上がり・吹き飛ぶ</strong>爆笑パーティゲームです！</p>
+        </div>
+
+        <!-- 3ステップ図解（撮る → 切り抜き → そのまま対戦！） -->
+        <div class="whatis-flow-grid">
+          <div class="whatis-flow-card">
+            <div class="whatis-svg-box">
+              <svg viewBox="0 0 110 74" xmlns="http://www.w3.org/2000/svg">
+                <rect width="110" height="74" fill="#eef9ff"/>
+                <rect x="24" y="10" width="62" height="54" rx="10" fill="#ffffff" stroke="#1c103b" stroke-width="3"/>
+                <circle cx="55" cy="24" r="7" fill="#ffcf99" stroke="#1c103b" stroke-width="2"/>
+                <path d="M55 31 V46 M38 26 L55 36 L72 26 M45 58 L55 46 L65 58" stroke="#00a8ff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <rect x="74" y="6" width="24" height="16" rx="5" fill="#ff9f1c" stroke="#1c103b" stroke-width="2"/>
+                <circle cx="86" cy="14" r="4" fill="#ffffff" stroke="#1c103b" stroke-width="1.8"/>
+              </svg>
+            </div>
+            <span class="whatis-step-tag">STEP 1</span>
+            <strong>写真をパシャッ！</strong>
+            <small>スマホ・PCカメラや<br>手持ち写真・V立ち絵OK</small>
+          </div>
+
+          <div class="whatis-flow-card">
+            <div class="whatis-svg-box">
+              <svg viewBox="0 0 110 74" xmlns="http://www.w3.org/2000/svg">
+                <rect width="110" height="74" fill="#fff9db"/>
+                <rect x="14" y="12" width="82" height="50" rx="10" fill="#ffffff" stroke="#ff2442" stroke-width="2.5" stroke-dasharray="5 3"/>
+                <circle cx="55" cy="24" r="7" fill="#ffcf99" stroke="#1c103b" stroke-width="2"/>
+                <path d="M55 31 V46 M38 26 L55 36 L72 26 M45 58 L55 46 L65 58" stroke="#ff5e9c" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <rect x="64" y="42" width="36" height="16" rx="8" fill="#1c103b"/>
+                <text x="82" y="53" font-size="8.5" font-weight="900" fill="#ffe047" text-anchor="middle">AI 2秒</text>
+              </svg>
+            </div>
+            <span class="whatis-step-tag">STEP 2</span>
+            <strong>自動でキャラ化！</strong>
+            <small>ポーズの輪郭そのまま<br>当たり判定＆能力値に</small>
+          </div>
+
+          <div class="whatis-flow-card">
+            <div class="whatis-svg-box">
+              <svg viewBox="0 0 110 74" xmlns="http://www.w3.org/2000/svg">
+                <rect width="110" height="74" fill="#fff0f6"/>
+                <circle cx="34" cy="40" r="14" fill="#2ec4ff" stroke="#1c103b" stroke-width="2.5"/>
+                <circle cx="78" cy="34" r="14" fill="#ff6b4a" stroke="#1c103b" stroke-width="2.5"/>
+                <polygon points="56,14 60,26 72,24 62,34 70,46 57,41 51,54 48,40 36,41 46,31" fill="#ffe047" stroke="#1c103b" stroke-width="2"/>
+                <text x="55" y="68" font-size="9.5" font-weight="900" fill="#e0115f" text-anchor="middle">物理で大激突!!</text>
+              </svg>
+            </div>
+            <span class="whatis-step-tag">STEP 3</span>
+            <strong>そのまま対戦!!</strong>
+            <small>弾き飛ばしたり積み上げたり<br>全5種目のバカゲー勝負</small>
+          </div>
+        </div>
+
+        <!-- 実際のゲームイメージギャラリー -->
+        <div class="whatis-gallery-block">
+          <div class="ctx-help-sec-label">こんなゲームで遊べます！（全5種目＋グランプリ）</div>
+          <div class="whatis-gallery-grid">
+            <div class="whatis-game-mini">
+              <img src="/assets/cards/card_ohajiki.jpg" alt="おはじきスマッシュ" />
+              <strong>おはじきスマッシュ</strong>
+              <small>引っ張って相手を場外へ弾き飛ばせ！</small>
+            </div>
+            <div class="whatis-game-mini">
+              <img src="/assets/cards/card_bridge.jpg" alt="ぐらぐらタワーバトル" />
+              <strong>ぐらぐらタワーバトル</strong>
+              <small>手足を引っかけてキャラを積み上げろ！</small>
+            </div>
+            <div class="whatis-game-mini">
+              <img src="/assets/cards/card_ragdoll.jpg" alt="真顔ハリセン大乱闘" />
+              <strong>真顔ハリセン大乱闘</strong>
+              <small>巨大ハリセン＆キックで吹き飛ばせ！</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- 安心・爆笑ポイント -->
+        <div class="ctx-help-tip-box whatis-points-box">
+          <strong>ここが面白い＆安心ポイント</strong>
+          <ul class="ctx-help-tip-list">
+            <li><strong>ポーズ次第で強さが変わる！：</strong>大の字は回転力MAX、四股踏みは超ヘビー級など、撮った姿勢がそのまま戦法に！</li>
+            <li><strong>サンプルキャラですぐ遊べる：</strong>写真を撮る前でも、初期キャラ3体ですぐCPU戦や2P対戦を楽しめます。</li>
+            <li><strong>顔隠しモザイク＆爆笑4コマ：</strong>顔出しNGでも安心の焼き込みモザイク、負けた瞬間の変顔切替、試合後の4コマ保存も搭載！</li>
+          </ul>
         </div>
       </div>
     </div>

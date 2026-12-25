@@ -12,6 +12,7 @@ import {
 } from './audio.js';
 import {
   WORK_SIZE,
+  DEFAULT_BORDER_OPTS,
   autoCutoutHuman,
   segmentHumanFast,
   renderConfidenceMaskToCanvas,
@@ -876,9 +877,16 @@ function updateToyboxWaitingRoomUI() {
   }
 }
 
+function closeAllAccordions(root = document) {
+  root?.querySelectorAll?.('details').forEach((d) => {
+    d.open = false;
+  });
+}
+
 function openSettingsModal() {
   ensureBGM();
   syncSettingsModalUI();
+  closeAllAccordions(document.getElementById('settings-modal'));
   // 戦闘画面から設定を開いた時だけ「試合を中止する」ボタンを表示！他画面では非表示
   const quitWrap = document.getElementById('settings-battle-quit-wrap');
   if (quitWrap) {
@@ -896,6 +904,7 @@ function openSettingsModal() {
 }
 
 function showScreen(id) {
+  closeAllAccordions(document);
   document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
   const target = document.getElementById(id);
   target.classList.add('active');
@@ -1519,14 +1528,41 @@ document.getElementById('btn-settings-reset').addEventListener('click', () => {
 function openGuideModal() {
   ensureBGM();
   const modal = document.getElementById('guide-modal');
+  closeAllAccordions(modal);
   modal.classList.remove('hidden');
   const card = modal.querySelector('.share-modal-card');
   if (card) card.scrollTop = 0;
 }
 
 function closeGuideModal() {
-  document.getElementById('guide-modal').classList.add('hidden');
+  const modal = document.getElementById('guide-modal');
+  closeAllAccordions(modal);
+  modal.classList.add('hidden');
 }
+
+function openWhatIsGameModal() {
+  ensureBGM();
+  const modal = document.getElementById('what-is-game-modal');
+  if (!modal) return;
+  closeAllAccordions(modal);
+  playSE('pop', 0.8);
+  modal.classList.remove('hidden');
+  const card = modal.querySelector('.share-modal-card');
+  if (card) card.scrollTop = 0;
+}
+
+function closeWhatIsGameModal() {
+  const modal = document.getElementById('what-is-game-modal');
+  if (!modal) return;
+  closeAllAccordions(modal);
+  modal.classList.add('hidden');
+}
+
+document.getElementById('btn-title-whatis')?.addEventListener('click', openWhatIsGameModal);
+document.getElementById('btn-close-whatis-modal')?.addEventListener('click', closeWhatIsGameModal);
+document.getElementById('what-is-game-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'what-is-game-modal') closeWhatIsGameModal();
+});
 
 document.getElementById('btn-title-guide')?.addEventListener('click', openGuideModal);
 document.getElementById('btn-lobby-guide')?.addEventListener('click', openGuideModal);
@@ -1535,28 +1571,60 @@ document.getElementById('guide-modal').addEventListener('click', (e) => {
   if (e.target.id === 'guide-modal') closeGuideModal();
 });
 
-document.getElementById('btn-guide-start-now')?.addEventListener('click', () => {
-  closeGuideModal();
-  ensureBGM();
-  announceAction('title_call', 'ヒューマントイボックス！');
-  updateLobbyCounts();
-  setLobbyDogSpeech('ようこそだワン！遊ぶモードとゲームカードをえらんでね！');
-  showScreen('screen-lobby');
-});
-
-document.getElementById('btn-guide-make-human')?.addEventListener('click', () => {
-  closeGuideModal();
-  ensureBGM();
-  returnScreenFromCutout = 'screen-lobby';
-  openCutoutEditor();
-});
-
+let isTitleTransitionPlaying = false;
 document.getElementById('btn-enter-lobby').addEventListener('click', () => {
+  if (isTitleTransitionPlaying) return;
+  isTitleTransitionPlaying = true;
   ensureBGM();
+  playSE('confirm_big', 0.95);
   announceAction('title_call', 'ヒューマントイボックス！');
   updateLobbyCounts();
   setLobbyDogSpeech('ようこそだワン！遊ぶモードとゲームカードをえらんでね！');
-  showScreen('screen-lobby');
+
+  const overlay = document.getElementById('title-launch-transition');
+  const startBtn = document.getElementById('btn-enter-lobby');
+  const logoStage = document.getElementById('title-logo-stage');
+
+  if (!overlay) {
+    isTitleTransitionPlaying = false;
+    showScreen('screen-lobby');
+    return;
+  }
+
+  const ring = overlay.querySelector('.tlt-burst-ring');
+  const badge = overlay.querySelector('.tlt-badge');
+  const sunburst = overlay.querySelector('.tlt-sunburst');
+  const stars = overlay.querySelectorAll('.tlt-st');
+
+  overlay.classList.remove('hidden');
+  gsap.killTweensOf([overlay, ring, badge, sunburst, stars, startBtn, logoStage]);
+
+  const tl = gsap.timeline({
+    onComplete: () => {
+      overlay.classList.add('hidden');
+      gsap.set([overlay, ring, badge, sunburst, stars, startBtn, logoStage], { clearProps: 'all' });
+      isTitleTransitionPlaying = false;
+    }
+  });
+
+  // 0.00s〜0.24s：スタートボタン弾み＆タイトルロゴポップ
+  tl.to(startBtn, { scale: 1.09, duration: 0.11, ease: 'power2.out' }, 0)
+    .to(startBtn, { scale: 0.96, duration: 0.11, ease: 'power2.in' }, 0.11)
+    .to(logoStage, { scale: 1.05, duration: 0.22, ease: 'back.out(2)' }, 0)
+    // 0.16s〜0.88s：ポップなサンバースト＆「LET'S PLAY!!」カットイン幕展開
+    .fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.22, ease: 'power2.out' }, 0.16)
+    .fromTo(ring, { scale: 0.12, opacity: 1 }, { scale: 2.3, opacity: 0, duration: 0.62, ease: 'power2.out' }, 0.20)
+    .fromTo(sunburst, { scale: 0.5, rotation: -35, opacity: 0 }, { scale: 1.15, rotation: 30, opacity: 1, duration: 0.72, ease: 'power2.out' }, 0.18)
+    .fromTo(badge, { scale: 0.25, rotation: -10, opacity: 0 }, { scale: 1.04, rotation: 0, opacity: 1, duration: 0.34, ease: 'back.out(2.2)' }, 0.24)
+    .fromTo(stars, { scale: 0, opacity: 0 }, { scale: 1.15, opacity: 1, duration: 0.32, stagger: 0.035, ease: 'back.out(2.4)' }, 0.28)
+    // 0.90s：幕の裏でロビー画面へ切替
+    .add(() => {
+      showScreen('screen-lobby');
+    }, 0.90)
+    // 0.95s〜1.45s：幕が気持ちよくフェードアウト＆拡大開放してロビー登場！（合計約1.45秒）
+    .to(badge, { scale: 1.24, opacity: 0, duration: 0.32, ease: 'power2.in' }, 0.95)
+    .to(stars, { scale: 1.6, opacity: 0, duration: 0.30, ease: 'power2.in' }, 0.95)
+    .to(overlay, { opacity: 0, duration: 0.42, ease: 'power2.inOut' }, 1.02);
 });
 
 document.getElementById('btn-back-title').addEventListener('click', () => {
@@ -2046,7 +2114,7 @@ function renderGamePrepScreen() {
         : 'マルチプレイ（この端末で2P対戦）';
 
   const onlineBtn = document.getElementById('btn-prep-online');
-  onlineBtn.classList.toggle('hidden', ONLINE_COMING_SOON || playMode !== 'multi');
+  onlineBtn?.classList.toggle('hidden', ONLINE_COMING_SOON || playMode !== 'multi');
 
   syncRuleButtonsUI();
 
@@ -2164,7 +2232,7 @@ document.getElementById('btn-prep-make-new').addEventListener('click', () => {
   renderFullDeckScreen();
 });
 
-document.getElementById('btn-prep-online').addEventListener('click', () => {
+document.getElementById('btn-prep-online')?.addEventListener('click', () => {
   returnScreenFromOnline = 'screen-game-prep';
   updateToyboxWaitingRoomUI();
   syncSafeModeUI();
@@ -2382,8 +2450,8 @@ let hoverPt = { x: WORK_SIZE / 2, y: WORK_SIZE / 2, visible: false };
 let previewDebounceTimer = null;
 
 function currentEditorBorderOpts() {
-  // システム自動標準縁取りへ統一（全キャラ均一な白フチ9px＋すっきり細め黒枠）
-  return { whiteWidth: 9, outlineMode: 'thin' };
+  // システム自動標準縁取りへ統一（ポーズ輪郭を活かす極薄白フチ）
+  return { ...DEFAULT_BORDER_OPTS };
 }
 
 function syncBorderControlsUI() {

@@ -48,7 +48,7 @@ function extractSilhouetteBoxes(drawable) {
   const sh = drawable.naturalHeight || drawable.height || 0;
   if (sw <= 0 || sh <= 0) return null;
 
-  const GRID = 28; // 28x28グリッド（112px表示で1セル=4pxの高精細精度）
+  const GRID = 32; // 32x32グリッド（極薄フチに合わせて手足・脇の凹凸をさらに高精細に抽出！）
   const cv = document.createElement('canvas');
   cv.width = GRID;
   cv.height = GRID;
@@ -67,9 +67,9 @@ function extractSilhouetteBoxes(drawable) {
     let x = 0;
     while (x < GRID) {
       const a = data[(y * GRID + x) * 4 + 3];
-      if (a > 55) {
+      if (a > 75) {
         const start = x;
-        while (x < GRID && data[(y * GRID + x) * 4 + 3] > 55) {
+        while (x < GRID && data[(y * GRID + x) * 4 + 3] > 75) {
           solidCount++;
           x++;
         }

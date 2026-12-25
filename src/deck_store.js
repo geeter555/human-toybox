@@ -1,4 +1,4 @@
-import { generateSamplePoseCanvas, deserializeFighter, STATS_VERSION } from './cutout.js';
+import { generateSamplePoseCanvas, deserializeFighter, STATS_VERSION, BORDER_STYLE_VERSION } from './cutout.js';
 
 const DB_NAME = 'NingenBattleHD_DB';
 const STORE_NAME = 'deck_store';
@@ -28,7 +28,9 @@ export async function loadSavedDeck() {
       req.onerror = () => reject(req.error);
     });
     if (!Array.isArray(arr) || arr.length === 0) return await createDefaultDeck();
-    const needsMigration = arr.slice(0, 16).some((item) => item?.statsVersion !== STATS_VERSION);
+    const needsMigration = arr.slice(0, 16).some(
+      (item) => item?.statsVersion !== STATS_VERSION || item?.borderStyleVersion !== BORDER_STYLE_VERSION
+    );
     const loaded = [];
     for (const item of arr.slice(0, 16)) {
       loaded.push(await deserializeFighter(item));
@@ -65,6 +67,7 @@ export async function saveDeck(deck) {
       hurtDataUrl: f.hurtDataUrl || null,
       cleanHurtDataUrl: f.cleanHurtDataUrl || null,
       borderOpts: f.borderOpts || null,
+      borderStyleVersion: BORDER_STYLE_VERSION,
       poseReason: f.poseReason || '',
       quips: f.quips || null,
       allowShare: f.allowShare !== false
@@ -94,6 +97,7 @@ export function exportDeckAsPack(deck) {
       cleanDataUrl: f.cleanDataUrl || null,
       hurtDataUrl: f.hurtDataUrl || null,
       borderOpts: f.borderOpts || null,
+      borderStyleVersion: BORDER_STYLE_VERSION,
       poseReason: f.poseReason || '',
       quips: f.quips || null,
       allowShare: true

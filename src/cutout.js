@@ -4,9 +4,10 @@ export const WORK_SIZE = 1024;
 export const STICKER_SIZE = 768;
 
 export const DEFAULT_BORDER_OPTS = {
-  whiteWidth: 9,        // 0 (フチなし) 〜 22 (ぷっくり極太) @ 768px基準
+  whiteWidth: 2.5,      // ポーズ輪郭を損なわない極薄白フチ（768px基準）
   outlineMode: 'thin'   // 'none' | 'thin' | 'bold'
 };
+export const BORDER_STYLE_VERSION = 2;
 
 export const QUIP_ICON_OPTIONS = ['💢', '🔥', '😱', '😎', '👑', '💀', '🤣', '⚡'];
 
@@ -98,17 +99,7 @@ let modnetCache = null;
 let mpFaceDetector = null;
 
 export function loadSavedStylePrefs() {
-  try {
-    const raw = localStorage.getItem('nb_style_prefs_v22');
-    if (!raw) return { whiteWidth: 9, outlineMode: 'thin' };
-    const p = JSON.parse(raw);
-    return {
-      whiteWidth: typeof p.whiteWidth === 'number' ? p.whiteWidth : 9,
-      outlineMode: ['none', 'thin', 'bold'].includes(p.outlineMode) ? p.outlineMode : 'thin'
-    };
-  } catch (_) {
-    return { whiteWidth: 9, outlineMode: 'thin' };
-  }
+  return { ...DEFAULT_BORDER_OPTS };
 }
 
 export function saveStylePrefs(prefs) {
@@ -959,11 +950,11 @@ export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borde
   cctx.drawImage(sourceCanvas, 0, 0, size, size);
 
   const scale = size / STICKER_SIZE;
-  const whitePx = Math.max(0, Number(borderOpts?.whiteWidth ?? 9)) * scale;
+  const whitePx = Math.max(0, Number(borderOpts?.whiteWidth ?? DEFAULT_BORDER_OPTS.whiteWidth)) * scale;
   const outlineMode = borderOpts?.outlineMode || 'thin';
   const darkExtraPx =
-    outlineMode === 'bold' ? 7.5 * scale :
-    outlineMode === 'thin' ? 3.6 * scale : 0;
+    outlineMode === 'bold' ? 5.0 * scale :
+    outlineMode === 'thin' ? 1.6 * scale : 0;
 
   const out = document.createElement('canvas');
   out.width = size;
@@ -987,7 +978,7 @@ export function renderLiveBorderBackdrop(sourceCanvas, backdropCanvas, borderOpt
   const bctx = backdropCanvas.getContext('2d');
   bctx.clearRect(0, 0, backdropCanvas.width, backdropCanvas.height);
 
-  const whiteW = Math.max(0, Number(borderOpts?.whiteWidth ?? 9));
+  const whiteW = Math.max(0, Number(borderOpts?.whiteWidth ?? DEFAULT_BORDER_OPTS.whiteWidth));
   const outlineMode = borderOpts?.outlineMode || 'thin';
   if (whiteW <= 0 && outlineMode === 'none') return;
 
@@ -1364,6 +1355,7 @@ export function buildStickerAndStats(sourceCanvas, opts = {}) {
     cleanHurtCanvas: cleanHurtTemp,
     cleanHurtDataUrl,
     borderOpts,
+    borderStyleVersion: BORDER_STYLE_VERSION,
     poseReason: analysis.reason,
     hull: analysis.hull,
     stats: analysis.stats,
@@ -1416,6 +1408,7 @@ export function restyleExistingFighter(fighter, newBorderOpts) {
   }
 
   fighter.borderOpts = { ...borderOpts };
+  fighter.borderStyleVersion = BORDER_STYLE_VERSION;
   return fighter;
 }
 
@@ -1496,7 +1489,7 @@ export async function deserializeFighter(obj) {
     if (!autoTitle) autoTitle = analysis.autoTitle;
   }
 
-  return {
+  const fighter = {
     id: obj.id || `f_${Date.now()}`,
     img,
     canvas: img,
@@ -1511,6 +1504,7 @@ export async function deserializeFighter(obj) {
     cleanHurtCanvas: cleanHurtImg,
     cleanHurtDataUrl: obj.cleanHurtDataUrl || null,
     borderOpts: obj.borderOpts || { ...DEFAULT_BORDER_OPTS },
+    borderStyleVersion: obj.borderStyleVersion || 1,
     poseReason: poseReason || 'ポーズ骨格から自動計算（バランス型）',
     hull,
     stats,
@@ -1519,6 +1513,12 @@ export async function deserializeFighter(obj) {
     quips: sanitizeFighterQuips(obj.quips, (stats?.power || 60) + (stats?.spin || 60)),
     allowShare: obj.allowShare !== false
   };
+
+  // 旧太め白フチで保存されたキャラは、元画像(cleanImg)から最新の極薄白フチへ自動更新！
+  if (cleanImg && fighter.borderStyleVersion !== BORDER_STYLE_VERSION) {
+    restyleExistingFighter(fighter, DEFAULT_BORDER_OPTS);
+  }
+  return fighter;
 }
 
 export function getFighterInkStamp(fighter) {
