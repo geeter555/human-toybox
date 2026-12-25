@@ -573,7 +573,7 @@ export class OhajikiGame {
       this.spawnBurst(body.position.x, body.position.y, '#ffe047', 22);
       if (this.isLocal2P || actorLabel === this.myLabel) {
         playSE('confirm_big', 0.92);
-        announceAction('sp_ready', `${this.getPlayerDisplayTag(actorLabel)}、必殺SP MAXだァァ!! ぶちかませ!!`, { minGapMs: 700 });
+        announceAction('sp_ready', `${this.getPlayerDisplayTag(actorLabel)}、必殺SP MAXだァ！`, { minGapMs: 700 });
       }
     }
     this.notifySpUI();
@@ -816,7 +816,6 @@ export class OhajikiGame {
     }
     if (repairedCount > 0) {
       playSE('glue', 0.85);
-      announceAction('wall_repair', 'クッション修復！穴が塞がったワン！', { minGapMs: 700 });
     }
   }
 
@@ -982,7 +981,7 @@ export class OhajikiGame {
         this.spawnBurst(wall.position.x, wall.position.y, wall.baseColor, 20);
         this.spawnHitFlash(wall.position.x, wall.position.y, 136, '#ff477e');
       }
-      announceAction('wall_break', 'うおおお!! クッション壁をブチ抜いたァァ!!', { minGapMs: 900 });
+      announceAction('wall_break', '壁壊れちゃったヨォー！', { minGapMs: 900 });
 
       if (heavyBreak && fighterBody) {
         const outX = Math.cos(wall.theta);
@@ -1016,7 +1015,7 @@ export class OhajikiGame {
       this.spawnHitFlash(CENTER, ARENA_Y, 180, '#ff2a5f');
       this.shake = 18;
     }
-    announceAction('climax_open', 'サドンデス突入！全クッション崩壊＆リング縮小だワン！');
+    announceAction('climax_open', 'サドンデス突入ゥ！全クッション崩壊＆リング縮小だァ！');
     this.addPopup('🔥 SUDDEN DEATH!! 全壁崩壊 & リング縮小!', CENTER, ARENA_Y, '#ff2a5f');
   }
 
@@ -1107,9 +1106,6 @@ export class OhajikiGame {
             }
           }
           playSE('bumper', 0.76);
-          if (labels.includes('bumper')) {
-            announceAction('bumper', 'ボヨンと大反射!! 角度がエグい!!', { minGapMs: 950 });
-          }
           this.shake = 6;
           const mx = (rootA.position.x + rootB.position.x) / 2;
           const my = (rootA.position.y + rootB.position.y) / 2;
@@ -1209,7 +1205,7 @@ export class OhajikiGame {
             this.shockRings.push({ x: mx, y: my, maxR: 115, color: '#ff2a5f', born: now + 60, dur: 340 });
             this.spawnBurst(mx, my, '#ffe047', 26);
             this.addPopup('相殺!!', mx, my - 18, '#ffe047');
-            announceAction('clash_1', 'うおおお!! 正面衝突で相殺クラッシュだァァ!! 両者SP大幅チャージ!!', { minGapMs: 350 });
+            announceAction('clash_cancel', 'ウォォォ！正面衝突で相殺クラッシュだァ！', { minGapMs: 350 });
             this.callbacks.onHighlight?.('clash', '② 魂の正面相殺クラッシュ!! 両者SPチャージ！', 320);
             return;
           }
@@ -1310,18 +1306,18 @@ export class OhajikiGame {
             // 寄る〜静止フェーズ中は物理を完全静止させ、解除と同時にフル速度で豪快に吹っ飛ばす！
             this.hitStopUntil = now + zoomInMs + freezeMs;
             this.shake = 22;
-            announceAction('finish_blow', 'うおおお!! 決定的瞬間!! 渾身のフィニッシュブローだァァ!!', { minGapMs: 300 });
+            announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
           } else if (isSpHit) {
             this.hitStopUntil = now + 115;
             this.shake = 23;
-            announceAction('sp_fire', '必殺SPスマッシュ炸裂だァァ!!', { minGapMs: 350 });
+            announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
           } else {
             this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
             this.shake = isHeavySmash ? 20 : 15;
             const clashClips = [
-              ['clash_1', '激突ゥ！いい当たりだワン！'],
-              ['clash_2', 'ゴロゴロ大回転だワン！'],
-              ['clash_3', 'ナイスヒットだワン！']
+              ['clash_1', '激突ゥ！'],
+              ['clash_2', 'ゴロゴロ大回転ッ！'],
+              ['clash_3', 'ナイスヒットォ！']
             ];
             const pick = clashClips[Math.floor(Math.random() * clashClips.length)];
             announceAction(pick[0], pick[1], { minGapMs: 420 });
@@ -1444,7 +1440,7 @@ export class OhajikiGame {
           wall._removed = true;
           this.pendingBodyRemovals.push(wall);
           this.smashPropOut('wall', wall.position.x, wall.position.y, Math.cos(wall.theta) * 30, Math.sin(wall.theta) * 30, 36, wall.angle);
-          announceAction('wall_break', 'うおおお!! 必殺パワーでクッション壁を粉砕突破だァァ!!', { minGapMs: 850 });
+          announceAction('wall_break', '壁壊れちゃったヨォー！', { minGapMs: 850 });
         }
       }
     }
@@ -1478,9 +1474,6 @@ export class OhajikiGame {
             playSE('glue', 0.68);
             this.spawnBurst(b.position.x, b.position.y, '#ff9ecd', 7);
             this.shockRings.push({ x: pad.x, y: pad.y, maxR: pad.r + 24, color: '#ff85c0', born: now, dur: 260 });
-            if (b === this.p1 || b === this.p2) {
-              announceAction('glue', 'ネバネバもちもち床でピタッと急ブレーキ!!', { minGapMs: 1200 });
-            }
           }
           break;
         }
@@ -1536,7 +1529,6 @@ export class OhajikiGame {
           playSE('pop', 0.72);
           this.spawnBurst(pad.x, pad.y, '#ffe047', 12);
           this.shockRings.push({ x: pad.x, y: pad.y, maxR: pad.r + 30, color: '#ffe047', born: now, dur: 300 });
-          announceAction('roulette', 'ルーレットマス発動!! どの方向へ飛ぶか運命の回転だァァ!!', { minGapMs: 900 });
           break;
         }
       }
@@ -1610,7 +1602,6 @@ export class OhajikiGame {
             y: (vy / vLen) * boostSpd
           });
           playSE('confirm_big', 0.82);
-          announceAction('dash_boost', 'ダッシュ床で爆速ブースト!!', { minGapMs: 850 });
           this.spawnBurst(pad.x, pad.y, '#00e5ff', 16);
           this.spawnSmokePuff(pad.x, pad.y, 124);
           this.shockRings.push({ x: pad.x, y: pad.y, maxR: 88, color: '#00e5ff', born: now, dur: 290 });
@@ -1660,7 +1651,6 @@ export class OhajikiGame {
             }
             this.shake = 16;
             playSE('harisen', 1.0);
-            announceAction('harisen_hit', '巨大ハリセン炸裂ゥゥ!! 容赦ないスパーン!!', { minGapMs: 700 });
             this.spawnHitFlash(b.position.x, b.position.y, 158, '#ffe047');
             this.addPopup('+12%', hr.x, hr.y - 16, '#ff2a5f');
             break;
@@ -1807,27 +1797,28 @@ export class OhajikiGame {
         this.activeItem = null;
         playSE('glue', 0.9);
 
+        const actorName = this.getPlayerDisplayTag(label);
         if (pickedId === 'big') {
           b.bigTurns = 3;
           const bigScale = this.getFatScale(label);
           this.applyFighterScale(label, bigScale);
           const refreshed = label === 'p1' ? this.p1 : this.p2;
           this.refreshBodyPhysicsForHappening(refreshed);
-          announceAction('item_get', 'どすこい太り化!! 3ターンまん丸重量級で跳ね返り激減だァ!!', { minGapMs: 550 });
+          announceAction('item_big', `${actorName}でかすぎィ！`, { minGapMs: 550 });
           this.addPopup('どすこい!!', px, py, '#ff5429');
         } else if (pickedId === 'turbo') {
           b.turboReady = true;
-          announceAction('item_get', 'スピードアイテム獲得!! 次の発射が爆速だァ!!', { minGapMs: 550 });
+          announceAction('item_speed', `${actorName}、次の発射が爆速ゥ！`, { minGapMs: 550 });
           this.shockRings.push({ x: px, y: py, maxR: 85, color: '#00b4ff', born: performance.now(), dur: 320 });
           this.speedBursts.push({ x: px, y: py, angle: -Math.PI / 2, born: performance.now(), dur: 360 });
         } else if (pickedId === 'bunshin') {
           playSE('clone_poof', 0.95);
           this.spawnBunshinClones(label);
-          announceAction('bunshin_cast', '分身の術!! そっくりな偽物が出現、どっちが本物だァァ!!', { minGapMs: 550 });
+          announceAction('bunshin_cast', `${actorName}が分身だァ！`, { minGapMs: 550 });
           this.addPopup('分身!!', px, py, '#9b5de5');
         } else if (pickedId === 'heal') {
           b.damage = 0;
-          announceAction('item_get', '完全回復!! 吹っ飛び率が0%にリセットだァ!!', { minGapMs: 550 });
+          announceAction('item_heal', `${actorName}、完全回復元気ハツラツゥ！`, { minGapMs: 550 });
           this.shockRings.push({ x: px, y: py, maxR: 88, color: '#1fd173', born: performance.now(), dur: 340 });
           this.addPopup('全回復 0%!', px, py, '#1fd173');
         } else if (pickedId === 'sp_max') {
@@ -1836,13 +1827,12 @@ export class OhajikiGame {
           if (rem > 0) {
             this.addSpGauge(b, 100);
             playSE('confirm_big', 0.96);
-            announceAction('sp_ready', `${this.getPlayerDisplayTag(label)}がSP MAXアイテム獲得!! 必殺ゲージ瞬時満タンだァァ!!`, { minGapMs: 350 });
+            announceAction('item_sp_max', `${actorName}が必殺ゲージ満タンだぜェェ！`, { minGapMs: 350 });
             this.addPopup('SP MAX!!', px, py, '#ffe047');
             this.shockRings.push({ x: px, y: py, maxR: 122, color: '#ffe047', born: performance.now(), dur: 400 });
             this.spawnBurst(px, py, '#ffe047', 22);
           } else {
             playSE('confirm_big', 0.8);
-            announceAction('item_get', 'SP MAXアイテムを奪取!! 相手の必殺チャージを阻止したァ!!', { minGapMs: 450 });
             this.addPopup('SP奪取!', px, py, '#ff9500');
             this.shockRings.push({ x: px, y: py, maxR: 88, color: '#ff9500', born: performance.now(), dur: 320 });
           }
@@ -2002,7 +1992,7 @@ export class OhajikiGame {
         this.spawnBurst(target.position.x, target.position.y, '#ff2a5f', 18);
       }
       playSE(data.spUsed ? 'confirm_big' : 'pop', 0.88);
-      announceAction(data.spUsed ? 'sp_fire' : 'shot', data.spUsed ? '必殺SPスマッシュ発射だワン！！' : 'フルパワー発射だワン！', { minGapMs: 350 });
+      announceAction(data.spUsed ? 'sp_fire' : 'shot', data.spUsed ? '必殺スマッシュ発射ァ！' : '発射ァ！', { minGapMs: 350 });
       this.turn = data.actor === 'p1' ? 'wait_p2' : 'wait_p1';
       this.shotTimer = null;
       this.lastShooter = data.actor;
@@ -2409,7 +2399,7 @@ export class OhajikiGame {
     playSE(useSp ? 'confirm_big' : 'pop', 0.88);
     announceAction(
       useSp ? 'sp_fire' : 'shot',
-      useSp ? '一発逆転！必殺スマッシュ発射だワン！！' : '発射ァ！ぶつかれワン！',
+      useSp ? '必殺スマッシュ発射ァ！' : '発射ァ！',
       { minGapMs: 300 }
     );
 
@@ -2480,7 +2470,7 @@ export class OhajikiGame {
     this.simulLocalStep = 'p1';
 
     playSE(anySp ? 'confirm_big' : 'pop', 0.94);
-    announceAction('simul_fire', 'せーの、一斉発射ァだワン！！', { minGapMs: 280 });
+    announceAction('shot', '発射ァ！', { minGapMs: 280 });
     this.turn = 'wait_simul';
     this.notifySpUI();
     this.callbacks.onTurn('正面激突！！どっちが吹き飛ぶワン！？');
@@ -2757,7 +2747,7 @@ export class OhajikiGame {
       if (myTurnActive) {
         this.hurryWarned = true;
         playSE('cursor', 0.8);
-        announceAction('hurry_up', '急ぐワン！残り3秒だワン！', { minGapMs: 800 });
+        announceAction('hurry_up', '急げ！残り3秒だァ！', { minGapMs: 800 });
       }
     }
 
@@ -3209,10 +3199,10 @@ export class OhajikiGame {
     playSE('hit_heavy', 0.96);
     if (this.p1Wins % 10 === 0) {
       playSE('cheer_win', 0.88);
-      announceAction('slash_milestone', `すげぇぇ！${this.p1Wins}人斬り達成！大型刺客が乱入するワン！！`);
+      announceAction('slash_milestone', `スゲェェ！${this.p1Wins}人斬り達成だァ！`);
     } else {
       playSE('cheer_round', 0.78);
-      announceAction('round_get_p1', `${this.p1Wins}人斬り！次の刺客が来るワン！`, { minGapMs: 500 });
+      announceAction('slash_next', `${this.p1Wins}人斬り！次の刺客が来るゾォ！`, { minGapMs: 500 });
     }
 
     Matter.Body.setVelocity(this.p1, { x: 0, y: 0 });
@@ -3368,12 +3358,11 @@ export class OhajikiGame {
       }
       announceAction(
         'self_destruct',
-        `チーン…！誰も触ってないのに ${fallenTag} が自分で落ちていったワン！？`
+        `${fallenTag}これは恥ずかしィィーー！`
       );
     } else if (isMatchOver && this.chaosMode === 'boss_raid' && fallenLabel === 'p1') {
       playSE('gong_end', 0.98);
       setTimeout(() => playSE('cheer_win', 0.95), 250);
-      announceAction('raid_boss_down', '巨大レイドボス討伐成功！！リスナー軍団の大金星だワン！！');
     } else if (isMatchOver) {
       playSE('gong_end', 0.98);
       const p1WonMatch = this.p1Wins >= this.targetWins;
@@ -3383,19 +3372,9 @@ export class OhajikiGame {
       setTimeout(() => {
         playSE(didWin ? 'cheer_win' : 'clap_lose', 0.92);
       }, 280);
-      announceAction(
-        didWin ? 'ringout_win' : 'ringout_lose',
-        didWin
-          ? `${fallenTag} 場外！${this.p1Wins}対${this.p2Wins}で ${winnerTag} の勝利だワン！`
-          : `${fallenTag} 場外！勝負あり、やられたワン...`
-      );
     } else {
       playSE('hit_heavy', 0.95);
       playSE('cheer_round', 0.84);
-      announceAction(
-        winnerLabel === 'p1' ? 'round_get_p1' : 'round_get_p2',
-        `${fallenTag} が場外落下！${winnerTag} がラウンド獲得だワン！`
-      );
     }
 
     this.koSequence = {
@@ -3515,21 +3494,12 @@ export class OhajikiGame {
       this.spawnBurst(CENTER, P1_SPAWN_Y, '#2bb8ff', 16);
       this.spawnBurst(CENTER, P2_SPAWN_Y, '#ff5e9c', 16);
       playSE('glue', 0.78);
-
-      const isMatchPoint =
-        this.p1Wins === this.targetWins - 1 || this.p2Wins === this.targetWins - 1;
-      if (isMatchPoint) {
-        announceAction('match_point', `ROUND ${this.currentRound} マッチポイント!! あと1勝で決着だァァ!!`);
-      } else {
-        announceAction('next_round', `ROUND ${this.currentRound} リスポーン完了！準備はいいかワン！`);
-      }
     }
 
     // Phase 2b (4000ms〜): 着地完了後にゴングを鳴らして「ROUND X FIGHT!!」を力強く表示
     if (elapsed >= KO_SPOTLIGHT_MS + RESPAWN_PREP_MS && !seq.fightBellRang) {
       seq.fightBellRang = true;
       playSE('gong_start', 0.94);
-      announceAction('go', `ROUND ${this.currentRound} ファイトだワン！！`, { minGapMs: 200 });
     }
 
     // ROUND X FIGHT!! が完全に消えたあと200msの間をおいてから次ラウンドのターン表示へ遷移！
@@ -3725,7 +3695,7 @@ export class OhajikiGame {
           this.shockRings.push({ x: b.position.x, y: b.position.y, maxR: 96, color: '#ffe047', born: now, dur: 380 });
           this.miracleBeams.push({ x: b.position.x, y: b.position.y, born: now, dur: 650 });
           this.addPopup('奇跡の生還!!', b.position.x, b.position.y - 26, '#ffe047');
-          announceAction('cheer_wow', `うおおお!! ${this.getPlayerDisplayTag(label)} 崖際ギリギリ奇跡の生還だァァ!! SPチャージ!!`, { minGapMs: 750 });
+          announceAction('miracle_save', `${this.getPlayerDisplayTag(label)}、崖際ギリギリ奇跡の生還だァ！`, { minGapMs: 750 });
         }
       }
 

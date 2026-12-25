@@ -1244,7 +1244,7 @@ document.getElementById('btn-test-se').addEventListener('click', () => {
   playSE('hit_heavy', 0.95);
 });
 document.getElementById('btn-test-voice').addEventListener('click', () => {
-  announceAction('clash_3', '音量バッチリ！ナイスヒットだワン！');
+  announceAction('voice_test', '音量バッチリ！');
 });
 
 document.getElementById('btn-settings-shake').addEventListener('click', () => {
@@ -1592,7 +1592,6 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
   isTitleTransitionPlaying = true;
   ensureBGM();
   playSE('confirm_big', 0.95);
-  announceAction('title_call', 'ヒューマントイボックス！');
   updateLobbyCounts();
   setLobbyDogSpeech('ようこそだワン！遊ぶモードとゲームカードをえらんでね！');
 
@@ -1824,13 +1823,6 @@ function setPlayMode(mode) {
   document.getElementById('tab-single').classList.toggle('active', mode === 'single');
   document.getElementById('tab-multi').classList.toggle('active', mode === 'multi');
   document.getElementById('multi-subbar').classList.toggle('hidden', mode !== 'multi');
-  if (mode === 'single') {
-    setLobbyDogSpeech('シングルプレイだワン！CPU相手に自慢のポーズキャラで勝負しよう！');
-    announceAction('mode_single', 'シングルプレイ！');
-  } else {
-    setLobbyDogSpeech('マルチプレイだワン！ワンボタン招待リンクを送れば友達が0秒で合流するワン！');
-    announceAction('mode_multi', 'マルチプレイ！');
-  }
 }
 
 document.getElementById('tab-single').addEventListener('click', () => setPlayMode('single'));
@@ -1871,8 +1863,6 @@ document.querySelectorAll('.lobby-game-card').forEach((card) => {
   card.addEventListener('click', () => {
     selectedGame = card.dataset.game;
     editingSlot = 'p1';
-    const info = GAME_INFO[selectedGame];
-    if (info) announceAction(info.voiceKey, info.title);
     showScreen('screen-game-prep');
     renderGamePrepScreen();
   });
@@ -2023,8 +2013,6 @@ document.querySelectorAll('.chaos-opt-btn').forEach((btn) => {
     if (!CHAOS_MODES[cm]) return;
     ohajikiChaosMode = cm;
     syncRuleButtonsUI();
-    const vc = CHAOS_VOICE_CALLS[cm];
-    if (vc) announceAction(vc[0], vc[1], { minGapMs: 350 });
   });
 });
 
@@ -3188,7 +3176,6 @@ document.getElementById('btn-save-fighter').addEventListener('click', async () =
   p1Idx = 0;
   detailIdx = 0;
   await saveDeck(deck);
-  announceAction('entry_done', 'マイキャラ、参戦決定！');
 
   if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
   updateLobbyCounts();
@@ -3318,8 +3305,8 @@ document.getElementById('btn-title-room-share')?.addEventListener('click', () =>
   openOneClickShare({ mode: 'room', lockMode: null, gameHint: null, tryNative: true });
 });
 document.getElementById('btn-lobby-invite')?.addEventListener('click', () => {
-  // ロビー右上は「ゲーム自体の紹介シェア専用」（ルームを作らずURL＆QRを共有）
-  openOneClickShare({ mode: 'game', lockMode: 'game', gameHint: null, tryNative: true });
+  // ロビー右上「ゲームをシェア」：即OS共有シートは出さず、ポップアップを開いてユーザー自身が方法を選択！
+  openOneClickShare({ mode: 'game', lockMode: 'game', gameHint: null, tryNative: false });
 });
 document.getElementById('btn-lobby-oneclick-room')?.addEventListener('click', () => {
   if (ONLINE_COMING_SOON) {
@@ -3838,7 +3825,6 @@ function launchSingleStage(stageMode) {
             applyWinLoseStyle(finalWin);
             document.getElementById('btn-rematch').classList.remove('hidden');
             document.getElementById('btn-next-random-game')?.classList.remove('hidden');
-            if (finalWin) announceAction('gp_champ', 'グランプリ総合優勝だワン！おめでとう！');
           }
         } else {
           koSub.classList.add('hidden');

@@ -360,18 +360,53 @@ export function announceAction(clipKey, fallbackText = '', opts = {}) {
     stopCurrentVoice();
   }
 
-  const vGain = Math.min(1, Math.max(0, appSettings.voiceVolume / 100));
+  const vGain = Math.min(1.25, Math.max(0, (appSettings.voiceVolume / 100) * 1.15));
   const entry = voiceBuffers[clipKey];
   const ctx = getAudioCtx();
   if (entry && ctx) {
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const src = ctx.createBufferSource();
-    const gain = ctx.createGain();
     src.buffer = entry.buffer;
     src.playbackRate.value = entry.rate;
+
+    // 暑苦しいスポーツ実況・リングアナ風PAサウンドチェーン（プレゼンス強調＋音圧コンプ＋ほのかなアリーナ反響）
+    const presence = ctx.createBiquadFilter();
+    presence.type = 'peaking';
+    presence.frequency.value = 2800;
+    presence.Q.value = 1.1;
+    presence.gain.value = 4.5;
+
+    const warmLow = ctx.createBiquadFilter();
+    warmLow.type = 'peaking';
+    warmLow.frequency.value = 210;
+    warmLow.Q.value = 1.0;
+    warmLow.gain.value = 3.0;
+
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.knee.value = 12;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.12;
+
+    const gain = ctx.createGain();
     gain.gain.value = vGain;
-    src.connect(gain);
+
+    // わずかなアリーナマイク反響（55msスラップバック）
+    const delay = ctx.createDelay(0.2);
+    delay.delayTime.value = 0.052;
+    const echoGain = ctx.createGain();
+    echoGain.gain.value = 0.16;
+
+    src.connect(warmLow);
+    warmLow.connect(presence);
+    presence.connect(comp);
+    comp.connect(gain);
     gain.connect(ctx.destination);
+    gain.connect(delay);
+    delay.connect(echoGain);
+    echoGain.connect(ctx.destination);
+
     currentVoiceSource = src;
     currentVoiceGain = gain;
     src.start(0, entry.trimOffset);

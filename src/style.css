@@ -5931,6 +5931,68 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn .stamp-svg-badge
     gap: 11px !important;
   }
 }
+
+/* =========================================================================
+   v5.8 設定モーダル スマホ横はみ出し完全解消（scrollWidth === clientWidth保証）
+   ========================================================================= */
+.settings-modal-card {
+  box-sizing: border-box !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  overflow-x: hidden !important;
+}
+.settings-modal-card > *,
+.settings-group,
+.settings-group > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.settings-uname-row {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.settings-uname-input {
+  min-width: 0 !important;
+  width: 0 !important;
+  flex: 1 1 0 !important;
+}
+.vol-slider-row input[type="range"] {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.credits-list li,
+.settings-inline-toggle span {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 820px) {
+  .settings-modal-card {
+    width: min(96vw, 480px) !important;
+    padding: 13px 12px 16px !important;
+  }
+  .settings-group {
+    padding: 10px 10px !important;
+  }
+  .settings-group-head {
+    font-size: 0.78rem;
+  }
+  .vol-slider-row {
+    grid-template-columns: 72px minmax(0, 1fr) 38px !important;
+    gap: 6px !important;
+  }
+  .settings-uname-save-btn {
+    padding: 7px 14px !important;
+    font-size: 0.8rem !important;
+  }
+  .settings-footer-btns {
+    gap: 8px !important;
+  }
+  .settings-footer-btns .settings-done-btn {
+    min-width: 0 !important;
+    width: auto !important;
+    padding: 8px 12px 10px !important;
+  }
+}
 .ctx-help-lead {
   font-size: 0.83rem;
   line-height: 1.65;

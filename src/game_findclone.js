@@ -129,12 +129,11 @@ export class FindCloneGame {
         this.pendingTimers.push(setTimeout(() => {
           if (this.running) playSE(didIWin ? 'cheer_win' : 'clap_lose', 0.9);
         }, 250));
-        announceAction(didIWin ? 'ringout_win' : 'ringout_lose', didIWin ? '本物見破りマスター！キミの勝ちだワン！' : '先に見つけられたワン...');
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
       }, 1450));
     } else {
       playSE('cheer_round', 0.8);
-      announceAction('clash_3', `${wName}が本物発見！次の群衆が来るワン！`);
+      announceAction('clone_found', `${wName}が本物発見だァ！次の群衆が来るゾォ！`);
       this.pendingTimers.push(setTimeout(() => {
         if (!this.finished && this.running) this.setupRound();
       }, 1550));

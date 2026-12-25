@@ -574,7 +574,7 @@ export class KumitaisoBridgeGame {
 
     playSE('pop', 0.82);
     const whoName = ownerLabel === 'p1' ? this.p1Name : this.p2Name;
-    announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}体目を投下！`, { minGapMs: 650 });
+    announceAction('bridge_drop', `${whoName}、${this.stackedHumans.length}体目投下ァ！`, { minGapMs: 650 });
     this.callbacks.onTurn?.(`バランス判定中（現在 ${this.stackedHumans.length}体積み）`);
   }
 
@@ -1051,8 +1051,8 @@ export class KumitaisoBridgeGame {
       // 試合終了のゴングを鳴らして「FINISH!!」演出を再生 → 完全終了後に通常リザルトへ！
       playSE('gong_end', 1.0);
       announceAction(
-        didIWin ? 'bridge_clear' : 'self_destruct',
-        `フィニッシュ!! ${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ!!`
+        'bridge_finish',
+        `フィニッシュゥ！${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ！`
       );
       this.callbacks.onHighlight?.('climax', `③ タワー崩壊!! FINISH!!`, 500);
       return;

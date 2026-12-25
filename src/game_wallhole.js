@@ -213,7 +213,6 @@ export class WallHoleGame {
     this.cheerTimer = setTimeout(() => {
       if (this.running) playSE(didIWin ? 'cheer_win' : 'clap_lose', 0.9);
     }, 260);
-    announceAction(didIWin ? 'ringout_win' : 'ringout_lose', didIWin ? 'カベ穴突破レース勝利だワン！' : 'カベに激突ゥ！負けたワン...');
     this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
   }
 

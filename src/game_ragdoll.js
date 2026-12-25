@@ -110,9 +110,9 @@ export class RagdollBrawlGame {
     ];
 
     if (isHarisen) {
-      announceAction('harisen_hit', '巨大ハリセンでスパーンと顔面ツッコミだワン！！', { minGapMs: 650 });
+      announceAction('harisen_hit', '巨大ハリセン炸裂ゥ！スパーンと顔面直撃だァ！', { minGapMs: 650 });
     } else if (victim.damage >= 90) {
-      announceAction('danger', '危険域ッ！次の一発で場外だワン！', { minGapMs: 700 });
+      announceAction('danger', '危険域ッ！次の一発で吹っ飛ぶゾォ！', { minGapMs: 700 });
     }
   }
 
@@ -154,7 +154,7 @@ export class RagdollBrawlGame {
       Matter.Body.setVelocity(actor.torso, { x: dir * kickVx, y: -11.0 });
       Matter.Body.setAngularVelocity(actor.torso, dir * kickSpin);
       playSE('bumper', 0.85);
-      announceAction('dropkick', '顔面ドロップキック！', { minGapMs: 850 });
+      announceAction('dropkick', '顔面ドロップキックゥ！', { minGapMs: 850 });
     }
   }
 
@@ -244,13 +244,12 @@ export class RagdollBrawlGame {
         this.cheerTimer = setTimeout(() => {
           if (this.running) playSE(didIWin ? 'cheer_win' : 'clap_lose', 0.9);
         }, 260);
-        announceAction(didIWin ? 'ringout_win' : 'ringout_lose', didIWin ? 'ハリセンKO！キミの勝ちだワン！' : '場外落下！やられたワン...');
         this.callbacks.onHighlight?.('climax', '③ 巨大ハリセンで場外へ吹っ飛びKO!!', 500);
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
       } else {
         playSE('cheer_round', 0.85);
         const scorer = p1Scored ? this.p1Name : this.p2Name;
-        announceAction('round_get_p1', `${scorer}が1本先取！次のラウンドいくワン！`);
+        announceAction('rag_round', `${scorer}が1本先取だァ！次いくゾォ！`);
         this.roundPauseUntil = now + 1300;
         this.roundTimer = setTimeout(() => {
           if (!this.finished && this.running) this.resetPositionsForNextRound();

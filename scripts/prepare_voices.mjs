@@ -6,61 +6,47 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const voiceDir = path.join(__dirname, '..', 'public', 'assets', 'audio', 'voice');
 fs.mkdirSync(voiceDir, { recursive: true });
 
+const VOICE_SCRIPT_VERSION = 2;
+
 const CLIPS = {
-  title_call: 'ヒューマントイボックス！',
-  mode_single: 'シングルプレイ！',
-  mode_multi: 'マルチプレイ！',
-  prep_ohajiki: 'おはじきスマッシュ！',
-  prep_bridge: '組体操ブリッジ！',
-  prep_ragdoll: 'ラグドール乱闘！',
-  prep_gp: '三本勝負、人間グランプリ！',
-  entry_done: 'マイ人間、参戦決定！',
-  ready: 'レディ！',
-  go: 'ゴーッ！',
+  // 設定テスト
+  voice_test: '音量バッチリ！',
+
+  // GAME 01 おはじきスマッシュ（熱血スポーツ・リングアナ実況）
   shot: '発射ァ！',
+  sp_fire: '必殺スマッシュ発射ァ！',
+  sp_ready: '必殺エスピーマックスだァ！',
   clash_1: '激突ゥ！',
-  clash_2: '大回転！',
-  clash_3: 'ナイスヒット！',
-  bumper: '大反射！',
-  bridge_drop: '投下！',
-  bridge_link: 'ガッチリ連結！',
-  bridge_clear: 'ブリッジ完成！ゴール！',
-  bridge_fail: '崩落ゥ！失敗！',
-  dropkick: 'ドロップキック！',
-  danger: '危険域ッ！吹っ飛ぶぞ！',
-  ringout_win: '場外ッ！あなたの勝ち！',
-  ringout_lose: '場外ッ！やられたァ！',
-  wall_break: 'クッション破壊！穴が開いたぞ！',
-  wall_repair: 'クッション修復！壁が戻ったぞ！',
-  dash_boost: 'ダッシュ加速！',
-  sp_ready: '必殺ゲージ満タン！チャンスだ！',
-  sp_fire: '一発逆転！必殺スマッシュ！',
-  simul_fire: 'せーの、一斉発射ァ！',
-  finish_blow: '決定的瞬間！フィニッシュブロー！',
-  hurry_up: '急げ急げ！残り三秒！',
-  self_destruct: '誰も触ってないのに自分で落ちていったァ！',
-  banana_slip: 'バナナでツルッと大回転！',
-  harisen_hit: '巨大ハリセンでスパーン！',
-  bunshin_cast: '分身の術！人間が増殖したぞ！',
-  happening_event: 'ハプニングラウンド発動！',
-  chaos_onehit: '一撃必殺、超吹っ飛びモード！かすったら即場外だ！',
-  chaos_hell: 'ギミック地獄モード！罠だらけの大惨事だ！',
-  chaos_raid: '巨大ボスレイド戦！みんなで配信者ボスを討伐せよ！',
-  chaos_100: '百人斬りチャレンジ開始！どこまで勝ち抜けるか！',
-  raid_boss_down: '巨大ボス討伐成功！リスナー軍団の大勝利！',
-  slash_milestone: '大記録達成！まだまだ斬りまくれ！',
-  prep_wallhole: 'カベ穴シルエット抜け！',
-  prep_findclone: '増殖！ニセモノ人間さがし！',
-  stock_hit: 'ワンダウン！まだまだ勝負はこれから！',
-  round_get_p1: 'ワンピー、ラウンド獲得！',
-  round_get_p2: '相手がラウンド獲得！',
-  match_point: 'マッチポイント！あと一勝で決着だ！',
-  next_round: 'ネクストラウンド、ファイト！',
-  last_stock: 'ラストワン！決着をつけろ！',
-  item_get: 'アイテム発動！チャンスだ！',
-  climax_open: 'ラスト三十秒！クッション全崩壊！',
-  time_up: 'タイムアップ！判定決着！',
-  gp_champ: 'グランプリ総合優勝！おめでとう！'
+  clash_2: 'ゴロゴロ大回転ッ！',
+  clash_3: 'ナイスヒットォ！',
+  clash_cancel: 'ウォォォ！正面衝突で相殺クラッシュだァ！',
+  sp_hit: '必殺スマッシュ炸裂ゥ！',
+  finish_blow: '渾身のフィニッシュブロォォー！',
+  wall_break: '壁壊れちゃったヨォー！',
+  item_big: 'でかすぎィ！',
+  item_speed: '次の発射が爆速ゥ！',
+  bunshin_cast: '分身だァ！',
+  item_heal: '完全回復、元気ハツラツゥ！',
+  item_sp_max: '必殺ゲージ満タンだぜェェ！',
+  miracle_save: '崖際ギリギリ、奇跡の生還だァ！',
+  hurry_up: '急げ！残り3秒だァ！',
+  climax_open: 'サドンデス突入ゥ！全クッション崩壊、リング縮小だァ！',
+  self_destruct: 'これは恥ずかしィィーー！',
+  slash_next: '次の刺客が来るゾォ！',
+  slash_milestone: 'スゲェェ！大記録達成だァ！',
+
+  // GAME 02 ぐらぐらタワーバトル
+  bridge_drop: '投下ァ！',
+  bridge_finish: 'フィニッシュゥ！決着だァ！',
+
+  // GAME 03 真顔ハリセン大乱闘
+  harisen_hit: '巨大ハリセン炸裂ゥ！スパーンと顔面直撃だァ！',
+  danger: '危険域ッ！次の一発で吹っ飛ぶゾォ！',
+  dropkick: '顔面ドロップキックゥ！',
+  rag_round: '一本先取だァ！次いくゾォ！',
+
+  // GAME 05 増殖！ニセモノキャラさがし
+  clone_found: '本物発見だァ！次の群衆が来るゾォ！'
 };
 
 async function tryVoicevox(text, outFile) {
@@ -84,7 +70,7 @@ async function tryVoicevox(text, outFile) {
 }
 
 async function tryEdgeNeural(ttsInstance, text, outFile) {
-  const { audioStream } = ttsInstance.toStream(text, { rate: '+34%', pitch: '+6Hz', volume: '+10%' });
+  const { audioStream } = ttsInstance.toStream(text, { rate: '+38%', pitch: '+10Hz', volume: '+20%' });
   const chunks = [];
   await new Promise((resolve, reject) => {
     audioStream.on('data', (c) => chunks.push(Buffer.from(c)));
@@ -114,17 +100,20 @@ async function main() {
     ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
     : { files: {}, engine: 'none' };
 
-  const missingKeys = Object.keys(CLIPS).filter((k) => {
-    const f = existingManifest.files?.[k];
-    return !f || !fs.existsSync(path.join(voiceDir, f));
-  });
+  const needsRebuild = existingManifest.version !== VOICE_SCRIPT_VERSION;
+  const missingKeys = needsRebuild
+    ? Object.keys(CLIPS)
+    : Object.keys(CLIPS).filter((k) => {
+        const f = existingManifest.files?.[k];
+        return !f || !fs.existsSync(path.join(voiceDir, f));
+      });
 
   if (missingKeys.length === 0) {
-    console.log('[Voice] 実況ボイス音源キャッシュ確認OK（全24ワード準備済み）');
+    console.log(`[Voice] 実況ボイス音源キャッシュ確認OK（全${Object.keys(CLIPS).length}ワード準備済み）`);
     return;
   }
 
-  console.log(`[Voice] リアル実況ボイス音源（${missingKeys.length}種類）を自動生成しています...`);
+  console.log(`[Voice] 熱血スポーツ実況ボイス音源（${missingKeys.length}種類）を自動生成しています...`);
 
   // Check engines
   let useVoicevox = false;
@@ -148,7 +137,7 @@ async function main() {
     }
   }
 
-  const filesMap = { ...(existingManifest.files || {}) };
+  const filesMap = needsRebuild ? {} : { ...(existingManifest.files || {}) };
   let usedEngine = useVoicevox ? 'voicevox' : edgeTts ? 'edge-neural' : 'google-neural';
 
   for (const key of missingKeys) {
@@ -181,7 +170,7 @@ async function main() {
     }
   }
 
-  fs.writeFileSync(manifestPath, JSON.stringify({ engine: usedEngine, files: filesMap }, null, 2));
+  fs.writeFileSync(manifestPath, JSON.stringify({ version: VOICE_SCRIPT_VERSION, engine: usedEngine, files: filesMap }, null, 2));
   console.log(`[Voice] 実況ボイス準備完了！(engine: ${usedEngine})`);
 }
 
