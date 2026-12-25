@@ -415,7 +415,6 @@
               </div>
               <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img" alt="1P人間プレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p1-name" class="matchup-name-chip">手足バタバタ風車</strong>
-              <div id="prep-p1-quip-tag" class="prep-quip-chip">💢「邪魔ァ！！」</div>
               <div class="stats-grid prep-fighter-graph">
                 <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p1-bar-weight"></i></div><b id="p1-val-weight">60</b></div>
                 <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="p1-bar-power"></i></div><b id="p1-val-power">60</b></div>
@@ -433,7 +432,6 @@
               </div>
               <div class="poke-avatar-wrap" id="prep-poke-p2" title="タップでつつく！"><img id="prep-p2-img" class="fighter-preview-img" alt="2P人間プレビュー" draggable="false" /><span id="prep-bubble-p2" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p2-name" class="matchup-name-chip">四股踏み重戦車</strong>
-              <div id="prep-p2-quip-tag" class="prep-quip-chip">👑「そこをどけェ！」</div>
               <div class="stats-grid prep-fighter-graph">
                 <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p2-bar-weight"></i></div><b id="p2-val-weight">60</b></div>
                 <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="p2-bar-power"></i></div><b id="p2-val-power">60</b></div>
@@ -447,7 +445,10 @@
           <div class="prep-deck-picker">
             <div class="picker-top">
               <span>マイ人間デッキ（タップでセット）</span>
-              <button id="btn-prep-make-new" class="mini-pill">＋写真から新規作成</button>
+              <button id="btn-prep-make-new" class="mini-pill deck-link-pill">
+                <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i>
+                <span>カスタマイズ（一覧へ）</span>
+              </button>
             </div>
             <div id="prep-deck-grid" class="prep-deck-grid"></div>
           </div>
@@ -473,7 +474,10 @@
          ================================================================= -->
     <section id="screen-deck" class="screen">
       <header class="top-bar">
-        <button id="btn-deck-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
+        <div class="deck-top-left-btns">
+          <button id="btn-deck-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
+          <button id="btn-deck-return-game" class="img-btn btn-orange hidden"><span>ゲームに戻る</span></button>
+        </div>
         <div class="lobby-heading">マイ人間デッキ一覧（高画質図鑑＆フチ変更）</div>
         <button id="btn-deck-add-photo" class="img-btn btn-blue"><span>＋写真から人間を作る</span></button>
       </header>

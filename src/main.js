@@ -427,6 +427,7 @@ function renderStampEditorScreen() {
 
 let returnScreenFromCutout = 'screen-lobby';
 let returnScreenFromOnline = 'screen-lobby';
+let returnScreenFromDeck = 'screen-lobby';
 
 // Style prefs (Policy A Sticker Border)
 let stylePrefs = loadSavedStylePrefs();
@@ -738,6 +739,7 @@ const CANCEL_BTN_IDS = new Set([
   'btn-back-title',
   'btn-prep-back',
   'btn-deck-back',
+  'btn-deck-return-game',
   'btn-stamps-back',
   'btn-close-cutout',
   'btn-close-online',
@@ -1419,6 +1421,7 @@ document.getElementById('customize-modal').addEventListener('click', (e) => {
 
 document.getElementById('btn-custom-open-deck').addEventListener('click', () => {
   closeCustomizeModal();
+  returnScreenFromDeck = 'screen-lobby';
   detailIdx = p1Idx;
   showingHurtPreview = false;
   showScreen('screen-deck');
@@ -1636,12 +1639,6 @@ function renderGamePrepScreen() {
   applyFighterPreview(f2, document.getElementById('prep-p2-img'));
   document.getElementById('prep-p1-name').textContent = f1.title;
   document.getElementById('prep-p2-name').textContent = f2.title;
-  const q1 = sanitizeFighterQuips(f1.quips, 0);
-  const q2 = sanitizeFighterQuips(f2.quips, 1);
-  const q1El = document.getElementById('prep-p1-quip-tag');
-  const q2El = document.getElementById('prep-p2-quip-tag');
-  if (q1El) q1El.textContent = `${q1.icon}「${q1.attack}」 / 落:「${q1.fall}」`;
-  if (q2El) q2El.textContent = `${q2.icon}「${q2.attack}」 / 落:「${q2.fall}」`;
   fillFighterGraph('p1', f1);
   fillFighterGraph('p2', f2);
 
@@ -1714,8 +1711,11 @@ document.getElementById('btn-prep-back').addEventListener('click', () => {
 });
 
 document.getElementById('btn-prep-make-new').addEventListener('click', () => {
-  returnScreenFromCutout = 'screen-game-prep';
-  openCutoutEditor();
+  returnScreenFromDeck = 'screen-game-prep';
+  detailIdx = (editingSlot === 'p2' && !p2p.isOnline()) ? p2Idx : p1Idx;
+  showingHurtPreview = false;
+  showScreen('screen-deck');
+  renderFullDeckScreen();
 });
 
 document.getElementById('btn-prep-online').addEventListener('click', () => {
@@ -1729,6 +1729,7 @@ document.getElementById('btn-prep-online').addEventListener('click', () => {
 // デッキ一覧画面 (#screen-deck) ＋ 白フチあとから変更機能
 // =========================================================
 function renderFullDeckScreen() {
+  document.getElementById('btn-deck-return-game')?.classList.toggle('hidden', returnScreenFromDeck !== 'screen-game-prep');
   if (detailIdx >= deck.length) detailIdx = 0;
   const grid = document.getElementById('full-deck-grid');
   grid.innerHTML = '';
@@ -1860,8 +1861,15 @@ document.getElementById('btn-deck-apply-border').addEventListener('click', async
 });
 
 document.getElementById('btn-deck-back').addEventListener('click', () => {
+  returnScreenFromDeck = 'screen-lobby';
   updateLobbyCounts();
   showScreen('screen-lobby');
+});
+document.getElementById('btn-deck-return-game')?.addEventListener('click', () => {
+  returnScreenFromDeck = 'screen-lobby';
+  updateLobbyCounts();
+  renderGamePrepScreen();
+  showScreen('screen-game-prep');
 });
 document.getElementById('btn-deck-add-photo').addEventListener('click', () => {
   returnScreenFromCutout = 'screen-deck';
