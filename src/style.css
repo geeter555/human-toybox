@@ -7290,3 +7290,74 @@ body.findclone-battle-active .battle-stamp-dock {
     padding: 2px 4px !important;
   }
 }
+
+
+/* =========================================================================
+   v7.2 タイトル「なにするゲーム？？」下げ調整 ＆ 準備画面VS中央＆CPUタブ真上整列
+   ========================================================================= */
+
+/* 1. タイトル画面：「なにするゲーム？？」ボタンをスタートボタンからさらに下へ離して配置 */
+.title-whatis-btn {
+  margin-top: 26px !important;
+}
+@media (max-width: 820px) {
+  .title-whatis-btn {
+    margin-top: 22px !important;
+  }
+}
+
+/* 2. ゲーム準備画面：VSを上下左右ど真ん中、1P/CPUタブを各キャラ枠の真上へ完全一致させる */
+.has-ctx-help > .mp-vs-header {
+  padding-right: 0 !important;
+}
+.has-ctx-help > .mp-vs-header > span {
+  display: block;
+  padding-right: 40px;
+}
+.mp-matchup-stage {
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.vs-medallion {
+  align-self: center !important;
+  justify-self: center !important;
+  margin: 0 !important;
+}
+.slot-tabs {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr) !important;
+  gap: 8px !important;
+  width: 100%;
+}
+#slot-tab-p1 {
+  grid-column: 1 !important;
+}
+#slot-tab-p2 {
+  grid-column: 3 !important;
+}
+
+@media (max-width: 820px) {
+  .has-ctx-help > .mp-vs-header > span {
+    padding-right: 36px;
+  }
+  .mp-matchup-stage {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+  .vs-medallion {
+    align-self: center !important;
+    justify-self: center !important;
+    margin: 0 auto !important;
+  }
+  .slot-tabs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+  #slot-tab-p1 {
+    grid-column: 1 !important;
+  }
+  #slot-tab-p2 {
+    grid-column: 2 !important;
+  }
+}
