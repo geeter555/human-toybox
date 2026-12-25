@@ -53,19 +53,13 @@ export const CHAOS_MODES = {
     id: 'gimmick_hell',
     badge: '💥 ギミック地獄モード',
     short: '罠18個地獄',
-    desc: '土俵に特盛18個の巨大ハリセン・バンパー・ダッシュ床が密集＆毎ターンアイテムが出現するピンボール大惨事！'
-  },
-  boss_raid: {
-    id: 'boss_raid',
-    badge: '👹 配信者ボス vs リスナー複数レイド',
-    short: '巨大ボスvs軍団',
-    desc: '1Pが超巨大＆高耐久ボス（1機・ダメージ引継）になり、リスナー複数体（隊長＋護衛2体×波状攻撃）を迎え撃つレイド戦！'
+    desc: '土俵に特盛18個の巨大ハリセン・バンパー・もち床・ルーレットマスが密集＆毎ターンアイテムが出現するピンボール大惨事！'
   },
   hundred_slash: {
     id: 'hundred_slash',
-    badge: '⚔️ リスナー100人斬りサバイバル',
+    badge: '⚔️ 100人斬りサバイバル',
     short: '100人斬り耐久',
-    desc: '「100人斬りするまで終われません！」企画枠！敵を落とすたび次の刺客が即乱入するノンストップ百人組手！'
+    desc: '敵を落とすたび次の刺客が即乱入！1回落ちたら即終了のノンストップ百人組手サバイバル！'
   }
 };
 
@@ -226,9 +220,12 @@ export class OhajikiGame {
     this.finishZoom = null; // スマブラ風 王手フィニッシュズーム演出
     this.finished = false;
 
-    // ステージ選択（標準土俵 / ツルツル氷の床）＆特別ルール（全員デカ人間）
-    this.stageTheme = opts.stageTheme === 'ice' ? 'ice' : 'standard';
-    this.bigEveryone = Boolean(opts.bigEveryone);
+    // ステージ選択（標準土俵 / ツルツル氷の床 / ゴツゴツ石の床）＆キャラサイズ（ミニ人間 / 通常サイズ / デカ人間）
+    this.stageTheme = (opts.stageTheme === 'ice' || opts.stageTheme === 'stone') ? opts.stageTheme : 'standard';
+    this.sizeMode = (opts.sizeMode === 'mini' || opts.sizeMode === 'big')
+      ? opts.sizeMode
+      : (opts.bigEveryone ? 'big' : 'normal');
+    this.bigEveryone = this.sizeMode === 'big';
     this.happeningEnabled = false;
     this.activeHappening = this.stageTheme === 'ice'
       ? HAPPENING_EVENTS[0]
@@ -282,10 +279,27 @@ export class OhajikiGame {
     this.bindInput();
   }
 
-  getNaturalBaseScale(label) {
-    if (this.chaosMode === 'boss_raid' && label === 'p1') return 1.66;
-    if (this.bigEveryone) return 1.44;
+  getNaturalBaseScale(_label) {
+    if (this.sizeMode === 'big') return 1.44;
+    if (this.sizeMode === 'mini') return 0.74;
     return 1.14;
+  }
+
+  getFatScale(label) {
+    return Math.min(1.85, Math.max(1.26, this.getNaturalBaseScale(label) * 1.32));
+  }
+
+  getStageDragMult() {
+    if (this.stageTheme === 'ice') return 0.38;
+    if (this.stageTheme === 'stone') return 2.85;
+    return 1.0;
+  }
+
+  getStageRestitution(isFatRound, isClone) {
+    if (isFatRound) return 0.32;
+    if (isClone) return 1.02;
+    if (this.stageTheme === 'stone') return 0.78;
+    return 0.91;
   }
 
   createBody(x, y, fighter, label, scaleMult = 1.0, isClone = false, isFatRound = false) {
@@ -301,16 +315,15 @@ export class OhajikiGame {
       return { x: p.x * r, y: p.y * r };
     });
     const baseDrag = 0.024 - ((fighter.stats.speed || 60) / 100) * 0.010;
-    const iceMult = this.stageTheme === 'ice' ? 0.38 : 1.0;
-    const airDrag = baseDrag * iceMult;
-    const isRaidBoss = this.chaosMode === 'boss_raid' && label === 'p1' && !isClone;
+    const airDrag = baseDrag * this.getStageDragMult();
     const isRaidAlly = label === 'raid_ally';
+    const miniDensityMult = (this.sizeMode === 'mini' && !isClone && !isFatRound) ? 0.84 : 1.0;
     const bodyDensity = isClone
       ? 0.00075
       : isRaidAlly
         ? 0.0016
-        : (0.0014 + ((fighter.stats.weight || 60) / 100) * 0.0026) * scaleMult * (isRaidBoss ? 2.45 : 1.0);
-    const rest = isFatRound ? 0.32 : (isClone ? 1.02 : 0.91);
+        : (0.0014 + ((fighter.stats.weight || 60) / 100) * 0.0026) * scaleMult * miniDensityMult;
+    const rest = this.getStageRestitution(isFatRound, isClone);
 
     let body = isFatRound
       ? Matter.Bodies.circle(x, y, 47 * scaleMult, {
@@ -371,9 +384,9 @@ export class OhajikiGame {
     if (!body) return;
     const isFat = (body.bigTurns || 0) > 0;
     const baseDrag = 0.024 - ((body.fighter.stats.speed || 60) / 100) * 0.010;
-    body.frictionAir = baseDrag * (this.stageTheme === 'ice' ? 0.38 : 1.0) * (isFat ? 1.18 : 1.0);
-    // 太り中は跳ね返り（反発）を大幅に弱くしてドシッと丸く鈍い動きにする
-    body.restitution = isFat ? 0.32 : 0.91;
+    body.frictionAir = baseDrag * this.getStageDragMult() * (isFat ? 1.18 : 1.0);
+    // 太り中は跳ね返り（反発）を大幅に弱くし、石の床では重く鈍いバウンドにする
+    body.restitution = this.getStageRestitution(isFat, Boolean(body.isClone));
   }
 
   triggerJellySquash(body, worldImpactAng, power = 0.8) {
@@ -1201,8 +1214,12 @@ export class OhajikiGame {
             return;
           }
 
-          const atkPow = (attacker.fighter.stats.power || 60) * (attacker.scaleMult > 1.1 ? 1.25 : 1.0);
-          const defWgt = (defender.fighter.stats.weight || 60) * (defender.scaleMult > 1.1 ? 1.25 : 1.0);
+          const atkScale = attacker.scaleMult || 1.14;
+          const defScale = defender.scaleMult || 1.14;
+          const atkScaleMult = atkScale >= 1.32 ? 1.42 : (atkScale <= 0.85 ? 1.05 : 1.25);
+          const defScaleMult = defScale >= 1.32 ? 1.52 : (defScale <= 0.85 ? 0.90 : 1.25);
+          const atkPow = (attacker.fighter.stats.power || 60) * atkScaleMult;
+          const defWgt = (defender.fighter.stats.weight || 60) * defScaleMult;
 
           // 高速回転アタック判定（ポーズの端が引っ掛かって大回転ヒットした時の追加ボーナス＆演出！）
           const isHighSpinCrush = !isSpHit && Math.abs(attacker.angularVelocity || 0) >= 0.24;
@@ -1689,6 +1706,20 @@ export class OhajikiGame {
     for (const b of [this.p1, this.p2]) {
       if (!b.trail) b.trail = [];
       const spd = Matter.Body.getSpeed(b);
+      // ゴツゴツ石の床：擦れブレーキ時に砂埃・小石パーティクルを散らして重摩擦の手触りを演出！
+      if (this.stageTheme === 'stone' && spd >= 3.2 && now - (b.lastStoneDustAt || 0) >= 48) {
+        b.lastStoneDustAt = now;
+        const backAng = Math.atan2(-b.velocity.y, -b.velocity.x) + (Math.random() - 0.5) * 0.9;
+        this.particles.push({
+          x: b.position.x + (Math.random() - 0.5) * 24,
+          y: b.position.y + (Math.random() - 0.5) * 24,
+          vx: Math.cos(backAng) * (1.2 + Math.random() * 1.8),
+          vy: Math.sin(backAng) * (1.2 + Math.random() * 1.8),
+          color: Math.random() > 0.45 ? '#b7afa1' : '#857d70',
+          born: now
+        });
+      }
+
       if (spd >= 10.5 && now - (b.lastTrailAt || 0) >= 25) {
         b.lastTrailAt = now;
         b.trail.push({
@@ -1770,7 +1801,7 @@ export class OhajikiGame {
     for (const label of ['p1', 'p2']) {
       const b = label === 'p1' ? this.p1 : this.p2;
       const dist = Math.hypot(b.position.x - this.activeItem.x, b.position.y - this.activeItem.y);
-      if (dist < 62 * (b.scaleMult || 1)) {
+      if (dist < Math.max(52, 62 * (b.scaleMult || 1))) {
         const pickedId = this.activeItem.typeId;
         const px = this.activeItem.x, py = this.activeItem.y;
         this.activeItem = null;
@@ -1778,7 +1809,7 @@ export class OhajikiGame {
 
         if (pickedId === 'big') {
           b.bigTurns = 3;
-          const bigScale = Math.min(1.85, Math.max(1.34, this.getNaturalBaseScale(label) * 1.18));
+          const bigScale = this.getFatScale(label);
           this.applyFighterScale(label, bigScale);
           const refreshed = label === 'p1' ? this.p1 : this.p2;
           this.refreshBodyPhysicsForHappening(refreshed);
@@ -1876,8 +1907,10 @@ export class OhajikiGame {
 
     const nat1 = this.getNaturalBaseScale('p1');
     const nat2 = this.getNaturalBaseScale('p2');
-    this.applyFighterScale('p1', snap.p1Big > 0 ? Math.min(1.85, Math.max(1.34, nat1 * 1.18)) : nat1);
-    this.applyFighterScale('p2', snap.p2Big > 0 ? Math.min(1.85, Math.max(1.34, nat2 * 1.18)) : nat2);
+    this.p1.bigTurns = snap.p1Big;
+    this.p2.bigTurns = snap.p2Big;
+    this.applyFighterScale('p1', snap.p1Big > 0 ? this.getFatScale('p1') : nat1);
+    this.applyFighterScale('p2', snap.p2Big > 0 ? this.getFatScale('p2') : nat2);
     Matter.Body.setPosition(this.p1, snap.p1Pos);
     Matter.Body.setAngle(this.p1, snap.p1Ang);
     Matter.Body.setVelocity(this.p1, { x: 0, y: 0 });
@@ -2012,7 +2045,10 @@ export class OhajikiGame {
     const st = actor.fighter.stats;
     const turboBoost = actor.turboReady ? 1.38 : 1.0;
     const spBoost = useSp ? 1.52 : 1.0;
-    const mult = (0.31 + ((st.speed || 60) / 100) * 0.13 + ((st.power || 60) / 100) * 0.075) * turboBoost * spBoost;
+    // ゴツゴツ石の床：MAX弾きでも進みが重く遅くなるステージ補正 ／ ミニ人間：軽快な俊敏ボーナス
+    const stageShotMult = this.stageTheme === 'stone' ? (useSp ? 0.84 : 0.72) : 1.0;
+    const sizeShotMult = this.sizeMode === 'mini' ? 1.10 : 1.0;
+    const mult = (0.31 + ((st.speed || 60) / 100) * 0.13 + ((st.power || 60) / 100) * 0.075) * turboBoost * spBoost * stageShotMult * sizeShotMult;
     const effectivePull = this.computeEffectivePull(clampedDist);
     const vel = { x: Math.cos(ang) * effectivePull * mult, y: Math.sin(ang) * effectivePull * mult };
     // 発射時はガイドラインと100%完全一致させるため無回転で直進し、衝突時の物理トルクで回転させる
@@ -2218,7 +2254,7 @@ export class OhajikiGame {
       });
     }
 
-    const simMe = this.createBody(actor.position.x, actor.position.y, actor.fighter, 'sim_me', actor.scaleMult || 1.0);
+    const simMe = this.createBody(actor.position.x, actor.position.y, actor.fighter, 'sim_me', actor.scaleMult || 1.0, false, Boolean(actor.isFatRound));
     Matter.Body.setAngle(simMe, actor.angle);
     Matter.Body.setVelocity(simMe, vel);
     Matter.Body.setAngularVelocity(simMe, angVel);
@@ -5846,13 +5882,18 @@ export class OhajikiGame {
       ctx.fill();
       ctx.stroke();
 
-      // 3. 丸型メイン土俵フィールド（標準クリーム木目調 ／ ツルツル氷の床ステージ！）
+      // 3. 丸型メイン土俵フィールド（標準クリーム木目調 ／ ツルツル氷の床 ／ ゴツゴツ石の床！）
       const isIce = this.stageTheme === 'ice';
+      const isStone = this.stageTheme === 'stone';
       const floorGrad = ctx.createRadialGradient(CENTER, ARENA_Y - 30, 40, CENTER, ARENA_Y, WALL_RADIUS - 12);
       if (isIce) {
         floorGrad.addColorStop(0, '#f0fbff');
         floorGrad.addColorStop(0.75, '#d4f3ff');
         floorGrad.addColorStop(1, '#a8e4ff');
+      } else if (isStone) {
+        floorGrad.addColorStop(0, '#e3ded5');
+        floorGrad.addColorStop(0.68, '#c5beb1');
+        floorGrad.addColorStop(1, '#9c9486');
       } else {
         floorGrad.addColorStop(0, '#fffaf0');
         floorGrad.addColorStop(0.74, '#f6e6c4');
@@ -5872,8 +5913,62 @@ export class OhajikiGame {
       ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 15, 0, Math.PI * 2);
       ctx.clip();
 
+      // ゴツゴツ石の床専用：放射状の石畳目地・ゴツゴツ岩の亀裂・小石テクスチャ
+      if (isStone) {
+        ctx.save();
+        // 石畳の同心円目地
+        ctx.strokeStyle = 'rgba(54, 46, 38, 0.22)';
+        ctx.lineWidth = 3.5;
+        for (const sr of [145, 250, 355]) {
+          ctx.beginPath();
+          ctx.arc(CENTER, ARENA_Y, sr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // 放射状ブロック目地（レンガ状に互い違い）
+        const rings = [
+          { r0: 0, r1: 145, cnt: 6, off: 0.2 },
+          { r0: 145, r1: 250, cnt: 10, off: 0.52 },
+          { r0: 250, r1: 355, cnt: 14, off: 0.15 },
+          { r0: 355, r1: WALL_RADIUS, cnt: 18, off: 0.35 }
+        ];
+        rings.forEach((rg) => {
+          for (let i = 0; i < rg.cnt; i++) {
+            const a = (i / rg.cnt) * Math.PI * 2 + rg.off;
+            ctx.beginPath();
+            ctx.moveTo(CENTER + Math.cos(a) * rg.r0, ARENA_Y + Math.sin(a) * rg.r0);
+            ctx.lineTo(CENTER + Math.cos(a) * rg.r1, ARENA_Y + Math.sin(a) * rg.r1);
+            ctx.stroke();
+          }
+        });
+        // ゴツゴツ小石・岩肌の明暗アクセント（固定シード配置でチカチカしない）
+        const pebbles = [
+          [-180, -140, 18, 11, 0.3], [195, -125, 22, 13, -0.4], [-240, 95, 20, 12, 0.6],
+          [225, 135, 17, 10, -0.2], [-90, -255, 19, 11, 0.1], [115, 245, 21, 12, 0.5],
+          [-285, -35, 16, 10, -0.5], [275, -15, 18, 11, 0.25], [-135, 210, 15, 9, -0.3],
+          [145, -230, 16, 10, 0.45], [-40, 155, 14, 8, 0.2], [55, -165, 15, 9, -0.6]
+        ];
+        pebbles.forEach(([ox, oy, rx, ry, rot], idx) => {
+          ctx.save();
+          ctx.translate(CENTER + ox, ARENA_Y + oy);
+          ctx.rotate(rot);
+          ctx.fillStyle = idx % 2 === 0 ? 'rgba(72, 63, 53, 0.16)' : 'rgba(255, 250, 242, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(54, 46, 38, 0.18)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        });
+        ctx.restore();
+      }
+
       // 外周の破線セーフティサークル
-      ctx.strokeStyle = isIce ? 'rgba(0, 150, 230, 0.24)' : 'rgba(255, 71, 126, 0.26)';
+      ctx.strokeStyle = isIce
+        ? 'rgba(0, 150, 230, 0.24)'
+        : isStone
+          ? 'rgba(74, 62, 48, 0.30)'
+          : 'rgba(255, 71, 126, 0.26)';
       ctx.lineWidth = 6;
       ctx.setLineDash([18, 14]);
       ctx.beginPath();
@@ -5882,14 +5977,22 @@ export class OhajikiGame {
       ctx.setLineDash([]);
 
       // 内側の土俵ライン
-      ctx.strokeStyle = isIce ? 'rgba(0, 119, 255, 0.16)' : 'rgba(217, 119, 6, 0.22)';
+      ctx.strokeStyle = isIce
+        ? 'rgba(0, 119, 255, 0.16)'
+        : isStone
+          ? 'rgba(54, 46, 38, 0.24)'
+          : 'rgba(217, 119, 6, 0.22)';
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.arc(CENTER, ARENA_Y, 214, 0, Math.PI * 2);
       ctx.stroke();
 
       // 中央のおもちゃ箱スターエンブレム透かし
-      ctx.fillStyle = isIce ? 'rgba(0, 180, 255, 0.10)' : 'rgba(255, 166, 0, 0.12)';
+      ctx.fillStyle = isIce
+        ? 'rgba(0, 180, 255, 0.10)'
+        : isStone
+          ? 'rgba(54, 46, 38, 0.12)'
+          : 'rgba(255, 166, 0, 0.12)';
       ctx.beginPath();
       ctx.arc(CENTER, ARENA_Y, 84, 0, Math.PI * 2);
       ctx.fill();
@@ -5903,11 +6006,19 @@ export class OhajikiGame {
         else ctx.lineTo(sx, sy);
       }
       ctx.closePath();
-      ctx.fillStyle = isIce ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.52)';
+      ctx.fillStyle = isIce
+        ? 'rgba(255, 255, 255, 0.45)'
+        : isStone
+          ? 'rgba(245, 240, 230, 0.34)'
+          : 'rgba(255, 255, 255, 0.52)';
       ctx.fill();
 
       // 相撲の仕切り線風ライン（1P/2Pの対峙位置をポップに演出）
-      ctx.fillStyle = isIce ? 'rgba(0, 119, 255, 0.22)' : 'rgba(28, 16, 59, 0.16)';
+      ctx.fillStyle = isIce
+        ? 'rgba(0, 119, 255, 0.22)'
+        : isStone
+          ? 'rgba(42, 35, 28, 0.28)'
+          : 'rgba(28, 16, 59, 0.16)';
       ctx.beginPath();
       ctx.roundRect(CENTER - 46, ARENA_Y - 102, 92, 9, 4.5);
       ctx.roundRect(CENTER - 46, ARENA_Y + 93, 92, 9, 4.5);

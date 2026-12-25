@@ -128,7 +128,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.font = 'bold 21px "Dela Gothic One", "Mochiy Pop One", sans-serif';
   ctx.fillStyle = '#ffe047';
   ctx.textAlign = 'center';
-  ctx.fillText(summary.modeTitle || '実写おはじきスマッシュ 対戦結果', W - 246, 79, 360);
+  ctx.fillText(summary.modeTitle || 'おはじきスマッシュ 対戦結果', W - 246, 79, 360);
 
   // 3. Left Showcase: WINNER Pose + Golden Spotlight + Crown!
   const winX = 290, winY = 365;

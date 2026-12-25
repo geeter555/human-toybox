@@ -131,16 +131,16 @@ const SVG_ILLUS = {
 const GAME_INFO = {
   ohajiki: {
     num: 'GAME 01',
-    title: '実写おはじきスマッシュ',
+    title: 'おはじきスマッシュ',
     voiceKey: 'prep_ohajiki',
     img: '/assets/cards/card_ohajiki.jpg',
     rule: '制限時間なしの場外決着ラウンドバトル！外周クッション壁を割って穴を開け、相手を落として設定勝利数（★1〜5勝）を先取せよ！12手経過で全壁崩壊＆外周リングが縮まるサドンデスへ突入！',
     controls: [
       { key: '① 画面どこでも引ける', desc: '好きな場所をドラッグして狙い、元の位置へ戻せばキャンセル！', svg: SVG_ILLUS.pullMax },
       { key: '② 反射ガイド＆罠', desc: '点線ガイドで星バンパーやネバネバもち床・ルーレットマスを活用しよう！', svg: SVG_ILLUS.bounceItem },
-      { key: '③ 必殺SP＆プロレス台詞', desc: '被弾で溜まる「🔥必殺SP」と激突時の一言セリフで盛り上がれ！', svg: SVG_ILLUS.wallRepair }
+      { key: '③ 必殺SP＆プロレス台詞', desc: '被弾で溜まる「必殺SP」と激突時の一言セリフで盛り上がれ！', svg: SVG_ILLUS.wallRepair }
     ],
-    tip: '最初は「🎯ふつうに遊ぶ」で即スタート！慣れてきたら「🔥カオス・配信企画」や下の詳細設定を開いて遊ぼう！'
+    tip: '最初は「ふつうに遊ぶ」で即スタート！慣れてきたら「カオスモード」や下の詳細設定を開いて遊ぼう！'
   },
   bridge: {
     num: 'GAME 02',
@@ -212,8 +212,8 @@ let selectedGame = 'ohajiki';
 let ohajikiTargetWins = 3;
 let ohajikiGimmickDensity = 'normal';
 let ohajikiTurnMode = 'turn';
-let ohajikiStageTheme = 'standard'; // 'standard' | 'ice'
-let ohajikiBigEveryone = false;
+let ohajikiStageTheme = 'standard'; // 'standard' | 'ice' | 'stone'
+let ohajikiSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
 let ohajikiChaosMode = 'standard';
 let ohajikiStyleTier = 'normal';
 let gpCourseMode = '3';
@@ -526,8 +526,8 @@ function syncRuleButtonsUI() {
   const sumChip = document.getElementById('rule-summary-chip');
   if (sumChip) {
     const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
-    const stStr = ohajikiStageTheme === 'ice' ? '氷の床' : '標準土俵';
-    const bigStr = ohajikiBigEveryone ? ' / 全員デカ' : '';
+    const stStr = ohajikiStageTheme === 'ice' ? '氷の床' : (ohajikiStageTheme === 'stone' ? '石の床' : '標準土俵');
+    const sizeStr = ohajikiSizeMode === 'big' ? ' / デカ人間' : (ohajikiSizeMode === 'mini' ? ' / ミニ人間' : '');
     const trapCount = ohajikiChaosMode === 'gimmick_hell' ? 18 : (GIMMICK_PRESETS[ohajikiGimmickDensity]?.total || 8);
     const dStr = `罠:${trapCount}個`;
     const estMin = ohajikiChaosMode === 'hundred_slash'
@@ -539,7 +539,7 @@ function syncRuleButtonsUI() {
           : ohajikiTargetWins === 3
             ? '約2分'
             : '約3分';
-    sumChip.textContent = `${wStr} / ${stStr}${bigStr} / ${dStr} / ${estMin}`;
+    sumChip.textContent = `${wStr} / ${stStr}${sizeStr} / ${dStr} / ${estMin}`;
   }
 
   document.querySelectorAll('.gp-course-btn').forEach((b) => {
@@ -560,11 +560,9 @@ function syncRuleButtonsUI() {
   if (winBlock) winBlock.classList.toggle('rule-subblock-dimmed', ohajikiChaosMode === 'hundred_slash');
   if (densBlock) densBlock.classList.toggle('rule-subblock-dimmed', ohajikiChaosMode === 'gimmick_hell');
   if (winLabel) {
-    winLabel.textContent = ohajikiChaosMode === 'boss_raid'
-      ? 'レイド防衛ノルマ（ボスが何部隊撃退したら防衛勝利か）'
-      : ohajikiChaosMode === 'hundred_slash'
-        ? '勝利条件（100人斬りサバイバル固定：1回落ちたら終了！）'
-        : '勝利条件（ボクシング式・時間無制限で場外決着！）';
+    winLabel.textContent = ohajikiChaosMode === 'hundred_slash'
+      ? '勝利条件（100人斬りサバイバル固定：1回落ちたら終了！）'
+      : '勝利条件（ボクシング式・時間無制限で場外決着！）';
   }
 
   document.querySelectorAll('.win-opt-btn').forEach((b) => {
@@ -577,7 +575,7 @@ function syncRuleButtonsUI() {
     b.classList.toggle('active-tool', b.dataset.stage === ohajikiStageTheme);
   });
   document.querySelectorAll('.bigmode-opt-btn').forEach((b) => {
-    b.classList.toggle('active-tool', (b.dataset.bigmode === 'on') === ohajikiBigEveryone);
+    b.classList.toggle('active-tool', b.dataset.sizemode === ohajikiSizeMode);
   });
   syncStreamerCounterUI();
   syncSafeModeUI();
@@ -921,7 +919,7 @@ const p2p = new P2PRoomManager({
       renderGamePrepScreen();
     }
   },
-  onRemoteStartMatch: (mode, remoteWins, remoteSeed, remoteDensity, _remoteTurnMode, _remoteHappeningOn = false, remoteChaosMode = 'standard', remoteGpCourse = '3', remoteStageTheme = 'standard', remoteBigEveryone = false) => {
+  onRemoteStartMatch: (mode, remoteWins, remoteSeed, remoteDensity, _remoteTurnMode, _remoteHappeningOn = false, remoteChaosMode = 'standard', remoteGpCourse = '3', remoteStageTheme = 'standard', remoteSizeMode = 'normal') => {
     document.getElementById('share-modal').classList.add('hidden');
     document.getElementById('settings-modal').classList.add('hidden');
     document.getElementById('guide-modal').classList.add('hidden');
@@ -930,8 +928,10 @@ const p2p = new P2PRoomManager({
     if (remoteWins) ohajikiTargetWins = Math.max(1, Math.min(5, Number(remoteWins) || 3));
     if (remoteDensity && GIMMICK_PRESETS[remoteDensity]) ohajikiGimmickDensity = remoteDensity;
     ohajikiTurnMode = 'turn';
-    ohajikiStageTheme = remoteStageTheme === 'ice' ? 'ice' : 'standard';
-    ohajikiBigEveryone = Boolean(remoteBigEveryone);
+    ohajikiStageTheme = (remoteStageTheme === 'ice' || remoteStageTheme === 'stone') ? remoteStageTheme : 'standard';
+    ohajikiSizeMode = (remoteSizeMode === 'mini' || remoteSizeMode === 'big')
+      ? remoteSizeMode
+      : (remoteSizeMode === true ? 'big' : 'normal');
     if (CHAOS_MODES[remoteChaosMode]) {
       ohajikiChaosMode = remoteChaosMode;
       ohajikiStyleTier = remoteChaosMode === 'standard' ? 'normal' : 'chaos';
@@ -1018,7 +1018,7 @@ document.getElementById('btn-tier-normal').addEventListener('click', () => {
   ohajikiChaosMode = 'standard';
   ohajikiTargetWins = 3;
   ohajikiStageTheme = 'standard';
-  ohajikiBigEveryone = false;
+  ohajikiSizeMode = 'normal';
   ohajikiGimmickDensity = 'normal';
   ohajikiTurnMode = 'turn';
   syncRuleButtonsUI();
@@ -1376,7 +1376,7 @@ function updateLobbyCounts() {
 }
 
 const LOBBY_DOG_HINTS = {
-  ohajiki: '実写おはじきスマッシュ！ボクシング式のラウンド先取戦で大激突するワン！',
+  ohajiki: 'おはじきスマッシュ！ボクシング式のラウンド先取戦で大激突するワン！',
   bridge: '実写人間タワーバトル！ポーズ人間を交互に回転投下して積み上げるワン！',
   ragdoll: '真顔ハリセン大乱闘！巨大ハリセン＆顔面ドロップキックで吹き飛ばすワン！',
   wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィットさせるワン！',
@@ -1472,14 +1472,16 @@ document.querySelectorAll('.density-opt-btn').forEach((btn) => {
 
 document.querySelectorAll('.stage-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    ohajikiStageTheme = btn.dataset.stage === 'ice' ? 'ice' : 'standard';
+    const st = btn.dataset.stage;
+    ohajikiStageTheme = (st === 'ice' || st === 'stone') ? st : 'standard';
     syncRuleButtonsUI();
   });
 });
 
 document.querySelectorAll('.bigmode-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    ohajikiBigEveryone = btn.dataset.bigmode === 'on';
+    const sz = btn.dataset.sizemode;
+    ohajikiSizeMode = (sz === 'mini' || sz === 'big') ? sz : 'normal';
     syncRuleButtonsUI();
   });
 });
@@ -1488,7 +1490,6 @@ const CHAOS_VOICE_CALLS = {
   standard: ['prep_ohajiki', '通常カスタムルール！'],
   one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだワン！'],
   gimmick_hell: ['chaos_hell', 'ギミック地獄モード！罠18個の大惨事だワン！'],
-  boss_raid: ['chaos_raid', '配信者ボス対リスナー軍団、レイドバトルだワン！'],
   hundred_slash: ['chaos_100', 'リスナー100人斬りサバイバルだワン！']
 };
 
@@ -3142,7 +3143,7 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
   lastLaunchWasRematch = Boolean(isQuickRematch);
   currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
   if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
-    p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, 'turn', false, ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiBigEveryone);
+    p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, 'turn', false, ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiSizeMode);
   }
   if (mode === 'grandprix') {
     gpActive = true;
@@ -3411,7 +3412,8 @@ function launchSingleStage(stageMode) {
     gimmickDensity: ohajikiGimmickDensity,
     turnMode: 'turn',
     stageTheme: ohajikiStageTheme,
-    bigEveryone: ohajikiBigEveryone,
+    sizeMode: ohajikiSizeMode,
+    bigEveryone: ohajikiSizeMode === 'big',
     chaosMode: stageMode === 'ohajiki' ? ohajikiChaosMode : 'standard',
     rosterPool: deck,
     streamerCounterOn: streamerStreakState.enabled,

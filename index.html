@@ -188,12 +188,12 @@
       <div class="lobby-games-grid lobby-games-grid-6">
         <button class="lobby-game-card" data-game="ohajiki">
           <div class="card-thumb-wrap">
-            <img src="/assets/cards/card_ohajiki.jpg" alt="実写おはじきスマッシュ" />
+            <img src="/assets/cards/card_ohajiki.jpg" alt="おはじきスマッシュ" />
             <span class="card-number">GAME 01</span>
             <span class="card-record-pill hidden" data-rec-game="ohajiki"></span>
           </div>
           <div class="card-body">
-            <strong>実写おはじきスマッシュ</strong>
+            <strong>おはじきスマッシュ</strong>
             <small>ポーズの輪郭そのままゴロゴロ回転！壁を割って相手を場外へ弾き飛ばせ！</small>
           </div>
         </button>
@@ -288,7 +288,7 @@
 
       <div class="mp-prep-banner">
         <span id="prep-game-num" class="mp-num-pill">GAME 01</span>
-        <h2 id="prep-game-title" class="mp-game-title">実写おはじきスマッシュ</h2>
+        <h2 id="prep-game-title" class="mp-game-title">おはじきスマッシュ</h2>
       </div>
 
       <div class="mp-prep-layout">
@@ -308,14 +308,13 @@
             <div class="mp-label">遊び方スタイル</div>
             <div class="style-tier-tabs">
               <button id="btn-tier-normal" class="mini-pill tier-tab-btn active-tool" type="button">ふつうに遊ぶ<small>すぐ遊べる標準ルール</small></button>
-              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">カオス・配信企画<small>一撃必殺・レイド・100人斬</small></button>
+              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">カオスモード<small>一撃必殺・罠地獄・100人斬</small></button>
             </div>
 
             <div id="chaos-drawer-panel" class="chaos-drawer-panel hidden">
               <div class="chaos-mode-grid">
                 <button class="mini-pill chaos-opt-btn" data-chaos="one_hit">全員超吹っ飛び<small>開幕300%一撃必殺</small></button>
                 <button class="mini-pill chaos-opt-btn" data-chaos="gimmick_hell">ギミック地獄<small>罠18個＋毎手アイテム</small></button>
-                <button class="mini-pill chaos-opt-btn" data-chaos="boss_raid">配信者ボスレイド<small>巨大1P vs 複数軍団</small></button>
                 <button class="mini-pill chaos-opt-btn" data-chaos="hundred_slash">100人斬り耐久<small>連続乱入サバイバル</small></button>
                 <button class="mini-pill chaos-opt-btn chaos-wide-btn active-tool" data-chaos="standard">標準バランスに戻す</button>
               </div>
@@ -350,15 +349,17 @@
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">ステージ選択</div>
-                <div class="turnmode-rule-btns">
+                <div class="density-rule-btns">
                   <button class="mini-pill stage-opt-btn active-tool" data-stage="standard">標準土俵<small>王道バランス床</small></button>
-                  <button class="mini-pill stage-opt-btn" data-stage="ice">ツルツル氷の床<small>超スリップ床</small></button>
+                  <button class="mini-pill stage-opt-btn" data-stage="ice">ツルツル氷の床<small>超スリップ滑走</small></button>
+                  <button class="mini-pill stage-opt-btn" data-stage="stone">ゴツゴツ石の床<small>重摩擦・低速戦</small></button>
                 </div>
 
-                <div class="mp-label" style="margin-top:8px;">特別ルール（キャラサイズ）</div>
-                <div class="turnmode-rule-btns">
-                  <button class="mini-pill bigmode-opt-btn active-tool" data-bigmode="off">通常サイズ<small>標準バランス</small></button>
-                  <button class="mini-pill bigmode-opt-btn" data-bigmode="on">全員デカ人間<small>開幕から超巨大</small></button>
+                <div class="mp-label" style="margin-top:8px;">キャラサイズ</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill bigmode-opt-btn" data-sizemode="mini">ミニ人間<small>極小・軽快高速</small></button>
+                  <button class="mini-pill bigmode-opt-btn active-tool" data-sizemode="normal">通常サイズ<small>標準バランス</small></button>
+                  <button class="mini-pill bigmode-opt-btn" data-sizemode="big">デカ人間<small>開幕から超巨大</small></button>
                 </div>
 
                 <div id="density-rule-subblock">
@@ -1178,7 +1179,7 @@
             <summary class="help-accordion-summary">4. 収録されている全5種目＋グランプリ一覧</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>GAME 01 実写おはじきスマッシュ：</strong>引っ張って弾く王道場外バトル。標準ルールに加え一撃必殺・ボスレイド・100人斬りも搭載。</li>
+                <li><strong>GAME 01 おはじきスマッシュ：</strong>引っ張って弾く王道場外バトル。標準ルールに加え一撃必殺・ギミック地獄・100人斬りも搭載。</li>
                 <li><strong>GAME 02 実写人間タワーバトル：</strong>交互に回転投下して台座に積み上げ。先に熱湯ラインへ落とした方が負け。</li>
                 <li><strong>GAME 03 真顔ハリセン大乱闘：</strong>ゴム腕の巨大ハリセン＆顔面ドロップキックで2本先取。</li>
                 <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転フィット。引っかかると人間魚拓クラッシュ！</li>

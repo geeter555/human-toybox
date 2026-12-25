@@ -185,6 +185,9 @@ export class P2PRoomManager {
       } else if (msg.type === 'lobby_poke') {
         this.cb.onRemotePoke?.(msg.text || '', msg.icon || '🔥');
       } else if (msg.type === 'start_match') {
+        const resolvedSizeMode = (msg.sizeMode === 'mini' || msg.sizeMode === 'big' || msg.sizeMode === 'normal')
+          ? msg.sizeMode
+          : (msg.bigEveryone ? 'big' : 'normal');
         this.cb.onRemoteStartMatch?.(
           msg.mode,
           msg.targetWins ?? msg.maxStocks,
@@ -195,7 +198,7 @@ export class P2PRoomManager {
           msg.chaosMode || 'standard',
           msg.gpCourse || '3',
           msg.stageTheme || 'standard',
-          Boolean(msg.bigEveryone)
+          resolvedSizeMode
         );
       } else if (msg.type === 'game_action') {
         this.gameEventHandler?.(msg.payload);
@@ -253,7 +256,8 @@ export class P2PRoomManager {
     });
   }
 
-  sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = false, chaosMode = 'standard', gpCourse = '3', stageTheme = 'standard', bigEveryone = false) {
+  sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = false, chaosMode = 'standard', gpCourse = '3', stageTheme = 'standard', sizeMode = 'normal') {
+    const resolvedSize = (sizeMode === 'mini' || sizeMode === 'big') ? sizeMode : 'normal';
     if (this.conn?.open) {
       this.conn.send({
         type: 'start_match',
@@ -267,7 +271,8 @@ export class P2PRoomManager {
         chaosMode,
         gpCourse,
         stageTheme,
-        bigEveryone
+        sizeMode: resolvedSize,
+        bigEveryone: resolvedSize === 'big'
       });
     }
   }

@@ -1777,25 +1777,34 @@ body.in-title-mode #app {
 }
 .chaos-mode-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   margin-top: 4px;
 }
 .chaos-opt-btn {
   border-radius: 14px !important;
-  padding: 8px 8px !important;
+  padding: 8px 4px !important;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 0.81rem !important;
+  font-size: 0.74rem !important;
+  line-height: 1.2;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
   text-align: center;
+  white-space: nowrap;
 }
 .chaos-opt-btn small {
-  font-size: 0.62rem;
-  font-weight: normal;
+  font-size: 0.58rem;
+  font-weight: 800;
   opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 .chaos-wide-btn {
   grid-column: 1 / -1;
@@ -3008,15 +3017,17 @@ input, select, button {
     font-size: 0.58rem;
   }
   .chaos-mode-grid {
-    gap: 6px;
+    gap: 5px;
   }
   .chaos-opt-btn {
-    padding: 7px 5px !important;
-    font-size: 0.72rem !important;
+    padding: 7px 3px !important;
+    font-size: 0.68rem !important;
     white-space: normal;
   }
   .chaos-opt-btn small {
-    font-size: 0.58rem;
+    font-size: 0.53rem;
+    white-space: normal;
+    line-height: 1.18;
   }
   .rule-accordion-summary {
     flex-wrap: wrap;
@@ -3038,8 +3049,8 @@ input, select, button {
   .stage-opt-btn,
   .bigmode-opt-btn,
   .gp-course-btn {
-    padding: 7px 4px !important;
-    font-size: 0.71rem !important;
+    padding: 6px 3px !important;
+    font-size: 0.67rem !important;
     white-space: normal !important;
   }
   .turnmode-opt-btn small,
@@ -3047,8 +3058,9 @@ input, select, button {
   .stage-opt-btn small,
   .bigmode-opt-btn small,
   .gp-course-btn small {
-    font-size: 0.57rem;
+    font-size: 0.53rem;
     white-space: normal;
+    line-height: 1.18;
   }
   .stock-rule-btns {
     gap: 4px;

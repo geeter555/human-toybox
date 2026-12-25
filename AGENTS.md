@@ -16,7 +16,7 @@
 ## ディレクトリ・主要ファイル構成
 - `index.html` / `src/style.css`: 全画面構成（タイトル、ロビー、準備、図鑑、切り抜き、オンライン、バトル）
 - `src/main.js`: 画面遷移、ゲーム起動、ルール設定、決着オーバーレイ制御
-- `src/physics_ohajiki.js`: GAME 01 実写おはじきスマッシュ（カオスモード・ギミック含む）
+- `src/physics_ohajiki.js`: GAME 01 おはじきスマッシュ（カオスモード・ギミック含む）
 - `src/game_bridge.js`: GAME 02 実写人間タワーバトル
 - `src/game_ragdoll.js`: GAME 03 真顔ハリセン大乱闘
 - `src/game_wallhole.js`: GAME 04 カベ穴シルエット抜け
