@@ -98,9 +98,41 @@ export async function generateAndDownloadResultCard(summary) {
   }
   ctx.restore();
 
-  // Outer frame
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 14;
+  // 【A1】コミック網点（Ben-Day Halftone）四隅アクセント＋SSRホログラム虹色箔押しフレーム！
+  ctx.save();
+  ctx.fillStyle = 'rgba(28, 16, 59, 0.09)';
+  for (let gy = 26; gy < H - 26; gy += 18) {
+    for (let gx = 26; gx < W - 26; gx += 18) {
+      const edgeDist = Math.min(gx, W - gx, gy, H - gy);
+      if (edgeDist < 120) {
+        const dotR = Math.max(1.2, (1 - edgeDist / 120) * 4.4);
+        ctx.beginPath();
+        ctx.arc(gx, gy, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  // 斜めプリズムホログラム光沢バンド（トレーディングカードSSRキラ加工風！）
+  const holoSheen = ctx.createLinearGradient(0, 0, W, H);
+  holoSheen.addColorStop(0.00, 'rgba(255, 84, 158, 0.10)');
+  holoSheen.addColorStop(0.22, 'rgba(255, 224, 71, 0.16)');
+  holoSheen.addColorStop(0.45, 'rgba(72, 239, 255, 0.15)');
+  holoSheen.addColorStop(0.68, 'rgba(167, 139, 250, 0.14)');
+  holoSheen.addColorStop(0.88, 'rgba(255, 240, 120, 0.16)');
+  holoSheen.addColorStop(1.00, 'rgba(255, 71, 126, 0.10)');
+  ctx.fillStyle = holoSheen;
+  ctx.fillRect(24, 24, W - 48, H - 48);
+  ctx.restore();
+
+  // Outer SSR Hologram Foil Frame
+  const foilFrame = ctx.createLinearGradient(0, 0, W, H);
+  foilFrame.addColorStop(0.0, '#ffe047');
+  foilFrame.addColorStop(0.25, '#ff64a8');
+  foilFrame.addColorStop(0.50, '#4be8ff');
+  foilFrame.addColorStop(0.75, '#b68cff');
+  foilFrame.addColorStop(1.0, '#ffe047');
+  ctx.strokeStyle = foilFrame;
+  ctx.lineWidth = 16;
   ctx.beginPath(); ctx.roundRect(16, 16, W - 32, H - 32, 34); ctx.stroke();
   ctx.strokeStyle = '#1c103b';
   ctx.lineWidth = 6;

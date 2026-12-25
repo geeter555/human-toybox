@@ -97,6 +97,7 @@ const lastVariantIdx = {}; // key -> last random index
 
 let bgmAudio = null;
 let bgmUnlocked = false;
+let bgmIntensityLevel = 'normal'; // 'normal' | 'tension' | 'climax'
 
 let audioCtx = null;
 const voiceBuffers = {};
@@ -272,6 +273,88 @@ export function ensureBGM() {
   bgmAudio.volume = gain;
   if (gain <= 0) return;
   if (bgmAudio.paused) bgmAudio.play().catch(() => {});
+}
+
+/**
+ * 【A2】ピンチ連動・動的BGMテンポ制御（サドンデス・マッチポイント・タワー残り5秒／グラつきで緊迫感アップ！）
+ * level: 'normal' (1.00x) | 'tension' (1.08x) | 'climax' (1.16x)
+ */
+export function setBgmIntensity(level = 'normal') {
+  const next = (level === 'climax' || level === 'tension') ? level : 'normal';
+  if (bgmIntensityLevel === next) return;
+  bgmIntensityLevel = next;
+  if (!bgmAudio) return;
+  const targetRate = next === 'climax' ? 1.15 : (next === 'tension' ? 1.07 : 1.0);
+  try {
+    bgmAudio.playbackRate = targetRate;
+    if ('preservesPitch' in bgmAudio) bgmAudio.preservesPitch = true;
+  } catch (_) {}
+}
+
+/**
+ * 【A2】オリジナル・アーケードジングル（BeepBox着想の明るいブラス＆チップチューン和音ファンファーレ）
+ * kind: 'cointoss_win' | 'sudden_death' | 'victory_fanfare' | 'milestone'
+ */
+export function playJingle(kind = 'cointoss_win', volume = 0.52) {
+  if (appSettings.masterMuted || appSettings.seVolume <= 0) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const t0 = ctx.currentTime;
+    const vol = Math.min(0.75, volume * (appSettings.seVolume / 100));
+
+    const playSeq = (notes, wave = 'triangle') => {
+      notes.forEach(([hz, offset, dur, gainMul = 1]) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        const st = t0 + offset;
+        osc.type = wave;
+        osc.frequency.setValueAtTime(hz, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(vol * 0.42 * gainMul, st + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(st);
+        osc.stop(st + dur + 0.02);
+      });
+    };
+
+    if (kind === 'cointoss_win') {
+      // 先攻決定の爽快4連ファンファーレ（C5 -> E5 -> G5 -> C6）
+      playSeq([
+        [523.25, 0.00, 0.11, 0.9],
+        [659.25, 0.07, 0.11, 0.95],
+        [783.99, 0.14, 0.13, 1.0],
+        [1046.50, 0.22, 0.30, 1.15]
+      ], 'triangle');
+    } else if (kind === 'sudden_death') {
+      // サドンデス突入の緊迫3連アラームスティング
+      playSeq([
+        [440.0, 0.00, 0.11, 1.0],
+        [466.16, 0.10, 0.11, 1.0],
+        [587.33, 0.21, 0.28, 1.15]
+      ], 'sawtooth');
+    } else if (kind === 'milestone') {
+      // 5m突破・神バランスお祝いアルペジオ
+      playSeq([
+        [587.33, 0.00, 0.10, 0.85],
+        [739.99, 0.06, 0.10, 0.95],
+        [880.00, 0.12, 0.12, 1.0],
+        [1174.66, 0.19, 0.28, 1.1]
+      ], 'triangle');
+    } else if (kind === 'victory_fanfare') {
+      // 勝利決定の明るいパーティファンファーレ
+      playSeq([
+        [523.25, 0.00, 0.12, 0.9],
+        [659.25, 0.09, 0.12, 0.95],
+        [783.99, 0.18, 0.12, 1.0],
+        [1046.50, 0.27, 0.14, 1.1],
+        [1318.51, 0.37, 0.42, 1.2]
+      ], 'triangle');
+    }
+  } catch (_) {}
 }
 
 export function toggleMasterSound() {

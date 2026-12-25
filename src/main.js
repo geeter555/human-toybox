@@ -3,6 +3,8 @@ import {
   preloadSounds,
   ensureBGM,
   playSE,
+  playJingle,
+  setBgmIntensity,
   announceAction,
   speakFastBrowserVoice,
   setVoiceSubtitleListener,
@@ -10,6 +12,7 @@ import {
   updateAppSettings,
   resetAppSettings
 } from './audio.js';
+import { battleShaderFX } from './fx_shader.js';
 import {
   WORK_SIZE,
   DEFAULT_BORDER_OPTS,
@@ -804,7 +807,7 @@ function syncSettingsModalUI() {
 
   const muteBtn = document.getElementById('btn-settings-mute');
   if (muteBtn) {
-    muteBtn.textContent = st.masterMuted ? '全体サウンド: OFF (消音中)' : '全体サウンド: ON';
+    muteBtn.textContent = st.masterMuted ? 'ミュート中' : 'サウンド ON';
     muteBtn.classList.toggle('active-tool', !st.masterMuted);
     muteBtn.classList.toggle('danger-pill', st.masterMuted);
   }
@@ -820,17 +823,17 @@ function syncSettingsModalUI() {
 
   const shakeBtn = document.getElementById('btn-settings-shake');
   if (shakeBtn) {
-    shakeBtn.textContent = st.screenShake ? 'ON（迫力シェイク）' : 'OFF（揺れなし）';
+    shakeBtn.textContent = st.screenShake ? 'ON' : 'OFF';
     shakeBtn.classList.toggle('active-tool', st.screenShake);
   }
   const flashBtn = document.getElementById('btn-settings-reduce-flash');
   if (flashBtn) {
-    flashBtn.textContent = st.reduceFlash ? 'ON（控えめ）' : 'OFF';
+    flashBtn.textContent = st.reduceFlash ? 'ON' : 'OFF';
     flashBtn.classList.toggle('active-tool', Boolean(st.reduceFlash));
   }
   const cbBtn = document.getElementById('btn-settings-colorblind');
   if (cbBtn) {
-    cbBtn.textContent = st.colorblindAssist ? 'ON（★ / ◆ 併記）' : 'OFF';
+    cbBtn.textContent = st.colorblindAssist ? 'ON' : 'OFF';
     cbBtn.classList.toggle('active-tool', Boolean(st.colorblindAssist));
   }
   document.body.classList.toggle('reduce-flash-mode', Boolean(st.reduceFlash));
@@ -841,11 +844,11 @@ function syncSafeModeUI() {
   const onlineBtn = document.getElementById('btn-toggle-safe-mode');
   const setBtn = document.getElementById('btn-settings-safemode');
   if (onlineBtn) {
-    onlineBtn.textContent = streamerSafeMode ? '🛡️ セーフモード: ON (保護中)' : 'セーフモード: OFF';
+    onlineBtn.textContent = streamerSafeMode ? 'セーフモード: ON (保護中)' : 'セーフモード: OFF';
     onlineBtn.classList.toggle('active-tool', streamerSafeMode);
   }
   if (setBtn) {
-    setBtn.textContent = streamerSafeMode ? 'ON (シルエット保護)' : 'OFF';
+    setBtn.textContent = streamerSafeMode ? 'ON' : 'OFF';
     setBtn.classList.toggle('active-tool', streamerSafeMode);
   }
   const blkCountEl = document.getElementById('blocked-count-label');
@@ -1694,6 +1697,8 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
 document.getElementById('btn-back-title').addEventListener('click', () => {
   document.getElementById('settings-modal')?.classList.add('hidden');
   clearReadyTimers();
+  setBgmIntensity('normal');
+  battleShaderFX.clear();
   if (activeGame) {
     activeGame.destroy();
     activeGame = null;
@@ -3741,6 +3746,7 @@ function launchSingleStage(stageMode) {
     koOverlay.classList.toggle('lose-bg', !won);
     stopVictoryConfetti();
     if (won) {
+      playJingle('victory_fanfare', 0.56);
       const winnerDrawable = myFighter?.isSilhouetteMasked
         ? null
         : getFighterDrawable(myFighter, false);
@@ -4133,6 +4139,8 @@ document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
 });
 function exitBattleToPrep() {
   clearReadyTimers();
+  setBgmIntensity('normal');
+  battleShaderFX.clear();
   updateTowerStampFabLayout({ visible: false });
   if (activeGame) {
     activeGame.destroy();

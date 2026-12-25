@@ -2,6 +2,7 @@ import Matter from 'matter-js';
 import { playSE, playComicFoley, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
 import { TraumaCamera } from './juice.js';
+import { battleShaderFX } from './fx_shader.js';
 
 export class RagdollBrawlGame {
   constructor(canvas, p1Fighter, p2Fighter, callbacks, opts = {}) {
@@ -123,6 +124,7 @@ export class RagdollBrawlGame {
     ];
 
     if (isHarisen) {
+      battleShaderFX.triggerShockwave({ normX: mx / 720, normY: my / 720, strength: 0.95, chroma: 1.0, rainbow: 0.7, durationMs: 360 });
       announceAction('harisen_hit', '巨大ハリセン炸裂ゥ！スパーンと顔面直撃だァ！', { minGapMs: 650 });
     } else if (victim.damage >= 90) {
       announceAction('danger', '危険域ッ！次の一発で吹っ飛ぶゾォ！', { minGapMs: 700 });
@@ -465,10 +467,12 @@ export class RagdollBrawlGame {
     ctx.restore();
 
     ctx.restore();
+    battleShaderFX.renderFrom2D(this.canvas, now);
   }
 
   destroy() {
     this.running = false;
+    battleShaderFX.clear();
     clearInterval(this.aiTimer);
     if (this.roundTimer) clearTimeout(this.roundTimer);
     if (this.cheerTimer) clearTimeout(this.cheerTimer);

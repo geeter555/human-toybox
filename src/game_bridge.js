@@ -1,8 +1,9 @@
 import planck from 'planck';
-import { playSE, playComboChime, playComicFoley, announceAction, getAppSettings } from './audio.js';
+import { playSE, playComboChime, playComicFoley, setBgmIntensity, playJingle, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable } from './cutout.js';
 import { PTM, createPlanckHumanBody, computeBodyWorldBoundsPx, getHumanLocalComPx } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
+import { battleShaderFX } from './fx_shader.js';
 
 const { World, Vec2, Box, RevoluteJoint } = planck;
 
@@ -882,6 +883,7 @@ export class KumitaisoBridgeGame {
     if (!ct.landed) {
       ct.landed = true;
       playSE('confirm_big', 0.92);
+      playJingle('cointoss_win', 0.54);
     }
 
     if (elapsed >= ct.flipDur + ct.holdDur + (ct.postGapDur || 0)) {
@@ -1070,6 +1072,13 @@ export class KumitaisoBridgeGame {
 
     const curM = this.getCurrentTowerHeightMeters();
     if (curM > this.peakHeightM) this.peakHeightM = curM;
+
+    // 【A2】ピンチ連動・動的BGM（グラつき危険＝クライマックス / 5m以上or残り5秒以下＝テンションUP！）
+    const isUrgentNow = !this.waitingSettle && this.turnTimeLimitSec > 0 && this.canIControlNow()
+      && (this.turnTimeLimitSec - (now - this.turnStartAt) / 1000) <= 5.2;
+    if (this.wobbleDanger) setBgmIntensity('climax');
+    else if (isUrgentNow || curM >= 4.8) setBgmIntensity('tension');
+    else setBgmIntensity('normal');
     const settledCount = this.waitingSettle ? Math.max(0, this.stackedHumans.length - 1) : this.stackedHumans.length;
     if (this.bestStackCount > 0 && !this.bestRecordBeaten && settledCount > this.bestStackCount) {
       this.bestRecordBeaten = true;
@@ -1096,8 +1105,10 @@ export class KumitaisoBridgeGame {
       this.finishRevealed = false;
       this.finishAnim = { born: now, dur: 1480 };
 
-      // 試合終了のゴングを鳴らして「FINISH!!」演出を再生 → 完全終了後に通常リザルトへ！
+      // 試合終了のゴングを鳴らして「FINISH!!」演出＋WebGL衝撃波ゆがみを再生 → 完全終了後に通常リザルトへ！
+      setBgmIntensity('normal');
       playSE('gong_end', 1.0);
+      battleShaderFX.triggerShockwave({ normX: 0.5, normY: 0.62, strength: 1.15, chroma: 1.25, rainbow: 0.85, durationMs: 460 });
       announceAction(
         'bridge_finish',
         `フィニッシュゥ！${winner === 'p1' ? this.p1Name : this.p2Name}の勝利だァ！`
@@ -1137,7 +1148,7 @@ export class KumitaisoBridgeGame {
       } else if (hitMilestone >= 5 && hitMilestone > this.lastMilestoneM) {
         this.lastMilestoneM = hitMilestone;
         playSE('confirm_big', 0.85);
-        playComicFoley('crowd_gasp', 0.62);
+        playJingle('milestone', 0.56);
         this.addPopup(`${hitMilestone}m突破!!`, WORLD_CENTER_X, topY - 38, '#5ce1ff');
       }
       this.hadDangerDuringSettle = false;
@@ -1978,6 +1989,7 @@ export class KumitaisoBridgeGame {
     }
 
     ctx.restore();
+    battleShaderFX.renderFrom2D(this.canvas, now);
   }
 
   /**
@@ -2281,6 +2293,8 @@ export class KumitaisoBridgeGame {
 
   destroy() {
     this.running = false;
+    setBgmIntensity('normal');
+    battleShaderFX.clear();
     this.syncStampFabLayout(false, 0, 0);
     if (this.cpuTimer) clearTimeout(this.cpuTimer);
     if (this.finishTimer) clearTimeout(this.finishTimer);

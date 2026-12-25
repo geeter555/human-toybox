@@ -1,10 +1,11 @@
 import Matter from 'matter-js';
 import decomp from 'poly-decomp';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { playSE, playComboChime, playComicFoley, announceAction, getAppSettings } from './audio.js';
+import { playSE, playComboChime, playComicFoley, setBgmIntensity, playJingle, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
 import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
+import { battleShaderFX } from './fx_shader.js';
 
 Matter.Common.setDecomp(decomp);
 
@@ -1281,6 +1282,7 @@ export class OhajikiGame {
             this.shockRings.push({ x: mx, y: my, maxR: 115, color: '#ff2a5f', born: now + 60, dur: 340 });
             this.spawnBurst(mx, my, '#ffe047', 26);
             this.addPopup('相殺!!', mx, my - 18, '#ffe047');
+            battleShaderFX.triggerShockwave({ normX: mx / STAGE_SIZE, normY: my / STAGE_SIZE, strength: 1.05, chroma: 1.15, rainbow: 0.95, durationMs: 420 });
             announceAction('clash_cancel', 'ウォォォ！正面衝突で相殺クラッシュだァ！', { minGapMs: 350 });
             this.callbacks.onHighlight?.('clash', '② 魂の正面相殺クラッシュ!! 両者SPチャージ！', 320);
             return;
@@ -1363,6 +1365,20 @@ export class OhajikiGame {
             this.addPopup('大回転ヒット!', (attacker.position.x + defender.position.x) / 2, (attacker.position.y + defender.position.y) / 2 - 44, '#00e5ff');
           }
 
+          // 必殺ショット命中時はWebGL衝撃波ゆがみ＋色収差＋虹色プリズムを発動！
+          if (isSpHit) {
+            const hitX = (attacker.position.x + defender.position.x) * 0.5;
+            const hitY = (attacker.position.y + defender.position.y) * 0.5;
+            battleShaderFX.triggerShockwave({
+              normX: hitX / STAGE_SIZE,
+              normY: hitY / STAGE_SIZE,
+              strength: 1.25,
+              chroma: 1.35,
+              rainbow: 1.0,
+              durationMs: 480
+            });
+          }
+
           // 必殺ショット命中時：ビリヤードのストップショットのように、打ったキャラはその場で推進をピタッと止める！
           if (isSpHit) {
             attacker._spStopAtImpact = true;
@@ -1407,6 +1423,14 @@ export class OhajikiGame {
             // 寄る〜静止フェーズ中は物理を完全静止させ、解除と同時にフル速度で豪快に吹っ飛ばす！
             this.hitStopUntil = now + zoomInMs + freezeMs;
             this.shake = 22;
+            battleShaderFX.triggerShockwave({
+              normX: midX / STAGE_SIZE,
+              normY: midY / STAGE_SIZE,
+              strength: 1.2,
+              chroma: 1.3,
+              rainbow: isSpHit ? 1.0 : 0.72,
+              durationMs: 480
+            });
             announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
           } else if (isSpHit) {
             this.hitStopUntil = now + 115;
@@ -1866,24 +1890,47 @@ export class OhajikiGame {
     if (this.activeItem) return;
     if (!spawnEveryTurn && (this.roundTurnCount < 2 || this.roundTurnCount % 2 !== 0)) return;
 
-    for (let tries = 0; tries < 14; tries++) {
+    // 全ステージギミック（バンパー・柱・もちもち床・ルーレット・ハリセン）＆キャラ＆分身と絶対に重ならない安全位置を厳選！
+    const itemR = 30;
+    const safeRingR = Math.max(150, (this.currentRingOutRadius || RING_OUT_RADIUS) - 108);
+    const blockers = [];
+    this.bumpers.forEach((b) => blockers.push({ x: b.position.x, y: b.position.y, r: 34 }));
+    this.miniPillars.forEach((p) => blockers.push({ x: p.position.x, y: p.position.y, r: 20 }));
+    this.mochiPads.forEach((m) => blockers.push({ x: m.x, y: m.y, r: m.r || 42 }));
+    this.roulettePads.forEach((rp) => blockers.push({ x: rp.x, y: rp.y, r: rp.r || 42 }));
+    this.harisens.forEach((h) => blockers.push({ x: h.x, y: h.y, r: h.r || 46 }));
+    if (this.p1) blockers.push({ x: this.p1.position.x, y: this.p1.position.y, r: 62 });
+    if (this.p2) blockers.push({ x: this.p2.position.x, y: this.p2.position.y, r: 62 });
+    this.clones.forEach((cl) => blockers.push({ x: cl.position.x, y: cl.position.y, r: 54 }));
+    this.raidAllies.forEach((al) => blockers.push({ x: al.position.x, y: al.position.y, r: 54 }));
+
+    let bestSpot = null;
+    let bestClearance = -Infinity;
+    for (let tries = 0; tries < 56; tries++) {
       const ang = Math.random() * Math.PI * 2;
-      const rad = 80 + Math.random() * 155;
+      const rad = 54 + Math.sqrt(Math.random()) * Math.max(40, safeRingR - 54);
       const ix = Math.round(CENTER + Math.cos(ang) * rad);
       const iy = Math.round(ARENA_Y + Math.sin(ang) * rad);
-      const awayFromBumpers = this.bumpers.every((b) => Math.hypot(b.position.x - ix, b.position.y - iy) > 72);
-      const awayFromFighters =
-        Math.hypot(this.p1.position.x - ix, this.p1.position.y - iy) > 85 &&
-        Math.hypot(this.p2.position.x - ix, this.p2.position.y - iy) > 85;
-      if (awayFromBumpers && awayFromFighters) {
-        // SP MAXアイテムは試合中1回取得されるまで候補に含める（取られずにラウンド跨ぎ等で消えた場合は再出現！）
-        const canUseSpAny =
-          this.getSpRemainingUses(this.p1) > 0 || this.getSpRemainingUses(this.p2) > 0;
-        const pool = ITEM_TYPES.filter((it) => it.id !== 'sp_max' || (!this.spMaxItemPicked && canUseSpAny));
-        const typeObj = pool[Math.floor(Math.random() * pool.length)];
-        this.activeItem = { x: ix, y: iy, r: 30, typeId: typeObj.id };
-        return;
+      let minClear = Infinity;
+      for (let i = 0; i < blockers.length; i++) {
+        const bl = blockers[i];
+        const cl = Math.hypot(bl.x - ix, bl.y - iy) - (bl.r + itemR);
+        if (cl < minClear) minClear = cl;
       }
+      if (minClear > bestClearance) {
+        bestClearance = minClear;
+        bestSpot = { x: ix, y: iy };
+      }
+    }
+
+    // ギミック・キャラとの間に最低18px以上の明確な隙間がある位置のみ出現させる
+    if (bestSpot && bestClearance >= 18) {
+      // SP MAXアイテムは試合中1回取得されるまで候補に含める（取られずにラウンド跨ぎ等で消えた場合は再出現！）
+      const canUseSpAny =
+        this.getSpRemainingUses(this.p1) > 0 || this.getSpRemainingUses(this.p2) > 0;
+      const pool = ITEM_TYPES.filter((it) => it.id !== 'sp_max' || (!this.spMaxItemPicked && canUseSpAny));
+      const typeObj = pool[Math.floor(Math.random() * pool.length)];
+      this.activeItem = { x: bestSpot.x, y: bestSpot.y, r: itemR, typeId: typeObj.id };
     }
   }
 
@@ -2976,6 +3023,7 @@ export class OhajikiGame {
     if (!ct.landed) {
       ct.landed = true;
       playSE('confirm_big', 0.92);
+      playJingle('cointoss_win', 0.52);
       const winCol = ct.winner === 'p1' ? '#00b4ff' : '#ff2d78';
       this.spawnBurst(CENTER, ARENA_Y - 12, '#ffe047', 22);
       this.spawnBurst(CENTER, ARENA_Y - 12, winCol, 14);
@@ -3716,6 +3764,8 @@ export class OhajikiGame {
       if (!this.climaxTriggered) {
         this.climaxTriggered = true;
         this.collapseAllRemainingWalls();
+        setBgmIntensity('climax');
+        playJingle('sudden_death', 0.62);
       }
       // 12ターン以降は少しずつ落下境界リングが内側へ縮小し、膠着を完全防止！
       const overSteps = Math.max(1, Math.floor((this.roundTurnCount - SUDDEN_DEATH_TURNS) / 2) + 1);
@@ -6549,10 +6599,13 @@ export class OhajikiGame {
     } finally {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
+    battleShaderFX.renderFrom2D(this.canvas, now);
   }
 
   destroy() {
     this.running = false;
+    setBgmIntensity('normal');
+    battleShaderFX.clear();
     if (this.cpuSimulTimer) clearTimeout(this.cpuSimulTimer);
     this.canvas.removeEventListener('mousedown', this.onDown);
     window.removeEventListener('mousemove', this.onMove);

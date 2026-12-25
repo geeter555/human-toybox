@@ -1315,18 +1315,18 @@
         <!-- ① サウンド音量設定（個別スライダー） -->
         <div class="settings-group">
           <div class="settings-group-head">
-            <span>サウンド・音量バランス</span>
-            <button id="btn-settings-mute" class="mini-pill active-tool">全体サウンド: ON</button>
+            <span>サウンド設定</span>
+            <button id="btn-settings-mute" class="mini-pill active-tool settings-pill-fixed">サウンド ON</button>
           </div>
 
           <div class="vol-slider-row">
-            <span class="vol-label">BGM 音量</span>
+            <span class="vol-label">BGM</span>
             <input type="range" id="slider-bgm-vol" min="0" max="100" value="60" />
             <b id="val-bgm-vol">60%</b>
           </div>
 
           <div class="vol-slider-row">
-            <span class="vol-label">SE（効果音）</span>
+            <span class="vol-label">効果音</span>
             <input type="range" id="slider-se-vol" min="0" max="100" value="85" />
             <b id="val-se-vol">85%</b>
           </div>
@@ -1338,32 +1338,50 @@
           </div>
 
           <div class="settings-sub-actions">
-            <button id="btn-test-se" class="mini-pill">効果音テスト 🔔</button>
-            <button id="btn-test-voice" class="mini-pill">実況ボイステスト 🎤</button>
+            <button id="btn-test-se" class="mini-pill">効果音テスト</button>
+            <button id="btn-test-voice" class="mini-pill">ボイステスト</button>
           </div>
         </div>
 
-        <!-- ② 画面演出・アクセシビリティ ＆ 配信安全設定 -->
-        <div class="settings-group">
+        <!-- ② 表示・操作・配信セーフ設定（2列グリッドで右ボタン完全整列！） -->
+        <div class="settings-group settings-toggle-list">
+          <div class="settings-group-head">
+            <span>表示・サポート・安全設定</span>
+          </div>
           <div class="settings-inline-toggle">
-            <span>激突・KO時の画面揺れ（シェイク演出）</span>
-            <button id="btn-settings-shake" class="mini-pill active-tool">ON</button>
+            <div class="settings-toggle-copy">
+              <strong>画面揺れ演出</strong>
+              <small>激突・KO時のカメラシェイク</small>
+            </div>
+            <button id="btn-settings-shake" class="mini-pill active-tool settings-toggle-btn">ON</button>
           </div>
-          <div class="settings-inline-toggle" style="margin-top:8px;">
-            <span>フラッシュ・点滅控えめ（画面酔い対策）</span>
-            <button id="btn-settings-reduce-flash" class="mini-pill">OFF</button>
+          <div class="settings-inline-toggle">
+            <div class="settings-toggle-copy">
+              <strong>点滅・フラッシュ控えめ</strong>
+              <small>強い光・揺れを抑えて見やすく</small>
+            </div>
+            <button id="btn-settings-reduce-flash" class="mini-pill settings-toggle-btn">OFF</button>
           </div>
-          <div class="settings-inline-toggle" style="margin-top:8px;">
-            <span>色覚サポート（1P ★ ／ 2P ◆ 記号を併記）</span>
-            <button id="btn-settings-colorblind" class="mini-pill">OFF</button>
+          <div class="settings-inline-toggle">
+            <div class="settings-toggle-copy">
+              <strong>色覚サポート</strong>
+              <small>1Pに★・2Pに◆マークを併記</small>
+            </div>
+            <button id="btn-settings-colorblind" class="mini-pill settings-toggle-btn">OFF</button>
           </div>
-          <div class="settings-inline-toggle" style="margin-top:8px;">
-            <span>🛡️ 配信者セーフモード（オンライン相手をシルエット保護）</span>
-            <button id="btn-settings-safemode" class="mini-pill">OFF</button>
+          <div class="settings-inline-toggle">
+            <div class="settings-toggle-copy">
+              <strong>配信セーフモード</strong>
+              <small>相手の写真をシルエット保護</small>
+            </div>
+            <button id="btn-settings-safemode" class="mini-pill settings-toggle-btn">OFF</button>
           </div>
-          <div class="settings-inline-toggle" style="margin-top:8px;">
-            <span>🚫 ブロック済みユーザー（現在 <b id="blocked-count-label">0</b> 件）</span>
-            <button id="btn-clear-blocklist" class="mini-pill">ブロック全解除</button>
+          <div class="settings-inline-toggle">
+            <div class="settings-toggle-copy">
+              <strong>ブロック管理</strong>
+              <small>ブロック中：<b id="blocked-count-label">0</b> 件</small>
+            </div>
+            <button id="btn-clear-blocklist" class="mini-pill settings-toggle-btn">全解除</button>
           </div>
         </div>
 
