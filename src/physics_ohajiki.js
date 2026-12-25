@@ -2958,7 +2958,7 @@ export class OhajikiGame {
     if (isFlipping) {
       ctx.save();
       ctx.translate(CENTER, ARENA_Y - 318);
-      ctx.font = '400 38px "Lilita One", "Dela Gothic One", sans-serif';
+      ctx.font = '400 38px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 10;
@@ -3044,42 +3044,30 @@ export class OhajikiGame {
     ctx.fillText(isP1Face ? '1P' : '2P', 0, innerR - 14);
     ctx.restore();
 
-    // 着地後の結果発表バナー「先攻：〇〇！」
+    // 着地後の結果発表バナー「先攻：〇〇！」（〇〇のターン！と完全統一スタイル）
     if (!isFlipping) {
       const hp = Math.min(1, (elapsed - ct.flipDur) / 220);
       const popSc = easeOutBack(hp);
       const winName = this.getPlayerDisplayTag(ct.winner);
-      const winCol = ct.winner === 'p1' ? '#00a8ff' : '#ff2d78';
+      const winCol = ct.winner === 'p1' ? '#00b4ff' : '#ff477e';
 
       ctx.save();
       ctx.translate(CENTER, ARENA_Y + 132);
       ctx.scale(popSc, popSc);
 
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.42;
-      ctx.fillStyle = '#1c103b';
-      ctx.fillRect(-2000, -48, 4000, 96);
-      ctx.restore();
+      ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
+      ctx.fillRect(-2000, -52, 4000, 104);
 
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.90;
-      ctx.fillStyle = winCol;
-      ctx.fillRect(-2000, -48, 4000, 4);
-      ctx.fillRect(-2000, 44, 4000, 4);
-      ctx.restore();
-
-      ctx.font = '400 56px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
+      ctx.font = '400 60px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 12;
-      ctx.strokeStyle = '#ffffff';
-      ctx.shadowColor = 'rgba(28, 16, 59, 0.85)';
-      ctx.shadowOffsetY = 6;
-      const resTxt = `先攻：${winName}！`;
-      ctx.strokeText(resTxt, 0, 2, 820);
       ctx.fillStyle = winCol;
-      ctx.fillText(resTxt, 0, 2, 820);
+      const resTxt = `先攻：${winName}！`;
+      ctx.strokeText(resTxt, 0, 2, 840);
+      ctx.fillText(resTxt, 0, 2, 840);
       ctx.restore();
     }
 

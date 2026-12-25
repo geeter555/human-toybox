@@ -2138,35 +2138,30 @@ export class KumitaisoBridgeGame {
     ctx.fillText(isP1Face ? '1P' : '2P', 0, innerR - 12);
     ctx.restore();
 
-    // 着地後の結果発表バナー「先攻は 〇〇!!」
+    // 着地後の結果発表バナー「先攻：〇〇！」（〇〇のターン！と完全統一スタイル）
     if (!isFlipping) {
       const hp = Math.min(1, (elapsed - ct.flipDur) / 220);
       const popSc = easeOutBack(hp);
       const winName = ct.winner === 'p1' ? this.p1Name : this.p2Name;
-      const winCol = ct.winner === 'p1' ? '#00a8ff' : '#ff2d78';
+      const winCol = ct.winner === 'p1' ? '#00b4ff' : '#ff477e';
+      const bandY = baseCy + coinR + (isCompact ? 42 : 52);
 
       ctx.save();
-      ctx.translate(cssW / 2, baseCy + coinR + (isCompact ? 42 : 52));
-      ctx.scale(popSc, popSc);
-      const bw = isCompact ? 260 : 340;
-      const bh = isCompact ? 44 : 52;
-      ctx.fillStyle = '#1c103b';
-      ctx.strokeStyle = '#ffe047';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.translate(cssW / 2, bandY);
+      ctx.scale(1, popSc);
+      ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
+      ctx.fillRect(-cssW / 2, -32, cssW, 64);
 
-      ctx.font = `400 ${isCompact ? 20 : 25}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `400 ${isCompact ? 28 : 38}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 8;
       ctx.fillStyle = winCol;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3.5;
-      const resTxt = `先攻は ${winName}!!`;
-      ctx.strokeText(resTxt, 0, 1, bw - 24);
-      ctx.fillText(resTxt, 0, 1, bw - 24);
+      const resTxt = `先攻：${winName}！`;
+      ctx.strokeText(resTxt, 0, 1, cssW - 36);
+      ctx.fillText(resTxt, 0, 1, cssW - 36);
       ctx.restore();
     }
 
