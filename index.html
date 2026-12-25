@@ -153,14 +153,7 @@
         </div>
       </header>
 
-      <!-- プレイヤーネーム設定バー（コンパクト中央揃え・最大6文字） -->
-      <div class="username-quick-bar">
-        <label for="lobby-p1-username" class="uname-badge">プレイヤー名</label>
-        <input type="text" id="lobby-p1-username" class="uname-input" maxlength="6" placeholder="プレイヤー1" />
-        <span class="uname-hint">最大6文字・対戦画面に反映</span>
-      </div>
-
-      <!-- キャラ作成 ＆ カスタマイズバー（プレイヤー名直下・モード切替の上） -->
+      <!-- キャラ作成 ＆ カスタマイズバー（プレイヤー名は設定内へ移動） -->
       <div class="lobby-bottom-dock lobby-quick-actions">
         <button id="btn-lobby-cutout" class="img-btn btn-blue dock-btn">
           <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i>
@@ -271,12 +264,12 @@
 
         <button class="lobby-game-card gp-special" data-game="grandprix">
           <div class="card-thumb-wrap">
-            <img src="/assets/cards/card_gp.jpg" alt="キャラグランプリ" />
+            <img src="/assets/cards/card_gp.jpg" alt="H-1グランプリ" />
             <span class="card-number gp-num">PARTY GP</span>
             <span class="card-record-pill hidden" data-rec-game="grandprix"></span>
           </div>
           <div class="card-body">
-            <strong>キャラグランプリ（3種/5種）</strong>
+            <strong>H-1グランプリ</strong>
             <small>多彩なバカゲー種目を連戦して総合チャンピオンを決めるパーティツアー！</small>
           </div>
         </button>
@@ -1013,8 +1006,6 @@
             <div class="ko-btn-row">
               <button id="btn-next-gp" class="img-btn btn-gold hidden"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/crown.svg')" aria-hidden="true"></i><span>次の種目へ進む</span></button>
               <button id="btn-rematch" class="img-btn btn-orange"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i><span>もう1回！</span></button>
-              <button id="btn-next-random-game" class="img-btn btn-purple"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/dice.svg')" aria-hidden="true"></i><span>次の種目へ</span></button>
-              <button id="btn-view-4koma" class="img-btn btn-pink"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i><span>爆笑4コマ</span></button>
               <button id="btn-save-result-card" class="img-btn btn-green"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/trophy.svg')" aria-hidden="true"></i><span>勝敗カード</span></button>
               <button id="btn-back-prep" class="img-btn btn-blue"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>準備へ</span></button>
             </div>
@@ -1176,7 +1167,7 @@
                 <li><strong>GAME 03 真顔ハリセン大乱闘：</strong>ゴム腕の巨大ハリセン＆顔面ドロップキックで2本先取。</li>
                 <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転フィット。引っかかるとキャラ魚拓クラッシュ！</li>
                 <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>30体以上のニセモノ群衆から「本物1体」を早押し捕獲（3本先取）。</li>
-                <li><strong>PARTY GP キャラグランプリ：</strong>3種または全5種目を連戦して総合チャンピオンを決定！</li>
+                <li><strong>PARTY GP H-1グランプリ：</strong>3種または全5種目を連戦して総合チャンピオンを決定！</li>
               </ul>
             </div>
           </details>
@@ -1284,6 +1275,18 @@
             <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/skull.svg')" aria-hidden="true"></i>
             <span>試合を中止する</span>
           </button>
+        </div>
+
+        <!-- プレイヤー名設定（サウンド設定の上・決定ボタン付き） -->
+        <div class="settings-group settings-uname-group">
+          <div class="settings-group-head">
+            <label for="lobby-p1-username">プレイヤー名（最大6文字）</label>
+            <small class="settings-uname-note">対戦画面に反映</small>
+          </div>
+          <div class="settings-uname-row">
+            <input type="text" id="lobby-p1-username" class="uname-input settings-uname-input" maxlength="6" placeholder="プレイヤー1" />
+            <button id="btn-settings-save-username" type="button" class="mini-pill active-tool settings-uname-save-btn">決定</button>
+          </div>
         </div>
 
         <!-- ① サウンド音量設定（個別スライダー） -->

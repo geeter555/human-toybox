@@ -287,7 +287,7 @@ const GAME_INFO = {
   },
   grandprix: {
     num: 'PARTY GP',
-    title: 'キャラグランプリ（連戦ツアー）',
+    title: 'H-1グランプリ',
     voiceKey: 'prep_gp',
     img: '/assets/cards/card_gp.jpg',
     rule: 'アクション・バランス・観察早押しの多彩なバカゲー種目を順番に連戦し、一番多く勝ったプレイヤーが総合チャンピオンに輝くパーティツアー！「厳選3種目」と「全5種目フル制覇」を選べるぞ！',
@@ -883,10 +883,24 @@ function closeAllAccordions(root = document) {
   });
 }
 
+function resetModalScroll(modalEl) {
+  if (!modalEl) return;
+  const resetNow = () => {
+    modalEl.scrollTop = 0;
+    modalEl.querySelectorAll('.share-modal-card, .ctx-help-body, .help-accordion-list').forEach((el) => {
+      el.scrollTop = 0;
+    });
+  };
+  resetNow();
+  requestAnimationFrame(resetNow);
+}
+
 function openSettingsModal() {
   ensureBGM();
   syncSettingsModalUI();
-  closeAllAccordions(document.getElementById('settings-modal'));
+  syncUsernameInputsUI();
+  const modal = document.getElementById('settings-modal');
+  closeAllAccordions(modal);
   // 戦闘画面から設定を開いた時だけ「試合を中止する」ボタンを表示！他画面では非表示
   const quitWrap = document.getElementById('settings-battle-quit-wrap');
   if (quitWrap) {
@@ -900,7 +914,8 @@ function openSettingsModal() {
     const inBattle = document.body.classList.contains('in-battle-mode');
     titleBackWrap.classList.toggle('hidden', inTitle || inBattle);
   }
-  document.getElementById('settings-modal').classList.remove('hidden');
+  modal.classList.remove('hidden');
+  resetModalScroll(modal);
 }
 
 function showScreen(id) {
@@ -1530,13 +1545,13 @@ function openGuideModal() {
   const modal = document.getElementById('guide-modal');
   closeAllAccordions(modal);
   modal.classList.remove('hidden');
-  const card = modal.querySelector('.share-modal-card');
-  if (card) card.scrollTop = 0;
+  resetModalScroll(modal);
 }
 
 function closeGuideModal() {
   const modal = document.getElementById('guide-modal');
   closeAllAccordions(modal);
+  resetModalScroll(modal);
   modal.classList.add('hidden');
 }
 
@@ -1547,14 +1562,14 @@ function openWhatIsGameModal() {
   closeAllAccordions(modal);
   playSE('pop', 0.8);
   modal.classList.remove('hidden');
-  const card = modal.querySelector('.share-modal-card');
-  if (card) card.scrollTop = 0;
+  resetModalScroll(modal);
 }
 
 function closeWhatIsGameModal() {
   const modal = document.getElementById('what-is-game-modal');
   if (!modal) return;
   closeAllAccordions(modal);
+  resetModalScroll(modal);
   modal.classList.add('hidden');
 }
 
@@ -1775,14 +1790,18 @@ function openContextHelp(topicKey) {
     : (CONTEXT_HELP_TOPICS[topicKey] || CONTEXT_HELP_TOPICS.params);
   titleEl.textContent = data.title;
   bodyEl.innerHTML = data.html;
+  closeAllAccordions(modal);
   playSE('pop', 0.72);
   modal.classList.remove('hidden');
-  const card = modal.querySelector('.share-modal-card');
-  if (card) card.scrollTop = 0;
+  resetModalScroll(modal);
 }
 
 function closeContextHelp() {
-  document.getElementById('context-help-modal')?.classList.add('hidden');
+  const modal = document.getElementById('context-help-modal');
+  if (!modal) return;
+  closeAllAccordions(modal);
+  resetModalScroll(modal);
+  modal.classList.add('hidden');
 }
 
 document.querySelectorAll('.ctx-help-btn').forEach((btn) => {
@@ -1841,7 +1860,7 @@ const LOBBY_DOG_HINTS = {
   ragdoll: '真顔ハリセン大乱闘！巨大ハリセン＆顔面ドロップキックで吹き飛ばすワン！',
   wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィットさせるワン！',
   findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲するワン！',
-  grandprix: 'キャラグランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めるワン！'
+  grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めるワン！'
 };
 
 document.querySelectorAll('.lobby-game-card').forEach((card) => {
@@ -2052,7 +2071,24 @@ function handleP1NameInput(val) {
   if (slotTab1) slotTab1.textContent = `${userNames.p1}（あなた）選択中`;
 }
 
-document.getElementById('lobby-p1-username').addEventListener('input', (e) => handleP1NameInput(e.target.value));
+document.getElementById('lobby-p1-username')?.addEventListener('input', (e) => handleP1NameInput(e.target.value));
+const commitSettingsUsername = () => {
+  const inp = document.getElementById('lobby-p1-username');
+  if (!inp) return;
+  const trimmed = String(inp.value || '').trim().slice(0, 6) || 'プレイヤー1';
+  handleP1NameInput(trimmed);
+  inp.value = userNames.p1;
+  inp.blur();
+  playSE('confirm_big', 0.86);
+  showShareToast(`プレイヤー名を「${userNames.p1}」に決定しました！`);
+};
+document.getElementById('btn-settings-save-username')?.addEventListener('click', commitSettingsUsername);
+document.getElementById('lobby-p1-username')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    commitSettingsUsername();
+  }
+});
 document.getElementById('prep-p1-username').addEventListener('input', (e) => handleP1NameInput(e.target.value));
 document.getElementById('prep-p1-username').addEventListener('click', (e) => e.stopPropagation());
 
