@@ -1,16 +1,19 @@
-import Matter from 'matter-js';
+import planck from 'planck';
 import { playSE, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable } from './cutout.js';
+import { PTM, createPlanckHumanBody, computeBodyWorldBoundsPx } from './tower_physics.js';
+
+const { World, Vec2, Box, RevoluteJoint } = planck;
 
 const WORLD_CENTER_X = 360;
 const PEDESTAL_TOP_Y = 560;
 const LAVA_Y = 648;
 const FALL_OUT_Y = 678;
-const FIXED_DT = 16.666;
-const SUB_STEPS = 4; // 4倍サブステップで貫通・めり込み・謎跳ねを徹底排除
-const PX_PER_METER = 68;
+const FIXED_DT_SEC = 1 / 60;
+const SUB_STEPS = 3; // Box2D 3倍サブステップ × 12/8反復で高積み荷重伝達＆ゼロ貫通を両立
+const PX_PER_METER = PTM;
 const ROT_STEP_RAD = Math.PI / 12; // 15°刻み（24段階で繊細に角度調整可能）
-const BASE_SPRITE_SIZE = 112; // 画面上での基準キャラサイズ（112x112px）
+const BASE_SPRITE_SIZE = 112; // 画面上での基準キャラサイズ（112px ≒ 実寸1.65m）
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 123456789;
@@ -28,92 +31,6 @@ function easeOutBack(x) {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-// キャラごとのピクセル一致シルエット矩形分割キャッシュ（高速・ゼロめり込み！）
-const colliderCache = new WeakMap();
-
-/**
- * 実際に描画される切り抜き画像から「見た目と1〜2px以内で完全一致する」
- * 凸矩形群（水平ランレングス＋縦結合）を自動抽出する！
- * - poly-decompの凹ポリゴン崩れ・細長三角形の爆発を完全回避
- * - 脇の下・股・手足の凹凸がそのまま残り、本家のような「引っ掛け」「崖掴まり」が成立！
- */
-function extractSilhouetteBoxes(drawable) {
-  if (!drawable) return null;
-  const cached = colliderCache.get(drawable);
-  if (cached) return cached;
-
-  const sw = drawable.naturalWidth || drawable.width || 0;
-  const sh = drawable.naturalHeight || drawable.height || 0;
-  if (sw <= 0 || sh <= 0) return null;
-
-  const GRID = 32; // 32x32グリッド（極薄フチに合わせて手足・脇の凹凸をさらに高精細に抽出！）
-  const cv = document.createElement('canvas');
-  cv.width = GRID;
-  cv.height = GRID;
-  const c = cv.getContext('2d', { willReadFrequently: true });
-  c.clearRect(0, 0, GRID, GRID);
-  c.drawImage(drawable, 0, 0, GRID, GRID);
-  const data = c.getImageData(0, 0, GRID, GRID).data;
-  cv.width = 0;
-  cv.height = 0;
-
-  // 各行の連続する不透明セルを水平ランへまとめる
-  const rowRuns = [];
-  let solidCount = 0;
-  for (let y = 0; y < GRID; y++) {
-    const runs = [];
-    let x = 0;
-    while (x < GRID) {
-      const a = data[(y * GRID + x) * 4 + 3];
-      if (a > 75) {
-        const start = x;
-        while (x < GRID && data[(y * GRID + x) * 4 + 3] > 75) {
-          solidCount++;
-          x++;
-        }
-        runs.push({ x0: start, x1: x, y0: y, y1: y + 1 });
-      } else {
-        x++;
-      }
-    }
-    rowRuns.push(runs);
-  }
-
-  if (solidCount < 6) return null;
-
-  // 上下で同じ横範囲 [x0, x1] を持つランを縦方向へ結合してパーツ数を最小化
-  const active = [];
-  const merged = [];
-  for (let y = 0; y < GRID; y++) {
-    const nextActive = [];
-    for (const run of rowRuns[y]) {
-      const matchIdx = active.findIndex((r) => r.x0 === run.x0 && r.x1 === run.x1 && r.y1 === run.y0);
-      if (matchIdx >= 0) {
-        active[matchIdx].y1 = run.y1;
-        nextActive.push(active[matchIdx]);
-        active.splice(matchIdx, 1);
-      } else {
-        nextActive.push(run);
-      }
-    }
-    for (const done of active) merged.push(done);
-    active.length = 0;
-    for (const na of nextActive) active.push(na);
-  }
-  for (const done of active) merged.push(done);
-
-  // [-0.5, +0.5] の正規化スプライト座標（中心=0,0）へ変換
-  const boxes = merged.map((r) => ({
-    cx: ((r.x0 + r.x1) * 0.5) / GRID - 0.5,
-    cy: ((r.y0 + r.y1) * 0.5) / GRID - 0.5,
-    w: (r.x1 - r.x0) / GRID,
-    h: (r.y1 - r.y0) / GRID
-  }));
-
-  colliderCache.set(drawable, boxes);
-  return boxes;
 }
 
 export class KumitaisoBridgeGame {
@@ -187,8 +104,10 @@ export class KumitaisoBridgeGame {
     this._lastStampFabKey = '';
     this.bestRecordBeaten = false;
 
-    // 物理・演出ステート
+    // 物理・演出ステート（Planck.js / Box2D ベース）
     this.stackedHumans = [];
+    this.bodyToHuman = new Map();
+    this.stressContacts = [];
     this.popups = [];
     this.particles = [];
     this.windStreaks = [];
@@ -214,14 +133,8 @@ export class KumitaisoBridgeGame {
     this.pointerStartCursorX = WORLD_CENTER_X;
     this.pointerMoved = false;
 
-    // Matter.js 高精度剛体ソルバー（着地時の変な跳ね・めり込み・微小振動を徹底排除）
-    Matter.Resolver._restingThresh = 1.5;
-    this.engine = Matter.Engine.create({
-      gravity: { x: 0, y: 0.56 },
-      positionIterations: 14,
-      velocityIterations: 10,
-      constraintIterations: 4
-    });
+    // Planck.js (Box2D) ワールド：本家どうぶつタワーバトルと同系の高精度剛体ソルバー！
+    this.world = new World(Vec2(0, 12.2));
     this.setupPedestal();
     this.bindCollisionEvents();
     this.bindInput();
@@ -233,67 +146,150 @@ export class KumitaisoBridgeGame {
     const pedCenterY = PEDESTAL_TOP_Y + this.pedestalHeight / 2;
 
     if (this.stageMode === 'seesaw') {
-      this.pedestal = Matter.Bodies.rectangle(WORLD_CENTER_X, pedCenterY, this.pedestalWidth, this.pedestalHeight, {
-        isStatic: false,
-        friction: 0.85,
-        frictionStatic: 1.2,
-        restitution: 0.0,
-        slop: 0.008,
-        frictionAir: 0.045,
-        density: 0.0046,
-        label: 'pedestal'
+      this.pedestalAnchor = this.world.createBody({
+        type: 'static',
+        position: Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM)
       });
-      this.seesawPivot = Matter.Constraint.create({
-        pointA: { x: WORLD_CENTER_X, y: pedCenterY },
-        bodyB: this.pedestal,
-        pointB: { x: 0, y: 0 },
-        stiffness: 1,
-        length: 0
+      this.pedestalBody = this.world.createDynamicBody({
+        position: Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM),
+        angularDamping: 2.2,
+        allowSleep: false
       });
-      Matter.Composite.add(this.engine.world, [this.pedestal, this.seesawPivot]);
+      this.pedestalBody.createFixture(
+        Box(this.pedestalWidth / 2 / PTM, this.pedestalHeight / 2 / PTM),
+        { density: 2.6, friction: 0.90, restitution: 0.0 }
+      );
+      this.seesawPivot = this.world.createJoint(
+        RevoluteJoint(
+          { enableLimit: true, lowerAngle: -0.46, upperAngle: 0.46 },
+          this.pedestalAnchor,
+          this.pedestalBody,
+          Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM)
+        )
+      );
     } else {
-      this.pedestal = Matter.Bodies.rectangle(WORLD_CENTER_X, pedCenterY, this.pedestalWidth, this.pedestalHeight, {
-        isStatic: true,
-        friction: 0.85,
-        frictionStatic: 1.2,
-        restitution: 0.0,
-        slop: 0.008,
-        label: 'pedestal'
+      this.pedestalAnchor = null;
+      this.pedestalBody = this.world.createBody({
+        type: 'static',
+        position: Vec2(WORLD_CENTER_X / PTM, pedCenterY / PTM)
       });
+      this.pedestalBody.createFixture(
+        Box(this.pedestalWidth / 2 / PTM, this.pedestalHeight / 2 / PTM),
+        { friction: 0.90, restitution: 0.0 }
+      );
       this.seesawPivot = null;
-      Matter.Composite.add(this.engine.world, [this.pedestal]);
     }
+
+    this.pedestal = {
+      position: { x: WORLD_CENTER_X, y: pedCenterY },
+      angle: 0,
+      angularVelocity: 0
+    };
   }
 
   bindCollisionEvents() {
-    Matter.Events.on(this.engine, 'collisionStart', (ev) => {
+    this.world.on('begin-contact', (contact) => {
       const now = performance.now();
-      for (const pair of ev.pairs) {
-        const rootA = pair.bodyA.parent || pair.bodyA;
-        const rootB = pair.bodyB.parent || pair.bodyB;
-        const hits = [];
-        if (rootA.isTowerHuman) hits.push(rootA);
-        if (rootB.isTowerHuman && rootB !== rootA) hits.push(rootB);
+      const bodyA = contact.getFixtureA()?.getBody();
+      const bodyB = contact.getFixtureB()?.getBody();
+      const humA = this.bodyToHuman.get(bodyA);
+      const humB = this.bodyToHuman.get(bodyB);
+      if (!humA && !humB) return;
 
-        for (const hum of hits) {
-          // 着地時の不自然な上向き跳ね返り（ポップコーンバウンド）を即座に抑制！
-          if (hum.velocity.y < -0.35) {
-            Matter.Body.setVelocity(hum, {
-              x: hum.velocity.x * 0.78,
-              y: Math.max(-0.12, hum.velocity.y * 0.12)
-            });
-          }
-          if (!hum.landedOnce) {
-            hum.landedOnce = true;
-            hum.landedAt = now;
-            playSE('glue', 0.72);
-            this.shake = Math.max(this.shake, 2.2);
-            const bottomY = hum.bounds ? hum.bounds.max.y : (hum.position.y + 32 * this.sizeScale);
-            this.spawnDustBurst(hum.position.x, bottomY, 'rgba(255,255,255,0.88)', 6);
-          }
+      let contactPx = null;
+      try {
+        const wm = contact.getWorldManifold(null);
+        if (wm && wm.points && wm.points.length > 0) {
+          contactPx = { x: wm.points[0].x * PTM, y: wm.points[0].y * PTM };
+        }
+      } catch (_) {}
+
+      const hits = [];
+      if (humA) hits.push(humA);
+      if (humB && humB !== humA) hits.push(humB);
+
+      for (const hum of hits) {
+        if (!hum.landedOnce) {
+          hum.landedOnce = true;
+          hum.landedAt = now;
+          playSE('glue', 0.72);
+          this.shake = Math.max(this.shake, 2.2);
+          const px = contactPx ? contactPx.x : hum.position.x;
+          const py = contactPx ? contactPx.y : (hum.bounds ? hum.bounds.max.y : hum.position.y + 32 * this.sizeScale);
+          this.spawnDustBurst(px, py, 'rgba(255,255,255,0.88)', 6);
         }
       }
     });
+
+    // Box2D の実接触反力（Normal / Tangent Impulse）を読み取り、負荷集中接点をリアルタイム検出！
+    this.world.on('post-solve', (contact, impulse) => {
+      if (!impulse) return;
+      const bodyA = contact.getFixtureA()?.getBody();
+      const bodyB = contact.getFixtureB()?.getBody();
+      const humA = this.bodyToHuman.get(bodyA);
+      const humB = this.bodyToHuman.get(bodyB);
+      if (!humA && !humB) return;
+
+      const nImp = (impulse.normalImpulses?.[0] || 0) + (impulse.normalImpulses?.[1] || 0);
+      const tImp = Math.abs(impulse.tangentImpulses?.[0] || 0) + Math.abs(impulse.tangentImpulses?.[1] || 0);
+      if (humA) {
+        humA.stepNormalImp += nImp;
+        humA.stepShearImp += tImp;
+      }
+      if (humB) {
+        humB.stepNormalImp += nImp;
+        humB.stepShearImp += tImp;
+      }
+
+      // 既に積まれたキャラの支点に強い荷重・横滑りせん断負荷が集中したら「きしみ接点」を記録
+      const highShear = tImp > 0.24 && nImp > 0.35;
+      const highLoad = nImp > 1.35 && ((humA && humA.landedOnce) || (humB && humB.landedOnce));
+      if ((highShear || highLoad) && this.stressContacts.length < 10) {
+        try {
+          const wm = contact.getWorldManifold(null);
+          if (wm && wm.points && wm.points.length > 0) {
+            const pt = wm.points[0];
+            this.stressContacts.push({
+              x: pt.x * PTM,
+              y: pt.y * PTM,
+              intensity: Math.min(1, Math.max(nImp / 2.2, tImp / 0.55)),
+              born: performance.now()
+            });
+          }
+        } catch (_) {}
+      }
+    });
+  }
+
+  syncBodiesToPixelState() {
+    if (this.pedestalBody && this.pedestal) {
+      const pp = this.pedestalBody.getPosition();
+      this.pedestal.position.x = pp.x * PTM;
+      this.pedestal.position.y = pp.y * PTM;
+      this.pedestal.angle = this.pedestalBody.getAngle();
+      this.pedestal.angularVelocity = this.pedestalBody.getAngularVelocity();
+    }
+
+    for (const h of this.stackedHumans) {
+      const p = h.body.getPosition();
+      const wc = h.body.getWorldCenter();
+      const v = h.body.getLinearVelocity();
+      h.position.x = p.x * PTM;
+      h.position.y = p.y * PTM;
+      h.worldCom.x = wc.x * PTM;
+      h.worldCom.y = wc.y * PTM;
+      h.angle = h.body.getAngle();
+      h.velocity.x = v.x;
+      h.velocity.y = v.y;
+      h.angularVelocity = h.body.getAngularVelocity();
+      h.bounds = computeBodyWorldBoundsPx(h.body);
+
+      // 接触反力と角速度から「いま身体にかかっている負荷度（0..1）」を平滑化
+      const rawStress = Math.min(1.2, (h.stepNormalImp * 0.28) + (h.stepShearImp * 1.15) + (Math.abs(h.angularVelocity) * 0.45));
+      h.stress = h.stress * 0.84 + rawStress * 0.16;
+      h.stepNormalImp = 0;
+      h.stepShearImp = 0;
+    }
   }
 
   pickNextDropFighter(ownerLabel) {
@@ -460,102 +456,64 @@ export class KumitaisoBridgeGame {
   }
 
   computeLandingGuideY(x, startWorldY) {
-    let bestY = PEDESTAL_TOP_Y;
-    const halfPed = this.pedestalWidth * 0.5;
-    if (Math.abs(x - WORLD_CENTER_X) > halfPed) {
-      bestY = LAVA_Y;
-    } else if (this.stageMode === 'seesaw' && this.pedestal) {
-      bestY = PEDESTAL_TOP_Y + Math.tan(this.pedestal.angle || 0) * (x - WORLD_CENTER_X);
-    }
-    for (const h of this.stackedHumans) {
-      if (!h.bounds) continue;
-      if (x >= h.bounds.min.x - 6 && x <= h.bounds.max.x + 6) {
-        if (h.bounds.min.y > startWorldY && h.bounds.min.y < bestY) {
-          bestY = h.bounds.min.y;
-        }
-      }
+    let bestY = LAVA_Y;
+    const p1 = Vec2(x / PTM, startWorldY / PTM);
+    const p2 = Vec2(x / PTM, (LAVA_Y + 8) / PTM);
+    if (p2.y > p1.y + 0.02) {
+      this.world.rayCast(p1, p2, (_fixture, point, _normal, fraction) => {
+        const hitY = point.y * PTM;
+        if (hitY < bestY) bestY = hitY;
+        return fraction;
+      });
     }
     return bestY;
   }
 
   /**
-   * 見た目（スプライト画像）と1〜2px以内で完全一致する剛体ボディを生成する。
-   * - 厳密な重心オフセット (spriteOffsetX, spriteOffsetY) を保持し、描画時に完全同期！
-   * - 反発 0.0 / 摩擦 0.78 / 静摩擦 1.15 で本家どうぶつタワーバトルの重厚＆引っ掛かり挙動を再現！
+   * Planck.js (Box2D) によるリアル人体剛体生成：
+   * - 64x64 Marching Squares 滑らか輪郭＋凸ポリゴン分割（階段ガタつきゼロ）
+   * - 3D厚み＆人体質量分布（お尻・胴体がズッシリ重く、手足・首が軽い引っ掛けフック！）
+   * - Box2D が真の重心 (worldCom) と慣性モーメントを厳密計算し、描画位置はスプライト中心と完全一致！
    */
   createExactHumanBody(spriteCenterX, spriteCenterY, angle, fighter, ownerLabel) {
     const spriteSize = BASE_SPRITE_SIZE * this.sizeScale;
-    const drawable = getFighterDrawable(fighter, false);
-    const boxes = extractSilhouetteBoxes(drawable);
-    const dens = (0.0014 + ((fighter.stats?.weight || 65) / 100) * 0.0014) * this.sizeScale;
+    const created = createPlanckHumanBody(
+      this.world,
+      spriteCenterX,
+      spriteCenterY,
+      angle,
+      spriteSize,
+      fighter,
+      ownerLabel
+    );
+    const body = created.body;
+    const wc = body.getWorldCenter();
 
-    let body = null;
-    let spriteOffsetX = 0;
-    let spriteOffsetY = 0;
-
-    if (boxes && boxes.length > 0) {
-      const partOpts = {
-        friction: 0.78,
-        frictionStatic: 1.15,
-        restitution: 0.0,
-        slop: 0.008,
-        density: dens
-      };
-      const parts = boxes.map((bx) =>
-        Matter.Bodies.rectangle(
-          bx.cx * spriteSize,
-          bx.cy * spriteSize,
-          Math.max(2.5, bx.w * spriteSize),
-          Math.max(2.5, bx.h * spriteSize),
-          partOpts
-        )
-      );
-      body = Matter.Body.create({
-        parts,
-        friction: 0.78,
-        frictionStatic: 1.15,
-        restitution: 0.0,
-        slop: 0.008,
-        frictionAir: 0.018
-      });
-      // Matter.Body.create は全パーツの重心へ body.position を設定するため、
-      // スプライト中心(0,0) - 重心(body.position) が厳密な描画オフセットになる！
-      spriteOffsetX = -body.position.x;
-      spriteOffsetY = -body.position.y;
-    } else {
-      body = Matter.Bodies.rectangle(0, 0, spriteSize * 0.68, spriteSize * 0.88, {
-        friction: 0.78,
-        frictionStatic: 1.15,
-        restitution: 0.0,
-        slop: 0.008,
-        frictionAir: 0.018,
-        density: dens
-      });
-    }
-
-    // 待機ゴーストと1pxもズレずにその場から自然落下するよう、回転後の重心位置へ配置！
-    const cosA = Math.cos(angle);
-    const sinA = Math.sin(angle);
-    const rotOffX = spriteOffsetX * cosA - spriteOffsetY * sinA;
-    const rotOffY = spriteOffsetX * sinA + spriteOffsetY * cosA;
-    Matter.Body.setPosition(body, {
-      x: spriteCenterX - rotOffX,
-      y: spriteCenterY - rotOffY
-    });
-    Matter.Body.setAngle(body, angle);
-    Matter.Body.setVelocity(body, { x: 0, y: 0 });
-    Matter.Body.setAngularVelocity(body, 0);
-
-    body.isTowerHuman = true;
-    body.fighter = fighter;
-    body.owner = ownerLabel;
-    body.sizeScale = this.sizeScale;
-    body.spriteSize = spriteSize;
-    body.spriteOffsetX = spriteOffsetX;
-    body.spriteOffsetY = spriteOffsetY;
-    body.landedOnce = false;
-    body.landedAt = 0;
-    return body;
+    const hum = {
+      isTowerHuman: true,
+      body,
+      fighter,
+      owner: ownerLabel,
+      sizeScale: this.sizeScale,
+      spriteSize,
+      spriteOffsetX: 0,
+      spriteOffsetY: 0,
+      position: { x: spriteCenterX, y: spriteCenterY },
+      worldCom: { x: wc.x * PTM, y: wc.y * PTM },
+      angle,
+      velocity: { x: 0, y: 0 },
+      angularVelocity: 0,
+      bounds: computeBodyWorldBoundsPx(body),
+      mass: created.mass,
+      fixtureCount: created.fixtureCount,
+      landedOnce: false,
+      landedAt: 0,
+      stress: 0,
+      stepNormalImp: 0,
+      stepShearImp: 0
+    };
+    this.bodyToHuman.set(body, hum);
+    return hum;
   }
 
   spawnTowerHuman(x, angle, ownerLabel, fighterOverride = null) {
@@ -563,9 +521,8 @@ export class KumitaisoBridgeGame {
     const view = this.computeViewLayout();
     const dropY = this.getDropWorldY(view);
 
-    const b = this.createExactHumanBody(x, dropY, angle, f, ownerLabel);
-    this.stackedHumans.push(b);
-    Matter.Composite.add(this.engine.world, b);
+    const hum = this.createExactHumanBody(x, dropY, angle, f, ownerLabel);
+    this.stackedHumans.push(hum);
 
     this.lastDropper = ownerLabel;
     this.waitingSettle = true;
@@ -933,34 +890,37 @@ export class KumitaisoBridgeGame {
     }
 
     // 台座より下へ落ち始めているキャラが1体でもいれば絶対にターン交代させない（崩落決着まで待つ！）
-    const anyActivelyFalling = this.stackedHumans.some(
-      (h) => h.position.y > PEDESTAL_TOP_Y + 20 && (h.velocity.y > 0.10 || Matter.Body.getSpeed(h) > 0.14)
-    );
+    const anyActivelyFalling = this.stackedHumans.some((h) => {
+      const spd = Math.hypot(h.velocity.x, h.velocity.y);
+      return h.position.y > PEDESTAL_TOP_Y + 20 && (h.velocity.y > 0.14 || spd > 0.18);
+    });
     if (anyActivelyFalling) {
       this.calmFrames = 0;
       return false;
     }
 
-    // 厳密な完全静止判定：全キャラの速度・角速度・実移動量・実回転量＋シーソーが完全に止まっていること
-    const humansCalm = this.stackedHumans.every(
-      (h) => Matter.Body.getSpeed(h) < 0.08 && Math.abs(h.angularVelocity) < 0.007
-    ) && maxStepDisp < 0.12 && maxStepRot < 0.004;
-    const seesawCalm = this.stageMode !== 'seesaw' || !this.pedestal || Math.abs(this.pedestal.angularVelocity) < 0.004;
+    // 厳密な完全静止判定（Box2D実メートル速度＋フレーム移動量＋回転量＋シーソー静止）
+    const humansCalm = this.stackedHumans.every((h) => {
+      const spd = Math.hypot(h.velocity.x, h.velocity.y);
+      return spd < 0.055 && Math.abs(h.angularVelocity) < 0.045;
+    }) && maxStepDisp < 0.11 && maxStepRot < 0.0035;
+    const seesawCalm = this.stageMode !== 'seesaw' || !this.pedestal || Math.abs(this.pedestal.angularVelocity) < 0.035;
 
     if (humansCalm && seesawCalm) {
       this.calmFrames++;
-      return this.calmFrames >= 24; // 約0.4秒連続で完全静止を確認してから次ターンへ！
+      return this.calmFrames >= 22; // 約0.37秒連続で完全静止を確認してから次ターンへ！
     }
 
-    // 長時間ソルバーの極小震えだけが続く場合のセーフティ（本当に傾き・落下していない微振動のみ対象）
+    // 長時間ソルバーの極小震えだけが続く場合のセーフティ（台座上で本当に落ちていない時のみ）
     if (elapsed > 8500) {
-      const onlyMicroJitter = this.stackedHumans.every(
-        (h) => h.position.y <= PEDESTAL_TOP_Y + 14 && Matter.Body.getSpeed(h) < 0.24 && Math.abs(h.angularVelocity) < 0.018
-      ) && seesawCalm;
+      const onlyMicroJitter = this.stackedHumans.every((h) => {
+        const spd = Math.hypot(h.velocity.x, h.velocity.y);
+        return h.position.y <= PEDESTAL_TOP_Y + 14 && spd < 0.16 && Math.abs(h.angularVelocity) < 0.10;
+      }) && seesawCalm;
       if (onlyMicroJitter) {
         for (const h of this.stackedHumans) {
-          Matter.Body.setVelocity(h, { x: 0, y: 0 });
-          Matter.Body.setAngularVelocity(h, 0);
+          h.body.setLinearVelocity(Vec2(0, 0));
+          h.body.setAngularVelocity(0);
         }
         return true;
       }
@@ -981,49 +941,37 @@ export class KumitaisoBridgeGame {
       // FINISH!!演出中も物理崩落を気持ちよく動かし続け、演出が完全に終わってからリザルトを表示！
       if (!this.readyLocked && !this.coinToss && !this.finishRevealed) {
         this.windStrength += (this.targetWindStrength - this.windStrength) * 0.05;
+        this.stressContacts = this.stressContacts.filter((sc) => now - sc.born < 220);
 
-        // 4倍サブステップ＋落下終端速度制限で着地バウンド＆めり込みを完全解消！
-        const subDt = FIXED_DT / SUB_STEPS;
+        // Box2D 3倍サブステップ × 12速度反復 / 8位置反復：高積み荷重伝達＆滑らか滑り＆ゼロ跳ね！
+        const subDt = FIXED_DT_SEC / SUB_STEPS;
         for (let s = 0; s < SUB_STEPS; s++) {
-          if (this.stageMode === 'seesaw' && this.pedestal) {
-            const ang = this.pedestal.angle;
-            const springTorque = -ang * 0.16 - this.pedestal.angularVelocity * 0.72;
-            this.pedestal.torque += springTorque;
-            if (ang > 0.49) {
-              Matter.Body.setAngle(this.pedestal, 0.49);
-              if (this.pedestal.angularVelocity > 0) Matter.Body.setAngularVelocity(this.pedestal, 0);
-            } else if (ang < -0.49) {
-              Matter.Body.setAngle(this.pedestal, -0.49);
-              if (this.pedestal.angularVelocity < 0) Matter.Body.setAngularVelocity(this.pedestal, 0);
-            }
+          if (this.stageMode === 'seesaw' && this.pedestalBody) {
+            const ang = this.pedestalBody.getAngle();
+            const angVel = this.pedestalBody.getAngularVelocity();
+            this.pedestalBody.applyTorque(-ang * 16.0 - angVel * 4.2, true);
           }
 
           if (!this.finished && this.windStrength > 0.04) {
             const gust = 0.72 + 0.28 * Math.sin(now * 0.0032);
-            const fx = this.windDir * this.windStrength * gust * 0.00018;
+            const fx = this.windDir * this.windStrength * gust * 2.1;
             for (const h of this.stackedHumans) {
-              Matter.Body.applyForce(h, h.position, { x: fx, y: 0 });
+              h.body.applyForceToCenter(Vec2(fx * h.mass, 0), true);
             }
           }
 
-          // 落下速度の上限キャップ（高空から落ちても衝突エネルギーが暴発して跳ねない！）
+          // 落下終端速度キャップ（高空投下でも細い腕を貫通せず重量感ある着地！）
           for (const h of this.stackedHumans) {
-            if (h.velocity.y > 9.5) {
-              Matter.Body.setVelocity(h, { x: h.velocity.x, y: 9.5 });
-            }
-            // 着地済みキャラの微小ソルバー振動を抑えるデッドゾーン減衰
-            if (h.landedOnce && !this.wobbleDanger) {
-              const spd = Matter.Body.getSpeed(h);
-              const av = Math.abs(h.angularVelocity);
-              if (spd < 0.09 && av < 0.006) {
-                Matter.Body.setVelocity(h, { x: h.velocity.x * 0.55, y: h.velocity.y * 0.55 });
-                Matter.Body.setAngularVelocity(h, h.angularVelocity * 0.55);
-              }
+            const v = h.body.getLinearVelocity();
+            if (v.y > 10.2) {
+              h.body.setLinearVelocity(Vec2(v.x, 10.2));
             }
           }
 
-          Matter.Engine.update(this.engine, subDt);
+          this.world.step(subDt, 12, 8);
         }
+
+        this.syncBodiesToPixelState();
 
         if (!this.finished) {
           this.updateTimerAndCamera(now);
@@ -1068,13 +1016,15 @@ export class KumitaisoBridgeGame {
     const targetCamY = followCamY * (1 - this.zoomLerp);
     this.cameraY += (targetCamY - this.cameraY) * 0.095;
 
-    // グラつき危険判定
+    // グラつき危険判定（Box2D実角速度・重心のはみ出し・高せん断負荷で判定！）
     if (this.waitingSettle && now - this.settleTimer > 420) {
       const halfPed = this.pedestalWidth * 0.5;
       const risky = this.stackedHumans.some((h) => {
-        const fastSpin = Math.abs(h.angularVelocity) > 0.042;
-        const edgeHang = Math.abs(h.position.x - WORLD_CENTER_X) > halfPed + 14 && h.position.y < PEDESTAL_TOP_Y + 20;
-        return fastSpin || (edgeHang && Matter.Body.getSpeed(h) > 0.55);
+        const fastSpin = Math.abs(h.angularVelocity) > 0.36;
+        const spd = Math.hypot(h.velocity.x, h.velocity.y);
+        const comX = h.worldCom ? h.worldCom.x : h.position.x;
+        const edgeHang = Math.abs(comX - WORLD_CENTER_X) > halfPed + 12 && h.position.y < PEDESTAL_TOP_Y + 20;
+        return fastSpin || (edgeHang && spd > 0.35);
       });
       this.wobbleDanger = risky;
       if (risky) this.hadDangerDuringSettle = true;
@@ -1711,8 +1661,8 @@ export class KumitaisoBridgeGame {
       }
       ctx.restore();
 
-      // グラつき危険時のベクター汗ドロップ演出
-      if (this.wobbleDanger && Math.abs(h.angularVelocity) > 0.038) {
+      // グラつき危険 or 高荷重踏ん張り時のベクター汗ドロップ演出
+      if ((this.wobbleDanger && Math.abs(h.angularVelocity) > 0.25) || (h.landedOnce && h.stress > 0.68)) {
         ctx.save();
         const dropPhase = (now * 0.008) % 1;
         ctx.translate(h.position.x + 34 * (h.sizeScale || 1), h.position.y - 36 + dropPhase * 12);
@@ -1728,6 +1678,28 @@ export class KumitaisoBridgeGame {
         ctx.restore();
       }
     });
+
+    // Box2D 実接触反力による高負荷接点のきしみ演出（どの手足・肩に負荷がかかっているかを直感表示！）
+    for (const sc of this.stressContacts) {
+      const age = (now - sc.born) / 220;
+      if (age < 0 || age >= 1) continue;
+      ctx.save();
+      ctx.globalAlpha = (1 - age) * Math.min(0.85, 0.35 + sc.intensity * 0.5);
+      ctx.translate(sc.x, sc.y);
+      ctx.strokeStyle = sc.intensity > 0.72 ? '#ff477e' : '#ff9f1c';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      const r0 = 5 + age * 4;
+      const r1 = 11 + age * 7;
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2 + Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // ポップアップ文字（耐えたァ!! / 自己ベスト更新!!）
     this.popups = this.popups.filter((p) => now - p.born < p.dur);
