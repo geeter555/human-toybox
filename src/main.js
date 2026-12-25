@@ -4093,13 +4093,6 @@ document.getElementById('btn-tower-stamp-toggle')?.addEventListener('click', (e)
   setTowerStampTrayOpen(willOpen);
 });
 
-document.getElementById('battle-canvas')?.addEventListener('pointerdown', () => {
-  const tray = document.getElementById('tower-stamp-tray');
-  if (tray && !tray.classList.contains('hidden')) {
-    setTowerStampTrayOpen(false);
-  }
-});
-
 document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -4113,9 +4106,6 @@ document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
       actor = 'p2';
     }
     activeGame.triggerEmote(actor, btn.dataset.icon, btn.dataset.text, false);
-    if (btn.closest('#tower-stamp-tray')) {
-      setTowerStampTrayOpen(false);
-    }
   });
 });
 function exitBattleToPrep() {

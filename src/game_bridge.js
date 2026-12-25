@@ -676,7 +676,8 @@ export class KumitaisoBridgeGame {
     this.emoteBubbles = this.emoteBubbles.filter((b) => now - b.born < b.dur);
     this.emoteBubbles.forEach((b) => {
       const p = (now - b.born) / b.dur;
-      const alpha = p < 0.14 ? p / 0.14 : (p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1);
+      const alpha = p < 0.10 ? p / 0.10 : (p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1);
+      const popSc = p < 0.14 ? (0.72 + easeOutBack(p / 0.14) * 0.28) : 1;
       const isP1 = b.actor === 'p1';
       const col = isP1 ? '#0088ff' : '#ff2d78';
       const maxW = isCompact ? Math.min(142, Math.floor(cssW * 0.36)) : 200;
@@ -691,6 +692,7 @@ export class KumitaisoBridgeGame {
       const by = view.hudSafeBottomPx + (isCompact ? 24 : 28) - Math.min(8, p * 12);
 
       ctx.translate(bx, by);
+      ctx.scale(popSc, popSc);
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = col;
       ctx.lineWidth = 3.2;
