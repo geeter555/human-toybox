@@ -7450,3 +7450,345 @@ body.findclone-battle-active .battle-stamp-dock {
     font-size: 0.52rem !important;
   }
 }
+
+/* =========================================================================
+   v7.4 全画面・スマホ向け日本語タイポグラフィ＆自然文節改行システム
+   - Chrome/Android: word-break: auto-phrase + text-wrap: balance/pretty
+   - iOS Safari 含む全環境: line-break: strict + .jp-k 文節保護 + .pc-br/.sp-br
+   ========================================================================= */
+body {
+  line-break: strict;
+  overflow-wrap: break-word;
+}
+
+/* 長文・説明文・リスト本文：日本語の文節単位で自然な改行 */
+p,
+li,
+small,
+.mp-desc,
+.chaos-desc-banner,
+.card-body small,
+.tab-txt small,
+.multi-status-dot,
+.help-lead,
+.help-bullet-list li,
+.help-param-card p,
+.guide-step-row small,
+.ctx-help-lead,
+.ctx-help-list li,
+.ctx-help-tip-list li,
+.ctx-help-game-rule p,
+.ctrl-desc-txt,
+.stamp-editor-lead strong,
+.stamp-editor-lead small,
+.selfie-sub-note,
+.stream-consent-banner,
+.safe-bar-left small,
+.okng-col small,
+.pose-gacha-sub small,
+.face-drag-hint,
+.consent-line span,
+.settings-toggle-copy small,
+.sbt-copy small,
+.customize-link-card small,
+.whatis-hero-box p,
+.whatis-flow-card small,
+.whatis-game-mini small,
+.credits-list li {
+  word-break: auto-phrase;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+/* 見出し・タイトル・短文キャプション：2行時の長さを均等バランス */
+h1,
+h2,
+h3,
+.mp-game-title,
+.card-body strong,
+.tab-txt strong,
+.share-modal-head strong,
+.help-accordion-summary,
+.guide-step-row strong,
+.whatis-hero-box h3,
+.whatis-flow-card strong,
+.whatis-game-mini strong,
+.quit-confirm-msg,
+.customize-modal-lead,
+.customize-link-card strong,
+.tool-box-title,
+.mp-label {
+  word-break: auto-phrase;
+  line-break: strict;
+  text-wrap: balance;
+}
+
+/* 文節保護スパン（iOS Safari でも絶対に途中で割らせたくない塊） */
+.jp-k {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* PCのみ改行 / スマホのみ改行 ユーティリティ */
+.pc-br {
+  display: inline;
+}
+.sp-br {
+  display: none;
+}
+
+/* モーダル見出しと「閉じる ✕」の非干渉保証 */
+.share-modal-head {
+  align-items: center;
+  gap: 10px;
+}
+.share-modal-head strong {
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.35;
+}
+.share-modal-head .danger-pill {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 準備画面「勝利ルール」の箇条書きリスト（スマホでも文の区切りが一目瞭然） */
+.prep-rule-bullets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.prep-rule-bullets li {
+  position: relative;
+  padding-left: 14px;
+  line-height: 1.52;
+}
+.prep-rule-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.56em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff477e;
+}
+
+/* ヘルプモーダル内のルール箇条書き */
+.ctx-rule-bullets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ctx-rule-bullets li {
+  position: relative;
+  padding-left: 12px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.ctx-rule-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 0.56em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #0095ff;
+}
+
+@media (max-width: 680px) {
+  .pc-br {
+    display: none;
+  }
+  .sp-br {
+    display: inline;
+  }
+
+  /* タイトル画面キャッチコピー：スマホ1行スッキリ収め */
+  .title-catch {
+    font-size: clamp(0.72rem, 3.2vw, 0.88rem) !important;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+
+  /* ロビー画面：モードタブ・ゲームカード説明文のスマホ最適化 */
+  .playmode-tab .tab-txt strong {
+    font-size: 0.82rem;
+    line-height: 1.25;
+  }
+  .playmode-tab .tab-txt small {
+    font-size: 0.68rem;
+    line-height: 1.42;
+  }
+  .lobby-game-card .card-body strong {
+    font-size: 0.94rem;
+    line-height: 1.28;
+  }
+  .lobby-game-card .card-body small {
+    font-size: 0.73rem;
+    line-height: 1.48;
+  }
+  .multi-status-dot {
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  /* 準備画面：ヘッダーバッジ・ルール文・詳細設定アコーディオンのスマホ最適化 */
+  #prep-playmode-badge {
+    font-size: clamp(0.66rem, 2.8vw, 0.76rem);
+    white-space: nowrap;
+    padding: 4px 10px;
+  }
+  .mp-desc,
+  .prep-rule-bullets li {
+    font-size: 0.78rem !important;
+    line-height: 1.56 !important;
+  }
+  .chaos-desc-banner {
+    font-size: 0.73rem !important;
+    line-height: 1.5 !important;
+    padding: 8px 10px;
+  }
+  .tier-tab-btn,
+  .chaos-opt-btn {
+    padding: 8px 6px !important;
+    font-size: 0.78rem !important;
+    line-height: 1.28 !important;
+  }
+  .tier-tab-btn small,
+  .chaos-opt-btn small {
+    font-size: 0.63rem !important;
+    line-height: 1.3 !important;
+  }
+  .rule-accordion-summary {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 5px 8px !important;
+    padding: 9px 11px !important;
+  }
+  .rule-acc-title {
+    font-size: 0.8rem !important;
+    white-space: nowrap;
+  }
+  .rule-summary-chip {
+    flex: 1 0 100% !important;
+    order: 3 !important;
+    font-size: 0.68rem !important;
+    line-height: 1.35 !important;
+    width: 100%;
+    text-align: left !important;
+    padding: 4px 9px !important;
+  }
+  .rule-accordion-body .mini-pill {
+    padding: 6px 4px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+  }
+  .rule-accordion-body .mini-pill small {
+    font-size: 0.6rem !important;
+    line-height: 1.25 !important;
+  }
+  .rule-accordion-body .win-opt-btn {
+    padding: 6px 2px !important;
+  }
+  .rule-accordion-body .win-opt-btn small {
+    font-size: 0.52rem !important;
+    letter-spacing: -0.02em;
+  }
+
+  /* キャラ作成画面：見出し・ガイド・チェック文のスマホ最適化 */
+  #cutout-status {
+    font-size: 0.72rem !important;
+    line-height: 1.35 !important;
+    padding: 5px 10px !important;
+  }
+  .okng-col strong {
+    font-size: 0.74rem;
+  }
+  .okng-col small {
+    font-size: 0.67rem;
+    line-height: 1.44;
+  }
+  .tool-box-title {
+    font-size: 0.76rem !important;
+    line-height: 1.38 !important;
+  }
+  .consent-line span {
+    font-size: 0.72rem !important;
+    line-height: 1.48 !important;
+  }
+
+  /* ガイド・設定・ヘルプ・なにするゲーム・シェアモーダルのスマホ読みやすさ最適化 */
+  .share-modal-head strong {
+    font-size: 0.92rem !important;
+  }
+  .help-accordion-summary {
+    font-size: 0.8rem !important;
+    line-height: 1.42 !important;
+    padding: 10px 30px 10px 11px !important;
+  }
+  .help-lead,
+  .help-bullet-list li,
+  .help-param-card p,
+  .guide-step-row small,
+  .ctx-help-lead,
+  .ctx-help-list li,
+  .ctx-help-tip-list li,
+  .ctrl-desc-txt,
+  .whatis-hero-box p {
+    font-size: 0.76rem !important;
+    line-height: 1.62 !important;
+  }
+  .help-bullet-list,
+  .ctx-help-list,
+  .ctx-help-tip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .whatis-hero-box h3 {
+    font-size: 1.02rem !important;
+    line-height: 1.4 !important;
+  }
+  .whatis-hero-pill,
+  .guide-hero-chip {
+    font-size: 0.67rem !important;
+    line-height: 1.35 !important;
+    text-align: center;
+  }
+  .whatis-flow-card small,
+  .whatis-game-mini small {
+    font-size: 0.71rem !important;
+    line-height: 1.46 !important;
+  }
+  .stamp-editor-lead strong {
+    font-size: 0.82rem !important;
+    line-height: 1.45 !important;
+  }
+  .stamp-editor-lead small {
+    font-size: 0.72rem !important;
+    line-height: 1.5 !important;
+  }
+  .settings-toggle-copy strong {
+    font-size: 0.8rem;
+  }
+  .settings-toggle-copy small {
+    font-size: 0.69rem;
+    line-height: 1.42;
+  }
+  .credits-list li {
+    font-size: 0.7rem !important;
+    line-height: 1.52 !important;
+  }
+}

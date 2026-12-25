@@ -219,7 +219,7 @@ const GAME_INFO = {
     controls: [
       { key: '① ドラッグ移動＆15°回転', desc: '画面を横ドラッグで左右に位置合わせ！<br>画面タップ・下部ボタンで15°ずつ細かく回転。', svg: SVG_ILLUS.bridgeRotate },
       { key: '② 投下ボタンで安全落下', desc: '位置が決まったら「キャラを投下！▼」で落下。<br>持ち時間（残り5秒は赤強調）に注意しよう！', svg: SVG_ILLUS.bridgeDrop },
-      { key: '③ 右下の全体図ミニマップ', desc: '高く積まれて土台が見えなくなったら、<br>右下の全体ミニマップをタップして引き表示へ切替！', svg: SVG_ILLUS.bridgeMinimap }
+      { key: '③ 右下の全体図ミニマップ', desc: '高く積まれて土台が見えなくなったら、右下の全体ミニマップをタップして引き表示へ切替！', svg: SVG_ILLUS.bridgeMinimap }
     ],
     tips: [
       '<strong>ポーズの噛み合わせ：</strong>大の字や四股踏みの凹凸をパズルのように引っかけると安定感アップ！',
@@ -240,7 +240,7 @@ const GAME_INFO = {
     ],
     controls: [
       { key: '① 左右移動＆2段ジャンプ', desc: '下段の◀▶ボタン長押しで移動、▲ボタンで2段ジャンプ＆復帰！<br>（キーボード A・D移動 / Wジャンプ）', svg: SVG_ILLUS.ragJump },
-      { key: '② 巨大ハリセン＆キック', desc: '上段の「巨大ハリセン」（Fキー）でリーチ攻撃、<br>「ドロップキック」（Space）で一気に吹っ飛ばせ！', svg: SVG_ILLUS.ragKick }
+      { key: '② 巨大ハリセン＆キック', desc: '上段の「巨大ハリセン」（Fキー）でリーチ攻撃！<br>「ドロップキック」（Space）で一気に吹っ飛ばせ！', svg: SVG_ILLUS.ragKick }
     ],
     tips: [
       '<strong>ハリセン主力戦法：</strong>巨大ハリセンはリーチが長く、当てると特大タンコブ＆高ダメージ！',
@@ -279,7 +279,7 @@ const GAME_INFO = {
       '相手より先にタップ捕獲すれば1ポイント、3本先取で勝利！'
     ],
     controls: [
-      { key: '① 上のお題ポーズを確認', desc: '顔の向き・手足の左右・色・縦横比を<br>まず一瞬でしっかり覚えよう！', svg: SVG_ILLUS.cloneTarget },
+      { key: '① 上のお題ポーズを確認', desc: '顔の向き・手足の左右・色・縦横比をまず一瞬でしっかり覚えよう！', svg: SVG_ILLUS.cloneTarget },
       { key: '② 本物だけをタップ捕獲', desc: '見つけたら即タップ！<br>ニセモノを押すとお手つきフリーズするので注意！', svg: SVG_ILLUS.cloneTap }
     ],
     tips: [
@@ -1513,7 +1513,7 @@ function syncSelfieMirrorUI() {
   const shouldMirror = selfieMirrorOn && selfieFacingMode !== 'environment';
   if (video) video.classList.toggle('no-mirror', !shouldMirror);
   if (btn) {
-    btn.textContent = shouldMirror ? '🔄 左右反転: ON' : '🔄 左右反転: OFF (VTuber文字向き)';
+    btn.textContent = shouldMirror ? '左右反転: ON' : '左右反転: OFF (V向き)';
     btn.classList.toggle('active-tool', shouldMirror);
   }
 }
@@ -1799,8 +1799,7 @@ const CONTEXT_HELP_TOPICS = {
     title: 'キャラパラメータの意味と試合への効き方',
     html: `
       <p class="ctx-help-lead">
-        切り抜いた写真の<strong>ポーズの輪郭・面積・広がり・縦横比</strong>から、<br>
-        4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。
+        切り抜いた写真の<strong>ポーズの輪郭・面積・広がり・縦横比</strong>から、<br class="pc-br">4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。
       </p>
       <div class="ctx-param-stack">
         <div class="ctx-param-item">
@@ -1826,8 +1825,7 @@ const CONTEXT_HELP_TOPICS = {
     title: '配信パック保存・読み込みの使い方',
     html: `
       <p class="ctx-help-lead">
-        登録したマイキャラ一式（最大16体）を、<br>
-        別端末への引っ越しや友達・視聴者へまとめて共有できる機能です。
+        登録したマイキャラ一式（最大16体）を、<br class="pc-br">別端末への引っ越しや友達・視聴者へまとめて共有できる機能です。
       </p>
       <div class="ctx-flow-diagram">
         <span class="ctx-flow-step">① 配信パック保存<small>.json書き出し</small></span>
@@ -1838,7 +1836,7 @@ const CONTEXT_HELP_TOPICS = {
       </div>
       <div class="ctx-help-tip-box">
         <strong>保存場所の安心設計</strong>
-        <p>キャラデータはすべてブラウザ内（ローカル保存）のみに保存され、<br>外部サーバーへ勝手に送信されることはありません。</p>
+        <p>キャラデータはすべてブラウザ内（ローカル保存）のみに保存され、外部サーバーへ勝手に送信されることはありません。</p>
       </div>
     `
   },
@@ -1846,7 +1844,7 @@ const CONTEXT_HELP_TOPICS = {
     title: '変顔写真の効果・キャラ詳細の使い方',
     html: `
       <ul class="ctx-help-list">
-        <li><strong>変顔写真の効果：</strong><br>作成時に「ぶつかった時の変顔写真」を登録しておくと、<br>激突した瞬間や落下KO時に<strong>自動で変顔写真へ切替</strong>！（未登録時は自動マンガ変顔）</li>
+        <li><strong>変顔写真の効果：</strong><br>作成時に「ぶつかった時の変顔写真」を登録しておくと、激突した瞬間や落下KO時に<strong>自動で変顔写真へ切替</strong>！（未登録時は自動マンガ変顔）</li>
         <li><strong>登録変顔を見る：</strong><br>キャラ右上のボタンから、通常ポーズと登録変顔をいつでも見比べられます。</li>
         <li><strong>一言吹き出し設定：</strong><br>激突時・被弾時・落下時の3枠を、最大12文字で自由に設定できます。</li>
       </ul>
@@ -1878,8 +1876,8 @@ const CONTEXT_HELP_TOPICS = {
 function buildPrepGameHelpContent() {
   const info = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
   const ruleHtml = (info.ruleLines && info.ruleLines.length)
-    ? info.ruleLines.map((line) => `<span>${line}</span>`).join('<br>')
-    : info.rule;
+    ? `<ul class="ctx-rule-bullets">${info.ruleLines.map((line) => `<li>${line}</li>`).join('')}</ul>`
+    : `<p>${info.rule}</p>`;
   const controlsHtml = (info.controls || [])
     .map((c) => `
       <div class="ctrl-item-illustrated ctx-ctrl-card">
@@ -1902,7 +1900,7 @@ function buildPrepGameHelpContent() {
         <img src="${info.img}" alt="${info.title}" class="ctx-help-game-thumb" />
         <div class="ctx-help-game-rule">
           <span class="ctx-help-game-badge">${info.num}</span>
-          <p>${ruleHtml}</p>
+          ${ruleHtml}
         </div>
       </div>
 
@@ -2297,7 +2295,7 @@ function renderGamePrepScreen() {
   const prepRuleEl = document.getElementById('prep-rule-text');
   if (prepRuleEl) {
     prepRuleEl.innerHTML = (info.ruleLines && info.ruleLines.length)
-      ? info.ruleLines.join('<br>')
+      ? `<ul class="prep-rule-bullets">${info.ruleLines.map((line) => `<li>${line}</li>`).join('')}</ul>`
       : info.rule;
   }
   const prepTipEl = document.getElementById('prep-tip-text');
@@ -2348,10 +2346,10 @@ function renderGamePrepScreen() {
   const isOnline = playMode === 'multi' && p2p.isOnline();
   document.getElementById('prep-playmode-badge').textContent =
     playMode === 'single'
-      ? 'シングルプレイ（VS CPU）'
+      ? 'シングル（VS CPU）'
       : isOnline
-        ? `マルチプレイ（4桁ルーム ${p2p.roomCode} 通信中）`
-        : 'マルチプレイ（この端末で2P対戦）';
+        ? `マルチ（ルーム ${p2p.roomCode}）`
+        : 'マルチ（この端末で2P対戦）';
 
   const onlineBtn = document.getElementById('btn-prep-online');
   onlineBtn?.classList.toggle('hidden', ONLINE_COMING_SOON || playMode !== 'multi');

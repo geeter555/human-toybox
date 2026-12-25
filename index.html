@@ -186,14 +186,14 @@
             <i class="gi-icon gi-tab" style="--gi:url('/assets/icons/robot.svg')" aria-hidden="true"></i>
             <div class="tab-txt">
               <strong>シングルプレイ</strong>
-              <small>ひとりでCPUと対戦・記録に挑戦</small>
+              <small>ひとりでCPU対戦・記録に挑戦</small>
             </div>
           </button>
           <button id="tab-multi" class="playmode-tab" data-playmode="multi">
             <i class="gi-icon gi-tab" style="--gi:url('/assets/icons/friends.svg')" aria-hidden="true"></i>
             <div class="tab-txt">
-              <strong>マルチプレイ（2P対戦）</strong>
-              <small>この端末で2人対戦 ／ オンライン対戦（準備中）</small>
+              <strong>マルチプレイ<span class="jp-k">（2P対戦）</span></strong>
+              <small>この端末で2P対戦<span class="pc-br"> ／ </span><br class="sp-br"><span class="jp-k">オンライン（準備中）</span></small>
             </div>
           </button>
         </div>
@@ -224,7 +224,7 @@
           </div>
           <div class="card-body">
             <strong>おはじきスマッシュ</strong>
-            <small>ポーズの輪郭そのままゴロゴロ回転！壁を割って相手を場外へ弾き飛ばせ！</small>
+            <small>ポーズそのままゴロゴロ回転！<wbr>壁を割って相手を場外へ弾き飛ばせ！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約2分</span><span class="card-meta-pill pill-genre">物理おはじき</span></div>
           </div>
         </button>
@@ -237,7 +237,7 @@
           </div>
           <div class="card-body">
             <strong>ぐらぐらタワーバトル</strong>
-            <small>交互にキャラを回転投下して積み上げろ！股や腕を引っかけて崩した方が負け！</small>
+            <small>交互に回転投下して積み上げろ！<wbr>手足を引っかけて崩した方が負け！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約2分</span><span class="card-meta-pill pill-genre">物理タワー</span></div>
           </div>
         </button>
@@ -250,7 +250,7 @@
           </div>
           <div class="card-body">
             <strong>真顔ハリセン大乱闘</strong>
-            <small>ゴム腕で伸びる巨大ハリセン「スパーン!!」＆顔面ドロップキック決戦！</small>
+            <small>伸びる巨大ハリセン「スパーン!!」＆<wbr>ドロップキックの2D大乱闘！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約1分</span><span class="card-meta-pill pill-genre">2D大乱闘</span></div>
           </div>
         </button>
@@ -263,7 +263,7 @@
           </div>
           <div class="card-body">
             <strong>カベ穴シルエット抜け</strong>
-            <small>迫るカベの隙間にポーズを回転フィット！引っかかると顔面魚拓クラッシュ！</small>
+            <small>迫るカベの隙間に回転フィット！<wbr>引っかかると顔面魚拓クラッシュ！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約1分</span><span class="card-meta-pill pill-genre">反射アクション</span></div>
           </div>
         </button>
@@ -276,7 +276,7 @@
           </div>
           <div class="card-body">
             <strong>増殖！ニセモノキャラさがし</strong>
-            <small>逆さま・鏡反転・変顔ニセモノ大群衆から「たった1体の本物」を早押し捕獲！</small>
+            <small>ニセモノ大群衆の中から、<wbr>「たった1体の本物」を早押し捕獲！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約1分</span><span class="card-meta-pill pill-genre">早押し観察</span></div>
           </div>
         </button>
@@ -289,7 +289,7 @@
           </div>
           <div class="card-body">
             <strong>H-1グランプリ</strong>
-            <small>多彩なバカゲー種目を連戦して総合チャンピオンを決めるパーティツアー！</small>
+            <small>多彩な種目を連戦して<wbr>総合チャンピオンを決めるツアー！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">3〜5連戦</span><span class="card-meta-pill pill-genre">総合ツアー</span></div>
           </div>
         </button>
@@ -326,7 +326,7 @@
 
           <div class="mp-info-block">
             <div class="mp-label">勝利ルール</div>
-            <p id="prep-rule-text" class="mp-desc">外周のクッション壁を壊して穴を開け、ダメージ％を溜めた相手を場外へ3回弾き飛ばしたら勝利！</p>
+            <div id="prep-rule-text" class="mp-desc">外周のクッション壁を割って穴を開け、相手を場外へ弾き落とそう！</div>
           </div>
 
           <!-- おはじきスマッシュ専用：スッキリ2段階UI（シンプル / カオス切替 ＋ 詳細折りたたみアコーディオン） -->
@@ -334,7 +334,7 @@
             <div class="mp-label">遊び方スタイル</div>
             <div class="style-tier-tabs">
               <button id="btn-tier-normal" class="mini-pill tier-tab-btn active-tool" type="button">ふつうに遊ぶ<small>すぐ遊べる標準ルール</small></button>
-              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">カオスモード<small>一撃必殺・罠地獄・100人斬</small></button>
+              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">カオスモード<small>一撃必殺・罠地獄・100人斬り</small></button>
             </div>
 
             <div id="chaos-drawer-panel" class="chaos-drawer-panel hidden">
@@ -344,7 +344,7 @@
                 <button class="mini-pill chaos-opt-btn" data-chaos="hundred_slash">100人斬り耐久<small>連続乱入サバイバル</small></button>
                 <button class="mini-pill chaos-opt-btn chaos-wide-btn active-tool" data-chaos="standard">標準バランスに戻す</button>
               </div>
-              <div id="chaos-mode-desc" class="chaos-desc-banner">ターン方式・勝利数・罠ギミック量を自由に組み合わせて遊べる標準バトル！</div>
+              <div id="chaos-mode-desc" class="chaos-desc-banner">勝利数・ステージ・サイズ・罠数を自由に選べる標準バトル！</div>
 
               <div class="streamer-counter-bar">
                 <button id="btn-toggle-streamer-counter" class="mini-pill">通算人斬り表示: OFF</button>
@@ -735,7 +735,7 @@
     <section id="screen-cutout" class="screen">
       <header class="top-bar cutout-top-bar">
         <button id="btn-close-cutout" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
-        <div id="cutout-status" class="brand-badge">写真を選ぶだけで背景が複雑でもキャラだけ自動切り抜き！</div>
+        <div id="cutout-status" class="brand-badge">写真を選ぶだけでAI自動切り抜き！</div>
         <div class="top-right-pills">
           <button id="btn-cutout-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
         </div>
@@ -837,7 +837,7 @@
 
           <!-- 実写 ＆ VTuber・二次元アバター完全対応！切り抜きエンジン切替 -->
           <div class="tool-box vtuber-ready-box" data-cutout-tab="cut">
-            <div class="tool-box-title">切り抜きモード（実写 ／ 透過PNG ／ GBクロマキー対応）</div>
+            <div class="tool-box-title">切り抜きモード<span class="jp-k">（実写・透過PNG・GB対応）</span></div>
             <div class="ai-mode-btns ai-mode-btns-4">
               <button id="btn-ai-human" type="button" class="mini-pill active-tool">実写人物AI（高速）</button>
               <button id="btn-ai-hd" type="button" class="mini-pill">二次元・高精細AI</button>
@@ -864,7 +864,7 @@
           <!-- 顔出しNGの一般人向け：顔だけモザイク・目隠し機能（任意ON/OFF・保存時ピクセル焼き込み） -->
           <div class="tool-box face-censor-box" data-cutout-tab="face">
             <div class="face-censor-head">
-              <span class="tool-box-title" style="border:none;padding:0;">顔だけモザイク・目隠し（任意・顔出しNGでも安心）</span>
+              <span class="tool-box-title" style="border:none;padding:0;">顔だけモザイク・目隠し<span class="jp-k">（任意）</span></span>
               <button id="btn-detect-face-ai" type="button" class="mini-pill">顔位置を自動検出</button>
             </div>
             <div class="face-censor-pills">
@@ -890,13 +890,13 @@
                 <input type="range" id="face-censor-angle" min="-75" max="75" value="0" />
                 <b id="face-censor-angle-val">0°</b>
               </div>
-              <small class="face-drag-hint">左のプレビュー上の黄色い丸枠を直接ドラッグして顔の位置へ動かせます（保存時に画像へ直接焼き込まれます）</small>
+              <small class="face-drag-hint">プレビュー上の黄色い丸枠をドラッグして顔の位置へ移動できます（保存時に画像へ直接焼き込まれます）。</small>
             </div>
           </div>
 
           <!-- 消しゴム / 復元ブラシ / 部分モザイクブラシ ＆ 形（丸・四角・棒）切替 -->
           <div class="tool-box" data-cutout-tab="cut">
-            <div class="tool-box-title">手動仕上げツール（消しゴム・復元・部分モザイクブラシ）</div>
+            <div class="tool-box-title">手動仕上げツール<span class="jp-k">（消しゴム・復元・モザイク）</span></div>
             <div class="brush-mode-row">
               <button id="btn-mode-erase" type="button" class="mini-pill active-tool">消しゴム</button>
               <button id="btn-mode-restore" type="button" class="mini-pill">復元ブラシ</button>
@@ -1228,7 +1228,7 @@
         </div>
 
         <div class="guide-hero-banner">
-          <span class="guide-hero-chip">アプリ不要・登録不要・スマホ＆PCブラウザで即プレイ</span>
+          <span class="guide-hero-chip">アプリ不要・登録不要・<span class="jp-k">スマホ＆PCで即プレイ</span></span>
           <h3>全力ポーズ写真がそのまま物理演算で大激突！</h3>
           <p>撮った全身写真をAIが自動切り抜き。ポーズの輪郭そのままの物理当たり判定と4つの能力値で、全5種目＋H-1グランプリに挑戦できます。知りたい項目をタップして開いてください。</p>
         </div>
@@ -1266,7 +1266,7 @@
 
           <!-- 2. キャラパラメータの詳細説明 -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">2. キャラパラメータの意味と試合への効き方（WEIGHT / POWER / SPEED / SPIN）</summary>
+            <summary class="help-accordion-summary">2. キャラパラメータの意味と効き方（4能力）</summary>
             <div class="help-accordion-body">
               <p class="help-lead">切り抜いた写真の<strong>「ポーズの輪郭・面積・広がり・縦横比」</strong>から、4つの能力値（各最大100／<strong>合計270pt固定のトレードオフ型</strong>）が自動計算されます。どれかが100近くまで伸びるほど別項目が下がるため、最強ポーズ探しを楽しもう！</p>
               <div class="help-param-grid">
@@ -1296,7 +1296,7 @@
 
           <!-- 3. GAME 01 おはじきスマッシュ徹底ガイド -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">3. GAME 01 おはじきスマッシュ徹底ガイド（必殺SP・アイテム・ギミック・ステージ）</summary>
+            <summary class="help-accordion-summary">3. GAME 01 おはじきスマッシュ徹底ガイド</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>先攻コイントス＆交互ターン：</strong>開幕は自動3Dコイントスで先攻決定！2ラウンド目以降は直前に1点取られた側が先攻になります。画面どこを引っ張っても狙え、元の位置へ戻すと発射キャンセルできます。</li>
@@ -1316,7 +1316,7 @@
 
           <!-- 4. GAME 02〜05 ＆ H-1グランプリ最新ガイド -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">4. GAME 02〜05 ＆ H-1グランプリ 最新ルール＆攻略ガイド</summary>
+            <summary class="help-accordion-summary">4. GAME 02〜05 ＆ H-1グランプリ攻略</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！ルールで<strong>台座（標準 / 極細 / 最大傾斜25°シーソー）</strong>・降るキャラ・サイズ・強風・持ち時間（20秒/30秒/無制限）を変更できます。</li>
@@ -1330,7 +1330,7 @@
 
           <!-- 5. 写真切り抜き・変顔・配信パック・対戦スタンプ -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">5. キャラ作成・変顔・配信パック・対戦スタンプ・安心保護機能</summary>
+            <summary class="help-accordion-summary">5. キャラ作成・変顔・配信パック・スタンプ</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>AI切り抜き＆自動薄フチ：</strong>全身写真を自動で切り抜き、ポーズの輪郭を活かす薄い白フチをシステム側で自動付与します。透過PNG（VTuber・イラスト素材）やGBクロマキー透過、3秒タイマー全身撮影・OBS仮想カメラにも対応！</li>
@@ -1570,7 +1570,7 @@
     <div id="selfie-timer-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="share-modal-card selfie-modal-card">
         <div class="share-modal-head">
-          <strong>📸 3秒タイマー自由ポーズ撮影（型枠なし・全身フリー！）</strong>
+          <strong>3秒タイマー全身撮影<span class="jp-k">（型枠なし）</span></strong>
           <button id="btn-close-timer-cam" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
         <p class="selfie-sub-note">型枠なしのフリー撮影！PCの<strong>OBS仮想カメラ / VTube Studio</strong>を選んでVアバターもそのまま撮影できます！</p>
@@ -1578,8 +1578,8 @@
           <select id="selfie-camera-select" class="mini-select selfie-cam-select" title="カメラ機器・仮想カメラを選択">
             <option value="">カメラ機器を自動選択中...</option>
           </select>
-          <button id="btn-toggle-mirror-cam" type="button" class="mini-pill active-tool">🔄 左右反転: ON</button>
-          <button id="btn-flip-timer-cam" type="button" class="mini-pill">🔄 前後切替</button>
+          <button id="btn-toggle-mirror-cam" type="button" class="mini-pill active-tool">左右反転: ON</button>
+          <button id="btn-flip-timer-cam" type="button" class="mini-pill">前後切替</button>
         </div>
         <div class="selfie-video-wrap">
           <video id="selfie-live-video" autoplay playsinline muted></video>
@@ -1588,7 +1588,7 @@
         </div>
         <div class="selfie-ctrl-row">
           <button id="btn-start-3sec-shutter" type="button" class="img-btn btn-orange selfie-shutter-btn">
-            <span>⏱ 3秒カウントで撮影スタート！</span>
+            <span>3秒カウントで撮影スタート！</span>
           </button>
         </div>
       </div>
@@ -1621,14 +1621,14 @@
     <div id="what-is-game-modal" class="share-modal-backdrop ctx-help-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="whatis-modal-title">
       <div class="share-modal-card whatis-modal-card">
         <div class="share-modal-head">
-          <strong id="whatis-modal-title">HUMAN TOYBOXって なにするゲーム？？</strong>
+          <strong id="whatis-modal-title">HUMAN TOYBOXって<br class="sp-br">なにするゲーム？？</strong>
           <button id="btn-close-whatis-modal" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
 
         <div class="whatis-hero-box">
           <span class="whatis-hero-pill">アプリ不要・登録不要・無料ブラウザ対戦</span>
-          <h3>撮った写真の人物が、<br>そのままゲームに登場して大暴れ!!</h3>
-          <p>自分や友達の全力ポーズ写真をパシャッと撮るだけ！<br>AIが2秒で自動切り抜きし、<strong>ポーズの形のまま物理演算で転がり・積み上がり・吹き飛ぶ</strong>爆笑パーティゲームです！</p>
+          <h3>撮った写真の人物が、<br>そのままゲームで大暴れ!!</h3>
+          <p>自分や友達の全力ポーズ写真をパシャッと撮るだけ！<br class="pc-br">AIが2秒で自動切り抜きし、<strong>ポーズの形のまま物理演算で転がり・積み上がり・吹き飛ぶ</strong>爆笑パーティゲームです！</p>
         </div>
 
         <!-- 3ステップ図解（撮る → 切り抜き → そのまま対戦！） -->
@@ -1646,7 +1646,7 @@
             </div>
             <span class="whatis-step-tag">STEP 1</span>
             <strong>写真をパシャッ！</strong>
-            <small>スマホ・PCカメラや<br>手持ち写真・V立ち絵OK</small>
+            <small>スマホ・PCカメラや<br class="pc-br">手持ち写真・V立ち絵OK</small>
           </div>
 
           <div class="whatis-flow-card">
@@ -1662,7 +1662,7 @@
             </div>
             <span class="whatis-step-tag">STEP 2</span>
             <strong>自動でキャラ化！</strong>
-            <small>ポーズの輪郭そのまま<br>当たり判定＆能力値に</small>
+            <small>ポーズの輪郭そのまま<br class="pc-br"><span class="jp-k">当たり判定＆能力値に</span></small>
           </div>
 
           <div class="whatis-flow-card">
@@ -1677,7 +1677,7 @@
             </div>
             <span class="whatis-step-tag">STEP 3</span>
             <strong>そのまま対戦!!</strong>
-            <small>弾き飛ばしたり積み上げたり<br>全5種目のバカゲー勝負</small>
+            <small>弾き飛ばしたり積み上げたり<br class="pc-br"><span class="jp-k">全5種目のバカゲー勝負</span></small>
           </div>
         </div>
 
@@ -1707,9 +1707,9 @@
         <div class="ctx-help-tip-box whatis-points-box">
           <strong>ここが面白い＆安心ポイント</strong>
           <ul class="ctx-help-tip-list">
-            <li><strong>ポーズ次第で強さが変わる！：</strong>大の字は回転力MAX、四股踏みは超ヘビー級など、撮った姿勢がそのまま戦法に！</li>
+            <li><strong>ポーズ次第で強さが変わる！：</strong>大の字は回転力MAX、四股踏みは超ヘビー級など、撮った姿勢がそのまま戦法になります。</li>
             <li><strong>サンプルキャラですぐ遊べる：</strong>写真を撮る前でも、初期キャラ3体ですぐCPU戦や2P対戦を楽しめます。</li>
-            <li><strong>顔隠しモザイク＆爆笑4コマ：</strong>顔出しNGでも安心の焼き込みモザイク、負けた瞬間の変顔切替、試合後の4コマ保存も搭載！</li>
+            <li><strong>顔隠しモザイク＆勝敗カード：</strong>顔出しNGでも安心の焼き込みモザイク、激突時の変顔切替、SSR仕様の勝敗カード保存も搭載！</li>
           </ul>
         </div>
       </div>
