@@ -183,6 +183,8 @@ export class KumitaisoBridgeGame {
     this.zoomLerp = 0;
     this.minimapRect = null;
     this.peakHeightM = 0;
+    this.emoteBubbles = [];
+    this._lastStampFabKey = '';
     this.bestRecordBeaten = false;
 
     // 物理・演出ステート
@@ -644,7 +646,65 @@ export class KumitaisoBridgeGame {
         this.cursorX = data.x;
         this.cursorAngle = data.angle;
       }
+    } else if (data.kind === 'emote') {
+      this.triggerEmote(data.actor, data.icon, data.text, true);
     }
+  }
+
+  triggerEmote(actorLabel, icon, text, fromRemote = false) {
+    if (this.finished) return;
+    const cleanText = String(text || 'ナイス!').slice(0, 16);
+    const now = performance.now();
+    this.emoteBubbles = this.emoteBubbles.filter((b) => b.actor !== actorLabel);
+    this.emoteBubbles.push({ actor: actorLabel, text: cleanText, born: now, dur: 2000 });
+    playSE('pop', 0.72);
+    if (!fromRemote && this.isOnline) {
+      this.net.send({ kind: 'emote', actor: actorLabel, icon, text: cleanText });
+    }
+  }
+
+  syncStampFabLayout(visible, leftPx = 8, bottomPx = 96) {
+    const key = visible ? `1:${leftPx}:${bottomPx}` : '0';
+    if (this._lastStampFabKey === key) return;
+    this._lastStampFabKey = key;
+    this.callbacks.onStampFabLayout?.({ visible, leftPx, bottomPx });
+  }
+
+  drawEmoteBubbles(ctx, view, now) {
+    if (!this.emoteBubbles.length) return;
+    const { cssW, isCompact } = view;
+    this.emoteBubbles = this.emoteBubbles.filter((b) => now - b.born < b.dur);
+    this.emoteBubbles.forEach((b) => {
+      const p = (now - b.born) / b.dur;
+      const alpha = p < 0.14 ? p / 0.14 : (p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1);
+      const isP1 = b.actor === 'p1';
+      const col = isP1 ? '#0088ff' : '#ff2d78';
+      const maxW = isCompact ? Math.min(142, Math.floor(cssW * 0.36)) : 200;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `900 ${isCompact ? 13 : 15}px "M PLUS Rounded 1c", sans-serif`;
+      const tw = Math.min(maxW, Math.max(66, ctx.measureText(b.text).width + 22));
+      const th = isCompact ? 30 : 34;
+      const bx = isP1
+        ? Math.max(tw / 2 + 10, Math.min(cssW * 0.22, 130))
+        : Math.min(cssW - tw / 2 - 10, Math.max(cssW * 0.78, cssW - 130));
+      const by = view.hudSafeBottomPx + (isCompact ? 24 : 28) - Math.min(8, p * 12);
+
+      ctx.translate(bx, by);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(-tw / 2, -th / 2, tw, th, th / 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1c103b';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.text, 0, 0.5, tw - 14);
+      ctx.restore();
+    });
   }
 
   bindInput() {
@@ -1709,6 +1769,9 @@ export class KumitaisoBridgeGame {
     // 4.5. 右下の全体引いた図ミニマップ（土台〜頂上まで常時一望＆タップで全体ズーム切替！）
     this.drawTowerMinimap(ctx, view, now);
 
+    // 4.6. リアクションスタンプ吹き出し（左右HUDカード直下に非干渉表示）
+    this.drawEmoteBubbles(ctx, view, now);
+
     // 5. おはじき共通の3Dゴールドコイントス演出（READY/GO完全消滅後に再生！）
     this.drawCoinTossOverlay(ctx, view, now);
 
@@ -1817,6 +1880,7 @@ export class KumitaisoBridgeGame {
   drawTowerMinimap(ctx, view, _now) {
     if (this.coinToss || this.readyLocked || this.finished) {
       this.minimapRect = null;
+      this.syncStampFabLayout(false, 0, 0);
       return;
     }
     const { cssW, cssH, isCompact, originY, scale } = view;
@@ -1831,6 +1895,7 @@ export class KumitaisoBridgeGame {
       ? Math.max(view.hudSafeBottomPx + 8, Math.min(baseMy, pedestalScreenY - mh - 18))
       : Math.max(view.hudSafeBottomPx + 8, baseMy);
     this.minimapRect = { x: mx, y: my, w: mw, h: mh };
+    this.syncStampFabLayout(true, isCompact ? 8 : 14, Math.max(12, Math.round(cssH - (my + mh))));
 
     ctx.save();
     ctx.globalAlpha = isCompact ? 0.78 : 0.86;
@@ -2110,6 +2175,7 @@ export class KumitaisoBridgeGame {
 
   destroy() {
     this.running = false;
+    this.syncStampFabLayout(false, 0, 0);
     if (this.cpuTimer) clearTimeout(this.cpuTimer);
     if (this.finishTimer) clearTimeout(this.finishTimer);
     if (this.cheerTimer) clearTimeout(this.cheerTimer);

@@ -6255,3 +6255,183 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn .stamp-svg-badge
     height: min(94vw, calc(100dvh - 228px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
 }
+
+/* =========================================================================
+   v5.12 タワーバトル左下ワンボタン透過スタンプ（案A）＆全ゲームリザルト大迫力化
+   ========================================================================= */
+
+/* 1. タワーバトル案A：ミニマップと同じ透過率（スマホ0.78 / PC0.86）の左下フローティング展開スタンプ */
+.tower-stamp-fab-wrap {
+  position: absolute;
+  left: 14px;
+  bottom: 96px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+}
+.tower-stamp-toggle-btn,
+.tower-stamp-tray {
+  pointer-events: auto;
+}
+.tower-stamp-toggle-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(28, 16, 59, 0.84);
+  background: rgba(255, 252, 240, 0.78);
+  color: #1c103b;
+  opacity: 0.86;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(28, 16, 59, 0.75);
+  backdrop-filter: blur(2px);
+  transition: transform 0.12s ease, opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.tower-stamp-toggle-btn:hover {
+  opacity: 0.96;
+  transform: translateY(-1px);
+}
+.tower-stamp-toggle-btn:active {
+  transform: translateY(2px);
+}
+.tower-stamp-toggle-btn svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.tower-stamp-icon-close {
+  display: none !important;
+}
+.tower-stamp-fab-wrap.is-open .tower-stamp-icon-open {
+  display: none !important;
+}
+.tower-stamp-fab-wrap.is-open .tower-stamp-icon-close {
+  display: block !important;
+}
+.tower-stamp-fab-wrap.is-open .tower-stamp-toggle-btn {
+  opacity: 0.95;
+  border-color: #ff5488;
+  background: rgba(255, 242, 248, 0.90);
+  color: #e0115f;
+}
+
+.tower-stamp-tray {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 15px;
+  border: 2.5px solid rgba(28, 16, 59, 0.84);
+  background: rgba(255, 252, 240, 0.80);
+  opacity: 0.88;
+  box-shadow: 0 4px 0 rgba(28, 16, 59, 0.72);
+  backdrop-filter: blur(3px);
+  animation: towerStampPop 0.16s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+@keyframes towerStampPop {
+  from { opacity: 0; transform: translateY(8px) scale(0.86); }
+  to   { opacity: 0.88; transform: translateY(0) scale(1); }
+}
+.tower-stamp-tray .emote-stamp-btn {
+  flex: 0 0 42px !important;
+  width: 42px !important;
+  height: 42px !important;
+  padding: 0 !important;
+  border-radius: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(255, 255, 255, 0.92);
+}
+.tower-stamp-tray .emote-stamp-btn .stamp-badge-battle {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  margin: 0 !important;
+  max-width: none !important;
+  overflow: visible !important;
+}
+
+@media (max-width: 820px) {
+  .tower-stamp-fab-wrap {
+    gap: 6px;
+  }
+  .tower-stamp-toggle-btn {
+    width: 42px;
+    height: 42px;
+    border-width: 2.2px;
+    opacity: 0.78;
+  }
+  .tower-stamp-toggle-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+  .tower-stamp-tray {
+    padding: 5px;
+    gap: 5px;
+    border-width: 2.2px;
+    border-radius: 13px;
+    opacity: 0.80;
+  }
+  .tower-stamp-tray .emote-stamp-btn {
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+  }
+  .tower-stamp-tray .emote-stamp-btn .stamp-badge-battle {
+    width: 28px !important;
+    height: 28px !important;
+  }
+}
+
+/* 2. 全ゲーム共通：勝敗リザルト文字（YOU WIN! / YOU LOSE...）を画面横幅いっぱいへ大迫力化！ */
+#screen-battle .ko-overlay {
+  padding: 18px 8px !important;
+  gap: clamp(10px, 2.2vh, 20px) !important;
+}
+#screen-battle .ko-title,
+#screen-battle .ko-overlay.win-bg .ko-title,
+#screen-battle .ko-overlay.lose-bg .ko-title {
+  width: 100%;
+  max-width: 96vw;
+  white-space: nowrap;
+  line-height: 1.02 !important;
+  letter-spacing: 0.02em !important;
+  margin: 0 0 10px !important;
+  padding: 0 4px;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.13em #ffffff !important;
+  text-shadow: none !important;
+}
+#screen-battle .ko-title.is-win,
+#screen-battle .ko-overlay.win-bg .ko-title {
+  font-size: clamp(3.9rem, min(17.8vw, 23vh), 12.6rem) !important;
+  color: #ff2442;
+  filter: drop-shadow(0 0.08em 0 #1c103b) drop-shadow(0 0 30px rgba(255, 56, 92, 0.9));
+}
+#screen-battle .ko-title.is-lose,
+#screen-battle .ko-overlay.lose-bg .ko-title {
+  font-size: clamp(3.15rem, min(14.2vw, 21vh), 10.4rem) !important;
+  color: #2979ff;
+  filter: drop-shadow(0 0.08em 0 #1c103b) drop-shadow(0 0 30px rgba(41, 121, 255, 0.9));
+}
+@media (max-width: 600px) {
+  #screen-battle .ko-title.is-win,
+  #screen-battle .ko-overlay.win-bg .ko-title {
+    font-size: clamp(3.6rem, 18.2vw, 5.2rem) !important;
+  }
+  #screen-battle .ko-title.is-lose,
+  #screen-battle .ko-overlay.lose-bg .ko-title {
+    font-size: clamp(2.85rem, 14.3vw, 4.3rem) !important;
+  }
+}

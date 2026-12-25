@@ -497,18 +497,46 @@ function saveCustomStamps() {
 }
 
 function syncBattleStampButtonsUI() {
-  const btns = document.querySelectorAll('.emote-stamp-btn');
-  btns.forEach((btn, idx) => {
-    const st = customStamps[idx] || DEFAULT_STAMPS[idx];
-    if (!st) return;
-    const meta = resolveStampIconMeta(st.icon, DEFAULT_STAMPS[idx].icon);
-    btn.dataset.icon = meta.id;
-    btn.dataset.text = st.text;
-    btn.title = st.text;
-    btn.setAttribute('aria-label', st.text);
-    btn.innerHTML = '';
-    btn.appendChild(createStampSvgBadge(meta.id, 'stamp-badge-battle'));
+  const groups = document.querySelectorAll('#battle-stamp-dock, #tower-stamp-tray');
+  groups.forEach((group) => {
+    const btns = group.querySelectorAll('.emote-stamp-btn');
+    btns.forEach((btn, idx) => {
+      const st = customStamps[idx] || DEFAULT_STAMPS[idx];
+      if (!st) return;
+      const meta = resolveStampIconMeta(st.icon, DEFAULT_STAMPS[idx].icon);
+      btn.dataset.icon = meta.id;
+      btn.dataset.text = st.text;
+      btn.title = st.text;
+      btn.setAttribute('aria-label', st.text);
+      btn.innerHTML = '';
+      btn.appendChild(createStampSvgBadge(meta.id, 'stamp-badge-battle'));
+    });
   });
+}
+
+function setTowerStampTrayOpen(open) {
+  const wrap = document.getElementById('tower-stamp-fab-wrap');
+  const tray = document.getElementById('tower-stamp-tray');
+  const toggleBtn = document.getElementById('btn-tower-stamp-toggle');
+  if (!wrap || !tray || !toggleBtn) return;
+  const isOpen = Boolean(open);
+  wrap.classList.toggle('is-open', isOpen);
+  tray.classList.toggle('hidden', !isOpen);
+  toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  toggleBtn.setAttribute('aria-label', isOpen ? 'スタンプを閉じる' : 'スタンプを開く');
+}
+
+function updateTowerStampFabLayout({ visible, leftPx = 8, bottomPx = 96 } = {}) {
+  const wrap = document.getElementById('tower-stamp-fab-wrap');
+  if (!wrap) return;
+  if (!visible) {
+    wrap.classList.add('hidden');
+    setTowerStampTrayOpen(false);
+    return;
+  }
+  wrap.style.left = `${leftPx}px`;
+  wrap.style.bottom = `${bottomPx}px`;
+  wrap.classList.remove('hidden');
 }
 
 function renderStampEditorScreen() {
@@ -3663,6 +3691,7 @@ function launchSingleStage(stageMode) {
   document.getElementById('ragdoll-controls').classList.toggle('hidden', stageMode !== 'ragdoll');
   document.getElementById('wallhole-controls').classList.toggle('hidden', stageMode !== 'wallhole');
   document.getElementById('battle-stamp-dock')?.classList.toggle('hidden', !showSharedStamps);
+  updateTowerStampFabLayout({ visible: false });
 
   currentTurnGuidance = GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX';
   setMcDogSpeech(currentTurnGuidance, false);
@@ -3863,6 +3892,9 @@ function launchSingleStage(stageMode) {
         const loserName = p1WonMatch ? p2DisplayName : p1DisplayName;
         playKoFreezeDramatic(loserFighter, loserName, revealResultOverlay);
       }
+    },
+    onStampFabLayout: (layout) => {
+      updateTowerStampFabLayout(layout);
     }
   };
 
@@ -4052,22 +4084,43 @@ document.getElementById('btn-ohajiki-sp').addEventListener('click', () => {
   }
 });
 
+document.getElementById('btn-tower-stamp-toggle')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const tray = document.getElementById('tower-stamp-tray');
+  if (!tray) return;
+  const willOpen = tray.classList.contains('hidden');
+  playSE('cursor', 0.55);
+  setTowerStampTrayOpen(willOpen);
+});
+
+document.getElementById('battle-canvas')?.addEventListener('pointerdown', () => {
+  const tray = document.getElementById('tower-stamp-tray');
+  if (tray && !tray.classList.contains('hidden')) {
+    setTowerStampTrayOpen(false);
+  }
+});
+
 document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
     if (!activeGame?.triggerEmote) return;
     const isOnline = playMode === 'multi' && p2p.isOnline();
     const isLocal2P = playMode === 'multi' && !isOnline;
     let actor = 'p1';
     if (isOnline) {
       actor = p2p.role === 'host' ? 'p1' : 'p2';
-    } else if (isLocal2P && activeGame.turn === 'p2') {
+    } else if (isLocal2P && (activeGame.turn === 'p2' || activeGame.turnOwner === 'p2')) {
       actor = 'p2';
     }
     activeGame.triggerEmote(actor, btn.dataset.icon, btn.dataset.text, false);
+    if (btn.closest('#tower-stamp-tray')) {
+      setTowerStampTrayOpen(false);
+    }
   });
 });
 function exitBattleToPrep() {
   clearReadyTimers();
+  updateTowerStampFabLayout({ visible: false });
   if (activeGame) {
     activeGame.destroy();
     activeGame = null;

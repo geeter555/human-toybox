@@ -973,6 +973,27 @@
             <span id="hot-commentary-text" class="hot-commentary-text">うおおお!! 魂の激突だァァ!!</span>
           </div>
 
+          <!-- GAME 2 タワーバトル専用：左下ワンボタン展開スタンプ（案A・ミニマップ同様の透過処理） -->
+          <div id="tower-stamp-fab-wrap" class="tower-stamp-fab-wrap hidden">
+            <div id="tower-stamp-tray" class="tower-stamp-tray hidden" aria-label="リアクションスタンプ">
+              <button class="mini-pill emote-stamp-btn" data-icon="thumb-up" data-text="ナイス!"></button>
+              <button class="mini-pill emote-stamp-btn" data-icon="screaming" data-text="やばい!"></button>
+              <button class="mini-pill emote-stamp-btn" data-icon="fire" data-text="いくぞ!"></button>
+              <button class="mini-pill emote-stamp-btn" data-icon="star-struck" data-text="ワロタ!"></button>
+            </div>
+            <button id="btn-tower-stamp-toggle" class="tower-stamp-toggle-btn" type="button" aria-expanded="false" aria-label="スタンプを開く" title="スタンプ">
+              <svg class="tower-stamp-icon-open" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5.5C4 4.12 5.12 3 6.5 3h11C18.88 3 20 4.12 20 5.5v8c0 1.38-1.12 2.5-2.5 2.5H10.2L6 19.6c-.55.47-1.4.08-1.4-.64V16h-.1C4.22 16 4 14.88 4 13.5v-8z" fill="currentColor"/>
+                <circle cx="8.8" cy="9.5" r="1.35" fill="#fffdf2"/>
+                <circle cx="12" cy="9.5" r="1.35" fill="#fffdf2"/>
+                <circle cx="15.2" cy="9.5" r="1.35" fill="#fffdf2"/>
+              </svg>
+              <svg class="tower-stamp-icon-close" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6.4 6.4L17.6 17.6M17.6 6.4L6.4 17.6" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+
           <!-- アクション完全同期の READY -> GO!! カットイン -->
           <div id="ready-cutin" class="ready-cutin hidden">READY...</div>
 
