@@ -7267,11 +7267,12 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
     margin: 0 !important;
     flex: 0 0 auto !important;
   }
-  /* スマホ物理横画面時の設定・配置編集・中止確認・ヘルプモーダル最適化 */
+  /* スマホ物理横画面時の設定・配置編集・中止確認・ヘルプ・ガイドモーダル最適化 */
   body.ragdoll-battle-active #settings-modal .share-modal-card,
   body.ragdoll-battle-active #ragdoll-layout-editor-modal .share-modal-card,
   body.ragdoll-battle-active #quit-match-confirm-modal .share-modal-card,
-  body.ragdoll-battle-active #context-help-modal .share-modal-card {
+  body.ragdoll-battle-active #context-help-modal .share-modal-card,
+  body.ragdoll-battle-active #guide-modal .share-modal-card {
     width: min(94vw, 720px) !important;
     max-width: min(94vw, 720px) !important;
     max-height: calc(100dvh - 16px) !important;
@@ -7332,11 +7333,12 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
     padding: 0 !important;
     z-index: 20 !important;
   }
-  /* 対戦中に開く設定・ボタン配置・試合中止確認・ヘルプモーダルも完全90°横画面仕様！（backdrop-filterとアニメtransformを無効化してiOS/Androidタップズレを完全解消） */
+  /* 対戦中に開く設定・ボタン配置・試合中止確認・ヘルプ・ガイドモーダルも完全90°横画面仕様！（backdrop-filterとアニメtransformを無効化してiOS/Androidタップズレを完全解消） */
   body.ragdoll-battle-active #settings-modal,
   body.ragdoll-battle-active #ragdoll-layout-editor-modal,
   body.ragdoll-battle-active #quit-match-confirm-modal,
-  body.ragdoll-battle-active #context-help-modal {
+  body.ragdoll-battle-active #context-help-modal,
+  body.ragdoll-battle-active #guide-modal {
     position: fixed !important;
     top: 50% !important;
     left: 50% !important;
@@ -7352,10 +7354,14 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
     -webkit-backdrop-filter: none !important;
     touch-action: auto !important;
   }
+  body.ragdoll-battle-active #guide-modal {
+    z-index: 109 !important;
+  }
   body.ragdoll-battle-active #settings-modal .share-modal-card,
   body.ragdoll-battle-active #ragdoll-layout-editor-modal .share-modal-card,
   body.ragdoll-battle-active #quit-match-confirm-modal .share-modal-card,
-  body.ragdoll-battle-active #context-help-modal .share-modal-card {
+  body.ragdoll-battle-active #context-help-modal .share-modal-card,
+  body.ragdoll-battle-active #guide-modal .share-modal-card {
     width: min(92dvh, 720px) !important;
     max-width: min(92dvh, 720px) !important;
     max-height: calc(100dvw - 16px) !important;

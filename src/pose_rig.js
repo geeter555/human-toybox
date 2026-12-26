@@ -18,36 +18,45 @@ const rigPending = new WeakSet();
 
 let mpVisionCache = null;
 let mpPoseLandmarker = null;
+let mpPoseInitPromise = null;
 let mpPoseInitFailed = false;
 
 async function getPoseLandmarkerAI() {
   if (mpPoseLandmarker) return mpPoseLandmarker;
   if (mpPoseInitFailed) return null;
-  try {
-    if (!mpVisionCache) {
-      mpVisionCache = await FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
-      );
-    }
-    const modelUrl =
-      'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-    for (const delegate of ['GPU', 'CPU']) {
-      try {
-        mpPoseLandmarker = await PoseLandmarker.createFromOptions(mpVisionCache, {
-          baseOptions: { modelAssetPath: modelUrl, delegate },
-          runningMode: 'IMAGE',
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.35,
-          minPosePresenceConfidence: 0.35
-        });
-        return mpPoseLandmarker;
-      } catch (_) {
-        mpPoseLandmarker = null;
+  if (mpPoseInitPromise) return mpPoseInitPromise;
+  mpPoseInitPromise = (async () => {
+    try {
+      if (!mpVisionCache) {
+        mpVisionCache = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
+        );
       }
-    }
-  } catch (_) {}
-  mpPoseInitFailed = true;
-  return null;
+      const modelUrl =
+        'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+      for (const delegate of ['GPU', 'CPU']) {
+        try {
+          mpPoseLandmarker = await PoseLandmarker.createFromOptions(mpVisionCache, {
+            baseOptions: { modelAssetPath: modelUrl, delegate },
+            runningMode: 'IMAGE',
+            numPoses: 1,
+            minPoseDetectionConfidence: 0.35,
+            minPosePresenceConfidence: 0.35
+          });
+          return mpPoseLandmarker;
+        } catch (_) {
+          mpPoseLandmarker = null;
+        }
+      }
+    } catch (_) {}
+    mpPoseInitFailed = true;
+    return null;
+  })();
+  try {
+    return await mpPoseInitPromise;
+  } finally {
+    if (!mpPoseLandmarker) mpPoseInitPromise = null;
+  }
 }
 
 function distToSegmentSq(px, py, ax, ay, bx, by) {
@@ -71,11 +80,16 @@ function distToSegmentSq(px, py, ax, ay, bx, by) {
  */
 function buildArticulatedRigFromLandmarks(drawable, lm) {
   const S = RIG_SIZE;
-  const pt = (idx) => ({
-    x: (lm[idx]?.x ?? 0.5) * S,
-    y: (lm[idx]?.y ?? 0.5) * S,
-    v: lm[idx]?.visibility ?? 0.5
-  });
+  const pt = (idx) => {
+    const rawX = lm[idx]?.x;
+    const rawY = lm[idx]?.y;
+    const rawV = lm[idx]?.visibility;
+    return {
+      x: (Number.isFinite(rawX) ? Math.max(-0.1, Math.min(1.1, rawX)) : 0.5) * S,
+      y: (Number.isFinite(rawY) ? Math.max(-0.1, Math.min(1.1, rawY)) : 0.5) * S,
+      v: Number.isFinite(rawV) ? rawV : 0.5
+    };
+  };
 
   const nose = pt(0);
   const lSh = pt(11), rSh = pt(12);
@@ -85,10 +99,10 @@ function buildArticulatedRigFromLandmarks(drawable, lm) {
   const lKn = pt(25), rKn = pt(26);
   const lAn = pt(27), rAn = pt(28);
 
-  // 最低限「両肩と両腰」が妥当な位置に取れているかバリデーション
+  // 最低限「両肩と両腰」が妥当な有限位置に取れているかバリデーション
   const shSpan = Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y);
   const torsoLen = Math.hypot((lSh.x + rSh.x) * 0.5 - (lHp.x + rHp.x) * 0.5, (lSh.y + rSh.y) * 0.5 - (lHp.y + rHp.y) * 0.5);
-  if (shSpan < 10 || torsoLen < 16) return null;
+  if (!Number.isFinite(shSpan) || !Number.isFinite(torsoLen) || shSpan < 10 || torsoLen < 16) return null;
 
   const srcCv = document.createElement('canvas');
   srcCv.width = S;
@@ -230,7 +244,7 @@ function buildArticulatedRigFromLandmarks(drawable, lm) {
  * キャラの2D骨格リグをバックグラウンドで非同期生成してキャッシュする（同一キャラは2回目以降0ms）
  */
 export async function ensureFighterPoseRig(fighter) {
-  if (!fighter) return null;
+  if (!fighter || fighter.isSilhouetteMasked) return null;
   if (rigCache.has(fighter)) return rigCache.get(fighter);
   if (rigPending.has(fighter)) return null;
   const drawable = getFighterDrawable(fighter, false);
@@ -277,6 +291,7 @@ export function getCachedFighterPoseRig(fighter) {
 }
 
 function clampDeltaAngle(target, base, maxDelta = 1.65) {
+  if (!Number.isFinite(target) || !Number.isFinite(base)) return 0;
   let d = target - base;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
@@ -300,13 +315,13 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
   } = opts;
 
   const customActionKey =
-    (pose === 'punch' || pose === 'windup_punch' || pose === 'sp' || pose === 'sp_windup') ? 'punch' :
-    (pose === 'kick' || pose === 'windup_kick') ? 'kick' :
+    (pose === 'punch' || pose === 'windup_punch' || pose === 'upper' || pose === 'windup_upper' || pose === 'charge_upper' || pose === 'sp' || pose === 'sp_windup') ? 'punch' :
+    (pose === 'kick' || pose === 'windup_kick' || pose === 'throw' || pose === 'windup_throw' || pose === 'charge_throw') ? 'kick' :
     pose === 'guard' ? 'guard' : null;
 
-  const customSprite = !isHurt && customActionKey ? getFighterActionDrawable(fighter, customActionKey) : null;
+  const customSprite = (!isHurt && !fighter?.isSilhouetteMasked && customActionKey) ? getFighterActionDrawable(fighter, customActionKey) : null;
   const baseSprite = getFighterDrawable(fighter, isHurt);
-  const rig = (!isHurt && !customSprite) ? getCachedFighterPoseRig(fighter) : null;
+  const rig = (!isHurt && !customSprite && !fighter?.isSilhouetteMasked) ? getCachedFighterPoseRig(fighter) : null;
 
   ctx.save();
   ctx.scale(facing, 1);
@@ -323,6 +338,14 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
     let oy = 0;
     if (pose === 'windup_punch' || pose === 'sp_windup') {
       tilt = -0.14 * poseProgress; ox = -10 * poseProgress; sx = 0.94; sy = 1.05;
+    } else if (pose === 'charge_upper' || pose === 'windup_upper') {
+      tilt = -0.18; ox = -8; oy = 14; sx = 1.08; sy = 0.88;
+    } else if (pose === 'upper') {
+      tilt = 0.16; ox = 14; oy = -18; sx = 0.92; sy = 1.14;
+    } else if (pose === 'charge_throw' || pose === 'windup_throw') {
+      tilt = 0.10; ox = -10; oy = 8; sx = 1.06; sy = 0.92;
+    } else if (pose === 'throw') {
+      tilt = 0.22; ox = 20; oy = -6; sx = 1.12; sy = 0.94;
     } else if (pose === 'punch' || pose === 'sp') {
       tilt = 0.14; ox = 18; sx = 1.12; sy = 0.92;
     } else if (pose === 'windup_kick') {
@@ -362,16 +385,46 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
       const k = Math.min(1, poseProgress);
       bodyTilt = -0.18 * k;
       bodyOx = -14 * k;
-      // 前腕を大きく後ろへ振りかぶる！
       fArmDelta = clampDeltaAngle(-2.35, pv[fArm].baseAng, 1.9) * k;
       bArmDelta = clampDeltaAngle(-0.6, pv[bArm].baseAng, 1.2) * k;
+    } else if (pose === 'charge_upper' || pose === 'windup_upper') {
+      const k = pose === 'charge_upper' ? 1 : Math.min(1, poseProgress);
+      bodyTilt = -0.16 * k;
+      bodyOx = -10 * k;
+      bodyOy = 16 * k;
+      fArmDelta = clampDeltaAngle(1.35, pv[fArm].baseAng, 1.8) * k;
+      bArmDelta = clampDeltaAngle(2.2, pv[bArm].baseAng, 1.4) * k;
+    } else if (pose === 'upper') {
+      const snap = Math.sin(Math.min(1, poseProgress) * Math.PI);
+      bodyTilt = 0.14 * (0.4 + 0.6 * snap);
+      bodyOx = 16 * (0.4 + 0.6 * snap);
+      bodyOy = -20 * (0.4 + 0.6 * snap);
+      // 真上やや前方（-1.25rad）へ拳を突き上げる昇龍アッパー！
+      fArmDelta = clampDeltaAngle(-1.25, pv[fArm].baseAng, 2.2);
+      fArmStretch = 1.24;
+      bArmDelta = clampDeltaAngle(1.9, pv[bArm].baseAng, 1.4);
+      fLegDelta = clampDeltaAngle(1.1, pv[fLeg].baseAng, 0.7);
+      bLegDelta = clampDeltaAngle(2.15, pv[bLeg].baseAng, 0.7);
+    } else if (pose === 'charge_throw' || pose === 'windup_throw') {
+      const k = pose === 'charge_throw' ? 1 : Math.min(1, poseProgress);
+      bodyTilt = 0.08 * k;
+      bodyOx = -10 * k;
+      bodyOy = 10 * k;
+      fArmDelta = clampDeltaAngle(-0.35, pv[fArm].baseAng, 1.6) * k;
+      bArmDelta = clampDeltaAngle(0.35, pv[bArm].baseAng, 1.6) * k;
+    } else if (pose === 'throw') {
+      const snap = Math.sin(Math.min(1, poseProgress) * Math.PI);
+      bodyTilt = 0.24 * (0.4 + 0.6 * snap);
+      bodyOx = 22 * (0.4 + 0.6 * snap);
+      fArmDelta = clampDeltaAngle(-0.18, pv[fArm].baseAng, 2.0);
+      bArmDelta = clampDeltaAngle(0.22, pv[bArm].baseAng, 2.0);
+      fArmStretch = 1.16;
     } else if (pose === 'punch' || pose === 'sp') {
       const snap = Math.sin(Math.min(1, poseProgress) * Math.PI);
       bodyTilt = 0.18 * (0.4 + 0.6 * snap);
       bodyOx = 22 * (0.35 + 0.65 * snap);
-      // 腕を真っ直ぐ前方（0rad＝水平右）へ突き出して殴る！
       fArmDelta = clampDeltaAngle(-0.08, pv[fArm].baseAng, 2.0);
-      fArmStretch = pose === 'sp' ? 1.32 : 1.18;
+      fArmStretch = pose === 'sp' ? 1.28 : 1.16;
       bArmDelta = clampDeltaAngle(2.4, pv[bArm].baseAng, 1.4);
       fLegDelta = clampDeltaAngle(1.18, pv[fLeg].baseAng, 0.55);
       bLegDelta = clampDeltaAngle(2.05, pv[bLeg].baseAng, 0.55);
@@ -379,7 +432,6 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
       const k = Math.min(1, poseProgress);
       bodyTilt = -0.26 * k;
       bodyOy = -10 * k;
-      // 蹴り脚をグッと溜める
       fLegDelta = clampDeltaAngle(0.75, pv[fLeg].baseAng, 1.4) * k;
       fArmDelta = clampDeltaAngle(-0.9, pv[fArm].baseAng, 1.2) * k;
     } else if (pose === 'kick') {
@@ -387,9 +439,8 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
       bodyTilt = -0.34 * (0.5 + 0.5 * snap);
       bodyOx = 24 * (0.4 + 0.6 * snap);
       bodyOy = -16 * snap;
-      // 前脚を水平〜やや上（-0.25rad）へ豪快ハイキック！
       fLegDelta = clampDeltaAngle(-0.22, pv[fLeg].baseAng, 1.95);
-      fLegStretch = 1.20;
+      fLegStretch = 1.18;
       bLegDelta = clampDeltaAngle(2.15, pv[bLeg].baseAng, 0.8);
       fArmDelta = clampDeltaAngle(-2.2, pv[fArm].baseAng, 1.3);
       bArmDelta = clampDeltaAngle(0.5, pv[bArm].baseAng, 1.1);
@@ -397,7 +448,6 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
       bodyTilt = -0.10;
       bodyOx = -6;
       bodyOy = 5;
-      // 両腕を顔の前（斜め前上）へグッと構えて鉄壁真顔ガード！
       fArmDelta = clampDeltaAngle(-0.62, pv[fArm].baseAng, 1.85);
       bArmDelta = clampDeltaAngle(-0.45, pv[bArm].baseAng, 1.85);
       fLegDelta = clampDeltaAngle(1.25, pv[fLeg].baseAng, 0.45);
@@ -413,7 +463,12 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(deltaAng);
-      if (stretch !== 1.0) ctx.scale(stretch, 1.0);
+      // ボーン固有の向き（baseAng）に沿って正しく長手方向へ伸ばす（横太り歪みを防止！）
+      if (stretch !== 1.0 && Number.isFinite(p.baseAng)) {
+        ctx.rotate(p.baseAng);
+        ctx.scale(stretch, 1.0);
+        ctx.rotate(-p.baseAng);
+      }
       ctx.translate(-px, -py);
       ctx.drawImage(cv, -half, -half, drawSize, drawSize);
       ctx.restore();
@@ -445,6 +500,14 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
       tilt = -0.35; ox = -14; sx = 0.90; sy = 1.10;
     } else if (pose === 'windup_punch' || pose === 'sp_windup') {
       tilt = -0.22 * poseProgress; ox = -14 * poseProgress; sx = 0.92; sy = 1.08;
+    } else if (pose === 'charge_upper' || pose === 'windup_upper') {
+      tilt = -0.18; ox = -10; oy = 14; sx = 1.10; sy = 0.86;
+    } else if (pose === 'upper') {
+      tilt = 0.16; ox = 16; oy = -18; sx = 0.92; sy = 1.16;
+    } else if (pose === 'charge_throw' || pose === 'windup_throw') {
+      tilt = 0.10; ox = -10; oy = 8; sx = 1.08; sy = 0.90;
+    } else if (pose === 'throw') {
+      tilt = 0.24; ox = 22; oy = -6; sx = 1.14; sy = 0.92;
     } else if (pose === 'punch' || pose === 'sp') {
       tilt = 0.24; ox = 22; sx = 1.14; sy = 0.90;
     } else if (pose === 'windup_kick') {

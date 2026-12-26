@@ -83,7 +83,7 @@ export function recordMatchOutcome(stageMode, didWin, metrics = {}) {
   } else if (stageMode === 'ragdoll') {
     if (didWin && dur > 1 && (!rec.ragdollFastestSec || dur < rec.ragdollFastestSec)) {
       rec.ragdollFastestSec = Number(dur.toFixed(1));
-      breakthroughs.push(`💥 ハリセン最速KO ${rec.ragdollFastestSec}秒！`);
+      breakthroughs.push(`💥 タイマン最速KO ${rec.ragdollFastestSec}秒！`);
     }
   } else if (stageMode === 'wallhole') {
     const passed = Math.max(0, Math.round(Number(metrics.wallsPassed || 0)));

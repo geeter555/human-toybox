@@ -239,8 +239,8 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   gPow.addSpGauge(gPow.p1, 20);
 
   check(
-    '4タイプ別パッシブ：WEIGHT最大HP115 / SPEED最速発生＆硬直短縮 / ROLL SP+30%',
-    gWgt.p2.maxHp === 115 && gPow.p1.maxHp === 100 &&
+    '4タイプ別パッシブ：WEIGHT最大HP110 / SPEED最速発生＆硬直短縮 / ROLL SP+35%',
+    gWgt.p2.maxHp === 110 && gPow.p1.maxHp === 100 &&
     tSpd.startupMs < tPow.startupMs &&
     tSpd.recoveryMs < tPow.recoveryMs &&
     tGuardWgt.activeMs > tGuardSpd.activeMs &&
@@ -267,22 +267,22 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   );
   gp.destroy();
 
-  // 6b: WEIGHT どすこいアースクエイク（＋6秒スーパーアーマー）
+  // 6b: WEIGHT どすこいアースクエイク（＋4秒スーパーアーマー）
   const { g: gw } = createMatch('standard', { f1: F_WEIGHT(), f2: F_POWER() });
   gw.p1.spGauge = 100;
   gw.triggerAction('p1', 'sp');
   advanceMs(gw, 520);
   advanceMs(gw, 420);
   const wgtDealt = gw.p2.maxHp - gw.p2.hp;
-  const armorActive = gw.p1.armorUntil > virtualNowMs + 3000;
+  const armorActive = gw.p1.armorUntil > virtualNowMs + 2200;
   check(
-    'WEIGHT SP「どすこいアースクエイク」：24HP以上命中＆6秒スーパーアーマー発動',
-    wgtDealt >= 24 && armorActive,
+    'WEIGHT SP「どすこいアースクエイク」：22HP以上命中＆4秒スーパーアーマー発動',
+    wgtDealt >= 22 && armorActive,
     `wgtDealt=${wgtDealt}, armorActive=${armorActive}`
   );
   gw.destroy();
 
-  // 6c: SPEED 音速メテオラッシュ（4連打＋SP25%還元）
+  // 6c: SPEED 音速メテオラッシュ（4連打＋SP18%還元）
   const { g: gs } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
   gs.p1.spGauge = 100;
   gs.triggerAction('p1', 'sp');
@@ -290,8 +290,8 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   advanceMs(gs, 860);
   const spdDealt = gs.p2.maxHp - gs.p2.hp;
   check(
-    'SPEED SP「音速メテオラッシュ」：4連打30HP以上＆SP25%還元',
-    spdDealt >= 30 && gs.p1.spGauge >= 24,
+    'SPEED SP「音速メテオラッシュ」：4連打28HP以上＆SP18%還元',
+    spdDealt >= 28 && gs.p1.spGauge >= 17,
     `spdDealt=${spdDealt}, refund=${gs.p1.spGauge.toFixed(1)}`
   );
   gs.destroy();

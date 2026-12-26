@@ -39,8 +39,8 @@ export const RAGDOLL_SP_TYPES = {
     color: '#ff2d55',
     bandGrad: ['#ff1e42', '#ff7b00', '#ffe047'],
     passiveTitle: '剛腕フィニッシャー',
-    passiveDesc: '殴る・蹴りのダメージ+18%、ガード破壊さらに超強化！',
-    spDesc: 'ガード貫通・最大36HPを吹き飛ばす超重量ストレート＋壁激突！'
+    passiveDesc: '弱・強攻撃のダメージ+22%、ガード破壊さらに超強化！',
+    spDesc: 'ガード＆アーマー貫通・最大40HPを吹き飛ばす超重量ストレート＋壁激突！'
   },
   weight: {
     key: 'weight',
@@ -50,8 +50,8 @@ export const RAGDOLL_SP_TYPES = {
     color: '#22c55e',
     bandGrad: ['#16a34a', '#4ade80', '#ffe047'],
     passiveTitle: '不動の鉄壁ボディ',
-    passiveDesc: '最大HP115（他よりタフ！）、ガード持続UP＆カウンター反撃強化！',
-    spDesc: '全体衝撃波ダイブ26HP＋6秒間の金剛スーパーアーマー（被ダメ半減）！'
+    passiveDesc: '最大HP110（他よりタフ！）、ジャストガード延長＆反撃強化！',
+    spDesc: '全体衝撃波ダイブ24HP＋4秒間の金剛スーパーアーマー（被ダメ35%軽減）！'
   },
   speed: {
     key: 'speed',
@@ -61,8 +61,8 @@ export const RAGDOLL_SP_TYPES = {
     color: '#00b4ff',
     bandGrad: ['#0284c7', '#38bdf8', '#e0f2fe'],
     passiveTitle: '神速インファイター',
-    passiveDesc: '殴る・蹴りの発生-25ms最速＆硬直短縮で割り込み最強！',
-    spDesc: '超高速4連コンボ乱打32HP＋SP25%還元で怒涛の攻め継続！'
+    passiveDesc: '弱・強攻撃の発生-22ms最速＆硬直短縮で割り込み最強！',
+    spDesc: '超高速4連コンボ乱打30HP＋SP18%還元で怒涛の攻め継続！'
   },
   roll: {
     key: 'roll',
@@ -72,8 +72,8 @@ export const RAGDOLL_SP_TYPES = {
     color: '#a855f7',
     bandGrad: ['#7e22ce', '#c084fc', '#ffe047'],
     passiveTitle: '超回転ゲージマスター',
-    passiveDesc: 'SPゲージ増加+30%＆カウンター時SP爆増で必殺回転率No.1！',
-    spDesc: '相手を掴んで空中グルグル大回転→床＆壁へ豪快叩きつけ32HP！'
+    passiveDesc: 'SPゲージ増加+35%＆カウンター時SP爆増で必殺回転率No.1！',
+    spDesc: '相手を掴んで空中グルグル大回転→床＆壁へ豪快叩きつけ35HP！'
   }
 };
 
@@ -199,7 +199,7 @@ export class RagdollBrawlGame {
 
   createFighterState(owner, fighter, x, facing) {
     const typeProfile = getRagdollSpProfile(fighter);
-    const maxHp = typeProfile.key === 'weight' ? 115 : 100;
+    const maxHp = typeProfile.key === 'weight' ? 110 : 100;
     return {
       owner,
       fighter,
@@ -295,7 +295,7 @@ export class RagdollBrawlGame {
 
   addSpGauge(f, amount) {
     if (!f || amount <= 0) return;
-    const rollPassive = f.typeKey === 'roll' ? 1.30 : 1.0;
+    const rollPassive = f.typeKey === 'roll' ? 1.35 : 1.0;
     const rollStat = 1 + ((f.fighter?.stats?.spin || 60) - 60) * 0.003;
     const rageMult = this.isInRage(f) ? 1.35 : 1.0;
     const prev = f.spGauge || 0;
@@ -315,8 +315,8 @@ export class RagdollBrawlGame {
     const spdFast = ((spd - 60) / 40) * 20;
     const isSpeedType = actor.typeKey === 'speed';
     const isWeightType = actor.typeKey === 'weight';
-    const typeStartupBonus = isSpeedType ? 25 : 0;
-    const typeRecoveryBonus = isSpeedType ? 30 : 0;
+    const typeStartupBonus = isSpeedType ? 22 : 0;
+    const typeRecoveryBonus = isSpeedType ? 25 : 0;
     if (kind === 'punch') {
       // 弱単押し：3連自動パンチ（1段ジャブ→2段ストレート→3段吹っ飛ばしフィニッシュ！）
       const stepStartup = comboStep === 1 ? 155 : (comboStep === 2 ? 185 : 180);
@@ -539,7 +539,7 @@ export class RagdollBrawlGame {
   sendAndAct(kind, opts = {}) {
     const ok = this.triggerAction(this.myKey, kind, performance.now(), opts);
     if (ok && this.isOnline) {
-      this.net.send({ kind: 'rag_act', actor: this.myKey, act: kind });
+      this.net.send({ kind: 'rag_act', actor: this.myKey, act: kind, hold: Boolean(opts.hold) });
     }
   }
 
@@ -547,20 +547,35 @@ export class RagdollBrawlGame {
   actionUpper() { this.sendAndAct('upper'); }
   actionKick() { this.sendAndAct('kick'); }
   actionThrow() { this.sendAndAct('throw'); }
-  actionChargeStart(kind) { this.startCharge(this.myKey, kind, performance.now()); }
-  actionChargeRelease(kind) {
-    const ok = this.releaseCharge(this.myKey, kind, performance.now());
+  actionChargeStart(kind) {
+    const ok = this.startCharge(this.myKey, kind, performance.now());
     if (ok && this.isOnline) {
-      this.net.send({ kind: 'rag_act', actor: this.myKey, act: kind });
+      this.net.send({ kind: 'rag_act', actor: this.myKey, act: 'charge_start', chargeKind: kind });
     }
   }
-  actionChargeCancel() { this.cancelCharge(this.myKey, performance.now()); }
+  actionChargeRelease(kind) {
+    const actor = this.myKey === 'p1' ? this.p1 : this.p2;
+    const resolvedKind = kind || actor?.chargingMove?.kind;
+    const ok = this.releaseCharge(this.myKey, resolvedKind, performance.now());
+    if (ok && this.isOnline && resolvedKind) {
+      this.net.send({ kind: 'rag_act', actor: this.myKey, act: resolvedKind });
+    }
+  }
+  actionChargeCancel() {
+    this.cancelCharge(this.myKey, performance.now());
+    if (this.isOnline) {
+      this.net.send({ kind: 'rag_act', actor: this.myKey, act: 'charge_cancel' });
+    }
+  }
   actionGuard() { this.sendAndAct('guard'); }
   actionGuardHold(isDown) {
     if (isDown) {
       this.sendAndAct('guard', { hold: true });
     } else {
       this.releaseGuard(this.myKey);
+      if (this.isOnline) {
+        this.net.send({ kind: 'rag_act', actor: this.myKey, act: 'guard_release' });
+      }
     }
   }
   actionSp() { this.sendAndAct('sp'); }
@@ -586,7 +601,18 @@ export class RagdollBrawlGame {
   }
 
   onNetworkAction(data) {
-    if (data.kind === 'rag_act') this.triggerAction(data.actor, data.act);
+    if (!data) return;
+    if (data.kind === 'rag_act') {
+      if (data.act === 'guard_release') {
+        this.releaseGuard(data.actor);
+      } else if (data.act === 'charge_start') {
+        this.startCharge(data.actor, data.chargeKind);
+      } else if (data.act === 'charge_cancel') {
+        this.cancelCharge(data.actor);
+      } else if (data.act) {
+        this.triggerAction(data.actor, data.act, performance.now(), { hold: Boolean(data.hold) });
+      }
+    }
     if (data.kind === 'emote') this.triggerEmote(data.actor, data.icon, data.text, true);
   }
 
@@ -689,14 +715,17 @@ export class RagdollBrawlGame {
           if (endedKind === 'guard') f.guardReleasedAt = now;
         }
       }
-      // 先行入力バッファの自動消費（硬直が解けた瞬間に最速発動！）
+      // 先行入力バッファの自動消費（硬直が解けた瞬間に最速発動＆オンライン同期！）
       if (f.bufferedInput) {
         if (now > f.bufferedInput.expiresAt) {
           f.bufferedInput = null;
         } else if (this.canStartAction(f, now, f.bufferedInput.kind)) {
           const bi = f.bufferedInput;
           f.bufferedInput = null;
-          this.triggerAction(f.owner, bi.kind, now, bi.opts);
+          const fired = this.triggerAction(f.owner, bi.kind, now, bi.opts);
+          if (fired && this.isOnline && f.owner === this.myKey) {
+            this.net.send({ kind: 'rag_act', actor: this.myKey, act: bi.kind, hold: Boolean(bi.opts?.hold) });
+          }
         }
       }
     }
@@ -745,7 +774,7 @@ export class RagdollBrawlGame {
     for (const [atk, def, atkAct, defPh] of order) {
       if (atkAct.hitResolved || this.finished || def.hp <= 0) continue;
       const curDist = Math.abs(def.x - atk.x);
-      const spReach = atk.typeKey === 'weight' ? 560 : (atk.typeKey === 'speed' ? 520 : 440);
+      const spReach = atk.typeKey === 'weight' ? 540 : (atk.typeKey === 'speed' ? 520 : 480);
       const reach =
         atkAct.kind === 'sp' ? spReach :
         atkAct.kind === 'kick' ? 365 :
@@ -798,8 +827,8 @@ export class RagdollBrawlGame {
         const isDefWeight = def.typeKey === 'weight';
         const isDefRoll = def.typeKey === 'roll';
         const atkHasArmor = now < (atk.armorUntil || 0);
-        const rawCounterDmg = isDefWeight ? 15 : 11;
-        const counterDmg = Math.max(4, Math.round(rawCounterDmg * (atkHasArmor ? 0.5 : 1.0)));
+        const rawCounterDmg = isDefWeight ? 13 : 11;
+        const counterDmg = Math.max(4, Math.round(rawCounterDmg * (atkHasArmor ? 0.65 : 1.0)));
 
         atk.hp = Math.max(0, atk.hp - counterDmg);
         atk.hpPopAt = now;
@@ -958,7 +987,7 @@ export class RagdollBrawlGame {
   }
 
   activateWeightArmor(actor, now) {
-    actor.armorUntil = now + 6000;
+    actor.armorUntil = now + 4000;
     this.shockRings.push({ x: actor.x, y: FLOOR_Y - 16, maxR: 250, color: '#22c55e', born: now, dur: 460 });
     this.shockRings.push({ x: actor.x, y: actor.y - 12, maxR: 175, color: '#86efac', born: now, dur: 360 });
     this.spawnBurst(actor.x, FLOOR_Y - 18, '#4ade80', 26);
@@ -1050,7 +1079,7 @@ export class RagdollBrawlGame {
         } else {
           this.activeRush = null;
           r.attacker.facing = r.dir;
-          this.addSpGauge(r.attacker, 25);
+          this.addSpGauge(r.attacker, 18);
           this.applyDirectHit(r.attacker, r.victim, 'sp_speed', now);
         }
       }
@@ -1165,10 +1194,10 @@ export class RagdollBrawlGame {
     const atkPow = attacker.fighter?.stats?.power || 60;
     const powBonus = ((atkPow - 60) / 40) * (isSp ? 4 : 2);
     let baseDmg = 8;
-    if (isSpPower) baseDmg = 36;
-    else if (isSpRoll) baseDmg = 32;
-    else if (isSpWeight) baseDmg = 26;
-    else if (isSpSpeed) baseDmg = 14;
+    if (isSpPower) baseDmg = 40;
+    else if (isSpRoll) baseDmg = 35;
+    else if (isSpWeight) baseDmg = 24;
+    else if (isSpSpeed) baseDmg = 12;
     else if (isSp) baseDmg = 30;
     else if (isGuardBreak) baseDmg = 22;
     else if (isThrow) baseDmg = 20;
@@ -1178,10 +1207,11 @@ export class RagdollBrawlGame {
     else if (isPunchCombo2) baseDmg = 15;
     else if (isPunchCombo1) baseDmg = 10;
 
-    const powerPassive = (!isSp && isAtkPower) ? (isGuardBreak || isThrow ? 1.24 : 1.18) : 1.0;
+    const powerPassive = (!isSp && isAtkPower) ? (isGuardBreak || isThrow ? 1.28 : 1.22) : 1.0;
     const airMult = isAirJuggle ? 1.20 : 1.0;
     const punishMult = isUpperPunish ? 1.15 : 1.0;
-    const armorMult = defHasArmor ? 0.50 : 1.0;
+    // POWER SP は金剛スーパーアーマーを貫通！他攻撃はWEIGHTアーマーで35%軽減（0.65倍）
+    const armorMult = (defHasArmor && !isSpPower) ? 0.65 : 1.0;
     const dmg = Math.max(4, Math.round((baseDmg + powBonus) * powerPassive * airMult * punishMult * armorMult));
 
     victim.hp = Math.max(0, victim.hp - dmg);
@@ -1217,8 +1247,8 @@ export class RagdollBrawlGame {
     victim.grounded = false;
     victim.angVel = dir * Math.min(0.28, 0.08 + kbVx * 0.008) * (defHasArmor ? 0.3 : 1.0);
 
-    this.addSpGauge(attacker, isSp ? 0 : (isGuardBreak || isThrow ? 22 : (isInterrupt || isUpper ? 18 : (isPunchCombo2 ? 15 : 11))));
-    this.addSpGauge(victim, Math.round(dmg * 1.15));
+    this.addSpGauge(attacker, isSp ? 0 : (isGuardBreak || isThrow ? 20 : (isInterrupt || isUpper ? 16 : (isPunchCombo2 ? 14 : 10))));
+    this.addSpGauge(victim, Math.round(dmg * 0.88));
 
     const mx = (attacker.x + victim.x) * 0.5;
     const my = (attacker.y + victim.y) * 0.5 - 24;
@@ -1586,7 +1616,7 @@ export class RagdollBrawlGame {
     this.roundCutin = null;
     this.roundPauseUntil = 0;
     this.phaseMachine.transition(MATCH_PHASES.PLAYER_AIM);
-    this.callbacks.onTurn?.('殴る ＞ 蹴る ＞ ガード ＞ 殴る！体力0でK.O.決着！');
+    this.callbacks.onTurn?.('弱 ＞ 強 ＞ ガード ＞ 弱（長押し離しで跳びアッパー＆投げ）！体力0でK.O.決着！');
     this.notifySpUI();
   }
 
@@ -1786,8 +1816,24 @@ export class RagdollBrawlGame {
     const isHurt = now < f.hurtUntil || f.hp <= 0;
 
     let pose = 'idle';
-    if (isHurt) pose = 'hurt';
-    else if (act) pose = (act.kind === 'upper' || act.kind === 'throw') ? 'punch' : act.kind;
+    if (isHurt) {
+      pose = 'hurt';
+    } else if (f.chargingMove) {
+      pose = f.chargingMove.kind === 'throw' ? 'charge_throw' : 'charge_upper';
+    } else if (act) {
+      if (ph.phase === 'startup') {
+        if (act.kind === 'punch') pose = 'windup_punch';
+        else if (act.kind === 'upper') pose = 'windup_upper';
+        else if (act.kind === 'kick') pose = 'windup_kick';
+        else if (act.kind === 'throw') pose = 'windup_throw';
+        else if (act.kind === 'sp') pose = 'sp_windup';
+        else pose = act.kind;
+      } else if (ph.phase === 'active') {
+        pose = act.kind;
+      } else {
+        pose = 'idle';
+      }
+    }
 
     // 接地シャドウ（地続きアリーナ床にしっかり接地！）
     const hAboveFloor = Math.max(0, (FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45) - f.y);

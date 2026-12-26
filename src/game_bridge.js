@@ -83,6 +83,19 @@ export class KumitaisoBridgeGame {
       : [p1Fighter, p2Fighter].filter(Boolean);
     this.deckBag = [];
     this.lastPickedId = null;
+    this.rng = (() => {
+      let a = (Number(opts.matchSeed) >>> 0) || 20260401;
+      return () => {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    })();
+    this.lastFrameAt = performance.now();
+    this.physicsAccum = 0;
+    this.lastAimSentAt = 0;
 
     this.readyLocked = true;
     this.finished = false;
@@ -349,7 +362,7 @@ export class KumitaisoBridgeGame {
     if (this.deckBag.length === 0) {
       this.deckBag = this.rosterPool.slice();
       for (let i = this.deckBag.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor((this.rng ? this.rng() : Math.random()) * (i + 1));
         const tmp = this.deckBag[i];
         this.deckBag[i] = this.deckBag[j];
         this.deckBag[j] = tmp;
@@ -424,7 +437,13 @@ export class KumitaisoBridgeGame {
     this.phaseMachine.transition(MATCH_PHASES.PHYSICS_RESOLVE, { owner });
     this.spawnTowerHuman(this.cursorX, this.cursorAngle, owner, this.currentDropFighter);
     if (this.isOnline) {
-      this.net.send({ kind: 'tower_drop', x: this.cursorX, angle: this.cursorAngle, owner });
+      this.net.send({
+        kind: 'tower_drop',
+        x: this.cursorX,
+        angle: this.cursorAngle,
+        owner,
+        fighterId: this.currentDropFighter?.id || ''
+      });
     }
   }
 
@@ -605,10 +624,12 @@ export class KumitaisoBridgeGame {
       this.targetWindStrength = 0;
       return;
     }
-    this.windDir = Math.random() < 0.5 ? 1 : -1;
+    const rnd = this.rng ? this.rng() : Math.random();
+    const rnd2 = this.rng ? this.rng() : Math.random();
+    this.windDir = rnd < 0.5 ? 1 : -1;
     const base = this.windMode === 'always' ? 0.55 : 0.45;
     const extra = Math.min(0.45, Math.max(0, this.stackedHumans.length - 5) * 0.06);
-    this.targetWindStrength = Math.min(1.0, base + extra * Math.random());
+    this.targetWindStrength = Math.min(1.0, base + extra * rnd2);
   }
 
   spawnDustBurst(x, y, color, count = 8) {
@@ -654,7 +675,10 @@ export class KumitaisoBridgeGame {
   onNetworkAction(data) {
     if (!data) return;
     if (data.kind === 'tower_drop') {
-      this.spawnTowerHuman(data.x, data.angle, data.owner || 'p2');
+      const matched = data.fighterId
+        ? (this.rosterPool.find((f) => f?.id === data.fighterId) || this.currentDropFighter)
+        : this.currentDropFighter;
+      this.spawnTowerHuman(data.x, data.angle, data.owner || 'p2', matched);
     } else if (data.kind === 'tower_aim') {
       if (!this.canIControlNow()) {
         this.cursorX = data.x;
@@ -725,6 +749,7 @@ export class KumitaisoBridgeGame {
 
   bindInput() {
     this.onPointerDown = (e) => {
+      if (this.paused) return;
       if (e.button !== undefined && e.button !== 0) return;
 
       // 右下の全体ミニマップ枠をタップしたら全体ズーム／通常カメラをワンタップ切替！（いつでも確認OK）
@@ -764,11 +789,15 @@ export class KumitaisoBridgeGame {
       if (Math.hypot(dxPx, dyPx) > 6) {
         this.pointerMoved = true;
       }
-      const view = this.computeViewLayout();
+      const view = this.lastView || this.computeViewLayout();
       const { minX, maxX } = this.getCursorBounds();
       this.cursorX = Math.max(minX, Math.min(maxX, this.pointerStartCursorX + dxPx / Math.max(0.35, view.scale)));
       if (this.isOnline) {
-        this.net.send({ kind: 'tower_aim', x: this.cursorX, angle: this.cursorAngle });
+        const nowTs = performance.now();
+        if (nowTs - (this.lastAimSentAt || 0) >= 33) {
+          this.lastAimSentAt = nowTs;
+          this.net.send({ kind: 'tower_aim', x: this.cursorX, angle: this.cursorAngle });
+        }
       }
     };
 
@@ -1012,6 +1041,8 @@ export class KumitaisoBridgeGame {
     }
     const delta = Math.max(0, now - (this.pausedAt || now));
     this.paused = false;
+    this.lastFrameAt = now;
+    this.physicsAccum = 0;
     const shiftVal = (key) => {
       if (typeof this[key] === 'number' && this[key] > 0) this[key] += delta;
     };
@@ -1035,61 +1066,76 @@ export class KumitaisoBridgeGame {
 
   start() {
     this.running = true;
+    this.lastFrameAt = performance.now();
+    this.physicsAccum = 0;
+    const FIXED_DT_MS = FIXED_DT_SEC * 1000;
     const step = () => {
       if (!this.running) return;
       if (this.paused) {
+        this.lastFrameAt = performance.now();
         requestAnimationFrame(step);
         return;
       }
       const now = performance.now();
+      const dtMs = Math.min(50, Math.max(0, now - this.lastFrameAt));
+      this.lastFrameAt = now;
       if (this.coinToss) {
         this.updateCoinToss(now);
       }
       // FINISH!!演出中も物理崩落を気持ちよく動かし続け、演出が完全に終わってからリザルトを表示！
+      // 固定60Hzアキュムレータで120Hz/144Hz・30Hz全端末の物理速度を完全統一！
       if (!this.readyLocked && !this.coinToss && !this.finishRevealed) {
-        this.windStrength += (this.targetWindStrength - this.windStrength) * 0.05;
-        this.stressContacts = this.stressContacts.filter((sc) => now - sc.born < 220);
+        this.physicsAccum += dtMs;
+        let ticks = 0;
+        while (this.physicsAccum >= FIXED_DT_MS && ticks < 3) {
+          this.physicsAccum -= FIXED_DT_MS;
+          ticks++;
+          this.windStrength += (this.targetWindStrength - this.windStrength) * 0.05;
+          this.stressContacts = this.stressContacts.filter((sc) => now - sc.born < 220);
 
-        // Box2D 3倍サブステップ × 12速度反復 / 8位置反復：高積み荷重伝達＆滑らか滑り＆ゼロ跳ね！
-        const subDt = FIXED_DT_SEC / SUB_STEPS;
-        for (let s = 0; s < SUB_STEPS; s++) {
-          if (this.stageMode === 'seesaw' && this.pedestalBody) {
-            // プログレッシブ復元バネ（最大25°まで迫力ある傾きを見せつつ、深い傾きほどグッと踏ん張って即決着を防ぐ！）
-            const ang = this.pedestalBody.getAngle();
-            const angVel = this.pedestalBody.getAngularVelocity();
-            const restoringTorque = -(ang * 52.0 + ang * ang * ang * 210.0) - angVel * 20.0;
-            this.pedestalBody.applyTorque(restoringTorque, true);
-          }
+          // Box2D 3倍サブステップ × 12速度反復 / 8位置反復：高積み荷重伝達＆滑らか滑り＆ゼロ跳ね！
+          const subDt = FIXED_DT_SEC / SUB_STEPS;
+          for (let s = 0; s < SUB_STEPS; s++) {
+            if (this.stageMode === 'seesaw' && this.pedestalBody) {
+              // プログレッシブ復元バネ（最大25°まで迫力ある傾きを見せつつ、深い傾きほどグッと踏ん張って即決着を防ぐ！）
+              const ang = this.pedestalBody.getAngle();
+              const angVel = this.pedestalBody.getAngularVelocity();
+              const restoringTorque = -(ang * 52.0 + ang * ang * ang * 210.0) - angVel * 20.0;
+              this.pedestalBody.applyTorque(restoringTorque, true);
+            }
 
-          if (!this.finished && this.windStrength > 0.04) {
-            const gust = 0.72 + 0.28 * Math.sin(now * 0.0032);
-            const fx = this.windDir * this.windStrength * gust * 2.1;
+            // 強風待機ハメ防止：照準待機中は微風のみ、投下〜静止判定中（waitingSettle）に本番横風を適用！
+            if (!this.finished && this.windStrength > 0.04) {
+              const gust = 0.72 + 0.28 * Math.sin(now * 0.0032);
+              const windPhaseMult = this.waitingSettle ? 1.0 : 0.12;
+              const fx = this.windDir * this.windStrength * gust * 2.1 * windPhaseMult;
+              for (const h of this.stackedHumans) {
+                h.body.applyForceToCenter(Vec2(fx * h.mass, 0), true);
+              }
+            }
+
+            // 落下終端速度キャップ（高空投下でも細い腕を貫通せず重量感ある着地！）
             for (const h of this.stackedHumans) {
-              h.body.applyForceToCenter(Vec2(fx * h.mass, 0), true);
+              const v = h.body.getLinearVelocity();
+              if (v.y > 10.2) {
+                h.body.setLinearVelocity(Vec2(v.x, 10.2));
+              }
             }
+
+            this.world.step(subDt, 12, 8);
           }
 
-          // 落下終端速度キャップ（高空投下でも細い腕を貫通せず重量感ある着地！）
-          for (const h of this.stackedHumans) {
-            const v = h.body.getLinearVelocity();
-            if (v.y > 10.2) {
-              h.body.setLinearVelocity(Vec2(v.x, 10.2));
-            }
+          this.syncBodiesToPixelState();
+
+          if (!this.finished) {
+            this.updateTimerAndCamera(now);
+            this.checkCollapseOrNextTurn(now);
+          } else if (this.finishAnim && now - this.finishAnim.born >= this.finishAnim.dur + 120) {
+            this.finishAnim = null;
+            this.finishRevealed = true;
+            playSE(this.finishDidIWin ? 'cheer_win' : 'clap_lose', 0.9);
+            this.callbacks.onFinish(this.finishDidIWin ? 'YOU WIN!' : 'YOU LOSE...', this.finishDidIWin);
           }
-
-          this.world.step(subDt, 12, 8);
-        }
-
-        this.syncBodiesToPixelState();
-
-        if (!this.finished) {
-          this.updateTimerAndCamera(now);
-          this.checkCollapseOrNextTurn(now);
-        } else if (this.finishAnim && now - this.finishAnim.born >= this.finishAnim.dur + 120) {
-          this.finishAnim = null;
-          this.finishRevealed = true;
-          playSE(this.finishDidIWin ? 'cheer_win' : 'clap_lose', 0.9);
-          this.callbacks.onFinish(this.finishDidIWin ? 'YOU WIN!' : 'YOU LOSE...', this.finishDidIWin);
         }
       }
       this.render(now);
@@ -1236,6 +1282,8 @@ export class KumitaisoBridgeGame {
       turnMode: 'turn',
       funnyAward: `タワー記録：${maxCount}体積み（最高 ${this.peakHeightM.toFixed(1)}m）`,
       stackCount: maxCount,
+      maxHeightMeters: this.peakHeightM,
+      p1Won,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
     };

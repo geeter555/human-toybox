@@ -4,6 +4,7 @@ const SOUND_GROUPS = {
   confirm_big: ['/assets/audio/ui_confirm_big.mp3'],
   cursor: ['/assets/audio/ui_cursor.mp3'],
   cancel: ['/assets/audio/ui_cancel.mp3'],
+  buzz: ['/assets/audio/ui_cancel.mp3'],
 
   // Battle Impact & Gimmick Sounds (効果音ラボ + オリジナル物理SE)
   hit: [

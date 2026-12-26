@@ -139,8 +139,10 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.lineWidth = 6;
   ctx.beginPath(); ctx.roundRect(22, 22, W - 44, H - 44, 28); ctx.stroke();
 
-  // Determine Winner & Loser
-  const p1Won = (summary.p1Wins || 0) >= (summary.p2Wins || 0);
+  // Determine Winner & Loser (明示的な p1Won が渡されていれば最優先で反映！GAME 04ハート差・GP総合優勝の逆転防止)
+  const p1Won = typeof summary.p1Won === 'boolean'
+    ? summary.p1Won
+    : (summary.p1Wins || 0) >= (summary.p2Wins || 0);
   const winName = p1Won ? summary.p1Name : summary.p2Name;
   const loseName = p1Won ? summary.p2Name : summary.p1Name;
   const winScore = p1Won ? summary.p1Wins : summary.p2Wins;
@@ -244,7 +246,15 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.font = 'bold 18px Lilita One, sans-serif';
   ctx.fillStyle = '#dbeafe';
   ctx.textAlign = 'center';
-  ctx.fillText('RING OUT...', loseTxtCx, 552);
+  const loseTagByMode = {
+    ohajiki: 'RING OUT...',
+    bridge: 'TOWER FALL...',
+    ragdoll: 'K.O.!!',
+    wallhole: 'CRASH...',
+    findclone: 'TIME UP...',
+    grandprix: 'RUNNER UP'
+  };
+  ctx.fillText(loseTagByMode[summary.stageMode] || 'DEFEAT...', loseTxtCx, 552);
   ctx.font = '400 22px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText(`${loseName}（${loseFighter?.title || '相手キャラ'}）`, loseTxtCx, 583, loseAvatar.img ? 210 : 258);
@@ -264,16 +274,28 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.strokeStyle = '#000000';
   ctx.lineWidth = 7;
   ctx.fillStyle = '#ffffff';
-  const scTxt = summary.chaosMode === 'hundred_slash' ? `${summary.p1Wins}人斬` : `${winScore} - ${loseScore}`;
+  const scTxt = summary.chaosMode === 'hundred_slash'
+    ? `${summary.p1Wins}人斬`
+    : (summary.stageMode === 'bridge' && typeof summary.stackCount === 'number'
+      ? `${summary.stackCount}体積み`
+      : `${winScore} - ${loseScore}`);
   ctx.strokeText(scTxt, W / 2, 388);
   ctx.fillText(scTxt, W / 2, 388);
 
   ctx.font = '400 14px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#9be7ff';
+  const defaultSubLabel =
+    summary.stageMode === 'bridge'
+      ? `最高 ${Number(summary.maxHeightMeters || 0).toFixed(1)}m タワーバトル`
+      : summary.stageMode === 'wallhole'
+        ? `全${summary.targetWins || 6}枚 カベ穴チャレンジ`
+        : summary.stageMode === 'grandprix'
+          ? 'H-1グランプリ 総合結果'
+          : `★${summary.targetWins || 3}勝先取ラウンドマッチ`;
   ctx.fillText(
     (summary.chaosMode && summary.chaosMode !== 'standard' && summary.chaosBadge)
       ? summary.chaosBadge
-      : (summary.turnMode === 'simul' ? '⚡せーので同時発射ルール' : `★${summary.targetWins || 3}勝先取ラウンドマッチ`),
+      : defaultSubLabel,
     W / 2,
     414,
     264

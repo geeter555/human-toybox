@@ -194,7 +194,11 @@ export class WallHoleGame {
     ln.angle += dAng;
     if (Math.abs(dAng) > 0.05) playSE('cursor', 0.45);
     if (this.isOnline && key === this.myKey) {
-      this.net.send({ kind: 'wh_pose', actor: key, y: ln.y, angle: ln.angle });
+      const nowTs = performance.now();
+      if (nowTs - (this.lastPoseSentAt || 0) >= 33 || Math.abs(dAng) >= 0.2) {
+        this.lastPoseSentAt = nowTs;
+        this.net.send({ kind: 'wh_pose', actor: key, y: ln.y, angle: ln.angle });
+      }
     }
   }
 
@@ -221,11 +225,11 @@ export class WallHoleGame {
   }
 
   bindInput() {
-    const getWorldPt = (e) => {
+    this.activeDrags = new Map();
+    const toWorldPt = (clientX, clientY) => {
       const rect = this.canvas.getBoundingClientRect();
-      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      const cx = (t ? t.clientX : e.clientX) - rect.left;
-      const cy = (t ? t.clientY : e.clientY) - rect.top;
+      const cx = clientX - rect.left;
+      const cy = clientY - rect.top;
       const v = this.lastView || { originX: 0, originY: 0, scale: Math.max(1, rect.width) / WORLD_W };
       return {
         x: (cx - v.originX) / Math.max(0.1, v.scale),
@@ -234,20 +238,53 @@ export class WallHoleGame {
     };
     this.onDown = (e) => {
       if (this.paused || this.readyLocked || this.finished) return;
-      this.dragging = true;
-      this.lastDragPt = getWorldPt(e);
+      if (e.touches) {
+        if (e.cancelable) e.preventDefault();
+        for (const t of Array.from(e.changedTouches || [])) {
+          const pt = toWorldPt(t.clientX, t.clientY);
+          const targetKey = (this.isLocal2P && pt.y > P2_LANE_TOP - 10) ? 'p2' : this.myKey;
+          this.activeDrags.set(t.identifier, { pt, targetKey });
+        }
+      } else {
+        const pt = toWorldPt(e.clientX, e.clientY);
+        const targetKey = (this.isLocal2P && pt.y > P2_LANE_TOP - 10) ? 'p2' : this.myKey;
+        this.activeDrags.set('mouse', { pt, targetKey });
+      }
+      this.dragging = this.activeDrags.size > 0;
     };
     this.onMove = (e) => {
-      if (this.paused || !this.dragging || !this.lastDragPt || this.readyLocked || this.finished) return;
+      if (this.paused || !this.activeDrags.size || this.readyLocked || this.finished) return;
       if (e.cancelable) e.preventDefault();
-      const pt = getWorldPt(e);
-      const dx = pt.x - this.lastDragPt.x;
-      const dy = pt.y - this.lastDragPt.y;
-      this.lastDragPt = pt;
-      const targetKey = (this.isLocal2P && pt.y > P2_LANE_TOP - 10) ? 'p2' : this.myKey;
-      this.adjustLane(targetKey, dy * 1.15, dx * 0.018);
+      if (e.touches) {
+        for (const t of Array.from(e.changedTouches || [])) {
+          const st = this.activeDrags.get(t.identifier);
+          if (!st) continue;
+          const pt = toWorldPt(t.clientX, t.clientY);
+          const dx = pt.x - st.pt.x;
+          const dy = pt.y - st.pt.y;
+          st.pt = pt;
+          this.adjustLane(st.targetKey, dy * 1.15, dx * 0.018);
+        }
+      } else {
+        const st = this.activeDrags.get('mouse');
+        if (!st) return;
+        const pt = toWorldPt(e.clientX, e.clientY);
+        const dx = pt.x - st.pt.x;
+        const dy = pt.y - st.pt.y;
+        st.pt = pt;
+        this.adjustLane(st.targetKey, dy * 1.15, dx * 0.018);
+      }
     };
-    this.onUp = () => { this.dragging = false; this.lastDragPt = null; };
+    this.onUp = (e) => {
+      if (e?.changedTouches) {
+        for (const t of Array.from(e.changedTouches)) {
+          this.activeDrags.delete(t.identifier);
+        }
+      } else {
+        this.activeDrags.delete('mouse');
+      }
+      this.dragging = this.activeDrags.size > 0;
+    };
 
     this.canvas.addEventListener('mousedown', this.onDown);
     window.addEventListener('mousemove', this.onMove);
@@ -255,6 +292,7 @@ export class WallHoleGame {
     this.canvas.addEventListener('touchstart', this.onDown, { passive: false });
     window.addEventListener('touchmove', this.onMove, { passive: false });
     window.addEventListener('touchend', this.onUp);
+    window.addEventListener('touchcancel', this.onUp);
   }
 
   unlockAfterGo() {
@@ -344,7 +382,7 @@ export class WallHoleGame {
       this.paused = true;
       this.pausedAt = now;
       this.dragging = false;
-      this.lastDragPt = null;
+      this.activeDrags?.clear();
       this.timers.pause(now);
       return;
     }
@@ -419,14 +457,18 @@ export class WallHoleGame {
   getMatchResultSummary() {
     const l1 = this.lanes.p1;
     const l2 = this.lanes.p2;
+    const p1Score = l1.passed * 10 + l1.hearts * 3;
+    const p2Score = l2.passed * 10 + l2.hearts * 3;
+    const p1Won = p1Score >= p2Score;
     return {
       p1Name: this.p1Name,
       p2Name: this.p2Name,
       p1Wins: l1.passed,
       p2Wins: l2.passed,
+      p1Won,
       targetWins: this.totalWalls,
       turnMode: 'turn',
-      funnyAward: `カベ穴フィット賞：${l1.passed >= l2.passed ? this.p1Name : this.p2Name}（突破 ${Math.max(l1.passed, l2.passed)}/${this.totalWalls}枚）`,
+      funnyAward: `カベ穴フィット賞：${p1Won ? this.p1Name : this.p2Name}（突破 ${Math.max(l1.passed, l2.passed)}/${this.totalWalls}枚）`,
       wallsPassed: this.lanes[this.myKey]?.passed || l1.passed,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
@@ -531,29 +573,30 @@ export class WallHoleGame {
       ctx.strokeText(nameStr, nx, hudTopY + (isCompact ? 17 : 20), textW);
       ctx.fillText(nameStr, nx, hudTopY + (isCompact ? 17 : 20), textW);
 
-      // ハートライフ3個（ベクター描画）
-      const hr = isCompact ? 5.6 : 7;
-      const hGap = isCompact ? 14 : 17;
+      // ハートライフ3個 ＆ 突破カウント（狭幅320pxでも絶対に重ならない2ゾーン分離配置！）
+      const hr = isCompact ? Math.min(5.0, Math.max(3.8, textW / 18)) : 7;
+      const hGap = isCompact ? hr * 2.35 : 17;
       const hy = hudTopY + (isCompact ? 34 : 38);
       for (let i = 0; i < 3; i++) {
         const hx = isP1 ? textX + hr + i * hGap : textX + textW - hr - (2 - i) * hGap;
         this.drawHeart(ctx, hx, hy, hr, i < ln.hearts);
       }
 
-      // 突破カウント（Lilita One 弾性ポップ）
+      // 突破カウント（狭幅時はハートの下段に配置して1pxも被らせない！）
       let popSc = 1.0;
       if (ln.passPopAt > 0 && !appSt.reduceFlash) {
         const age = (now - ln.passPopAt) / 340;
-        if (age >= 0 && age < 1) popSc = 1 + (1 - EASINGS.easeOutElastic(age)) * 0.36;
+        if (age >= 0 && age < 1) popSc = 1 + (1 - EASINGS.easeOutElastic(age)) * (isCompact ? 0.22 : 0.36);
       }
       const scoreX = isP1 ? textX + textW : textX;
+      const scoreY = isCompact ? (hudTopY + hudCardH - 7) : (hudTopY + hudCardH - 12);
       ctx.save();
-      ctx.translate(scoreX, hudTopY + hudCardH - (isCompact ? 10 : 12));
+      ctx.translate(scoreX, scoreY);
       ctx.scale(popSc, popSc);
-      ctx.font = `900 ${isCompact ? 18 : 23}px "Lilita One", sans-serif`;
+      ctx.font = `900 ${isCompact ? 14.5 : 23}px "Lilita One", sans-serif`;
       ctx.textAlign = isP1 ? 'right' : 'left';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4.6;
+      ctx.lineWidth = isCompact ? 3.8 : 4.6;
       ctx.fillStyle = '#ffe047';
       ctx.strokeText(`${ln.passed}/${this.totalWalls}`, 0, 0);
       ctx.fillText(`${ln.passed}/${this.totalWalls}`, 0, 0);
@@ -808,6 +851,8 @@ export class WallHoleGame {
     this.canvas.removeEventListener('touchstart', this.onDown);
     window.removeEventListener('touchmove', this.onMove);
     window.removeEventListener('touchend', this.onUp);
+    window.removeEventListener('touchcancel', this.onUp);
+    this.activeDrags?.clear();
     this.canvas.width = 1080;
     this.canvas.height = 1080;
   }

@@ -1,5 +1,5 @@
 import Peer from 'peerjs';
-import { deserializeFighter, computeFighterFingerprint } from './cutout.js';
+import { deserializeFighter, computeFighterFingerprint, getFighterDrawable } from './cutout.js';
 
 const ROOM_PREFIX = 'nb2026v2-room-';
 const BLOCKLIST_STORAGE_KEY = 'nb_blocked_users_v35';
@@ -159,25 +159,32 @@ export class P2PRoomManager {
 
   setupConnection(conn, myFighter) {
     this.clearRetry();
+    const prevConn = this.conn;
     this.conn = conn;
+    if (prevConn && prevConn !== conn) {
+      try { prevConn.close(); } catch (_) {}
+    }
     this.remotePeerId = conn.peer || '';
     conn.on('open', () => {
+      if (this.conn !== conn) return;
       this.cb.onStatus(`ルーム【 ${this.roomCode} 】オンライン合流完了！（${this.role === 'host' ? 'ホスト1P' : 'ゲスト2P'}）`);
       this.sendFighter(myFighter, this.myPlayerName);
     });
     conn.on('data', async (msg) => {
-      if (!msg || typeof msg !== 'object') return;
+      if (this.conn !== conn || !msg || typeof msg !== 'object') return;
       if (msg.type === 'hello_fighter') {
         const fp = computeFighterFingerprint(msg.fighter?.dataUrl || '');
         if (isPeerOrImageBlocked(conn.peer, fp)) {
           this.cb.onStatus('ブロック済みのユーザーからの接続を自動遮断しました');
           try { conn.close(); } catch (_) {}
-          this.conn = null;
+          if (this.conn === conn) this.conn = null;
           return;
         }
         this.remoteFingerprint = fp;
         this.remotePlayerName = cleanName(msg.playerName, this.role === 'host' ? 'ゲスト2P' : 'ホスト1P');
-        this.remoteFighter = await deserializeFighter(msg.fighter);
+        const decoded = await deserializeFighter(msg.fighter);
+        if (this.conn !== conn) return;
+        this.remoteFighter = decoded;
         this.cb.onRemoteFighter?.(this.remoteFighter, this.remotePlayerName);
       } else if (msg.type === 'update_name') {
         this.remotePlayerName = cleanName(msg.playerName, this.remotePlayerName);
@@ -198,13 +205,15 @@ export class P2PRoomManager {
           msg.chaosMode || 'standard',
           msg.gpCourse || '3',
           msg.stageTheme || 'standard',
-          resolvedSizeMode
+          resolvedSizeMode,
+          msg.extraRules || null
         );
       } else if (msg.type === 'game_action') {
         this.gameEventHandler?.(msg.payload);
       }
     });
     conn.on('close', () => {
+      if (this.conn !== conn) return;
       this.cb.onStatus('相手との通信が切断されました');
       this.remoteFighter = null;
       this.conn = null;
@@ -228,7 +237,7 @@ export class P2PRoomManager {
   sendFighter(f, myName = null) {
     if (myName) this.myPlayerName = cleanName(myName, this.myPlayerName);
     if (!this.conn || !this.conn.open || !f) return;
-    const rawImg = f.img || f.canvas;
+    const rawImg = getFighterDrawable(f, false) || f.img || f.canvas;
     const sendCanvas = document.createElement('canvas');
     sendCanvas.width = 512;
     sendCanvas.height = 512;
@@ -256,7 +265,7 @@ export class P2PRoomManager {
     });
   }
 
-  sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = false, chaosMode = 'standard', gpCourse = '3', stageTheme = 'standard', sizeMode = 'normal') {
+  sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = false, chaosMode = 'standard', gpCourse = '3', stageTheme = 'standard', sizeMode = 'normal', extraRules = null) {
     const resolvedSize = (sizeMode === 'mini' || sizeMode === 'big') ? sizeMode : 'normal';
     if (this.conn?.open) {
       this.conn.send({
@@ -272,7 +281,8 @@ export class P2PRoomManager {
         gpCourse,
         stageTheme,
         sizeMode: resolvedSize,
-        bigEveryone: resolvedSize === 'big'
+        bigEveryone: resolvedSize === 'big',
+        extraRules
       });
     }
   }

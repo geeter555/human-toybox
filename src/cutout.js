@@ -185,6 +185,7 @@ export async function loadPhotoToHighResCanvas(file) {
   const dx0 = Math.round((WORK_SIZE - dw) / 2);
   const dy0 = Math.round((WORK_SIZE - dh) / 2);
   ctx.drawImage(bitmap, dx0, dy0, dw, dh);
+  try { bitmap.close?.(); } catch (_) {}
 
   // Inspect the uploaded bitmap region itself (excluding outer 6% padding) for pre-cut transparency & solid chroma key!
   const imgData = ctx.getImageData(dx0, dy0, dw, dh).data;
@@ -977,6 +978,7 @@ function blobToWorkCanvas(resultBlob) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(bmp, 0, 0, WORK_SIZE, WORK_SIZE);
+    try { bmp.close?.(); } catch (_) {}
     return out;
   });
 }
@@ -1159,8 +1161,8 @@ export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borde
     }
   }
   if (maxX > minX && maxY > minY) {
-    const bw = maxX - minX + step;
-    const bh = maxY - minY + step;
+    const bw = Math.min(size - minX, maxX - minX + step);
+    const bh = Math.min(size - minY, maxY - minY + step);
     const maxSpan = Math.max(bw, bh);
     const minMargin = Math.min(minX, minY, size - 1 - maxX, size - 1 - maxY);
     const tooSmall = maxSpan < size * 0.56;
@@ -1218,12 +1220,16 @@ export function renderLiveBorderBackdrop(sourceCanvas, backdropCanvas, borderOpt
   if (whiteW <= 0 && outlineMode === 'none') return;
 
   const previewSize = 480;
-  const { out } = addHighResStickerBorder(sourceCanvas, previewSize, borderOpts);
+  const { out, clean } = addHighResStickerBorder(sourceCanvas, previewSize, borderOpts);
   bctx.imageSmoothingEnabled = true;
   bctx.imageSmoothingQuality = 'high';
   bctx.drawImage(out, 0, 0, backdropCanvas.width, backdropCanvas.height);
   out.width = 0;
   out.height = 0;
+  if (clean) {
+    clean.width = 0;
+    clean.height = 0;
+  }
 }
 
 // =========================================================
@@ -1519,6 +1525,7 @@ export function getFighterDrawable(fighter, useHurt = false) {
 
 export function getFighterCleanDrawable(fighter) {
   if (!fighter) return null;
+  if (fighter.isSilhouetteMasked) return getFighterDrawable(fighter, false);
   if (fighter.cleanImg && fighter.cleanImg.complete && fighter.cleanImg.naturalWidth > 0) {
     return fighter.cleanImg;
   }
@@ -1871,9 +1878,10 @@ export function generateSamplePoseCanvas(index = 0) {
 export const ACTION_POSE_KEYS = ['punch', 'kick', 'guard'];
 
 export async function buildActionPoseSticker(sourceCanvas, borderOpts = DEFAULT_BORDER_OPTS) {
-  const { out } = addHighResStickerBorder(sourceCanvas, 512, borderOpts);
+  const { out, clean } = addHighResStickerBorder(sourceCanvas, 512, borderOpts);
   const dataUrl = out.toDataURL('image/png');
   releaseTempCanvas(out);
+  if (clean) releaseTempCanvas(clean);
   const img = await decodeImageFromUrl(dataUrl);
   return { dataUrl, img };
 }

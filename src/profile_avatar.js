@@ -65,14 +65,17 @@ export async function saveProfileAvatarDataUrl(dataUrl) {
   if (!dataUrl || !String(dataUrl).startsWith('data:image/')) {
     throw new Error('無効な画像データです');
   }
-  initialized = true;
-  cachedDataUrl = dataUrl;
-  const readyImg = await new Promise((resolve) => {
+  const readyImg = await new Promise((resolve, reject) => {
     const im = new Image();
-    im.onload = () => resolve(im);
-    im.onerror = () => resolve(im);
+    im.onload = () => {
+      if ((im.naturalWidth || 0) > 0) resolve(im);
+      else reject(new Error('画像の読み込みに失敗しました'));
+    };
+    im.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
     im.src = dataUrl;
   });
+  initialized = true;
+  cachedDataUrl = dataUrl;
   cachedImg = readyImg;
   try {
     if (typeof localStorage !== 'undefined') {
@@ -122,14 +125,17 @@ export async function saveProfileAvatarFromFile(file) {
   cv.width = 0;
   cv.height = 0;
 
-  initialized = true;
-  cachedDataUrl = dataUrl;
-  const readyImg = await new Promise((resolve) => {
+  const readyImg = await new Promise((resolve, reject) => {
     const im = new Image();
-    im.onload = () => resolve(im);
-    im.onerror = () => resolve(im);
+    im.onload = () => {
+      if ((im.naturalWidth || 0) > 0) resolve(im);
+      else reject(new Error('画像の読み込みに失敗しました'));
+    };
+    im.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
     im.src = dataUrl;
   });
+  initialized = true;
+  cachedDataUrl = dataUrl;
   cachedImg = readyImg;
 
   try {
@@ -161,9 +167,11 @@ export function resolvePlayerAvatar(profileImg, fighter, hurt = false) {
  */
 export function drawAvatarInsideRect(ctx, avatarInfo, x, y, w, h, radius = 8) {
   const { img, isProfile } = avatarInfo || {};
-  if (!img) return;
-  const sw = img.naturalWidth || img.width || 120;
-  const sh = img.naturalHeight || img.height || 120;
+  if (!img || w <= 0 || h <= 0) return;
+  if (img instanceof HTMLImageElement && (!img.complete || img.naturalWidth <= 0)) return;
+  const sw = img.naturalWidth || img.width || 0;
+  const sh = img.naturalHeight || img.height || 0;
+  if (sw <= 0 || sh <= 0) return;
   ctx.save();
   ctx.beginPath();
   if (radius >= Math.min(w, h) * 0.49) {

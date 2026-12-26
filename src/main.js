@@ -253,20 +253,20 @@ const GAME_INFO = {
     title: 'タイマンボコスカ乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: 'スマホ横画面でド迫力のビッグキャラがぶつかるHP制2D実写格ゲー！弱（パンチ3連／長押しアッパー）・強（キック／長押し投げ）・ガード・必殺SPの読み合いで相手の体力を0にしてK.O.せよ！',
+    rule: 'スマホ横画面でド迫力のビッグキャラがぶつかるHP制2D実写格ゲー！弱（3連パンチ／長押し離し跳びアッパー）・強（2発ガード剥がしキック／長押し離し投げ）・完全持続ガード・SP必殺技の読み合いで相手の体力を0にしてK.O.せよ！',
     ruleLines: [
       '体力0でK.O.決着！穴なし地続きステージ＆ド迫力ビッグキャラの本格HP制2D格ゲー！',
-      '弱（単押し3連パンチ／長押しアッパー）・強（単押しキック／長押し投げ）・ガード・SPの熱戦！'
+      '弱（3連パンチ／長押し離し跳びアッパー）・強（キック／長押し離し投げ）・完全持続ガード・SP＆ピンチRAGEの熱戦！'
     ],
     controls: [
-      { key: '① 弱・強・ガード（アイコン操作＆長押し切替！）', desc: '🔴弱（単押し：3連パンチ／長押し：打ち上げアッパー）<br>🟠強（単押し：ガード破壊キック／長押し：ガード貫通投げ）<br>🔵ガード（長押し維持・パンチ系を0ダメ完封＆ジャストで反撃！）<br>※PCは A/S/D（長押し or Q/E でアッパー/投げ）でも操作できます。', svg: SVG_ILLUS.ragKick },
-      { key: '② 見切り発光＆4タイプ別SP・ボタン配置カスタム', desc: '相手の攻撃構え中は勝てるボタンが金色に発光！SP満タンで雷ボタンが光り、タイプ別の必殺技が炸裂します！<br>※設定画面の「配置編集」から透過丸ボタンの位置・大きさ・透過度を自由に変更できます。', svg: SVG_ILLUS.ragJump }
+      { key: '① 弱・強・ガード（アイコン操作＆長押し離し切替！）', desc: '🔴弱（単押し：3連パンチ／長押し離し：跳びアッパー）<br>🟠強（単押し：キック・2発でガード破壊！／長押し離し：ガード貫通投げ）<br>🔵ガード（長押し完全持続・パンチ系を0ダメ完封＆ジャストで反撃！解除後1.2秒で耐久回復）<br>※長押しタメ中は無防備！PCは A(弱)/Q(跳びアッパー)/S(強)/E(投げ)/D(ガード)/Space(SP) で操作できます。', svg: SVG_ILLUS.ragKick },
+      { key: '② 見切り発光・ピンチRAGE＆4タイプ別SP・配置カスタム', desc: '相手の構え中は勝てるボタンが金色に発光！HP25%以下でRAGEオーラ（SP獲得+35%）、満タンで「SP」ボタンが光りタイプ別必殺技が炸裂！<br>※設定画面の「配置編集」から透過丸ボタンの位置・大きさ・透過度を自由に変更できます。', svg: SVG_ILLUS.ragJump }
     ],
     tips: [
-      '<strong>アッパー→空中追撃＆投げ崩し：</strong>弱長押しアッパーで打ち上げた相手に強キックを当てると空中追撃ボーナス+20%！ガード固めには強長押しの投げで一発崩し！',
+      '<strong>跳びアッパー＆空中追撃・着地狩り：</strong>弱長押し離しの跳びアッパーは地上投げを回避し、命中後は空中キック追撃（+20%）が繋がる！逆に空振り・ガードされると着地狩り（PUNISH +15%）の大ピンチ！',
       '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」の実写写真を登録＆詳細編集すると、大画面でオリジナル技ポーズが炸裂します！'
     ],
-    tip: '弱（パンチ3連/長押しアッパー）・強（キック/長押し投げ）・ガード（0ダメ防御＆ジャスト反撃）・SPでK.O.せよ！'
+    tip: '弱（3連パンチ／長押し離し跳びアッパー）・強（2発剥がしキック／長押し離し投げ）・持続ガード・SPでK.O.せよ！'
   },
   wallhole: {
     num: 'GAME 04',
@@ -403,8 +403,13 @@ function setStreamerSafeMode(enabled) {
   try {
     localStorage.setItem(SAFE_MODE_STORAGE_KEY, streamerSafeMode ? '1' : '0');
   } catch (_) {}
-  if (p2p?.remoteFighter && !p2p.remoteFighter._hostApprovedRealPhoto && !p2p.remoteFighter._replacedWithSample) {
-    p2p.remoteFighter.isSilhouetteMasked = streamerSafeMode;
+  if (p2p?.remoteFighter && !p2p.remoteFighter._replacedWithSample) {
+    if (streamerSafeMode) {
+      p2p.remoteFighter._hostApprovedRealPhoto = false;
+      p2p.remoteFighter.isSilhouetteMasked = true;
+    } else if (!p2p.remoteFighter._hostApprovedRealPhoto) {
+      p2p.remoteFighter.isSilhouetteMasked = false;
+    }
   }
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
@@ -1069,6 +1074,8 @@ function isBattleBlockingModalOpen() {
 
 let battleModalPaused = false;
 let battleModalPausedAt = 0;
+let activeBattleStageMode = null;
+let activeFinishTimeline = null;
 
 function syncBattlePauseState() {
   const shouldPause = isBattleBlockingModalOpen();
@@ -1084,6 +1091,7 @@ function syncBattlePauseState() {
     readyPausableTimers.pause(now);
     const cutin = document.getElementById('ready-cutin');
     if (cutin) gsap.getTweensOf(cutin).forEach((tw) => tw.pause());
+    if (activeFinishTimeline) activeFinishTimeline.pause();
     activeGame?.setPaused?.(true);
   } else {
     const delta = Math.max(0, now - (battleModalPausedAt || now));
@@ -1091,6 +1099,7 @@ function syncBattlePauseState() {
     readyPausableTimers.resume(now);
     const cutin = document.getElementById('ready-cutin');
     if (cutin) gsap.getTweensOf(cutin).forEach((tw) => tw.resume());
+    if (activeFinishTimeline) activeFinishTimeline.resume();
     activeGame?.setPaused?.(false);
   }
 }
@@ -1109,19 +1118,20 @@ function openSettingsModal() {
   // 戦闘画面から設定を開いた時だけ「試合を中止する」ボタン＆「この種目の操作・コツ」カードを表示！
   const inBattle = document.body.classList.contains('in-battle-mode');
   const inPrep = Boolean(document.getElementById('screen-game-prep')?.classList.contains('active'));
+  const effectiveGame = (inBattle && activeBattleStageMode) ? activeBattleStageMode : selectedGame;
   const quitWrap = document.getElementById('settings-battle-quit-wrap');
   if (quitWrap) quitWrap.classList.toggle('hidden', !inBattle);
-  // 「タイマン乱闘 ボタン配置」はタイマン乱闘の準備画面／対戦画面の設定にだけ表示！
+  // 「タイマン乱闘 ボタン配置」はタイマン乱闘の準備画面／対戦画面（GP第3戦含む）の設定にだけ表示！
   const ragLayoutRow = document.getElementById('settings-ragdoll-layout-row');
   if (ragLayoutRow) {
-    const showRagdollLayout = selectedGame === 'ragdoll' && (inBattle || inPrep);
+    const showRagdollLayout = effectiveGame === 'ragdoll' && (inBattle || inPrep);
     ragLayoutRow.classList.toggle('hidden', !showRagdollLayout);
   }
   const tipCard = document.getElementById('settings-battle-tip-card');
   if (tipCard) {
     tipCard.classList.toggle('hidden', !inBattle);
     if (inBattle) {
-      const curInfo = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
+      const curInfo = GAME_INFO[effectiveGame] || GAME_INFO.ohajiki;
       const tTitle = document.getElementById('sbt-game-title');
       const tTip = document.getElementById('sbt-game-tip');
       if (tTitle) tTitle.textContent = curInfo.title || 'HUMAN TOYBOX';
@@ -1154,6 +1164,7 @@ function showScreen(id) {
     document.body.classList.remove('findclone-battle-active');
   }
   window.scrollTo(0, 0);
+  target?.querySelectorAll('.prep-deck-grid').forEach((el) => { el.scrollTop = 0; });
   gsap.fromTo(
     target,
     { opacity: 0 },
@@ -1175,6 +1186,7 @@ const BIG_CONFIRM_IDS = new Set([
   'btn-enter-lobby',
   'btn-guide-start-now',
   'btn-launch-match',
+  'btn-launch-match-mobile',
   'btn-rematch',
   'btn-next-gp',
   'btn-save-fighter',
@@ -1189,7 +1201,9 @@ const CANCEL_BTN_IDS = new Set([
   'btn-deck-back',
   'btn-deck-return-game',
   'btn-stamps-back',
+  'btn-player-profile-back',
   'btn-close-cutout',
+  'btn-photo-editor-cancel',
   'btn-close-online',
   'btn-settings-quit-match',
   'btn-confirm-quit-no',
@@ -1197,7 +1211,10 @@ const CANCEL_BTN_IDS = new Set([
   'btn-close-share-modal',
   'btn-close-settings-modal',
   'btn-close-guide-modal',
-  'btn-close-customize-modal'
+  'btn-close-customize-modal',
+  'btn-close-ctx-help',
+  'btn-close-whatis-modal',
+  'btn-close-ragdoll-layout'
 ]);
 
 function attachSpringButtons() {
@@ -1389,10 +1406,13 @@ const p2p = new P2PRoomManager({
       renderGamePrepScreen();
     }
   },
-  onRemoteStartMatch: (mode, remoteWins, remoteSeed, remoteDensity, _remoteTurnMode, _remoteHappeningOn = false, remoteChaosMode = 'standard', remoteGpCourse = '3', remoteStageTheme = 'standard', remoteSizeMode = 'normal') => {
-    document.getElementById('share-modal').classList.add('hidden');
-    document.getElementById('settings-modal').classList.add('hidden');
-    document.getElementById('guide-modal').classList.add('hidden');
+  onRemoteStartMatch: (mode, remoteWins, remoteSeed, remoteDensity, _remoteTurnMode, _remoteHappeningOn = false, remoteChaosMode = 'standard', remoteGpCourse = '3', remoteStageTheme = 'standard', remoteSizeMode = 'normal', extraRules = null) => {
+    try { stopSelfieCameraStream?.(); } catch (_) {}
+    [
+      'share-modal', 'settings-modal', 'guide-modal', 'context-help-modal',
+      'ragdoll-layout-editor-modal', 'quit-match-confirm-modal', 'customize-modal',
+      'what-is-game-modal', 'selfie-timer-modal', 'fourkoma-modal'
+    ].forEach((mid) => document.getElementById(mid)?.classList.add('hidden'));
     playMode = 'multi';
     selectedGame = mode;
     if (remoteWins) ohajikiTargetWins = Math.max(1, Math.min(5, Number(remoteWins) || 3));
@@ -1407,6 +1427,18 @@ const p2p = new P2PRoomManager({
       ohajikiStyleTier = remoteChaosMode === 'standard' ? 'normal' : 'chaos';
     }
     if (remoteGpCourse === '3' || remoteGpCourse === '5') gpCourseMode = remoteGpCourse;
+    if (extraRules && typeof extraRules === 'object') {
+      if (extraRules.ragdollTargetWins) ragdollTargetWins = Math.max(1, Math.min(3, Number(extraRules.ragdollTargetWins) || 2));
+      if (extraRules.ragdollStageMode) ragdollStageMode = extraRules.ragdollStageMode === 'ice' ? 'ice' : 'standard';
+      if (extraRules.bridgeStageMode) bridgeStageMode = ['narrow', 'seesaw'].includes(extraRules.bridgeStageMode) ? extraRules.bridgeStageMode : 'standard';
+      if (extraRules.bridgeSizeMode) bridgeSizeMode = ['mini', 'big'].includes(extraRules.bridgeSizeMode) ? extraRules.bridgeSizeMode : 'normal';
+      if (extraRules.bridgeWindMode) bridgeWindMode = ['late', 'always'].includes(extraRules.bridgeWindMode) ? extraRules.bridgeWindMode : 'off';
+      if (extraRules.bridgeTurnSec !== undefined) bridgeTurnSec = [0, 20, 30].includes(Number(extraRules.bridgeTurnSec)) ? Number(extraRules.bridgeTurnSec) : 20;
+      if (extraRules.wallholeWalls) wallholeWalls = Math.max(4, Math.min(8, Number(extraRules.wallholeWalls) || 6));
+      if (extraRules.wallholeSpeed) wallholeSpeed = extraRules.wallholeSpeed === 'fast' ? 'fast' : 'normal';
+      if (extraRules.findcloneTargetWins) findcloneTargetWins = Math.max(2, Math.min(5, Number(extraRules.findcloneTargetWins) || 3));
+      if (extraRules.findcloneCrowd) findcloneCrowd = extraRules.findcloneCrowd === 'chaos' ? 'chaos' : 'normal';
+    }
     if (remoteSeed) currentMatchSeed = Number(remoteSeed) || 123456;
     syncRuleButtonsUI();
     startModeOrGP(mode, true, currentMatchSeed);
@@ -1877,8 +1909,13 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
 document.getElementById('btn-back-title').addEventListener('click', () => {
   document.getElementById('settings-modal')?.classList.add('hidden');
   clearReadyTimers();
+  gpActive = false;
+  gpStageIdx = 0;
+  gpWins = 0;
+  activeBattleStageMode = null;
   setBgmIntensity('normal');
   battleShaderFX.clear();
+  try { window.screen?.orientation?.unlock?.(); } catch (_) {}
   if (activeGame) {
     activeGame.destroy();
     activeGame = null;
@@ -1981,7 +2018,7 @@ const CONTEXT_HELP_TOPICS = {
     title: '切抜・顔隠しスタジオ 操作ガイド',
     html: `
       <ul class="ctx-help-list">
-        <li><strong>拡大・縮小＆移動：</strong><br>PCはマウスホイール（または＋／－ボタン）、スマホは2本指ピンチで最大400%まで拡大できます。拡大中は「移動」ボタンまたは2本指ドラッグで画面を動かせます。</li>
+        <li><strong>拡大・縮小＆移動：</strong><br>PCはマウスホイール（右ドラッグ／Spaceドラッグで移動）、スマホは2本指ピンチで最大400%まで拡大・移動できます。「移動」ボタンONでも左ドラッグ移動OK！</li>
         <li><strong>4種の自動切抜＋手動ブラシ：</strong><br>実写人物AI・二次元高精細AI・透過PNGそのまま・GB単色透過をワンタップ切替！消し残しは拡大して消しゴム・復元ブラシで仕上げられます。</li>
         <li><strong>顔隠し（ピクセル焼き込み保護）：</strong><br>AI自動顔検出＋5スタイル（モザイク・黒目線・グラサン・お面）。保存時に画像へ直接焼き込むため素顔データは外に出ません。</li>
         <li><strong>サイズ・回転タブ：</strong><br>キャラ本体の拡大縮小・傾き調整・左右反転・中央フィットができます。</li>
@@ -2001,7 +2038,9 @@ const CONTEXT_HELP_TOPICS = {
 };
 
 function buildPrepGameHelpContent() {
-  const info = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
+  const inBattle = document.body.classList.contains('in-battle-mode');
+  const effectiveGame = (inBattle && activeBattleStageMode) ? activeBattleStageMode : selectedGame;
+  const info = GAME_INFO[effectiveGame] || GAME_INFO.ohajiki;
   const ruleHtml = (info.ruleLines && info.ruleLines.length)
     ? `<ul class="ctx-rule-bullets">${info.ruleLines.map((line) => `<li>${line}</li>`).join('')}</ul>`
     : `<p>${info.rule}</p>`;
@@ -2117,7 +2156,7 @@ function updateLobbyCounts() {
 const LOBBY_DOG_HINTS = {
   ohajiki: 'おはじきスマッシュ！ラウンド先取戦で大激突！',
   bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
-  ragdoll: 'タイマンボコスカ乱闘！殴る・蹴る・ガードとタイプ別必殺技で吹き飛ばせ！',
+  ragdoll: 'タイマンボコスカ乱闘！弱・強・持続ガードとタイプ別必殺技でK.O.せよ！',
   wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィット！',
   findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲！',
   grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めろ！'
@@ -2294,7 +2333,9 @@ function closeCustomizeModal() {
 
 document.getElementById('btn-lobby-customize').addEventListener('click', () => {
   updateLobbyCounts();
-  document.getElementById('customize-modal').classList.remove('hidden');
+  const modal = document.getElementById('customize-modal');
+  modal.classList.remove('hidden');
+  resetModalScroll(modal);
 });
 document.getElementById('btn-custom-open-player')?.addEventListener('click', () => {
   closeCustomizeModal();
@@ -2442,7 +2483,9 @@ function syncRagdollLayoutEditorUI() {
 function openRagdollLayoutEditor() {
   editingRagdollLayout = loadRagdollLayout();
   syncRagdollLayoutEditorUI();
-  document.getElementById('ragdoll-layout-editor-modal')?.classList.remove('hidden');
+  const modal = document.getElementById('ragdoll-layout-editor-modal');
+  modal?.classList.remove('hidden');
+  resetModalScroll(modal);
   syncBattlePauseState();
 }
 function closeRagdollLayoutEditor(commit = false) {
@@ -2466,7 +2509,7 @@ function closeRagdollLayoutEditor(commit = false) {
     window.innerWidth <= 859 &&
     window.innerHeight > window.innerWidth;
 
-  const modalIds = ['settings-modal', 'ragdoll-layout-editor-modal', 'context-help-modal'];
+  const modalIds = ['settings-modal', 'ragdoll-layout-editor-modal', 'context-help-modal', 'guide-modal'];
   modalIds.forEach((id) => {
     const backdrop = document.getElementById(id);
     const card = backdrop?.querySelector('.share-modal-card');
@@ -3489,13 +3532,15 @@ ACTION_POSE_KEYS.forEach((actKey) => {
         im.onerror = reject;
         im.src = dataUrl;
       });
-      const res = await autoCutoutHuman(img);
-      const check = validateCutoutHasSubject(res.canvas);
+      const res = await autoCutoutHuman(file);
+      const check = validateCutoutHasSubject(res.cutCanvas, res.engine);
       if (!check.ok) {
-        showShareToast('人物・被写体を検出できませんでした。別の写真でお試しください！');
+        showShareToast(check.message || '人物・被写体を検出できませんでした。別の写真でお試しください！');
         return;
       }
-      const sticker = await buildActionPoseSticker(res.canvas, currentEditorBorderOpts());
+      const sticker = await buildActionPoseSticker(res.cutCanvas, currentEditorBorderOpts());
+      if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
+      if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
       if (!target.actionDataUrls) target.actionDataUrls = {};
       if (!target.actionImgs) target.actionImgs = {};
       target.actionDataUrls[actKey] = sticker.dataUrl;
@@ -5190,7 +5235,9 @@ async function openOneClickShare({ mode = 'room', lockMode = null, gameHint = nu
   shareModalLockMode = lockMode;
   shareGameHint = gameHint;
   const payload = renderShareModalContent();
-  document.getElementById('share-modal').classList.remove('hidden');
+  const shareModal = document.getElementById('share-modal');
+  shareModal.classList.remove('hidden');
+  resetModalScroll(shareModal);
 
   const copied = await copyTextToClipboard(payload.url);
   if (copied) {
@@ -5480,6 +5527,16 @@ function clearReadyTimers() {
   readyPausableTimers.clearAll();
   battleModalPaused = false;
   battleModalPausedAt = 0;
+  if (activeFinishTimeline) {
+    activeFinishTimeline.kill();
+    activeFinishTimeline = null;
+  }
+  const cutin = document.getElementById('ready-cutin');
+  if (cutin) {
+    gsap.killTweensOf(cutin);
+    cutin.classList.add('hidden');
+    gsap.set(cutin, { clearProps: 'all' });
+  }
   if (fourKomaPeriodicTimer) {
     clearInterval(fourKomaPeriodicTimer);
     fourKomaPeriodicTimer = null;
@@ -5506,6 +5563,10 @@ function playUniversalFinishCutin(onComplete) {
     onComplete();
     return;
   }
+  if (activeFinishTimeline) {
+    activeFinishTimeline.kill();
+    activeFinishTimeline = null;
+  }
   const band = ov.querySelector('.ufo-band');
   const ring = ov.querySelector('.ufo-ring');
   const text = ov.querySelector('.ufo-text');
@@ -5524,11 +5585,13 @@ function playUniversalFinishCutin(onComplete) {
 
   const tl = gsap.timeline({
     onComplete: () => {
+      activeFinishTimeline = null;
       ov.classList.add('hidden');
       gsap.set([ov, band, ring, text], { clearProps: 'all' });
       onComplete();
     }
   });
+  activeFinishTimeline = tl;
   tl.fromTo(band, { opacity: 0 }, { opacity: 1, duration: 0.16, ease: 'power2.out' }, 0)
     .fromTo(ring, { scale: 0.35, opacity: 0.72 }, { scale: 2.35, opacity: 0, duration: 0.52, ease: 'power2.out' }, 0)
     .fromTo(text, { scale: 0.28, opacity: 0 }, { scale: 1.04, opacity: 1, duration: 0.32, ease: 'back.out(1.75)' }, 0)
@@ -5657,7 +5720,22 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
   lastLaunchWasRematch = Boolean(isQuickRematch);
   currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
   if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
-    p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, 'turn', false, ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiSizeMode);
+    p2p.sendStartMatch(
+      mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, 'turn', false,
+      ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiSizeMode,
+      {
+        ragdollTargetWins,
+        ragdollStageMode,
+        bridgeStageMode,
+        bridgeSizeMode,
+        bridgeWindMode,
+        bridgeTurnSec,
+        wallholeWalls,
+        wallholeSpeed,
+        findcloneTargetWins,
+        findcloneCrowd
+      }
+    );
   }
   const targetStage = mode === 'grandprix'
     ? (() => { gpActive = true; gpStageIdx = 0; gpWins = 0; return getActiveGpOrder()[0]; })()
@@ -5675,6 +5753,7 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
 }
 
 function launchSingleStage(stageMode, deferReadyIntro = false) {
+  activeBattleStageMode = stageMode;
   clearReadyTimers();
   if (mcShoutRevertTimer) clearTimeout(mcShoutRevertTimer);
   if (activeGame) activeGame.destroy();
@@ -5747,7 +5826,18 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     ? { role: p2p.role, send: (payload) => p2p.sendGameAction(payload) }
     : null;
 
-  const myFighter = (isOnline && p2p.role === 'guest') ? p2F : p1F;
+  const bridgeRoster = stageMode === 'bridge'
+    ? (gpActive
+      ? [p1F, ...(p2F && p2F.id !== p1F?.id ? [p2F] : []), ...deck.filter((f) => f && f.id !== p1F?.id && f.id !== p2F?.id)].slice(0, MAX_BRIDGE_PICK)
+      : getBridgeActiveRoster())
+    : deck;
+  const effectiveP1F = stageMode === 'bridge' ? (bridgeRoster[0] || p1F) : p1F;
+  const effectiveP2F = stageMode === 'bridge' ? (bridgeRoster[1] || bridgeRoster[0] || p2F) : p2F;
+  const myFighter = (isOnline && p2p.role === 'guest') ? effectiveP2F : effectiveP1F;
+
+  const myProfileAvatarImg = getProfileAvatarImage();
+  const p1AvatarImg = (!isOnline || p2p.role === 'host') ? myProfileAvatarImg : null;
+  const p2AvatarImg = (isOnline && p2p.role === 'guest') ? myProfileAvatarImg : null;
 
   const applyWinLoseStyle = (won) => {
     koText.textContent = won ? 'YOU WIN!' : 'YOU LOSE...';
@@ -5869,43 +5959,79 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         fourKomaPeriodicTimer = null;
       }
       const matchDurationSec = Math.max(0.5, (performance.now() - matchStartedAt) / 1000);
-      let finalWin = Boolean(didWin);
-      if (activeGame?.getMatchResultSummary) {
-        const sum = activeGame.getMatchResultSummary();
+      const stageWon = Boolean(didWin);
+      let finalWin = stageWon;
+      let gpIsFinalStage = false;
+      let gpTotalStages = 0;
+      let gpNeededWins = 0;
+      if (gpActive) {
+        const order = getActiveGpOrder();
+        gpTotalStages = order.length;
+        gpNeededWins = Math.ceil(gpTotalStages / 2);
+        if (stageWon) gpWins++;
+        gpIsFinalStage = gpStageIdx >= gpTotalStages - 1;
+        if (gpIsFinalStage) {
+          finalWin = gpWins >= gpNeededWins;
+        }
+      }
+
+      const rawSummary = activeGame?.getMatchResultSummary
+        ? activeGame.getMatchResultSummary()
+        : {
+          p1Name: p1DisplayName,
+          p2Name: p2DisplayName,
+          p1Wins: stageWon ? 1 : 0,
+          p2Wins: stageWon ? 0 : 1,
+          targetWins: 1,
+          turnMode: 'turn',
+          p1Fighter: effectiveP1F,
+          p2Fighter: effectiveP2F
+        };
+
+      const p1WonStage = typeof rawSummary.p1Won === 'boolean'
+        ? rawSummary.p1Won
+        : (isOnline && p2p.role === 'guest' ? !stageWon : stageWon);
+
+      if (gpIsFinalStage) {
         lastFinishedSummary = {
-          ...sum,
+          ...rawSummary,
+          p1Name: p1DisplayName,
+          p2Name: p2DisplayName,
+          p1Wins: gpWins,
+          p2Wins: Math.max(0, gpTotalStages - gpWins),
+          targetWins: gpNeededWins,
+          p1Won: finalWin,
+          didWin: finalWin,
+          stageMode: 'grandprix',
+          p1AvatarImg,
+          p2AvatarImg,
+          modeTitle: 'H-1グランプリ 総合結果'
+        };
+      } else {
+        lastFinishedSummary = {
+          ...rawSummary,
+          p1Won: p1WonStage,
           didWin: finalWin,
           stageMode,
-          modeTitle: (stageMode === 'ohajiki' && ohajikiChaosMode !== 'standard' && CHAOS_MODES[ohajikiChaosMode])
+          p1AvatarImg: rawSummary.p1AvatarImg || p1AvatarImg,
+          p2AvatarImg: rawSummary.p2AvatarImg || p2AvatarImg,
+          modeTitle: (stageMode === 'ohajiki' && !gpActive && ohajikiChaosMode !== 'standard' && CHAOS_MODES[ohajikiChaosMode])
             ? CHAOS_MODES[ohajikiChaosMode].badge
             : `${GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX'} 対戦結果`
         };
-        // 通算人斬りカウンターON時、1P勝利（または100人斬り撃破数）を自動加算！
-        if (streamerStreakState.enabled) {
-          if (stageMode === 'ohajiki' && ohajikiChaosMode === 'hundred_slash') {
-            streamerStreakState.count += (sum.p1Wins || 0);
-          } else if (didWin) {
-            streamerStreakState.count += 1;
-          }
-          saveStreamerStreakState();
-          syncStreamerCounterUI();
-          syncSafeModeUI();
-          updateToyboxWaitingRoomUI();
+      }
+
+      // 通算人斬りカウンターON時、1P勝利（または100人斬り撃破数）を自動加算！
+      if (streamerStreakState.enabled) {
+        if (stageMode === 'ohajiki' && !gpActive && ohajikiChaosMode === 'hundred_slash') {
+          streamerStreakState.count += (rawSummary.p1Wins || 0);
+        } else if (stageWon) {
+          streamerStreakState.count += 1;
         }
-      } else {
-        lastFinishedSummary = {
-          p1Name: p1DisplayName,
-          p2Name: p2DisplayName,
-          p1Wins: didWin ? 1 : 0,
-          p2Wins: didWin ? 0 : 1,
-          targetWins: 1,
-          turnMode: 'turn',
-          didWin: finalWin,
-          stageMode,
-          p1Fighter: p1F,
-          p2Fighter: p2F,
-          modeTitle: `${GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX'} 対戦結果`
-        };
+        saveStreamerStreakState();
+        syncStreamerCounterUI();
+        syncSafeModeUI();
+        updateToyboxWaitingRoomUI();
       }
 
       // Finalize 4-koma panels right at match end
@@ -5925,20 +6051,15 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
 
       const revealResultOverlay = () => {
         if (gpActive) {
-          const order = getActiveGpOrder();
-          const totalStages = order.length;
-          const neededWins = Math.ceil(totalStages / 2);
-          if (didWin) gpWins++;
-          if (gpStageIdx < totalStages - 1) {
-            koSub.textContent = `GP 第${gpStageIdx + 1}/${totalStages}戦終了（現在 ${gpWins}勝）`;
+          if (!gpIsFinalStage) {
+            koSub.textContent = `GP 第${gpStageIdx + 1}/${gpTotalStages}戦終了（現在 ${gpWins}勝）`;
             koSub.classList.remove('hidden');
             applyWinLoseStyle(finalWin);
             document.getElementById('btn-next-gp').classList.remove('hidden');
             document.getElementById('btn-rematch').classList.add('hidden');
             document.getElementById('btn-next-random-game')?.classList.add('hidden');
           } else {
-            finalWin = gpWins >= neededWins;
-            koSub.textContent = `GP 最終結果: ${totalStages}戦中 ${gpWins}勝！`;
+            koSub.textContent = `GP 最終結果: ${gpTotalStages}戦中 ${gpWins}勝！`;
             koSub.classList.remove('hidden');
             applyWinLoseStyle(finalWin);
             document.getElementById('btn-rematch').classList.remove('hidden');
@@ -5969,7 +6090,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         const scoreStat = document.getElementById('ko-score-stat');
         if (scoreRibbon && scoreMain && scoreStat && lastFinishedSummary) {
           const s = lastFinishedSummary;
-          if (stageMode === 'bridge') {
+          if (s.stageMode === 'bridge') {
             const stackCnt = s.stackCount || 0;
             const meters = Number.isFinite(s.maxHeightMeters) ? `${s.maxHeightMeters.toFixed(1)}m` : '';
             scoreMain.textContent = `${stackCnt}体積み ${meters}`.trim();
@@ -5980,7 +6101,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
           const secs = String(Math.floor(matchDurationSec % 60)).padStart(2, '0');
           const highlightBits = [`試合時間 ${mins}:${secs}`];
           if (s.maxKmh > 0) highlightBits.unshift(`最高 ${Math.round(s.maxKmh)}km/h`);
-          else if (stageMode === 'wallhole' && Number.isFinite(s.wallsPassed)) highlightBits.unshift(`突破 ${s.wallsPassed}/${s.targetWins}枚`);
+          else if (s.stageMode === 'wallhole' && Number.isFinite(s.wallsPassed)) highlightBits.unshift(`突破 ${s.wallsPassed}/${s.targetWins}枚`);
           scoreStat.textContent = highlightBits.join(' ／ ');
           scoreRibbon.classList.remove('hidden');
         }
@@ -5995,10 +6116,8 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
       };
 
       if (stageMode === 'bridge') {
-        // タワーバトルは崩落物理と同時に自身のFINISH!!演出を再生済みのためそのままリザルト画面へ！
         revealResultOverlay();
       } else {
-        // おはじき・ハリセン・カベ穴・ニセモノさがし全種目でタワーバトル統一「FINISH!!」＋ゴング演出を再生 → 完全消滅後にリザルト表示！
         playUniversalFinishCutin(() => {
           playSE(finalWin ? 'cheer_win' : 'clap_lose', 0.9);
           revealResultOverlay();
@@ -6009,14 +6128,6 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
       updateTowerStampFabLayout(layout);
     }
   };
-
-  const bridgeRoster = stageMode === 'bridge' ? getBridgeActiveRoster() : deck;
-  const effectiveP1F = stageMode === 'bridge' ? (bridgeRoster[0] || p1F) : p1F;
-  const effectiveP2F = stageMode === 'bridge' ? (bridgeRoster[1] || bridgeRoster[0] || p2F) : p2F;
-
-  const myProfileAvatarImg = getProfileAvatarImage();
-  const p1AvatarImg = (!isOnline || p2p.role === 'host') ? myProfileAvatarImg : null;
-  const p2AvatarImg = (isOnline && p2p.role === 'guest') ? myProfileAvatarImg : null;
 
   const gameOpts = {
     net: netBridge,
@@ -6031,7 +6142,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     stageTheme: ohajikiStageTheme,
     sizeMode: ohajikiSizeMode,
     bigEveryone: ohajikiSizeMode === 'big',
-    chaosMode: stageMode === 'ohajiki' ? ohajikiChaosMode : 'standard',
+    chaosMode: (stageMode === 'ohajiki' && !gpActive) ? ohajikiChaosMode : 'standard',
     bridgeStage: bridgeStageMode,
     bridgeSizeMode,
     bridgeWindMode,
@@ -6042,7 +6153,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     wallholeSpeed,
     findcloneTargetWins,
     findcloneCrowd,
-    bestStackCount: loadRecords().bestTowerStack || 0,
+    bestStackCount: loadRecords().bridgeBestStack || 0,
     rosterPool: bridgeRoster,
     streamerCounterOn: streamerStreakState.enabled,
     streamerStreak: streamerStreakState.count,
@@ -6118,8 +6229,17 @@ function startReadyGoSequence(stageMode) {
 document.getElementById('btn-launch-match').addEventListener('click', () => startModeOrGP(selectedGame, false, null, false));
 document.getElementById('btn-launch-match-mobile')?.addEventListener('click', () => startModeOrGP(selectedGame, false, null, false));
 document.getElementById('btn-next-gp').addEventListener('click', () => {
+  const order = getActiveGpOrder();
+  if (!gpActive || battleLaunchAnimating || gpStageIdx + 1 >= order.length) return;
   gpStageIdx++;
-  launchSingleStage(getActiveGpOrder()[gpStageIdx]);
+  lastLaunchWasRematch = false;
+  try { window.screen?.orientation?.unlock?.(); } catch (_) {}
+  const nextStage = order[gpStageIdx];
+  playBattleLaunchTransition(
+    nextStage,
+    () => launchSingleStage(nextStage, true),
+    () => startReadyGoSequence(nextStage)
+  );
 });
 document.getElementById('btn-rematch').addEventListener('click', () => startModeOrGP(selectedGame, false, null, true));
 
@@ -6148,7 +6268,9 @@ document.getElementById('btn-view-4koma')?.addEventListener('click', async () =>
   if (previewImg && lastFourKomaCanvas) {
     previewImg.src = lastFourKomaCanvas.toDataURL('image/png');
   }
-  document.getElementById('fourkoma-modal')?.classList.remove('hidden');
+  const fkModal = document.getElementById('fourkoma-modal');
+  fkModal?.classList.remove('hidden');
+  resetModalScroll(fkModal);
 });
 
 document.getElementById('btn-close-fourkoma-modal')?.addEventListener('click', () => {
@@ -6211,8 +6333,8 @@ document.getElementById('btn-save-result-card').addEventListener('click', async 
   playSE('confirm_big', 0.88);
   const ok = await generateAndDownloadResultCard({
     ...lastFinishedSummary,
-    p1AvatarImg: lastFinishedSummary?.p1AvatarImg || getProfileAvatarImage(),
-    p2AvatarImg: lastFinishedSummary?.p2AvatarImg || null
+    p1AvatarImg: lastFinishedSummary?.p1AvatarImg ?? null,
+    p2AvatarImg: lastFinishedSummary?.p2AvatarImg ?? null
   });
   if (ok) {
     showShareToast('勝敗ショット記念画像を保存しました！LINEやXに貼って自慢しよう！');
@@ -6251,6 +6373,10 @@ document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
 });
 function exitBattleToPrep() {
   clearReadyTimers();
+  gpActive = false;
+  gpStageIdx = 0;
+  gpWins = 0;
+  activeBattleStageMode = null;
   setBgmIntensity('normal');
   battleShaderFX.clear();
   updateTowerStampFabLayout({ visible: false });
@@ -6301,15 +6427,23 @@ function attachHoldRepeatButton(id, actionFn, repeatMs = 68) {
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
+    if (isBattleBlockingModalOpen()) return;
     stopHold();
     actionFn();
     holdDelay = setTimeout(() => {
-      holdInterval = setInterval(actionFn, repeatMs);
+      holdInterval = setInterval(() => {
+        if (!document.getElementById('screen-battle')?.classList.contains('active') || isBattleBlockingModalOpen() || !el.offsetParent) {
+          stopHold();
+          return;
+        }
+        actionFn();
+      }, repeatMs);
     }, 210);
   });
   ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((evName) => {
     el.addEventListener(evName, stopHold);
   });
+  window.addEventListener('blur', stopHold);
 }
 attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 110);
 attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 110);
@@ -6361,7 +6495,10 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
     el.classList.add('is-charging');
     holdTimer = setTimeout(() => {
       holdTimer = null;
-      if (activePointerId === null) return;
+      if (activePointerId === null || isBattleBlockingModalOpen() || !document.getElementById('screen-battle')?.classList.contains('active')) {
+        resetChargeVisual(0);
+        return;
+      }
       isCharged = true;
       el.classList.remove('is-charging');
       el.classList.add('is-hold-charged');
@@ -6413,15 +6550,20 @@ bindTapOrHoldActionButton(
 (() => {
   const gBtn = document.getElementById('btn-rag-guard');
   if (!gBtn) return;
+  let activeGuardPointerId = null;
   gBtn.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
     if (gBtn.disabled || isBattleBlockingModalOpen()) return;
     e.preventDefault();
+    activeGuardPointerId = e.pointerId;
     gBtn.setPointerCapture?.(e.pointerId);
     if (activeGame?.actionGuardHold) activeGame.actionGuardHold(true);
     else activeGame?.actionGuard?.();
   });
-  const endGuard = () => {
+  const endGuard = (e) => {
+    if (activeGuardPointerId === null) return;
+    if (e?.pointerId !== undefined && e.pointerId !== activeGuardPointerId) return;
+    activeGuardPointerId = null;
     activeGame?.actionGuardHold?.(false);
   };
   gBtn.addEventListener('pointerup', endGuard);
@@ -6495,14 +6637,16 @@ window.addEventListener('keydown', (e) => {
 
   if (activeGame.isLocal2P && activeGame.local2PMove) {
     if (e.key === 'ArrowLeft') {
+      e.preventDefault();
       if (activeGame.setMoveInput) activeGame.setMoveInput(-1, 'p2');
       else activeGame.local2PMove('left');
     }
     if (e.key === 'ArrowRight') {
+      e.preventDefault();
       if (activeGame.setMoveInput) activeGame.setMoveInput(1, 'p2');
       else activeGame.local2PMove('right');
     }
-    if (e.key === 'ArrowUp' && !e.repeat) { e.preventDefault(); activeGame.local2PMove('up'); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); activeGame.local2PMove('up'); }
     if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.local2PMove('down'); }
     if (e.key === '/' || e.key === 'Shift') activeGame.local2PMove('harisen');
     if (e.key === 'Enter') activeGame.local2PMove('kick');
@@ -6534,7 +6678,8 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (activeGame?.actionGuardHold) {
     const k = e.key.toLowerCase();
-    if (k === 'd' || k === 'c' || k === 'w' || e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+    const isP1GuardKey = k === 'd' || k === 'c' || k === 'w' || (!activeGame.isLocal2P && (e.key === 'ArrowUp' || e.key === 'ArrowRight'));
+    if (isP1GuardKey) {
       activeGame.actionGuardHold(false);
     }
   }
