@@ -7340,6 +7340,10 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
   padding: 4px 4px !important;
   font-size: 0.68rem !important;
   min-height: 26px !important;
+  background: linear-gradient(180deg, #fff6cc 0%, #ffe066 100%) !important;
+  color: #1c103b !important;
+  border: 2px solid #1c103b !important;
+  box-shadow: 0 2px 0 #1c103b !important;
 }
 
 /* プレイヤープロフィール画像 UI（カスタマイズ・設定・準備画面） */

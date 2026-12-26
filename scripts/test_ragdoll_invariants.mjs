@@ -1,8 +1,8 @@
 /**
- * タイマンボコスカ乱闘（GAME 03 v9.0）3すくみ・4タイプ特性＆必殺技・プロフィール画像・全ステージ自動回帰テスト
+ * タイマンボコスカ乱闘（GAME 03 v11.0 本格HP制・穴なし地続き・ビッグキャラ2D格ゲー）自動回帰テスト
  *
  * 実コード（src/game_ragdoll.js の RagdollBrawlGame 本番クラス）を Node.js 上で直接実行し、
- * 改修時のデグレードを自動検出します。
+ * 3すくみ・瞬時カウンター・HP0決着・壁バウンド・4タイプ特性＆必殺技のデグレードを自動検出します。
  */
 
 function makeStubCtx() {
@@ -23,7 +23,7 @@ function makeStubCtx() {
   );
 }
 
-function makeStubCanvas(w = 844, h = 330) {
+function makeStubCanvas(w = 844, h = 390) {
   return {
     width: w,
     height: h,
@@ -88,13 +88,7 @@ const { COMMENTARY_VOICE_ENABLED } = await import('../src/audio.js');
 const { sanitizeRagdollLayout, RAGDOLL_LAYOUT_PRESETS, getDefaultRagdollLayout } = await import('../src/ragdoll_layout.js');
 
 function makeFighter(id, title, stats = { weight: 65, power: 68, speed: 65, spin: 65 }) {
-  return {
-    id,
-    title,
-    stats,
-    actionDataUrls: {},
-    actionImgs: {}
-  };
+  return { id, title, stats, actionDataUrls: {}, actionImgs: {} };
 }
 
 const F_POWER = () => makeFighter('fp', 'パワー型', { weight: 60, power: 92, speed: 60, spin: 60 });
@@ -103,7 +97,7 @@ const F_SPEED = () => makeFighter('fs', 'スピード型', { weight: 60, power: 
 const F_ROLL = () => makeFighter('fr', 'ロール型', { weight: 60, power: 60, speed: 60, spin: 92 });
 
 function createMatch(stage = 'standard', extraOpts = {}) {
-  const canvas = makeStubCanvas(844, 330);
+  const canvas = makeStubCanvas(844, 390);
   const f1 = extraOpts.f1 || makeFighter('f1', 'テスト1P');
   const f2 = extraOpts.f2 || makeFighter('f2', 'テスト2P');
   const events = { finishes: [], spUpdates: [] };
@@ -124,8 +118,8 @@ function createMatch(stage = 'standard', extraOpts = {}) {
   );
   g.start();
   g.unlockAfterGo();
-  g.p1.x = 440;
-  g.p2.x = 560;
+  g.p1.x = 390;
+  g.p2.x = 610;
   return { g, events };
 }
 
@@ -159,24 +153,24 @@ function check(name, cond, detail = '') {
   }
 }
 
-console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テスト ===');
+console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続き格ゲー）自動回帰テスト ===');
 
-// Test 1: 3すくみ① 殴る ＞ 蹴る
+// Test 1: 3すくみ① 殴る ＞ 蹴る（割り込みカウンター!!）
 {
   const { g } = createMatch('standard');
   g.triggerAction('p1', 'punch');
   g.triggerAction('p2', 'kick');
-  advanceMs(g, 380);
+  advanceMs(g, 360);
   const hasInterrupt = g.popups.some((p) => String(p.text).includes('割り込み'));
   check(
-    '3すくみ①：殴るが蹴りの予備動作を割り込み潰し（割り込み!!）',
-    g.p2.damage > 0 && g.p1.damage === 0 && hasInterrupt,
-    `p1Dmg=${g.p1.damage}, p2Dmg=${g.p2.damage}, interrupt=${hasInterrupt}`
+    '3すくみ①：殴るが蹴り予備動作を潰して割り込みカウンター（HP削り＋無傷）',
+    g.p2.hp < g.p2.maxHp && g.p1.hp === g.p1.maxHp && hasInterrupt,
+    `p1Hp=${g.p1.hp}/${g.p1.maxHp}, p2Hp=${g.p2.hp}/${g.p2.maxHp}, interrupt=${hasInterrupt}`
   );
   g.destroy();
 }
 
-// Test 2: 3すくみ② 蹴る ＞ ガード
+// Test 2: 3すくみ② 蹴る ＞ ガード（ガードブレイク!!）
 {
   const { g } = createMatch('standard');
   g.triggerAction('p2', 'guard');
@@ -184,26 +178,27 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
   g.triggerAction('p1', 'kick');
   advanceMs(g, 480);
   const hasBreak = g.popups.some((p) => String(p.text).includes('ガードブレイク'));
+  const dealt = g.p2.maxHp - g.p2.hp;
   check(
-    '3すくみ②：蹴りがガードを粉砕（ガードブレイク!!＋大ダメージ）',
-    g.p2.damage >= 24 && g.p1.damage === 0 && hasBreak,
-    `p1Dmg=${g.p1.damage}, p2Dmg=${g.p2.damage}, break=${hasBreak}`
+    '3すくみ②：蹴りがガードを粉砕（ガードブレイク!! 20HP以上大ダメージ）',
+    dealt >= 20 && g.p1.hp === g.p1.maxHp && hasBreak,
+    `dealt=${dealt}, break=${hasBreak}`
   );
   g.destroy();
 }
 
-// Test 3: 3すくみ③ ガード ＞ 殴る
+// Test 3: 3すくみ③ ガード ＞ 殴る（ジャストカウンター反撃!!）
 {
   const { g } = createMatch('standard');
   g.triggerAction('p1', 'guard');
   advanceMs(g, 40);
   g.triggerAction('p2', 'punch');
   advanceMs(g, 360);
-  const hasCounter = g.popups.some((p) => String(p.text).includes('真顔カウンター'));
+  const hasCounter = g.popups.some((p) => String(p.text).includes('ジャストカウンター'));
   check(
-    '3すくみ③：ガードが殴りを完全防御→真顔カウンター＋SP大量獲得',
-    g.p1.damage === 0 && g.p1.spGauge >= 20 && hasCounter,
-    `p1Dmg=${g.p1.damage}, p1Sp=${g.p1.spGauge}, counter=${hasCounter}`
+    '3すくみ③：ガードが殴りを完全防御→ジャストカウンター反撃（相手HP減少＆SP大量獲得）',
+    g.p1.hp === g.p1.maxHp && g.p2.hp < g.p2.maxHp && g.p1.spGauge >= 24 && hasCounter,
+    `p1Hp=${g.p1.hp}, p2Hp=${g.p2.hp}, p1Sp=${g.p1.spGauge}, counter=${hasCounter}`
   );
   g.destroy();
 }
@@ -213,17 +208,17 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
   const { g } = createMatch('standard');
   g.triggerAction('p1', 'punch');
   g.triggerAction('p2', 'punch');
-  advanceMs(g, 340);
+  advanceMs(g, 320);
   const hasClash = g.popups.some((p) => String(p.text).includes('相殺クラッシュ'));
   check(
-    '同時同技（殴る×殴る）で相殺クラッシュ＆双方SPチャージ',
-    g.p1.damage === 0 && g.p2.damage === 0 && g.p1.spGauge > 0 && g.p2.spGauge > 0 && hasClash,
-    `p1Dmg=${g.p1.damage}, p2Dmg=${g.p2.damage}, clash=${hasClash}`
+    '同時同技（殴る×殴る）で相殺クラッシュ（双方ノーダメ＋SPチャージ）',
+    g.p1.hp === g.p1.maxHp && g.p2.hp === g.p2.maxHp && g.p1.spGauge > 0 && g.p2.spGauge > 0 && hasClash,
+    `p1Hp=${g.p1.hp}, p2Hp=${g.p2.hp}, clash=${hasClash}`
   );
   g.destroy();
 }
 
-// Test 5: 4タイプ別パッシブ特性がゲームシステムに確実に効いているか検証
+// Test 5: 4タイプ別パッシブ特性（WEIGHT最大HP115 / SPEED最速発生 / ROLL SP+30% / POWER高火力）
 {
   const { g: gPow } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
   const { g: gWgt } = createMatch('standard', { f1: F_SPEED(), f2: F_WEIGHT() });
@@ -238,29 +233,31 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
   gPow.addSpGauge(gPow.p1, 20);
 
   check(
-    '4タイプ別パッシブ：SPEED最速発生＆硬直短縮 / WEIGHTガード延長 / ROLL SP増加+30%',
+    '4タイプ別パッシブ：WEIGHT最大HP115 / SPEED最速発生＆硬直短縮 / ROLL SP+30%',
+    gWgt.p2.maxHp === 115 && gPow.p1.maxHp === 100 &&
     tSpd.startupMs < tPow.startupMs &&
     tSpd.recoveryMs < tPow.recoveryMs &&
     tGuardWgt.activeMs > tGuardSpd.activeMs &&
     gRoll.p1.spGauge > gPow.p1.spGauge + 4,
-    `spdSt=${tSpd.startupMs}<powSt=${tPow.startupMs}, wgtGuard=${tGuardWgt.activeMs}>${tGuardSpd.activeMs}, rollSp=${gRoll.p1.spGauge.toFixed(1)}>${gPow.p1.spGauge.toFixed(1)}`
+    `wgtHp=${gWgt.p2.maxHp}, spdSt=${tSpd.startupMs}<${tPow.startupMs}, rollSp=${gRoll.p1.spGauge.toFixed(1)}>${gPow.p1.spGauge.toFixed(1)}`
   );
   gPow.destroy(); gWgt.destroy(); gRoll.destroy();
 }
 
-// Test 6: 全4タイプ別 SP必殺技（POWER / WEIGHT+アーマー / SPEED連打+SP還元 / ROLLサイクロン投げ）
+// Test 6: 全4タイプ別 HP制 SP必殺技
 {
-  // 6a: POWER ギガインパクト正拳突き
+  // 6a: POWER ギガインパクト正拳突き（36HP+）
   const { g: gp } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
   gp.p1.spGauge = 100;
   gp.triggerAction('p1', 'sp');
   advanceMs(gp, 520);
   gp.triggerAction('p2', 'guard');
   advanceMs(gp, 420);
+  const powDealt = gp.p2.maxHp - gp.p2.hp;
   check(
-    'POWER SP「ギガインパクト正拳突き」：ガード貫通＆超高火力（>=38%）',
-    getRagdollSpProfile(gp.p1.fighter).key === 'power' && gp.p2.damage >= 38 && gp.p1.damage === 0,
-    `p2Dmg=${gp.p2.damage}`
+    'POWER SP「ギガインパクト正拳突き」：ガード貫通＆34HP以上一撃',
+    getRagdollSpProfile(gp.p1.fighter).key === 'power' && powDealt >= 34 && gp.p1.hp === gp.p1.maxHp,
+    `powDealt=${powDealt}`
   );
   gp.destroy();
 
@@ -270,11 +267,12 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
   gw.triggerAction('p1', 'sp');
   advanceMs(gw, 520);
   advanceMs(gw, 420);
+  const wgtDealt = gw.p2.maxHp - gw.p2.hp;
   const armorActive = gw.p1.armorUntil > virtualNowMs + 3000;
   check(
-    'WEIGHT SP「どすこいアースクエイク」：命中＆6秒間の金剛スーパーアーマー発動',
-    gw.p2.damage >= 30 && armorActive,
-    `p2Dmg=${gw.p2.damage}, armorActive=${armorActive}`
+    'WEIGHT SP「どすこいアースクエイク」：24HP以上命中＆6秒スーパーアーマー発動',
+    wgtDealt >= 24 && armorActive,
+    `wgtDealt=${wgtDealt}, armorActive=${armorActive}`
   );
   gw.destroy();
 
@@ -283,93 +281,65 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
   gs.p1.spGauge = 100;
   gs.triggerAction('p1', 'sp');
   advanceMs(gs, 520);
-  advanceMs(gs, 880);
+  advanceMs(gs, 860);
+  const spdDealt = gs.p2.maxHp - gs.p2.hp;
   check(
-    'SPEED SP「音速メテオラッシュ」：連続コンボ大ダメージ＋SP25%還元',
-    gs.p2.damage >= 40 && gs.p1.spGauge >= 24,
-    `p2Dmg=${gs.p2.damage}, p1SpRefund=${gs.p1.spGauge.toFixed(1)}`
+    'SPEED SP「音速メテオラッシュ」：4連打30HP以上＆SP25%還元',
+    spdDealt >= 30 && gs.p1.spGauge >= 24,
+    `spdDealt=${spdDealt}, refund=${gs.p1.spGauge.toFixed(1)}`
   );
   gs.destroy();
 
-  // 6d: ROLL 大回転サイクロン投げ（空中旋回→最寄り崖外へ投げ）
+  // 6d: ROLL 大回転サイクロン投げ（30HP以上叩きつけ）
   const { g: gr } = createMatch('standard', { f1: F_ROLL(), f2: F_POWER() });
-  gr.p1.x = 610; // 右端寄りに配置 → 右方向へ投げるはず！
-  gr.p2.x = 520;
   gr.p1.spGauge = 100;
   gr.triggerAction('p1', 'sp');
   advanceMs(gr, 520);
-  advanceMs(gr, 1200);
+  advanceMs(gr, 1100);
+  const rollDealt = gr.p2.maxHp - gr.p2.hp;
   check(
-    'ROLL SP「大回転サイクロン投げ」：掴み大回転後に最寄り崖方向へ豪快投げ',
-    gr.p2.damage >= 34 && gr.p2.x > 650,
-    `p2Dmg=${gr.p2.damage}, p2X=${gr.p2.x.toFixed(1)}`
+    'ROLL SP「大回転サイクロン投げ」：空中大回転叩きつけ30HP以上',
+    rollDealt >= 30,
+    `rollDealt=${rollDealt}`
   );
   gr.destroy();
 }
 
-// Test 7: 0%から1発即死しない黄金バランス＆フィニッシュズーム非誤爆
+// Test 7: HP0 KO決着＋100%確定フィニッシュズーム＋穴なし壁バウンド
 {
-  const { g } = createMatch('standard');
+  const { g } = createMatch('standard', { targetWins: 1, f1: F_POWER(), f2: F_SPEED() });
+  g.p2.hp = 12;
+  g.p2.displayHp = 12;
   g.triggerAction('p1', 'punch');
-  advanceMs(g, 1600);
+  advanceMs(g, 420);
   check(
-    '黄金バランス：0%から通常殴り1発で即場外KOせず白熱ラリーが続く',
-    g.p1Wins === 0 && g.p2Wins === 0 && !g.finishZoom,
-    `p1Wins=${g.p1Wins}, p2Wins=${g.p2Wins}, zoom=${Boolean(g.finishZoom)}`
+    'HP0 K.O.決着：体力0到達で100%確実にフィニッシュズーム＆勝利判定が発火',
+    g.p2.hp === 0 && g.p1Wins === 1 && g.finished && Boolean(g.finishZoom || g.koBanner),
+    `p2Hp=${g.p2.hp}, p1Wins=${g.p1Wins}, finished=${g.finished}`
   );
   g.destroy();
 
-  let zoomTriggeredCount = 0;
-  let falseZoomCount = 0;
-  for (const stage of ['standard', 'ice', 'narrow']) {
-    for (const dmg of [75, 115, 155]) {
-      for (const fMaker of [F_POWER, F_WEIGHT, F_SPEED, F_ROLL]) {
-        const { g: m } = createMatch(stage, { targetWins: 1, f1: fMaker(), f2: F_SPEED() });
-        m.p2.damage = dmg;
-        m.p2.x = stage === 'narrow' ? 620 : 680;
-        m.p1.x = m.p2.x - 110;
-        m.p1.spGauge = 100;
-        m.triggerAction('p1', 'sp');
-        advanceMs(m, 520);
-        let sawZoom = false;
-        for (let step = 0; step < 340; step++) {
-          advanceMs(m, 1000 / 60);
-          if (m.finishZoom) sawZoom = true;
-          if (m.finished) break;
-        }
-        if (sawZoom) {
-          zoomTriggeredCount++;
-          if (!m.finished && m.p1Wins === 0) falseZoomCount++;
-        }
-        m.destroy();
-      }
-    }
-  }
+  // 穴なし・地続きステージ：画面端まで吹っ飛んでも落下せず壁バウンドでアリーナ内に留まる！
+  const { g: gb } = createMatch('narrow', { f1: F_POWER(), f2: F_SPEED() });
+  gb.p2.x = gb.arena.right - 20;
+  gb.p2.vx = 28;
+  advanceMs(gb, 360);
+  const bounced = gb.popups.some((p) => String(p.text).includes('WALL BOUNCE'));
   check(
-    `フィニッシュズーム非誤爆検証（全3ステージ×4タイプSP：発動${zoomTriggeredCount}回・詐欺ズーム0件）`,
-    zoomTriggeredCount >= 8 && falseZoomCount === 0,
-    `triggered=${zoomTriggeredCount}, falseZooms=${falseZoomCount}`
+    '穴なし地続き＆壁バウンド：画面端へ強打しても落下せず壁バウンドしてアリーナ内に留まる',
+    gb.p2.x >= gb.arena.left && gb.p2.x <= gb.arena.right && bounced && gb.p1Wins === 0,
+    `p2X=${gb.p2.x.toFixed(1)}, bounced=${bounced}, bounds=[${gb.arena.left},${gb.arena.right}]`
   );
+  gb.destroy();
 }
 
-// Test 8: 公正な同時場外判定＆全3ステージ描画NaNゼロ
+// Test 8: 全3ステージ描画＆CPU対戦シミュレーションでNaNゼロ
 {
-  const { g } = createMatch('standard', { targetWins: 1 });
-  g.p1.x = -120;
-  g.p2.x = 1060;
-  g.checkBlastKO(virtualNowMs);
-  check(
-    '公正な同時場外判定：より深く場外へ出た側を敗者とする',
-    g.p2Wins === 1 && g.p1Wins === 0 && g.finished,
-    `p1Wins=${g.p1Wins}, p2Wins=${g.p2Wins}, finished=${g.finished}`
-  );
-  g.destroy();
-
   let nanFound = false;
   let drawOk = true;
   for (const stage of ['standard', 'ice', 'narrow']) {
     const { g: m } = createMatch(stage, { isLocal2P: false, targetWins: 1, f1: F_ROLL(), f2: F_WEIGHT() });
-    for (const [vw, vh] of [[1280, 760], [844, 330]]) {
+    for (const [vw, vh] of [[1280, 840], [844, 390]]) {
       m.canvas.clientWidth = vw;
       m.canvas.clientHeight = vh;
       try { m.render(virtualNowMs); } catch (err) { drawOk = false; console.error(err); }
@@ -379,7 +349,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
       if (i % 55 === 20) m.actionKick();
       if (i % 70 === 40) m.actionGuard();
       advanceMs(m, 1000 / 60);
-      if (!Number.isFinite(m.p1.x) || !Number.isFinite(m.p1.y) || !Number.isFinite(m.p2.x) || !Number.isFinite(m.p2.y)) {
+      if (!Number.isFinite(m.p1.x) || !Number.isFinite(m.p1.hp) || !Number.isFinite(m.p2.x) || !Number.isFinite(m.p2.hp)) {
         nanFound = true;
         break;
       }
@@ -387,13 +357,13 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
     m.destroy();
   }
   check(
-    '全3ステージ（標準/氷/狭小）CPU対戦シミュレーション＆PC/スマホ横画面描画でNaNゼロ',
+    '全3ステージ（標準アリーナ/氷/狭小ケージ）CPU対戦＆PC/スマホ横画面描画でNaNゼロ',
     !nanFound && drawOk,
     `nanFound=${nanFound}, drawOk=${drawOk}`
   );
 }
 
-// Test 9: プロフィール画像フォールバック＆実況音声OFF＆技ポーズAPI検証
+// Test 9: プレイヤー画像・実況音声OFF・技ポーズAPI・透過丸ボタン配置検証
 {
   const fakeProfile = { complete: true, naturalWidth: 256, width: 256, height: 256 };
   const fakeFighterImg = { complete: true, naturalWidth: 512, width: 512, height: 512 };
@@ -404,17 +374,15 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
   const avWithProfile = resolvePlayerAvatar(fakeProfile, f, false);
   const avWithoutProfile = resolvePlayerAvatar(null, f, false);
   check(
-    'プレイヤー画像：登録時はプレイヤー画像・未登録時は出場キャラへ自動フォールバック＋実況音声OFF確認',
+    'プレイヤー画像フォールバック＋実況音声OFF＋技ポーズAPI確認',
     avWithProfile.isProfile && avWithProfile.img === fakeProfile &&
     !avWithoutProfile.isProfile && avWithoutProfile.img === fakeFighterImg &&
     COMMENTARY_VOICE_ENABLED === false &&
     ACTION_POSE_KEYS.join(',') === 'punch,kick,guard' &&
     getFighterActionDrawable(f, 'kick') === fakeFighterImg &&
-    getFighterActionDrawable(f, 'punch') === null,
-    `voiceEnabled=${COMMENTARY_VOICE_ENABLED}`
+    getFighterActionDrawable(f, 'punch') === null
   );
 
-  // Test 10: 透過丸ボタン配置のサニタイズ＆3プリセット検証
   const defL = getDefaultRagdollLayout();
   const clamped = sanitizeRagdollLayout({
     scale: 9.9,
@@ -422,7 +390,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
     buttons: { punch: { x: 999, y: -50 }, kick: { x: -10, y: 120 } }
   });
   check(
-    '透過丸ボタン配置カスタム：極端な座標・サイズ・透過度が安全範囲へ自動クランプ＆3プリセット存在',
+    '透過丸ボタン配置カスタム：極端値の安全クランプ＆3プリセット存在',
     Object.keys(RAGDOLL_LAYOUT_PRESETS).length === 3 &&
     defL.buttons.guard.x < 30 && defL.buttons.punch.x > 60 &&
     clamped.scale === 1.35 && clamped.opacity === 0.35 &&

@@ -252,20 +252,20 @@ const GAME_INFO = {
     title: 'タイマンボコスカ乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: 'スマホ横画面で遊べるリアルタイム3すくみ1本道実写格ゲー！アイテムなしの純粋な読み合い（殴る＞蹴る＞ガード＞殴る）と4タイプ別特性＆必殺技で相手を場外へ吹っ飛ばせ！',
+    rule: 'スマホ横画面でド迫力のビッグキャラがぶつかるHP制2D実写格ゲー！穴なし地続きステージで「殴る＞蹴る＞ガード＞殴る」の読み合い＆瞬時カウンターを決め、相手の体力を0にしてK.O.せよ！',
     ruleLines: [
-      'アイテムなしの1本道リアルタイム3すくみ実写格ゲー！（スマホ自動横画面対応）',
-      '「殴る ＞ 蹴る ＞ ガード ＞ 殴る」の読み合い＆キャラタイプ別SP必殺技で場外へ吹っ飛ばせ！'
+      '体力0でK.O.決着！穴なし地続きステージ＆ド迫力ビッグキャラの本格HP制2D格ゲー！',
+      '「殴る ＞ 蹴る ＞ ガード ＞ 殴る」の読み合い＆瞬時カウンター＋4タイプ別SP必殺技で勝利せよ！'
     ],
     controls: [
-      { key: '① 殴る・蹴る・ガード（3すくみ）', desc: '🔴殴る（最速・蹴り潰し）＞ 🟠蹴る（ガード破壊）＞ 🔵ガード（殴りを反射カウンター！）<br>※PCは A/S/D キー・2Pは J/K/L キーでも操作できます。', svg: SVG_ILLUS.ragKick },
-      { key: '② 4タイプ別特性＆SP必殺技', desc: 'POWER（正拳突き＆火力UP）／WEIGHT（地震ダイブ＆鉄壁アーマー）／SPEED（音速4連打＆最速発生）／ROLL（サイクロン投げ＆SP爆増）！<br>※PCは Space キーでSP発動。デッキで各技の専用写真ポーズも登録可能！', svg: SVG_ILLUS.ragJump }
+      { key: '① 殴る・蹴る・ガード（3すくみ＋瞬時カウンター）', desc: '🔴殴る（最速・蹴りを割り込みカウンター！）＞ 🟠蹴る（ガードブレイク大ダメージ！）＞ 🔵ガード（発生0msで殴りをジャストカウンター反撃！）<br>※PCは A/S/D キー・2Pは J/K/L キーでも操作できます。', svg: SVG_ILLUS.ragKick },
+      { key: '② 4タイプ別特性・SP必殺技＆ボタン配置カスタム', desc: 'POWER（高火力＆36HP正拳突き）／WEIGHT（最大HP115＆6秒アーマー）／SPEED（最速発生＆4連打＋SP還元）／ROLL（SP爆増＆サイクロン投げ）！<br>※設定画面の「配置編集」から透過丸ボタンの位置・大きさ・透過度を自由に変更できます。', svg: SVG_ILLUS.ragJump }
     ],
     tips: [
-      '<strong>キャラタイプが戦術を変える：</strong>POWERは高火力・WEIGHTは鉄壁＆6秒アーマー・SPEEDは最速割り込み・ROLLは必殺連発と崖際投げが強力！',
-      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」の実写写真を登録すると、技を出した瞬間にオリジナル技ポーズへ切り替わります！'
+      '<strong>瞬時カウンターがカギ：</strong>相手の「蹴り!」予備動作を見たら最速「殴る」で割り込み！相手の「殴り!」には発生0ms「ガード」でジャストカウンター反撃＋SP大量獲得！',
+      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」の実写写真を登録＆詳細編集すると、大画面でオリジナル技ポーズが炸裂します！'
     ],
-    tip: '殴る＞蹴る＞ガード＞殴りの3すくみ＋4タイプ別の特性＆必殺技！デッキで殴る・蹴る・ガードのオリジナル技ポーズ写真も登録できるぞ！'
+    tip: '体力0でK.O.！殴る＞蹴る＞ガードの瞬時カウンター読み合い＋4タイプ別SP必殺技！設定画面から透過丸ボタンの位置も自由に変更できるぞ！'
   },
   wallhole: {
     num: 'GAME 04',
@@ -884,7 +884,7 @@ function syncRuleButtonsUI() {
 
   const rChip = document.getElementById('ragdoll-rule-summary-chip');
   if (rChip) {
-    const rStLbl = ragdollStageMode === 'narrow' ? '狭小リング' : (ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準リング');
+    const rStLbl = ragdollStageMode === 'narrow' ? '狭小ケージ' : (ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準アリーナ');
     rChip.textContent = `${ragdollTargetWins}本先取 / ${rStLbl}`;
   }
   const isRagStd = ragdollTargetWins === 2 && ragdollStageMode === 'standard';
@@ -2049,7 +2049,8 @@ function syncLobbyRecordBadges() {
 }
 
 function updateLobbyCounts() {
-  document.getElementById('lobby-deck-count').textContent = String(deck.length);
+  const cntEl = document.getElementById('lobby-deck-count');
+  if (cntEl) cntEl.textContent = String(deck.length);
   syncLobbyRecordBadges();
 }
 
