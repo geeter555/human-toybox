@@ -410,7 +410,7 @@
             <details id="bridge-detail-accordion" class="rule-accordion">
               <summary class="rule-accordion-summary">
                 <span class="rule-acc-title">ルールを細かく変える</span>
-                <b id="bridge-rule-summary-chip" class="rule-summary-chip">標準台座 / デッキランダム / 無風 / 20秒</b>
+                <b id="bridge-rule-summary-chip" class="rule-summary-chip">標準台座 / 通常サイズ / 無風 / 20秒</b>
               </summary>
               <div class="rule-accordion-body">
                 <div class="mp-label">台座ステージ選択</div>
@@ -418,12 +418,6 @@
                   <button class="mini-pill bridge-stage-opt active-tool" data-bstage="standard">標準台座<small>王道バランス幅</small></button>
                   <button class="mini-pill bridge-stage-opt" data-bstage="narrow">極細台座<small>スリル満点!</small></button>
                   <button class="mini-pill bridge-stage-opt" data-bstage="seesaw">シーソー台座<small>グラグラ傾く!</small></button>
-                </div>
-
-                <div class="mp-label" style="margin-top:8px;">降ってくるキャラ</div>
-                <div class="turnmode-rule-btns">
-                  <button class="mini-pill bridge-pool-opt active-tool" data-bpool="random">デッキランダム<small>毎手いろんなポーズ!</small></button>
-                  <button class="mini-pill bridge-pool-opt" data-bpool="fixed">選択キャラ固定<small>選んだ1体で統一</small></button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">キャラサイズ</div>
@@ -545,15 +539,24 @@
         <div class="card-panel mp-select-panel has-ctx-help">
           <button type="button" class="ctx-help-btn" data-help-topic="params" title="キャラパラメータの意味を見る" aria-label="キャラパラメータのヘルプ">?</button>
           <div class="mp-vs-header">
-            <span>出場するキャラをデッキからえらぶ</span>
+            <span id="prep-vs-header-title">出場するキャラをデッキからえらぶ</span>
             <div id="prep-slot-tabs" class="slot-tabs">
               <button id="slot-tab-p1" class="slot-tab active">1P 選択中</button>
               <button id="slot-tab-p2" class="slot-tab">対戦相手を変更</button>
             </div>
           </div>
 
+          <!-- タワーバトル専用：降ってくる出場メンバー（最大5体自由ピック ／ おまかせ全キャラ） -->
+          <div id="bridge-roster-stage" class="bridge-roster-stage hidden">
+            <div class="bridge-roster-head">
+              <strong id="bridge-roster-status">4 / 5体 選択中</strong>
+              <small>選んだキャラがランダム順で降ってきます</small>
+            </div>
+            <div id="bridge-roster-slots" class="bridge-roster-slots"></div>
+          </div>
+
           <!-- 1P vs 2P/CPU 高画質プレビュー ＋ ネーム編集（最大6文字） ＋ 4能力グラフ表示 -->
-          <div class="mp-matchup-stage">
+          <div id="prep-matchup-stage" class="mp-matchup-stage">
             <div id="matchup-box-p1" class="matchup-fighter active-slot">
               <div class="matchup-top-tags">
                 <input type="text" id="prep-p1-username" class="card-uname-input p1-uname" maxlength="6" placeholder="プレイヤー1" title="あなたのネーム（最大6文字）" />
@@ -591,7 +594,7 @@
           <!-- デッキ一覧からの選択グリッド -->
           <div class="prep-deck-picker">
             <div class="picker-top">
-              <span>マイキャラデッキ（タップでセット）</span>
+              <span id="prep-picker-label">マイキャラデッキ（タップでセット）</span>
               <button id="btn-prep-make-new" class="mini-pill deck-link-pill">
                 <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i>
                 <span>カスタマイズ（一覧へ）</span>

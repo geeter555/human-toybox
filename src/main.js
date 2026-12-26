@@ -227,9 +227,9 @@ const GAME_INFO = {
     tips: [
       '<strong>ポーズの噛み合わせ：</strong>大の字や四股踏みの凹凸をパズルのように引っかけると安定感アップ！',
       '<strong>先攻コイントス：</strong>試合開始時は自動コイントスで先攻が決まります。',
-      '<strong>デッキランダム：</strong>毎手ちがうポーズが降ってくる標準ルールで、思わぬ奇跡バランスを楽しもう！'
+      '<strong>最大5体ピック＆おまかせ：</strong>選んだ1〜5体（または「おまかせ」で全キャラ）がランダム順で降ってくる！'
     ],
-    tip: 'デフォルトの「デッキランダム」は毎手ちがうポーズが降ってくる爆笑モード！大の字や四股踏みの凹凸をパズルのように噛み合わせよう！'
+    tip: '好きなキャラを1〜5体選ぶか「おまかせ」で全キャラ投入！大の字や四股踏みの凹凸をパズルのように噛み合わせよう！'
   },
   ragdoll: {
     num: 'GAME 03',
@@ -329,8 +329,34 @@ let gpCourseMode = '3';
 
 // GAME 02 実写人間タワーバトル設定
 let bridgeStageMode = 'standard'; // 'standard' | 'narrow' | 'seesaw'
-let bridgeCharPool = 'random'; // 'random' | 'fixed'
+const MAX_BRIDGE_PICK = 5;
+let bridgePickMode = 'custom'; // 'custom'（最大5体自由ピック） | 'omakase'（デッキ全キャラランダム）
+let bridgePickedIds = [];
 let bridgeSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
+
+function syncBridgePickedIds() {
+  const validSet = new Set(deck.map((f) => f.id));
+  bridgePickedIds = bridgePickedIds.filter((id) => validSet.has(id)).slice(0, MAX_BRIDGE_PICK);
+  if (bridgePickedIds.length === 0 && deck.length > 0) {
+    // 初回は自作キャラを優先し、足りなければ初期キャラで最大5体まで自動ピック！
+    const ordered = [
+      ...deck.filter((f) => !f.starterPhotoVersion),
+      ...deck.filter((f) => Boolean(f.starterPhotoVersion))
+    ];
+    bridgePickedIds = ordered.slice(0, MAX_BRIDGE_PICK).map((f) => f.id);
+  }
+}
+
+function getBridgeActiveRoster() {
+  syncBridgePickedIds();
+  if (bridgePickMode === 'omakase') {
+    return deck.slice();
+  }
+  const picked = bridgePickedIds
+    .map((id) => deck.find((f) => f.id === id))
+    .filter(Boolean);
+  return picked.length > 0 ? picked : deck.slice(0, MAX_BRIDGE_PICK);
+}
 let bridgeWindMode = 'off'; // 'off' | 'late' | 'always'
 let bridgeTurnSec = 20; // 20 | 30 | 0 (無制限)
 
@@ -828,16 +854,14 @@ function syncRuleButtonsUI() {
   const bChip = document.getElementById('bridge-rule-summary-chip');
   if (bChip) {
     const stLbl = bridgeStageMode === 'narrow' ? '極細台座' : (bridgeStageMode === 'seesaw' ? 'シーソー台座' : '標準台座');
-    const poolLbl = bridgeCharPool === 'fixed' ? 'キャラ固定' : 'デッキランダム';
-    const szLbl = bridgeSizeMode === 'mini' ? ' / ミニキャラ' : (bridgeSizeMode === 'big' ? ' / デカキャラ' : '');
+    const szLbl = bridgeSizeMode === 'mini' ? 'ミニキャラ' : (bridgeSizeMode === 'big' ? 'デカキャラ' : '通常サイズ');
     const windLbl = bridgeWindMode === 'always' ? '風:常時' : (bridgeWindMode === 'off' ? '無風' : '風:6体目〜');
     const timeLbl = bridgeTurnSec > 0 ? `${bridgeTurnSec}秒` : '無制限';
-    bChip.textContent = `${stLbl} / ${poolLbl}${szLbl} / ${windLbl} / ${timeLbl}`;
+    bChip.textContent = `${stLbl} / ${szLbl} / ${windLbl} / ${timeLbl}`;
   }
-  const isBridgeStd = bridgeStageMode === 'standard' && bridgeCharPool === 'random' && bridgeSizeMode === 'normal' && bridgeWindMode === 'off' && bridgeTurnSec === 20;
+  const isBridgeStd = bridgeStageMode === 'standard' && bridgeSizeMode === 'normal' && bridgeWindMode === 'off' && bridgeTurnSec === 20;
   document.getElementById('btn-bridge-reset-std')?.classList.toggle('active-tool', isBridgeStd);
   document.querySelectorAll('.bridge-stage-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bstage === bridgeStageMode));
-  document.querySelectorAll('.bridge-pool-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bpool === bridgeCharPool));
   document.querySelectorAll('.bridge-size-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bsize === bridgeSizeMode));
   document.querySelectorAll('.bridge-wind-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.bwind === bridgeWindMode));
   document.querySelectorAll('.bridge-time-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.btime) === bridgeTurnSec));
@@ -2114,7 +2138,6 @@ document.querySelectorAll('.bigmode-opt-btn').forEach((btn) => {
 // タワーバトルルール選択イベント
 document.getElementById('btn-bridge-reset-std')?.addEventListener('click', () => {
   bridgeStageMode = 'standard';
-  bridgeCharPool = 'random';
   bridgeSizeMode = 'normal';
   bridgeWindMode = 'off';
   bridgeTurnSec = 20;
@@ -2124,12 +2147,6 @@ document.querySelectorAll('.bridge-stage-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const v = btn.dataset.bstage;
     bridgeStageMode = (v === 'narrow' || v === 'seesaw') ? v : 'standard';
-    syncRuleButtonsUI();
-  });
-});
-document.querySelectorAll('.bridge-pool-opt').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    bridgeCharPool = btn.dataset.bpool === 'fixed' ? 'fixed' : 'random';
     syncRuleButtonsUI();
   });
 });
@@ -2442,8 +2459,164 @@ function renderGamePrepScreen() {
   document.getElementById('matchup-box-p1').classList.toggle('active-slot', editingSlot === 'p1');
   document.getElementById('matchup-box-p2').classList.toggle('active-slot', editingSlot === 'p2');
 
+  const isBridgePrep = selectedGame === 'bridge';
+  const vsHeaderTitle = document.getElementById('prep-vs-header-title');
+  const slotTabsWrap = document.getElementById('prep-slot-tabs');
+  const matchupStageEl = document.getElementById('prep-matchup-stage');
+  const bridgeRosterStageEl = document.getElementById('bridge-roster-stage');
+  const pickerLabelEl = document.getElementById('prep-picker-label');
+  const prepHelpBtn = document.querySelector('#screen-game-prep .mp-select-panel > .ctx-help-btn');
+
+  if (vsHeaderTitle) {
+    vsHeaderTitle.textContent = isBridgePrep
+      ? '降ってくるキャラをえらぶ（最大5体）'
+      : '出場するキャラをデッキからえらぶ';
+  }
+  slotTabsWrap?.classList.toggle('hidden', isBridgePrep);
+  matchupStageEl?.classList.toggle('hidden', isBridgePrep);
+  bridgeRosterStageEl?.classList.toggle('hidden', !isBridgePrep);
+  if (pickerLabelEl) {
+    pickerLabelEl.textContent = isBridgePrep
+      ? 'マイキャラデッキ（タップで1〜5体ピック）'
+      : 'マイキャラデッキ（タップでセット）';
+  }
+  if (prepHelpBtn) {
+    prepHelpBtn.dataset.helpTopic = isBridgePrep ? 'bridge' : 'params';
+  }
+
   const grid = document.getElementById('prep-deck-grid');
   grid.innerHTML = '';
+
+  if (isBridgePrep) {
+    syncBridgePickedIds();
+    const isOmakase = bridgePickMode === 'omakase';
+    const statusEl = document.getElementById('bridge-roster-status');
+    const slotsEl = document.getElementById('bridge-roster-slots');
+
+    if (statusEl) {
+      statusEl.textContent = isOmakase
+        ? `おまかせ中（デッキ全${deck.length}体）`
+        : `${bridgePickedIds.length} / ${MAX_BRIDGE_PICK}体 選択中`;
+    }
+
+    if (slotsEl) {
+      slotsEl.innerHTML = '';
+      if (isOmakase) {
+        const banner = document.createElement('div');
+        banner.className = 'bridge-omakase-banner';
+        banner.innerHTML = `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員が偏りなくランダム順で降ってきます！個別キャラをタップすると最大5体ピックへ切替できます</span>`;
+        slotsEl.appendChild(banner);
+      } else {
+        for (let s = 0; s < MAX_BRIDGE_PICK; s++) {
+          const fid = bridgePickedIds[s];
+          const fighter = fid ? deck.find((f) => f.id === fid) : null;
+          const slot = document.createElement('button');
+          slot.type = 'button';
+          slot.className = `bridge-slot-card ${fighter ? 'filled' : 'empty'}`;
+          if (fighter) {
+            slot.title = `タップで外す：${fighter.title}`;
+            const num = document.createElement('span');
+            num.className = 'bridge-slot-num';
+            num.textContent = String(s + 1);
+            const img = document.createElement('img');
+            img.alt = fighter.title;
+            img.draggable = false;
+            applyFighterPreview(fighter, img);
+            const nm = document.createElement('small');
+            nm.textContent = fighter.title;
+            slot.appendChild(num);
+            slot.appendChild(img);
+            slot.appendChild(nm);
+            slot.addEventListener('click', () => {
+              if (bridgePickedIds.length <= 1) {
+                playSE('buzz', 0.65);
+                showShareToast('最低1体は選んでください（全キャラなら「おまかせ」！）');
+                return;
+              }
+              playSE('cancel', 0.72);
+              bridgePickedIds = bridgePickedIds.filter((id) => id !== fighter.id);
+              renderGamePrepScreen();
+            });
+          } else {
+            slot.disabled = true;
+            slot.innerHTML = `<span class="bridge-slot-plus">＋</span><small>空き枠${s + 1}</small>`;
+          }
+          slotsEl.appendChild(slot);
+        }
+      }
+    }
+
+    // タイル1：「おまかせ」（デッキ全キャラランダム）トグルボタン
+    const omakaseItem = document.createElement('button');
+    omakaseItem.type = 'button';
+    omakaseItem.id = 'btn-prep-bridge-omakase';
+    omakaseItem.className = `deck-pick-item deck-pick-random ${isOmakase ? 'picked-omakase' : ''}`;
+    omakaseItem.innerHTML = '<div class="random-q-badge">ALL</div><span>おまかせ</span>';
+    omakaseItem.addEventListener('click', () => {
+      playSE('pop', 0.85);
+      bridgePickMode = isOmakase ? 'custom' : 'omakase';
+      syncBridgePickedIds();
+      renderGamePrepScreen();
+    });
+    grid.appendChild(omakaseItem);
+
+    // デッキ一覧タイル（最大5体自由ピック）
+    deck.forEach((f) => {
+      const pickOrder = bridgePickedIds.indexOf(f.id);
+      const isPicked = !isOmakase && pickOrder >= 0;
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = `deck-pick-item ${isPicked ? 'picked-bridge' : ''} ${isOmakase ? 'in-omakase' : ''}`;
+
+      if (isPicked) {
+        const badge = document.createElement('i');
+        badge.className = 'bridge-pick-badge';
+        badge.textContent = `✓${pickOrder + 1}`;
+        item.appendChild(badge);
+      }
+
+      const thumb = document.createElement('img');
+      thumb.alt = f.title;
+      thumb.draggable = false;
+      applyFighterPreview(f, thumb);
+      const lb = document.createElement('span');
+      lb.textContent = f.title;
+      item.appendChild(thumb);
+      item.appendChild(lb);
+
+      item.addEventListener('click', () => {
+        if (bridgePickMode === 'omakase') {
+          // おまかせ中から個別タップしたら自由ピックモードへ即切替！
+          playSE('cursor', 0.8);
+          bridgePickMode = 'custom';
+          bridgePickedIds = [f.id];
+          renderGamePrepScreen();
+          return;
+        }
+        const curIdx = bridgePickedIds.indexOf(f.id);
+        if (curIdx >= 0) {
+          if (bridgePickedIds.length <= 1) {
+            playSE('buzz', 0.65);
+            showShareToast('最低1体は選んでください（全キャラなら「おまかせ」！）');
+            return;
+          }
+          playSE('cancel', 0.72);
+          bridgePickedIds.splice(curIdx, 1);
+        } else {
+          if (bridgePickedIds.length >= MAX_BRIDGE_PICK) {
+            playSE('buzz', 0.65);
+            showShareToast(`最大${MAX_BRIDGE_PICK}体まで！枠を空けるか「おまかせ」を使ってね`);
+            return;
+          }
+          playSE('cursor', 0.82);
+          bridgePickedIds.push(f.id);
+        }
+        renderGamePrepScreen();
+      });
+      grid.appendChild(item);
+    });
+    return;
+  }
 
   // B-7: Mario Party Jamboree風「ランダム（？）」専用クイック選択タイル！
   if (deck.length >= 2) {
@@ -4999,6 +5172,10 @@ function launchSingleStage(stageMode) {
     }
   };
 
+  const bridgeRoster = stageMode === 'bridge' ? getBridgeActiveRoster() : deck;
+  const effectiveP1F = stageMode === 'bridge' ? (bridgeRoster[0] || p1F) : p1F;
+  const effectiveP2F = stageMode === 'bridge' ? (bridgeRoster[1] || bridgeRoster[0] || p2F) : p2F;
+
   const gameOpts = {
     net: netBridge,
     isLocal2P,
@@ -5012,7 +5189,6 @@ function launchSingleStage(stageMode) {
     bigEveryone: ohajikiSizeMode === 'big',
     chaosMode: stageMode === 'ohajiki' ? ohajikiChaosMode : 'standard',
     bridgeStage: bridgeStageMode,
-    bridgeCharPool,
     bridgeSizeMode,
     bridgeWindMode,
     bridgeTurnSec,
@@ -5023,7 +5199,7 @@ function launchSingleStage(stageMode) {
     findcloneTargetWins,
     findcloneCrowd,
     bestStackCount: loadRecords().bestTowerStack || 0,
-    rosterPool: deck,
+    rosterPool: bridgeRoster,
     streamerCounterOn: streamerStreakState.enabled,
     streamerStreak: streamerStreakState.count,
     matchSeed: currentMatchSeed + (gpActive ? gpStageIdx * 101 : 0)
@@ -5031,7 +5207,7 @@ function launchSingleStage(stageMode) {
   if (stageMode === 'ohajiki') {
     activeGame = new OhajikiGame(canvas, p1F, p2F, cbs, gameOpts);
   } else if (stageMode === 'bridge') {
-    activeGame = new KumitaisoBridgeGame(canvas, p1F, p2F, cbs, gameOpts);
+    activeGame = new KumitaisoBridgeGame(canvas, effectiveP1F, effectiveP2F, cbs, gameOpts);
   } else if (stageMode === 'ragdoll') {
     activeGame = new RagdollBrawlGame(canvas, p1F, p2F, cbs, gameOpts);
   } else if (stageMode === 'wallhole') {

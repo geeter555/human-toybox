@@ -335,7 +335,10 @@ export class KumitaisoBridgeGame {
   }
 
   pickNextDropFighter(ownerLabel) {
-    if (this.charPoolMode === 'fixed' || this.rosterPool.length <= 1) {
+    if (this.rosterPool.length === 1) {
+      return this.rosterPool[0];
+    }
+    if (this.rosterPool.length === 0) {
       return ownerLabel === 'p1' ? this.p1Fighter : this.p2Fighter;
     }
     if (this.deckBag.length === 0) {
@@ -351,7 +354,7 @@ export class KumitaisoBridgeGame {
         this.deckBag.push(first);
       }
     }
-    const picked = this.deckBag.shift() || (ownerLabel === 'p1' ? this.p1Fighter : this.p2Fighter);
+    const picked = this.deckBag.shift() || this.rosterPool[0];
     this.lastPickedId = picked?.id || null;
     return picked;
   }
