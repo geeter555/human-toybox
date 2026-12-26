@@ -470,6 +470,52 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   gg.destroy();
 }
 
+// Test 12: 弱長押しアッパー・強長押し投げ・ガード完全0ダメ受けきり＆アッパーのジャストカウンター
+{
+  // 1) 通常長押しガード（ジャスト超過後）はパンチ・アッパーを完全0ダメージで受けきる（カウンター非発火）
+  const { g: gn } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gn.actionGuardHold(true);
+  advanceMs(gn, 620); // ジャストウィンドウ(480ms)超過後の通常ガード
+  gn.triggerAction('p2', 'punch');
+  advanceMs(gn, 340);
+  const hpAfterNormalPunchBlock = gn.p1.hp;
+  const foeHpNoCounter = gn.p2.hp;
+  gn.destroy();
+
+  // 2) ジャストガードでアッパーを受けるとCOUNTER!!反撃発動
+  const { g: gj } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gj.actionGuardHold(true);
+  advanceMs(gj, 40);
+  gj.triggerAction('p2', 'upper');
+  advanceMs(gj, 400);
+  const justCounteredUpper = gj.p1.hp === gj.p1.maxHp && gj.p2.hp < gj.p2.maxHp && gj.popups.some((p) => String(p.text).includes('COUNTER'));
+  gj.destroy();
+
+  // 3) 弱長押しアッパー：高く打ち上げ＆ダメージ
+  const { g: gu } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gu.actionUpper();
+  advanceMs(gu, 320);
+  const upperLaunched = gu.p2.hp < gu.p2.maxHp && !gu.p2.grounded && gu.p2.vy < -5;
+  gu.destroy();
+
+  // 4) 強長押し投げ：ガード中の相手を完全貫通して叩きつけ20HP+
+  const { g: gt } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gt.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
+  advanceMs(gt, 50);
+  gt.actionThrow();
+  advanceMs(gt, 780);
+  const throwDealt = gt.p2.maxHp - gt.p2.hp;
+  const throwPop = gt.popups.some((p) => String(p.text).includes('THROW'));
+  gt.destroy();
+
+  check(
+    'v11.3 4技＆ガード完全仕様：通常ガード0ダメ／アッパージャスト反撃／アッパー打ち上げ／投げガード貫通',
+    hpAfterNormalPunchBlock === 100 && foeHpNoCounter === 100 &&
+    justCounteredUpper && upperLaunched && throwDealt >= 20 && throwPop,
+    `normBlkHp=${hpAfterNormalPunchBlock}, foeHp=${foeHpNoCounter}, justUpper=${justCounteredUpper}, upperLaunch=${upperLaunched}, throwDmg=${throwDealt}, throwPop=${throwPop}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

@@ -5698,6 +5698,112 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
 .tlt-st.s5 { top: 14%; left: 49%; color: #4cd6ff; }
 .tlt-st.s6 { bottom: 14%; left: 48%; color: #ffe047; }
 
+/* 対戦準備→バトル画面の共通ポップ遷移幕（タイトル→ロビー演出と完全統一テイスト！） */
+.battle-launch-transition {
+  z-index: 220 !important;
+  background: radial-gradient(circle at 50% 48%, #ffcf33 0%, #ff6b2b 58%, #e0115f 100%) !important;
+}
+.blt-stage {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+  max-width: min(94vw, 560px);
+}
+.blt-badge {
+  padding: 14px 28px 14px !important;
+  gap: 6px !important;
+  text-align: center;
+}
+.blt-badge small {
+  font-size: clamp(0.82rem, 2.5vw, 1.05rem) !important;
+}
+.blt-badge strong {
+  font-family: "RocknRoll One", "M PLUS Rounded 1c", sans-serif !important;
+  font-size: clamp(1.45rem, 5.6vw, 2.5rem) !important;
+  -webkit-text-stroke: 7px #1c103b !important;
+  white-space: nowrap;
+}
+.blt-vs-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+.blt-fighter-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 4px solid #1c103b;
+  border-radius: 18px;
+  padding: 6px 12px 6px 8px;
+  box-shadow: 0 5px 0 #1c103b;
+  min-width: 0;
+  max-width: 44%;
+}
+.blt-fighter-chip.blt-p1 {
+  border-color: #0088ff;
+}
+.blt-fighter-chip.blt-p2 {
+  border-color: #ff2d78;
+}
+.blt-fighter-chip img {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fff9e6;
+  border: 2.5px solid #1c103b;
+  flex: 0 0 auto;
+}
+.blt-fighter-chip span {
+  font-weight: 900;
+  font-size: clamp(0.82rem, 2.6vw, 1rem);
+  color: #1c103b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.blt-vs-pill {
+  font-family: 'Luckiest Guy', sans-serif;
+  font-size: clamp(1.35rem, 4.5vw, 1.95rem);
+  color: #ffe047;
+  -webkit-text-stroke: 5px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 #1c103b;
+  flex: 0 0 auto;
+}
+.blt-rotate-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(28, 16, 59, 0.90);
+  border: 3px solid #ffe047;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.92rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.blt-rotate-svg {
+  width: 28px;
+  height: 28px;
+  color: #ffffff;
+  flex: 0 0 auto;
+  animation: bltRotateWiggle 1.05s ease-in-out infinite alternate;
+}
+@keyframes bltRotateWiggle {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-90deg); }
+}
+
 /* 「なにするゲーム？？」紹介ポップアップ */
 .whatis-modal-card {
   width: min(94vw, 600px) !important;
@@ -6652,12 +6758,12 @@ body.reduce-flash-mode .battle-spotlight-bg {
    v6.6 全ゲーム共通「FINISH!!」決着演出 ＆ GAME 03 真顔ハリセン大乱闘フルレイアウト
    ========================================================================= */
 
-/* 1. 全ゲーム共通「FINISH!!」オーバーレイ（全種目・PC/スマホ共通で画面ど真ん中固定！） */
+/* 1. 全ゲーム共通「FINISH!!」オーバーレイ（全種目・PC/スマホ・GAME03仮想90°横画面でも完全ど真ん中固定！） */
 .universal-finish-overlay {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100dvh;
+  width: 100%;
+  height: 100%;
   z-index: 60;
   display: flex;
   align-items: center;
@@ -6885,6 +6991,80 @@ body.ragdoll-battle-active .ready-cutin {
   opacity: 0.96 !important;
   border-color: #7dd3fc !important;
   box-shadow: 0 0 0 3px #1c103b, 0 0 22px rgba(56, 189, 248, 0.95), inset 0 0 16px rgba(255, 255, 255, 0.45) !important;
+}
+/* GAME 03 完全アイコンボタン＆長押しチャージリング・アイコン切替演出 */
+.rag-orb-svg {
+  position: relative;
+  z-index: 3;
+  width: 62%;
+  height: 62%;
+  color: #ffffff;
+  filter: drop-shadow(0 2px 3px rgba(20, 11, 46, 0.72));
+  pointer-events: none;
+  transition: transform 0.12s ease;
+}
+.rag-orb-btn .rag-svg-hold {
+  display: none;
+}
+.rag-orb-btn.is-hold-charged .rag-svg-base {
+  display: none;
+}
+.rag-orb-btn.is-hold-charged .rag-svg-hold {
+  display: block;
+  animation: ragHoldIconPop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.rag-orb-btn.is-hold-charged {
+  border-color: #ffe047 !important;
+  box-shadow: 0 0 0 3px #1c103b, 0 0 24px rgba(255, 224, 71, 0.95), inset 0 0 18px rgba(255, 255, 255, 0.45) !important;
+}
+@keyframes ragHoldIconPop {
+  from { transform: scale(0.65) rotate(-10deg); }
+  to { transform: scale(1.12) rotate(0deg); }
+}
+.rag-hold-ring {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+  z-index: 4;
+}
+.rag-hold-ring-track {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 6;
+}
+.rag-hold-ring-prog {
+  fill: none;
+  stroke: #ffe047;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-dasharray: 283;
+  stroke-dashoffset: 283;
+  opacity: 0;
+  transition: none;
+}
+.rag-orb-btn.is-charging .rag-hold-ring-prog {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.21s linear;
+}
+.rag-orb-btn.is-hold-charged .rag-hold-ring-prog {
+  opacity: 1;
+  stroke: #ffffff;
+  stroke-dashoffset: 0;
+}
+.rag-orb-sp.is-ready .rag-svg-sp {
+  color: #1c103b;
+  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.65));
+}
+.rlp-orb-svg {
+  width: 64%;
+  height: 64%;
+  color: #ffffff;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(20, 11, 46, 0.8));
 }
 .rag-orb-main {
   position: relative;
@@ -7435,10 +7615,10 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
   border: 2.5px solid #1c103b;
   pointer-events: none;
 }
-.rlp-drag-btn {
+.ragdoll-layout-preview .rlp-drag-btn {
   position: absolute;
-  width: calc(48px * var(--rag-btn-scale, 1));
-  height: calc(48px * var(--rag-btn-scale, 1));
+  width: calc(38px * var(--rag-btn-scale, 1)) !important;
+  height: calc(38px * var(--rag-btn-scale, 1)) !important;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2.5px solid #ffffff;

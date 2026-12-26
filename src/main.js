@@ -253,20 +253,20 @@ const GAME_INFO = {
     title: 'タイマンボコスカ乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: 'スマホ横画面でド迫力のビッグキャラがぶつかるHP制2D実写格ゲー！穴なし地続きステージで「殴る＞蹴る＞ガード＞殴る」の読み合い＆瞬時カウンターを決め、相手の体力を0にしてK.O.せよ！',
+    rule: 'スマホ横画面でド迫力のビッグキャラがぶつかるHP制2D実写格ゲー！弱（パンチ3連／長押しアッパー）・強（キック／長押し投げ）・ガード・必殺SPの読み合いで相手の体力を0にしてK.O.せよ！',
     ruleLines: [
       '体力0でK.O.決着！穴なし地続きステージ＆ド迫力ビッグキャラの本格HP制2D格ゲー！',
-      '「殴る ＞ 蹴る ＞ ガード ＞ 殴る」の読み合い＆瞬時カウンター＋4タイプ別SP必殺技で勝利せよ！'
+      '弱（単押し3連パンチ／長押しアッパー）・強（単押しキック／長押し投げ）・ガード・SPの熱戦！'
     ],
     controls: [
-      { key: '① 殴る・蹴る・ガード（3すくみ＋瞬時カウンター）', desc: '🔴殴る（最速・蹴りを割り込みカウンター！）＞ 🟠蹴る（ガードブレイク大ダメージ！）＞ 🔵ガード（発生0msで殴りをジャストカウンター反撃！）<br>※PCは A/S/D キー・2Pは J/K/L キーでも操作できます。', svg: SVG_ILLUS.ragKick },
-      { key: '② 4タイプ別特性・SP必殺技＆ボタン配置カスタム', desc: 'POWER（高火力＆36HP正拳突き）／WEIGHT（最大HP115＆6秒アーマー）／SPEED（最速発生＆4連打＋SP還元）／ROLL（SP爆増＆サイクロン投げ）！<br>※設定画面の「配置編集」から透過丸ボタンの位置・大きさ・透過度を自由に変更できます。', svg: SVG_ILLUS.ragJump }
+      { key: '① 弱・強・ガード（アイコン操作＆長押し切替！）', desc: '🔴弱（単押し：3連パンチ／長押し：打ち上げアッパー）<br>🟠強（単押し：ガード破壊キック／長押し：ガード貫通投げ）<br>🔵ガード（長押し維持・パンチ系を0ダメ完封＆ジャストで反撃！）<br>※PCは A/S/D（長押し or Q/E でアッパー/投げ）でも操作できます。', svg: SVG_ILLUS.ragKick },
+      { key: '② 見切り発光＆4タイプ別SP・ボタン配置カスタム', desc: '相手の攻撃構え中は勝てるボタンが金色に発光！SP満タンで雷ボタンが光り、タイプ別の必殺技が炸裂します！<br>※設定画面の「配置編集」から透過丸ボタンの位置・大きさ・透過度を自由に変更できます。', svg: SVG_ILLUS.ragJump }
     ],
     tips: [
-      '<strong>瞬時カウンターがカギ：</strong>相手の「蹴り!」予備動作を見たら最速「殴る」で割り込み！相手の「殴り!」には発生0ms「ガード」でジャストカウンター反撃＋SP大量獲得！',
+      '<strong>アッパー→空中追撃＆投げ崩し：</strong>弱長押しアッパーで打ち上げた相手に強キックを当てると空中追撃ボーナス+20%！ガード固めには強長押しの投げで一発崩し！',
       '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」の実写写真を登録＆詳細編集すると、大画面でオリジナル技ポーズが炸裂します！'
     ],
-    tip: '体力0でK.O.！殴る＞蹴る＞ガードの瞬時カウンター読み合い＋4タイプ別SP必殺技！設定画面から透過丸ボタンの位置も自由に変更できるぞ！'
+    tip: '弱（パンチ3連/長押しアッパー）・強（キック/長押し投げ）・ガード（0ダメ防御＆ジャスト反撃）・SPでK.O.せよ！'
   },
   wallhole: {
     num: 'GAME 04',
@@ -5582,24 +5582,99 @@ function playKoFreezeDramatic(loserFighter, loserName, onComplete) {
   }, 780);
 }
 
+let battleLaunchAnimating = false;
+
+function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen) {
+  const overlay = document.getElementById('battle-launch-transition');
+  if (!overlay) {
+    onSwapScreen();
+    onFullyOpen();
+    return;
+  }
+  battleLaunchAnimating = true;
+  const info = GAME_INFO[stageMode] || GAME_INFO.ohajiki;
+  const kickerEl = document.getElementById('blt-kicker');
+  const titleEl = document.getElementById('blt-title');
+  const p1Img = document.getElementById('blt-p1-img');
+  const p2Img = document.getElementById('blt-p2-img');
+  const p1Nm = document.getElementById('blt-p1-name');
+  const p2Nm = document.getElementById('blt-p2-name');
+  const rotHint = document.getElementById('blt-rotate-hint');
+
+  const isOnline = playMode === 'multi' && p2p.isOnline();
+  const p1F = (!isOnline || p2p.role === 'host') ? getP1Fighter() : getP2Fighter();
+  const p2F = (!isOnline || p2p.role === 'host') ? getP2Fighter() : getP1Fighter();
+  const p1Label = (!isOnline || p2p.role === 'host') ? userNames.p1 : (p2p.remotePlayerName || 'ホスト1P');
+  const p2Label = playMode === 'single' ? 'CPU' : (isOnline ? (p2p.role === 'host' ? (p2p.remotePlayerName || 'ゲスト2P') : userNames.p1) : userNames.p2);
+
+  if (kickerEl) kickerEl.textContent = gpActive ? `GRAND PRIX ${gpStageIdx + 1}/${getActiveGpOrder().length}` : (info.num || 'NEXT BATTLE');
+  if (titleEl) titleEl.textContent = info.title || 'HUMAN TOYBOX';
+  if (p1Img && p1F) applyFighterPreview(p1F, p1Img);
+  if (p2Img && p2F) applyFighterPreview(p2F, p2Img);
+  if (p1Nm) p1Nm.textContent = p1Label;
+  if (p2Nm) p2Nm.textContent = p2Label;
+
+  // タイマン乱闘 × スマホ縦持ち時は「横画面に持ち替えよう！」を表示して余裕の2.2秒準備時間を確保！
+  const needsRotatePrep = stageMode === 'ragdoll' && window.innerWidth <= 859 && window.innerHeight > window.innerWidth;
+  if (rotHint) rotHint.classList.toggle('hidden', !needsRotatePrep);
+
+  const sunburst = overlay.querySelector('.tlt-sunburst');
+  const ring = overlay.querySelector('.tlt-burst-ring');
+  const stage = overlay.querySelector('.blt-stage');
+  const stars = overlay.querySelectorAll('.tlt-st');
+
+  gsap.killTweensOf([overlay, sunburst, ring, stage, ...stars]);
+  overlay.classList.remove('hidden');
+  playSE('confirm_big', 0.92);
+
+  const swapAt = needsRotatePrep ? 1.55 : 0.92;
+  const fadeAt = swapAt + 0.10;
+
+  const tl = gsap.timeline({
+    onComplete: () => {
+      overlay.classList.add('hidden');
+      gsap.set([overlay, sunburst, ring, stage, ...stars], { clearProps: 'all' });
+      battleLaunchAnimating = false;
+      onFullyOpen();
+    }
+  });
+
+  tl.fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'power2.out' }, 0)
+    .fromTo(ring, { scale: 0.14, opacity: 1 }, { scale: 2.35, opacity: 0, duration: 0.85, ease: 'power2.out' }, 0.06)
+    .fromTo(sunburst, { scale: 0.55, rotation: -30, opacity: 0 }, { scale: 1.15, rotation: 35, opacity: 1, duration: swapAt, ease: 'power2.out' }, 0.04)
+    .fromTo(stage, { scale: 0.34, rotation: -5, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.42, ease: 'back.out(1.9)' }, 0.10)
+    .fromTo(stars, { scale: 0, opacity: 0 }, { scale: 1.15, opacity: 1, duration: 0.40, stagger: 0.045, ease: 'back.out(2.1)' }, 0.16)
+    .add(() => {
+      onSwapScreen();
+    }, swapAt)
+    .to(stage, { scale: 1.16, opacity: 0, duration: 0.34, ease: 'power2.in' }, fadeAt)
+    .to(stars, { scale: 1.45, opacity: 0, duration: 0.32, ease: 'power2.in' }, fadeAt)
+    .to(overlay, { opacity: 0, duration: 0.42, ease: 'power2.inOut' }, fadeAt + 0.08);
+}
+
 function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQuickRematch = false) {
+  if (battleLaunchAnimating) return;
   lastLaunchWasRematch = Boolean(isQuickRematch);
   currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
   if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
     p2p.sendStartMatch(mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, 'turn', false, ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiSizeMode);
   }
-  if (mode === 'grandprix') {
-    gpActive = true;
-    gpStageIdx = 0;
-    gpWins = 0;
-    launchSingleStage(getActiveGpOrder()[0]);
-  } else {
-    gpActive = false;
-    launchSingleStage(mode);
+  const targetStage = mode === 'grandprix'
+    ? (() => { gpActive = true; gpStageIdx = 0; gpWins = 0; return getActiveGpOrder()[0]; })()
+    : (() => { gpActive = false; return mode; })();
+
+  if (isQuickRematch) {
+    launchSingleStage(targetStage, false);
+    return;
   }
+  playBattleLaunchTransition(
+    targetStage,
+    () => launchSingleStage(targetStage, true),
+    () => startReadyGoSequence(targetStage)
+  );
 }
 
-function launchSingleStage(stageMode) {
+function launchSingleStage(stageMode, deferReadyIntro = false) {
   clearReadyTimers();
   if (mcShoutRevertTimer) clearTimeout(mcShoutRevertTimer);
   if (activeGame) activeGame.destroy();
@@ -5732,9 +5807,7 @@ function launchSingleStage(stageMode) {
   const syncRagdollSpBtnUI = (st = {}) => {
     const btn = document.getElementById('btn-rag-sp');
     const fill = document.getElementById('rag-sp-fill');
-    const lbl = document.getElementById('rag-sp-label');
-    const sub = document.getElementById('rag-sp-sub');
-    if (btn && fill && lbl) {
+    if (btn && fill) {
       const pct = Math.max(0, Math.min(100, Math.round(st.mySp || 0)));
       const ready = Boolean(st.ready);
       const prof = st.spProfile || getRagdollSpProfile(myFighter);
@@ -5742,8 +5815,7 @@ function launchSingleStage(stageMode) {
       btn.style.setProperty('--rag-sp-accent', prof.color || '#ffe047');
       btn.disabled = !ready;
       btn.classList.toggle('is-ready', ready);
-      lbl.textContent = ready ? '必殺SP!!' : `SP ${pct}%`;
-      if (sub) sub.textContent = prof.short;
+      btn.setAttribute('aria-label', ready ? `必殺SP発動可能（${prof.short}）` : `必殺SPチャージ中`);
     }
     // 案①：見切りスロー中に「今押せば勝てるボタン」を金色に光らせる！
     const hint = st.hintAction || null;
@@ -5754,11 +5826,6 @@ function launchSingleStage(stageMode) {
     kickBtn?.classList.toggle('is-counter-hint', hint === 'kick');
     guardBtn?.classList.toggle('is-counter-hint', hint === 'guard');
     guardBtn?.classList.toggle('is-holding', Boolean(st.guardHolding));
-    const punchSub = punchBtn?.querySelector('.rag-orb-sub');
-    if (punchSub) {
-      const cStep = Number(st.punchComboStep) || 0;
-      punchSub.textContent = cStep === 2 ? '〆アッパー!' : (cStep === 1 ? '2連撃!' : '連打コンボ');
-    }
   };
   syncRagdollSpBtnUI({ mySp: 0, ready: false, spProfile: getRagdollSpProfile(myFighter) });
   if (stageMode === 'ragdoll') {
@@ -5994,8 +6061,15 @@ function launchSingleStage(stageMode) {
   }
   p2p.gameEventHandler = (payload) => activeGame?.onNetworkAction?.(payload);
   activeGame.start();
+  if (!deferReadyIntro) {
+    startReadyGoSequence(stageMode);
+  }
+}
 
+function startReadyGoSequence(stageMode) {
+  const canvas = document.getElementById('battle-canvas');
   const cutin = document.getElementById('ready-cutin');
+  if (!cutin || !activeGame) return;
   const isFightBattle = stageMode === 'ohajiki' || stageMode === 'ragdoll';
   const roundSubLabel = (stageMode === 'ohajiki' && ohajikiChaosMode !== 'standard')
     ? CHAOS_MODES[ohajikiChaosMode].short
@@ -6006,11 +6080,9 @@ function launchSingleStage(stageMode) {
     : '<div class="ready-cutin-card"><span>READY...</span></div>';
   cutin.classList.remove('hidden');
   gsap.fromTo(cutin, { scale: 0.45, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.34, ease: 'back.out(1.7)' });
-  // 試合開始のレディー・ファイト時は中央カットインと被るため実況吹き出しは出さない
 
-  // Fast rematch tempo (~0.85s) on consecutive rematches, full hype (1.35s) on first match
-  const readyDelayMs = lastLaunchWasRematch ? 820 : 1320;
-  const fadeOutDelayMs = lastLaunchWasRematch ? 1480 : 2180;
+  const readyDelayMs = lastLaunchWasRematch ? 820 : 1180;
+  const fadeOutDelayMs = lastLaunchWasRematch ? 1480 : 1960;
 
   readyPausableTimers.setTimeout(() => {
     cutin.innerHTML = isFightBattle
@@ -6019,7 +6091,6 @@ function launchSingleStage(stageMode) {
     playSE('gong_start', 0.94);
     gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });
 
-    // Start lightweight 4-koma periodic safety capture after GO!
     const goAt = performance.now();
     fourKomaPeriodicTimer = setInterval(() => {
       if (!activeGame || battleModalPaused) return;
@@ -6036,7 +6107,6 @@ function launchSingleStage(stageMode) {
       onComplete: () => {
         cutin.classList.add('hidden');
         gsap.set(cutin, { scale: 1, opacity: 1 });
-        // 全ゲーム共通：READY/GO（FIGHT）が完全に消滅したあと一呼吸おいてコイントス／ターン演出・操作解禁へ直列遷移（絶対非重複！）
         readyPausableTimers.setTimeout(() => {
           activeGame?.unlockAfterGo?.();
         }, 140);
@@ -6255,14 +6325,84 @@ function bindInstantActionButton(id, fn) {
     fn();
   });
 }
-bindInstantActionButton('btn-rag-punch', () => activeGame?.actionPunch?.());
-bindInstantActionButton('btn-rag-kick', () => activeGame?.actionKick?.());
+// 単押し（パンチ／キック）と長押し（アッパー／投げ）＋長押し中アイコン自動切替バインディング！
+function bindTapOrHoldActionButton(id, onTap, onHold, holdMs = 215) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let activePointerId = null;
+  let holdTimer = null;
+  let clearIconTimer = null;
+  let firedHold = false;
+
+  const resetChargeVisual = (keepHoldIconMs = 0) => {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    el.classList.remove('is-charging');
+    if (keepHoldIconMs > 0) {
+      if (clearIconTimer) clearTimeout(clearIconTimer);
+      clearIconTimer = setTimeout(() => {
+        el.classList.remove('is-hold-charged');
+      }, keepHoldIconMs);
+    } else {
+      el.classList.remove('is-hold-charged');
+    }
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (el.disabled || isBattleBlockingModalOpen()) return;
+    e.preventDefault();
+    if (clearIconTimer) { clearTimeout(clearIconTimer); clearIconTimer = null; }
+    activePointerId = e.pointerId;
+    firedHold = false;
+    el.setPointerCapture?.(e.pointerId);
+    el.classList.remove('is-hold-charged');
+    el.classList.remove('is-charging');
+    void el.offsetWidth; // リフローしてチャージリングを再スタート
+    el.classList.add('is-charging');
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      if (activePointerId === null) return;
+      firedHold = true;
+      el.classList.remove('is-charging');
+      el.classList.add('is-hold-charged');
+      onHold();
+    }, holdMs);
+  });
+
+  const handleEnd = (isCancel = false) => {
+    if (activePointerId === null) return;
+    activePointerId = null;
+    if (!firedHold && !isCancel && !isBattleBlockingModalOpen()) {
+      resetChargeVisual(0);
+      onTap();
+    } else {
+      resetChargeVisual(firedHold ? 380 : 0);
+    }
+  };
+
+  el.addEventListener('pointerup', () => handleEnd(false));
+  el.addEventListener('pointercancel', () => handleEnd(true));
+  el.addEventListener('lostpointercapture', () => handleEnd(false));
+}
+
+bindTapOrHoldActionButton(
+  'btn-rag-punch',
+  () => activeGame?.actionPunch?.(),
+  () => activeGame?.actionUpper?.(),
+  210
+);
+bindTapOrHoldActionButton(
+  'btn-rag-kick',
+  () => activeGame?.actionKick?.(),
+  () => activeGame?.actionThrow?.(),
+  220
+);
 (() => {
   const gBtn = document.getElementById('btn-rag-guard');
   if (!gBtn) return;
   gBtn.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
-    if (gBtn.disabled) return;
+    if (gBtn.disabled || isBattleBlockingModalOpen()) return;
     e.preventDefault();
     gBtn.setPointerCapture?.(e.pointerId);
     if (activeGame?.actionGuardHold) activeGame.actionGuardHold(true);
@@ -6288,12 +6428,14 @@ window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-  // GAME 03 真顔ハリセン大乱闘：3すくみ＋SP専用キー操作（P1: A/S/D + Space、ローカル2P: J/K/L + Enter）
+  // GAME 03 タイマンボコスカ乱闘：弱(A/Q)・強(S/E)・ガード(D)・SP(Space) キー操作
   if (activeGame.actionPunch) {
     if (e.repeat) return;
     const k = e.key.toLowerCase();
     if (k === 'a' || k === 'z' || k === 'f') { activeGame.actionPunch(); return; }
+    if (k === 'q') { activeGame.actionUpper?.(); return; }
     if (k === 's' || k === 'x') { activeGame.actionKick(); return; }
+    if (k === 'e') { activeGame.actionThrow?.(); return; }
     if (k === 'd' || k === 'c' || k === 'w') {
       if (activeGame.actionGuardHold) activeGame.actionGuardHold(true);
       else activeGame.actionGuard();
