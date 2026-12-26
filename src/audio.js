@@ -277,23 +277,45 @@ function pickBestBrowserJapaneseVoice() {
 }
 
 export async function preloadSounds() {
-  const uniqueUrls = new Set();
-  Object.values(SOUND_GROUPS).forEach((arr) => arr.forEach((u) => uniqueUrls.add(u)));
-
-  uniqueUrls.forEach((url) => {
-    const a = new Audio(url);
-    a.preload = 'auto';
-    seHtmlFallback[url] = a;
-  });
-
+  // 1) タイトルBGMを最優先（回線帯域を100%優先確保して0秒に近い立ち上がりで即再生！）
   bgmAudio = createOrGetBgmAudio('title');
   bgmAudio.volume = getEffectiveBgmGain();
-  // 自動再生が許可されているブラウザ環境ではタイトル画面表示と同時に即座にタイトルBGMを再生！
+  try { bgmAudio.load(); } catch (_) {}
   if (bgmAudio.volume > 0) {
     bgmAudio.play().then(() => {
       bgmUnlocked = true;
     }).catch(() => {});
   }
+
+  // タイトルBGMの再生準備（canplay）が整うまで最大650msだけSE・ボイスの大量通信を後ろへ回し、
+  // 初期ロード時の79本同時リクエストによるタイトルBGM遅延を完全に解消する！
+  await new Promise((resolve) => {
+    if (!bgmAudio || bgmAudio.readyState >= 3) {
+      resolve();
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      bgmAudio.removeEventListener('canplay', finish);
+      bgmAudio.removeEventListener('loadeddata', finish);
+      resolve();
+    };
+    bgmAudio.addEventListener('canplay', finish, { once: true });
+    bgmAudio.addEventListener('loadeddata', finish, { once: true });
+    setTimeout(finish, 650);
+  });
+
+  const uniqueUrls = new Set();
+  Object.values(SOUND_GROUPS).forEach((arr) => arr.forEach((u) => uniqueUrls.add(u)));
+
+  // SEのHTMLAudioフォールバックは preload='none'（WebAudio側でfetchデコードするため二重通信を完全廃止！）
+  uniqueUrls.forEach((url) => {
+    const a = new Audio(url);
+    a.preload = 'none';
+    seHtmlFallback[url] = a;
+  });
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     pickBestBrowserJapaneseVoice();
@@ -301,24 +323,28 @@ export async function preloadSounds() {
   }
 
   const ctx = getAudioCtx();
+  const runBatched = async (items, batchSize, worker) => {
+    for (let i = 0; i < items.length; i += batchSize) {
+      await Promise.all(items.slice(i, i + batchSize).map(worker));
+    }
+  };
+
   if (ctx) {
-    // Decode all SE files into zero-latency trimmed WebAudio buffers
-    Promise.all(
-      Array.from(uniqueUrls).map(async (url) => {
-        try {
-          const r = await fetch(url);
-          if (!r.ok) return;
-          const arr = await r.arrayBuffer();
-          const decoded = await ctx.decodeAudioData(arr);
-          const trimOffset = detectFirstSoundOffset(decoded, 0.014);
-          const playDuration = detectActiveDuration(decoded, trimOffset, 0.006);
-          seWebBuffers[url] = { buffer: decoded, trimOffset, playDuration };
-        } catch (_) {}
-      })
-    ).catch(() => {});
+    // タイトルBGM再生を阻害しないよう、SEデコードを5本ずつの軽量バッチで裏読み込み！
+    runBatched(Array.from(uniqueUrls), 5, async (url) => {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) return;
+        const arr = await r.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arr);
+        const trimOffset = detectFirstSoundOffset(decoded, 0.014);
+        const playDuration = detectActiveDuration(decoded, trimOffset, 0.006);
+        seWebBuffers[url] = { buffer: decoded, trimOffset, playDuration };
+      } catch (_) {}
+    }).catch(() => {});
   }
 
-  // Decode pre-generated announcer voice clips if present
+  // Decode pre-generated announcer voice clips in polite batches after SEs kick off
   try {
     const res = await fetch('/assets/audio/voice/manifest.json', { cache: 'no-store' });
     if (!res.ok) return;
@@ -327,21 +353,19 @@ export async function preloadSounds() {
     if (!ctx || !manifest.files) return;
 
     const rateBoost = voiceEngineType === 'google-neural' ? 1.28 : (voiceEngineType === 'voicevox' ? 1.0 : 1.05);
-    await Promise.all(
-      Object.entries(manifest.files).map(async ([clipKey, filename]) => {
-        try {
-          const r = await fetch(`/assets/audio/voice/${filename}`);
-          if (!r.ok) return;
-          const arr = await r.arrayBuffer();
-          const decoded = await ctx.decodeAudioData(arr);
-          voiceBuffers[clipKey] = {
-            buffer: decoded,
-            trimOffset: detectFirstSoundOffset(decoded, 0.016),
-            rate: rateBoost
-          };
-        } catch (_) {}
-      })
-    );
+    await runBatched(Object.entries(manifest.files), 5, async ([clipKey, filename]) => {
+      try {
+        const r = await fetch(`/assets/audio/voice/${filename}`);
+        if (!r.ok) return;
+        const arr = await r.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arr);
+        voiceBuffers[clipKey] = {
+          buffer: decoded,
+          trimOffset: detectFirstSoundOffset(decoded, 0.016),
+          rate: rateBoost
+        };
+      } catch (_) {}
+    });
   } catch (_) {}
 }
 
@@ -353,7 +377,7 @@ function createOrGetBgmAudio(trackId) {
   if (!bgmTrackPool[key]) {
     const a = new Audio(BGM_TRACKS[key]);
     a.loop = true;
-    a.preload = key === 'lobby' || key === 'title' ? 'auto' : 'none';
+    a.preload = key === 'title' ? 'auto' : 'none';
     a.volume = getEffectiveBgmGain();
     a.addEventListener('error', () => {
       if (key !== 'lobby') {
