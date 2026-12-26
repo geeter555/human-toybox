@@ -1448,66 +1448,35 @@
           </div>
         </div>
 
-        <!-- GAME 3: タイマンボコスカ乱闘 完全アイコン仕様・透過丸ボタン（単押し/長押し切替＋チャージリング付！） -->
+        <!-- GAME 3: タイマンボコスカ乱闘 案Aモノクロシャープアイコン・透過丸ボタン（離し長押し＆極太チャージリング＆SP文字表記！） -->
         <div id="ragdoll-controls" class="ragdoll-controls-dock ragdoll-overlay-controls hidden">
-          <button id="btn-rag-guard" class="rag-orb-btn rag-orb-guard" type="button" data-rag-btn="guard" aria-label="ガード（長押し維持・ジャストで反撃）">
-            <svg class="rag-orb-svg rag-svg-base" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M32 6L11 14v17c0 14.5 9.2 24.4 21 27.6C43.8 55.4 53 45.5 53 31V14L32 6z" fill="currentColor" stroke="#1c103b" stroke-width="3.6" stroke-linejoin="round"/>
-              <path d="M32 13v38.5c8.4-2.8 14.5-10.2 14.5-20.5V18.4L32 13z" fill="rgba(255,255,255,0.28)"/>
-              <path d="M21 22l11-4.2" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
-            </svg>
+          <button id="btn-rag-guard" class="rag-orb-btn rag-orb-guard" type="button" data-rag-btn="guard" aria-label="ガード（長押し完全持続・ジャストで反撃）">
+            <img class="rag-orb-icon-img rag-icon-base" src="/assets/icons/ragdoll/guard.png" alt="" draggable="false" />
           </button>
 
-          <button id="btn-rag-punch" class="rag-orb-btn rag-orb-punch" type="button" data-rag-btn="punch" aria-label="弱攻撃（単押し：3連パンチ／長押し：アッパー）">
-            <svg class="rag-hold-ring" viewBox="0 0 100 100" aria-hidden="true">
-              <circle class="rag-hold-ring-track" cx="50" cy="50" r="45" />
-              <circle class="rag-hold-ring-prog" cx="50" cy="50" r="45" />
+          <button id="btn-rag-punch" class="rag-orb-btn rag-orb-punch" type="button" data-rag-btn="punch" aria-label="弱攻撃（単押し：3連パンチ／長押し離し：跳びアッパー）">
+            <svg class="rag-hold-ring" viewBox="0 0 116 116" aria-hidden="true">
+              <circle class="rag-hold-ring-outline" cx="58" cy="58" r="51" />
+              <circle class="rag-hold-ring-track" cx="58" cy="58" r="51" />
+              <circle class="rag-hold-ring-prog" cx="58" cy="58" r="51" />
             </svg>
-            <!-- 通常（単押し）：パンチ拳アイコン -->
-            <svg class="rag-orb-svg rag-svg-base" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M12 28h10v16H12a4 4 0 01-4-4v-8a4 4 0 014-4z" fill="currentColor" stroke="#1c103b" stroke-width="3.2" stroke-linejoin="round"/>
-              <path d="M22 23c0-3.2 2.5-5.5 6-5.5h15.5c4.6 0 8.5 3.6 8.5 8.5v7.5c0 5.5-4.3 10-9.8 10H29.5c-4.2 0-7.5-3.2-7.5-7.4V23z" fill="currentColor" stroke="#1c103b" stroke-width="3.4" stroke-linejoin="round"/>
-              <path d="M33 17.5v11M41 17.5v11M25 32.5h16.5" stroke="#1c103b" stroke-width="3" stroke-linecap="round"/>
-              <path d="M55 24l5-3M56 32h6M55 40l5 3" stroke="#ffe047" stroke-width="3.6" stroke-linecap="round"/>
-            </svg>
-            <!-- 長押し時：アッパー突き上げアイコン -->
-            <svg class="rag-orb-svg rag-svg-hold" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M32 7l12 13h-7v7H27v-7h-7L32 7z" fill="#ffe047" stroke="#1c103b" stroke-width="3" stroke-linejoin="round"/>
-              <path d="M20 33c0-4.2 3.3-7 7.5-7h9c4.2 0 7.5 2.8 7.5 7v11c0 4.5-3.4 8-8 8h-8c-4.6 0-8-3.5-8-8V33z" fill="currentColor" stroke="#1c103b" stroke-width="3.4" stroke-linejoin="round"/>
-              <path d="M26 26v9M32 26v9M38 26v9M24 41h16" stroke="#1c103b" stroke-width="2.8" stroke-linecap="round"/>
-              <path d="M13 28l4-8M51 28l-4-8" stroke="#ffe047" stroke-width="3.2" stroke-linecap="round"/>
-            </svg>
+            <img class="rag-orb-icon-img rag-icon-base" src="/assets/icons/ragdoll/punch.png" alt="" draggable="false" />
+            <img class="rag-orb-icon-img rag-icon-hold" src="/assets/icons/ragdoll/upper.png" alt="" draggable="false" />
           </button>
 
-          <button id="btn-rag-kick" class="rag-orb-btn rag-orb-kick" type="button" data-rag-btn="kick" aria-label="強攻撃（単押し：キック／長押し：投げ）">
-            <svg class="rag-hold-ring" viewBox="0 0 100 100" aria-hidden="true">
-              <circle class="rag-hold-ring-track" cx="50" cy="50" r="45" />
-              <circle class="rag-hold-ring-prog" cx="50" cy="50" r="45" />
+          <button id="btn-rag-kick" class="rag-orb-btn rag-orb-kick" type="button" data-rag-btn="kick" aria-label="強攻撃（単押し：キック／長押し離し：投げ）">
+            <svg class="rag-hold-ring" viewBox="0 0 116 116" aria-hidden="true">
+              <circle class="rag-hold-ring-outline" cx="58" cy="58" r="51" />
+              <circle class="rag-hold-ring-track" cx="58" cy="58" r="51" />
+              <circle class="rag-hold-ring-prog" cx="58" cy="58" r="51" />
             </svg>
-            <!-- 通常（単押し）：ダイナミック飛び蹴りアイコン -->
-            <svg class="rag-orb-svg rag-svg-base" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M10 47c13 2 28-4 39-16" fill="none" stroke="#ffe047" stroke-width="4.5" stroke-linecap="round"/>
-              <path d="M11 39l17-6 12-13c2.8-3 7.4-3.2 10.4-.5l3.8 3.5c2.4 2.2 2.2 6.2-.4 8.2L40 41.5c-2.6 2-5.8 3.2-9 3.6l-15 2.4c-3.5.5-6.6-2.4-6-5.9l1-2.6z" fill="currentColor" stroke="#1c103b" stroke-width="3.4" stroke-linejoin="round"/>
-              <path d="M40 20l9 8" stroke="#1c103b" stroke-width="3" stroke-linecap="round"/>
-              <path d="M51 11l6-3M55 21l6-1" stroke="#ffe047" stroke-width="3.4" stroke-linecap="round"/>
-            </svg>
-            <!-- 長押し時：掴み投げアイコン -->
-            <svg class="rag-orb-svg rag-svg-hold" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M17 20a18 18 0 0131 3" fill="none" stroke="#ffe047" stroke-width="4" stroke-linecap="round"/>
-              <path d="M49 15l.6 9-9-1" fill="none" stroke="#ffe047" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M18 35c0-5 3.6-9 8.5-9h11c5 0 8.5 4 8.5 9v10c0 5-4 9-9 9H27c-5 0-9-4-9-9V35z" fill="currentColor" stroke="#1c103b" stroke-width="3.4" stroke-linejoin="round"/>
-              <path d="M25 26v12M32 24v14M39 26v12" stroke="#1c103b" stroke-width="3.2" stroke-linecap="round"/>
-              <path d="M12 43c3 6 9 10 17 11" fill="none" stroke="#ffe047" stroke-width="3.5" stroke-linecap="round"/>
-            </svg>
+            <img class="rag-orb-icon-img rag-icon-base" src="/assets/icons/ragdoll/kick.png" alt="" draggable="false" />
+            <img class="rag-orb-icon-img rag-icon-hold" src="/assets/icons/ragdoll/throw.png" alt="" draggable="false" />
           </button>
 
           <button id="btn-rag-sp" class="rag-orb-btn rag-orb-sp" type="button" data-rag-btn="sp" aria-label="必殺SP" disabled>
-            <i id="rag-sp-fill" class="rag-sp-fill" style="height:0%"></i>
-            <svg class="rag-orb-svg rag-svg-sp" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M36 6L14 35h15l-4 23 25-31H34l2-21z" fill="currentColor" stroke="#1c103b" stroke-width="3.6" stroke-linejoin="round"/>
-              <path d="M15 16l3-6 3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#ffe047" stroke="#1c103b" stroke-width="2.2" stroke-linejoin="round"/>
-              <circle cx="50" cy="48" r="4" fill="#ffe047" stroke="#1c103b" stroke-width="2.2"/>
-            </svg>
+            <span class="rag-sp-fill-clip" aria-hidden="true"><i id="rag-sp-fill" class="rag-sp-fill" style="height:0%"></i></span>
+            <span class="rag-sp-word" aria-hidden="true">SP</span>
           </button>
         </div>
 
@@ -1873,16 +1842,16 @@
               <div class="rlp-hud-mock"><span>1P HUD</span><span>ROUND</span><span>2P HUD</span></div>
               <div class="rlp-ring-mock"></div>
               <div class="rlp-drag-btn rag-orb-guard" data-drag-key="guard" title="ガード">
-                <svg class="rlp-orb-svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6L11 14v17c0 14.5 9.2 24.4 21 27.6C43.8 55.4 53 45.5 53 31V14L32 6z" fill="currentColor" stroke="#1c103b" stroke-width="4" stroke-linejoin="round"/></svg>
+                <img class="rlp-orb-img" src="/assets/icons/ragdoll/guard.png" alt="" draggable="false" />
               </div>
-              <div class="rlp-drag-btn rag-orb-punch" data-drag-key="punch" title="弱攻撃（パンチ／長押しアッパー）">
-                <svg class="rlp-orb-svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 23c0-3.2 2.5-5.5 6-5.5h15.5c4.6 0 8.5 3.6 8.5 8.5v7.5c0 5.5-4.3 10-9.8 10H29.5c-4.2 0-7.5-3.2-7.5-7.4V23z" fill="currentColor" stroke="#1c103b" stroke-width="4" stroke-linejoin="round"/><path d="M12 28h10v16H12a4 4 0 01-4-4v-8a4 4 0 014-4z" fill="currentColor" stroke="#1c103b" stroke-width="3.6"/></svg>
+              <div class="rlp-drag-btn rag-orb-punch" data-drag-key="punch" title="弱攻撃（パンチ／長押し離しアッパー）">
+                <img class="rlp-orb-img" src="/assets/icons/ragdoll/punch.png" alt="" draggable="false" />
               </div>
-              <div class="rlp-drag-btn rag-orb-kick" data-drag-key="kick" title="強攻撃（キック／長押し投げ）">
-                <svg class="rlp-orb-svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M11 39l17-6 12-13c2.8-3 7.4-3.2 10.4-.5l3.8 3.5c2.4 2.2 2.2 6.2-.4 8.2L40 41.5c-2.6 2-5.8 3.2-9 3.6l-15 2.4c-3.5.5-6.6-2.4-6-5.9l1-2.6z" fill="currentColor" stroke="#1c103b" stroke-width="4" stroke-linejoin="round"/></svg>
+              <div class="rlp-drag-btn rag-orb-kick" data-drag-key="kick" title="強攻撃（キック／長押し離し投げ）">
+                <img class="rlp-orb-img" src="/assets/icons/ragdoll/kick.png" alt="" draggable="false" />
               </div>
               <div class="rlp-drag-btn rag-orb-sp" data-drag-key="sp" title="必殺SP">
-                <svg class="rlp-orb-svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M36 6L14 35h15l-4 23 25-31H34l2-21z" fill="currentColor" stroke="#1c103b" stroke-width="4" stroke-linejoin="round"/></svg>
+                <span class="rag-sp-word rlp-sp-word" aria-hidden="true">SP</span>
               </div>
             </div>
           </div>

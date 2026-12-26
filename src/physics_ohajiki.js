@@ -914,7 +914,7 @@ export class OhajikiGame {
     wBody.repairTurns = 0;
     wBody.isRepaired = isRepaired;
     wBody.baseColor = isRepaired ? WALL_REPAIRED_COLOR : WALL_BASE_COLOR;
-    wBody.lastHitAt = 0;
+    wBody.lastHitAt = -1000;
     return wBody;
   }
 
@@ -2754,7 +2754,11 @@ export class OhajikiGame {
           continue;
         }
         if (other.label === 'pred_post' || other.label === 'pred_bumper' || other.label === 'pred_pillar' || other.label === 'pred_clone') {
-          nonBrokenBounceCount++;
+          // 複合ボディの複数パーツが同一障害物へ同ステップで触れた際の二重カウントを防止！
+          if (simStepIdx - (other._lastPredBounceStep ?? -10) >= 3) {
+            other._lastPredBounceStep = simStepIdx;
+            nonBrokenBounceCount++;
+          }
           continue;
         }
         if (other.label === 'pred_wall') {
@@ -2849,7 +2853,7 @@ export class OhajikiGame {
       }
       if (!skipGimmicksForSpVictim) {
         // 進路上にルーレットマスやハリセンがある場合は軌道が変わって生還し得るため、撃墜確定とみなさない！
-        if (this.roulettePads?.length && curSpd >= 1.0) {
+        if (this.roulettePads?.length && curSpd >= 1.0 && (nowTs - (defender.lastRouletteAt || -9999) + step * FIXED_DT) >= 1200) {
           for (const pad of this.roulettePads) {
             if (Math.hypot(simDef.position.x - pad.x, simDef.position.y - pad.y) < pad.r + 22) {
               return false;
@@ -2877,7 +2881,7 @@ export class OhajikiGame {
       // 勢いよくリング外へ抜け切るショットを漏れなく確定！
       if (d > this.currentRingOutRadius + 18) {
         if (curSpd < 1.8) return false;
-        if (nonBrokenBounceCount >= 1 && !simSpVictim && curSpd < 5.8) return false;
+        if (nonBrokenBounceCount >= 1 && curSpd < 14.0) return false;
         return true;
       }
       if (curSpd < 0.35) {

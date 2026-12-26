@@ -6325,14 +6325,14 @@ function bindInstantActionButton(id, fn) {
     fn();
   });
 }
-// 単押し（パンチ／キック）と長押し（アッパー／投げ）＋長押し中アイコン自動切替バインディング！
-function bindTapOrHoldActionButton(id, onTap, onHold, holdMs = 215) {
+// 単押し（パンチ／キック）と長押し離し（跳びアッパー／投げ）＋極太チャージリング＆無防備タメ姿勢バインディング！
+function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, onChargeCancel, holdMs = 210) {
   const el = document.getElementById(id);
   if (!el) return;
   let activePointerId = null;
   let holdTimer = null;
   let clearIconTimer = null;
-  let firedHold = false;
+  let isCharged = false;
 
   const resetChargeVisual = (keepHoldIconMs = 0) => {
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
@@ -6353,7 +6353,7 @@ function bindTapOrHoldActionButton(id, onTap, onHold, holdMs = 215) {
     e.preventDefault();
     if (clearIconTimer) { clearTimeout(clearIconTimer); clearIconTimer = null; }
     activePointerId = e.pointerId;
-    firedHold = false;
+    isCharged = false;
     el.setPointerCapture?.(e.pointerId);
     el.classList.remove('is-hold-charged');
     el.classList.remove('is-charging');
@@ -6362,21 +6362,30 @@ function bindTapOrHoldActionButton(id, onTap, onHold, holdMs = 215) {
     holdTimer = setTimeout(() => {
       holdTimer = null;
       if (activePointerId === null) return;
-      firedHold = true;
+      isCharged = true;
       el.classList.remove('is-charging');
       el.classList.add('is-hold-charged');
-      onHold();
+      // 長押し成立：無防備タメ姿勢へ入り、ボタンを離した瞬間に発動！
+      onChargeStart?.();
     }, holdMs);
   });
 
   const handleEnd = (isCancel = false) => {
     if (activePointerId === null) return;
     activePointerId = null;
-    if (!firedHold && !isCancel && !isBattleBlockingModalOpen()) {
+    if (isCancel || isBattleBlockingModalOpen()) {
+      if (isCharged) onChargeCancel?.();
+      isCharged = false;
       resetChargeVisual(0);
-      onTap();
+      return;
+    }
+    if (isCharged) {
+      isCharged = false;
+      resetChargeVisual(260);
+      onChargeRelease?.();
     } else {
-      resetChargeVisual(firedHold ? 380 : 0);
+      resetChargeVisual(0);
+      onTap?.();
     }
   };
 
@@ -6388,14 +6397,18 @@ function bindTapOrHoldActionButton(id, onTap, onHold, holdMs = 215) {
 bindTapOrHoldActionButton(
   'btn-rag-punch',
   () => activeGame?.actionPunch?.(),
-  () => activeGame?.actionUpper?.(),
+  () => activeGame?.actionChargeStart?.('upper'),
+  () => activeGame?.actionChargeRelease?.('upper'),
+  () => activeGame?.actionChargeCancel?.(),
   210
 );
 bindTapOrHoldActionButton(
   'btn-rag-kick',
   () => activeGame?.actionKick?.(),
-  () => activeGame?.actionThrow?.(),
-  220
+  () => activeGame?.actionChargeStart?.('throw'),
+  () => activeGame?.actionChargeRelease?.('throw'),
+  () => activeGame?.actionChargeCancel?.(),
+  215
 );
 (() => {
   const gBtn = document.getElementById('btn-rag-guard');

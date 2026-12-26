@@ -170,19 +170,25 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   g.destroy();
 }
 
-// Test 2: 3すくみ② 蹴る ＞ ガード（ガードブレイク!!）
+// Test 2: 3すくみ② 強単押し（キック）2発命中でガード剥がし（1発目ヒビ0HP→2発目BREAK!!大ダメージ）
 {
   const { g } = createMatch('standard');
-  g.triggerAction('p2', 'guard');
+  g.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
   advanceMs(g, 40);
+  // 1発目：シールドにヒビ（guardHp 2 -> 1、HPダメージ0）
   g.triggerAction('p1', 'kick');
-  advanceMs(g, 480);
+  advanceMs(g, 920);
+  const crackedAfter1 = g.p2.guardHp === 1 && g.p2.hp === g.p2.maxHp;
+  // 2発目：ガード完全粉砕 BREAK!!（20HP以上大ダメージ）
+  g.p1.x = g.p2.x - 190;
+  g.triggerAction('p1', 'kick');
+  advanceMs(g, 620);
   const hasBreak = g.popups.some((p) => String(p.text).includes('BREAK')) && g.shards.length > 0;
   const dealt = g.p2.maxHp - g.p2.hp;
   check(
-    '3すくみ②：蹴りがガードを粉砕（ガードブレイク!! 20HP以上大ダメージ）',
-    dealt >= 20 && g.p1.hp === g.p1.maxHp && hasBreak,
-    `dealt=${dealt}, break=${hasBreak}`
+    '3すくみ②：強単押しキック1発目でガードにヒビ(0HP)→2発目で完全破壊BREAK!!(20HP以上)',
+    crackedAfter1 && dealt >= 20 && g.p1.hp === g.p1.maxHp && hasBreak,
+    `crackedAfter1=${crackedAfter1}, dealt=${dealt}, break=${hasBreak}`
   );
   g.destroy();
 }
@@ -491,11 +497,11 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   const justCounteredUpper = gj.p1.hp === gj.p1.maxHp && gj.p2.hp < gj.p2.maxHp && gj.popups.some((p) => String(p.text).includes('COUNTER'));
   gj.destroy();
 
-  // 3) 弱長押しアッパー：高く打ち上げ＆ダメージ
+  // 3) 弱長押しアッパー：キャラも一緒に高く跳び上がりつつ相手を打ち上げ＆ダメージ
   const { g: gu } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
   gu.actionUpper();
-  advanceMs(gu, 320);
-  const upperLaunched = gu.p2.hp < gu.p2.maxHp && !gu.p2.grounded && gu.p2.vy < -5;
+  advanceMs(gu, 260);
+  const upperLaunched = gu.p2.hp < gu.p2.maxHp && !gu.p2.grounded && gu.p2.vy < -5 && !gu.p1.grounded;
   gu.destroy();
 
   // 4) 強長押し投げ：ガード中の相手を完全貫通して叩きつけ20HP+
@@ -509,10 +515,110 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   gt.destroy();
 
   check(
-    'v11.3 4技＆ガード完全仕様：通常ガード0ダメ／アッパージャスト反撃／アッパー打ち上げ／投げガード貫通',
+    'v11.3/11.4 4技＆ガード基本仕様：通常ガード0ダメ／アッパージャスト反撃／跳びアッパー打ち上げ／投げガード貫通',
     hpAfterNormalPunchBlock === 100 && foeHpNoCounter === 100 &&
     justCounteredUpper && upperLaunched && throwDealt >= 20 && throwPop,
     `normBlkHp=${hpAfterNormalPunchBlock}, foeHp=${foeHpNoCounter}, justUpper=${justCounteredUpper}, upperLaunch=${upperLaunched}, throwDmg=${throwDealt}, throwPop=${throwPop}`
+  );
+}
+
+// Test 13: v11.4 ガード完全持続・自然回復・無防備タメ＆離し発動・狭幅ステージ
+{
+  // 1) ガード完全持続（3.5秒押し続けても解除されない）＋ヒビ割れ後にガード解除して1.3秒で自然回復！
+  const { g: gGuard } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gGuard.actionGuardHold(true);
+  advanceMs(gGuard, 3500);
+  const infiniteHoldOk = Boolean(gGuard.p1.action && gGuard.p1.action.kind === 'guard' && gGuard.getActionPhase(gGuard.p1, virtualNowMs).phase === 'active');
+  gGuard.triggerAction('p2', 'kick');
+  advanceMs(gGuard, 480);
+  const crackedHp = gGuard.p1.guardHp;
+  gGuard.actionGuardHold(false);
+  advanceMs(gGuard, 1450);
+  const regenHp = gGuard.p1.guardHp;
+  gGuard.destroy();
+
+  // 2) 長押しタメ中は無限ホールド可＆無防備（攻撃されると即潰されてCOUNTER!!）、離した瞬間に技発動！
+  const { g: gCh } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gCh.actionChargeStart('upper');
+  advanceMs(gCh, 1800);
+  const stillChargingAt1800 = Boolean(gCh.p1.chargingMove && gCh.p1.chargingMove.kind === 'upper');
+  const counterHintWhileCharging = gCh.p1.chargingMove !== null;
+  gCh.triggerAction('p2', 'punch');
+  advanceMs(gCh, 320);
+  const punishedWhileCharging = gCh.p1.chargingMove === null && gCh.p1.hp < gCh.p1.maxHp && gCh.popups.some((p) => String(p.text).includes('COUNTER'));
+  gCh.destroy();
+
+  // 3) ボタンを離した瞬間にアッパー発動
+  const { g: gRel } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gRel.actionChargeStart('upper');
+  advanceMs(gRel, 450);
+  const noMoveBeforeRelease = gRel.p1.action === null;
+  gRel.actionChargeRelease('upper');
+  const firedOnRelease = Boolean(gRel.p1.action && gRel.p1.action.kind === 'upper');
+  const stdWidth = gRel.arena.right - gRel.arena.left;
+  gRel.destroy();
+
+  const { g: gNar } = createMatch('narrow');
+  const narWidth = gNar.arena.right - gNar.arena.left;
+  gNar.destroy();
+
+  check(
+    'v11.4 新ガード＆タメ離し＆狭幅化：ガード完全持続＋1.2秒自然回復＋無防備タメ潰し＋離し発動＋狭幅アリーナ',
+    infiniteHoldOk && crackedHp === 1 && regenHp === 2 &&
+    stillChargingAt1800 && counterHintWhileCharging && punishedWhileCharging &&
+    noMoveBeforeRelease && firedOnRelease &&
+    stdWidth === 570 && narWidth === 460,
+    `infHold=${infiniteHoldOk}, crack=${crackedHp}, regen=${regenHp}, ch1800=${stillChargingAt1800}, punish=${punishedWhileCharging}, rel=${firedOnRelease}, widths=[${stdWidth},${narWidth}]`
+  );
+}
+
+// Test 14: v11.4 跳びアッパー駆け引き（投げ回避＋命中時空中キック追撃＋空振り時着地まで無防備）＆180ms先行入力バッファ
+{
+  // 1) 跳びアッパー上昇中は相手の投げをスカせる
+  const { g: gEv } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gEv.actionUpper();
+  advanceMs(gEv, 190);
+  gEv.p2.x = gEv.p1.x + 190;
+  gEv.triggerAction('p2', 'throw');
+  advanceMs(gEv, 340);
+  const evadedThrow = gEv.activeThrow === null;
+  gEv.destroy();
+
+  // 2) 跳びアッパー命中後は空中でキック追撃（エリアルコンボ）可能！
+  const { g: gAir } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gAir.actionUpper();
+  advanceMs(gAir, 320);
+  const hpAfterUpper = gAir.p2.hp;
+  const airKickStarted = gAir.triggerAction('p1', 'kick') || Boolean(gAir.p1.bufferedInput?.kind === 'kick');
+  advanceMs(gAir, 520);
+  const airKickHit = gAir.p2.hp < hpAfterUpper;
+  gAir.destroy();
+
+  // 3) 跳びアッパー空振り時は着地まで空中無防備（ガード不可）
+  const { g: gWh } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gWh.p1.x = 240;
+  gWh.p2.x = 760;
+  gWh.actionUpper();
+  advanceMs(gWh, 260);
+  const guardBlockedInAir = !gWh.canStartAction(gWh.p1, virtualNowMs, 'guard') && !gWh.p1.grounded;
+  gWh.destroy();
+
+  // 4) 180ms先行入力バッファ：硬直残り100msでの入力が自動で最速発動！
+  const { g: gBuf } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gBuf.p1.x = 260;
+  gBuf.p2.x = 740;
+  gBuf.triggerAction('p1', 'punch');
+  advanceMs(gBuf, 360); // recovery終盤
+  gBuf.triggerAction('p1', 'kick'); // バッファに積まれる
+  const bufferedOk = Boolean(gBuf.p1.bufferedInput && gBuf.p1.bufferedInput.kind === 'kick');
+  advanceMs(gBuf, 220);
+  const bufferConsumedIntoKick = Boolean(gBuf.p1.action && gBuf.p1.action.kind === 'kick');
+  gBuf.destroy();
+
+  check(
+    'v11.4 跳びアッパー駆け引き＆180ms先行入力バッファ：投げ回避＋空中キック追撃＋空振り空中無防備＋先行入力消化',
+    evadedThrow && airKickStarted && airKickHit && guardBlockedInAir && bufferedOk && bufferConsumedIntoKick,
+    `evade=${evadedThrow}, airStart=${airKickStarted}, airHit=${airKickHit}, airVuln=${guardBlockedInAir}, buf=${bufferedOk}, fired=${bufferConsumedIntoKick}`
   );
 }
 

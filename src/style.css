@@ -6917,7 +6917,7 @@ body.ragdoll-battle-active .ready-cutin {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   color: #ffffff;
-  overflow: hidden;
+  overflow: visible;
   transition: transform 0.08s ease, box-shadow 0.12s ease;
 }
 .rag-orb-btn:active:not(:disabled) {
@@ -6942,6 +6942,14 @@ body.ragdoll-battle-active .ready-cutin {
   height: calc(78px * var(--rag-btn-scale, 1));
   background: radial-gradient(circle at 32% 28%, rgba(92, 84, 122, 0.78), rgba(34, 24, 62, 0.78));
 }
+.rag-orb-sp .rag-sp-fill-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
 .rag-orb-sp .rag-sp-fill {
   position: absolute;
   left: 0;
@@ -6949,10 +6957,36 @@ body.ragdoll-battle-active .ready-cutin {
   bottom: 0;
   height: 0%;
   background: linear-gradient(0deg, var(--rag-sp-accent, #ff9a14) 0%, #ffe047 100%);
-  opacity: 0.72;
+  opacity: 0.78;
   z-index: 1;
   transition: height 0.14s ease-out;
   pointer-events: none;
+}
+.rag-sp-word {
+  position: relative;
+  z-index: 3;
+  font-family: "Luckiest Guy", "Lilita One", "M PLUS Rounded 1c", sans-serif;
+  font-size: calc(1.75rem * var(--rag-btn-scale, 1));
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: #ffffff;
+  -webkit-text-stroke: 2px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #1c103b, 0 5px 10px rgba(18, 10, 42, 0.55);
+  pointer-events: none;
+  transform: translate(-1px, 2px);
+}
+.rlp-sp-word {
+  font-size: 1.05rem;
+  -webkit-text-stroke: 1.5px #1c103b;
+  text-shadow: 0 2px 0 #1c103b;
+}
+.rag-orb-sp.is-ready .rag-sp-word {
+  color: #1c103b;
+  -webkit-text-stroke: 2px #ffffff;
+  text-shadow: 0 2px 0 #ffffff, 0 0 12px rgba(255, 224, 71, 0.95);
 }
 .rag-orb-sp:disabled {
   cursor: not-allowed;
@@ -6992,58 +7026,92 @@ body.ragdoll-battle-active .ready-cutin {
   border-color: #7dd3fc !important;
   box-shadow: 0 0 0 3px #1c103b, 0 0 22px rgba(56, 189, 248, 0.95), inset 0 0 16px rgba(255, 255, 255, 0.45) !important;
 }
-/* GAME 03 完全アイコンボタン＆長押しチャージリング・アイコン切替演出 */
-.rag-orb-svg {
+/* GAME 03 案Aモノクロシャープアイコン＆極太外周チャージリング・アイコン切替演出 */
+.rag-orb-icon-img {
   position: relative;
   z-index: 3;
-  width: 62%;
-  height: 62%;
-  color: #ffffff;
-  filter: drop-shadow(0 2px 3px rgba(20, 11, 46, 0.72));
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 0 1.4px #1c103b) drop-shadow(0 2.5px 3px rgba(18, 10, 42, 0.72));
   transition: transform 0.12s ease;
 }
-.rag-orb-btn .rag-svg-hold {
+.rag-orb-btn .rag-icon-hold {
   display: none;
 }
-.rag-orb-btn.is-hold-charged .rag-svg-base {
+.rag-orb-btn.is-hold-charged .rag-icon-base {
   display: none;
 }
-.rag-orb-btn.is-hold-charged .rag-svg-hold {
+.rag-orb-btn.is-hold-charged .rag-icon-hold {
   display: block;
   animation: ragHoldIconPop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 .rag-orb-btn.is-hold-charged {
+  opacity: 0.98 !important;
   border-color: #ffe047 !important;
-  box-shadow: 0 0 0 3px #1c103b, 0 0 24px rgba(255, 224, 71, 0.95), inset 0 0 18px rgba(255, 255, 255, 0.45) !important;
+  box-shadow:
+    0 0 0 4px #1c103b,
+    0 0 0 9px #ffe047,
+    0 0 28px rgba(255, 224, 71, 0.98),
+    inset 0 0 20px rgba(255, 255, 255, 0.52) !important;
+  animation: ragHoldReadyPulse 0.42s ease-in-out infinite alternate;
+}
+@keyframes ragHoldReadyPulse {
+  from { transform: translate(-50%, -50%) scale(1.03); }
+  to { transform: translate(-50%, -50%) scale(1.10); }
 }
 @keyframes ragHoldIconPop {
-  from { transform: scale(0.65) rotate(-10deg); }
+  from { transform: scale(0.62) rotate(-10deg); }
   to { transform: scale(1.12) rotate(0deg); }
 }
+/* ボタン外周に分離配置した超高視認イエローチャージリング（数学的完全同心円・親指の下でも外輪がハッキリ見える！） */
 .rag-hold-ring {
   position: absolute;
-  inset: -2px;
-  width: calc(100% + 4px);
-  height: calc(100% + 4px);
-  transform: rotate(-90deg);
+  left: 50%;
+  top: 50%;
+  width: calc(100% + 26px);
+  height: calc(100% + 26px);
+  transform: translate(-50%, -50%) rotate(-90deg);
+  transform-origin: center center;
+  display: block;
+  margin: 0;
+  padding: 0;
   pointer-events: none;
-  z-index: 4;
+  z-index: 5;
+  overflow: visible;
+  filter: drop-shadow(0 0 7px rgba(255, 224, 71, 0.85));
+}
+.rag-hold-ring-outline {
+  fill: none;
+  stroke: rgba(20, 11, 46, 0.88);
+  stroke-width: 14;
+  opacity: 0;
+  transition: opacity 0.08s ease;
 }
 .rag-hold-ring-track {
   fill: none;
-  stroke: transparent;
-  stroke-width: 6;
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 9;
+  opacity: 0;
+  transition: opacity 0.08s ease;
 }
 .rag-hold-ring-prog {
   fill: none;
   stroke: #ffe047;
-  stroke-width: 6.5;
+  stroke-width: 9.5;
   stroke-linecap: round;
-  stroke-dasharray: 283;
-  stroke-dashoffset: 283;
+  stroke-dasharray: 321;
+  stroke-dashoffset: 321;
   opacity: 0;
   transition: none;
+}
+.rag-orb-btn.is-charging .rag-hold-ring-outline,
+.rag-orb-btn.is-charging .rag-hold-ring-track,
+.rag-orb-btn.is-hold-charged .rag-hold-ring-outline {
+  opacity: 1;
 }
 .rag-orb-btn.is-charging .rag-hold-ring-prog {
   opacity: 1;
@@ -7052,19 +7120,16 @@ body.ragdoll-battle-active .ready-cutin {
 }
 .rag-orb-btn.is-hold-charged .rag-hold-ring-prog {
   opacity: 1;
-  stroke: #ffffff;
+  stroke: #ffe047;
+  stroke-width: 10.5;
   stroke-dashoffset: 0;
 }
-.rag-orb-sp.is-ready .rag-svg-sp {
-  color: #1c103b;
-  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.65));
-}
-.rlp-orb-svg {
-  width: 64%;
-  height: 64%;
-  color: #ffffff;
+.rlp-orb-img {
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 1px 2px rgba(20, 11, 46, 0.8));
+  filter: drop-shadow(0 0 1px #1c103b) drop-shadow(0 1.5px 2px rgba(18, 10, 42, 0.75));
 }
 .rag-orb-main {
   position: relative;
@@ -7136,6 +7201,9 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
   body.ragdoll-battle-active .rag-orb-sp {
     width: calc(64px * var(--rag-btn-scale, 1));
     height: calc(64px * var(--rag-btn-scale, 1));
+  }
+  body.ragdoll-battle-active .rag-sp-word {
+    font-size: calc(1.42rem * var(--rag-btn-scale, 1));
   }
   body.ragdoll-battle-active .rag-orb-main {
     font-size: calc(0.86rem * var(--rag-btn-scale, 1));
@@ -7350,6 +7418,9 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
   body.ragdoll-battle-active .rag-orb-sp {
     width: calc(64px * var(--rag-btn-scale, 1));
     height: calc(64px * var(--rag-btn-scale, 1));
+  }
+  body.ragdoll-battle-active .rag-sp-word {
+    font-size: calc(1.42rem * var(--rag-btn-scale, 1));
   }
   body.ragdoll-battle-active .rag-orb-main {
     font-size: calc(0.86rem * var(--rag-btn-scale, 1));
