@@ -1759,24 +1759,24 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
     }
   });
 
-  // 0.00s〜0.24s：スタートボタン弾み＆タイトルロゴポップ
-  tl.to(startBtn, { scale: 1.09, duration: 0.11, ease: 'power2.out' }, 0)
-    .to(startBtn, { scale: 0.96, duration: 0.11, ease: 'power2.in' }, 0.11)
-    .to(logoStage, { scale: 1.05, duration: 0.22, ease: 'back.out(2)' }, 0)
-    // 0.16s〜0.88s：ポップなサンバースト＆「LET'S PLAY!!」カットイン幕展開
-    .fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.22, ease: 'power2.out' }, 0.16)
-    .fromTo(ring, { scale: 0.12, opacity: 1 }, { scale: 2.3, opacity: 0, duration: 0.62, ease: 'power2.out' }, 0.20)
-    .fromTo(sunburst, { scale: 0.5, rotation: -35, opacity: 0 }, { scale: 1.15, rotation: 30, opacity: 1, duration: 0.72, ease: 'power2.out' }, 0.18)
-    .fromTo(badge, { scale: 0.25, rotation: -10, opacity: 0 }, { scale: 1.04, rotation: 0, opacity: 1, duration: 0.34, ease: 'back.out(2.2)' }, 0.24)
-    .fromTo(stars, { scale: 0, opacity: 0 }, { scale: 1.15, opacity: 1, duration: 0.32, stagger: 0.035, ease: 'back.out(2.4)' }, 0.28)
-    // 0.90s：幕の裏でロビー画面へ切替
+  // 0.00s〜0.34s：スタートボタン弾み＆タイトルロゴポップ（ゆったり視認しやすいテンポ）
+  tl.to(startBtn, { scale: 1.09, duration: 0.16, ease: 'power2.out' }, 0)
+    .to(startBtn, { scale: 0.96, duration: 0.16, ease: 'power2.in' }, 0.16)
+    .to(logoStage, { scale: 1.05, duration: 0.30, ease: 'back.out(2)' }, 0)
+    // 0.22s〜1.28s：ポップなサンバースト＆「LET'S PLAY!!」カットイン幕を余裕をもって展開＆見せる
+    .fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.34, ease: 'power2.out' }, 0.22)
+    .fromTo(ring, { scale: 0.12, opacity: 1 }, { scale: 2.35, opacity: 0, duration: 0.92, ease: 'power2.out' }, 0.28)
+    .fromTo(sunburst, { scale: 0.5, rotation: -35, opacity: 0 }, { scale: 1.15, rotation: 35, opacity: 1, duration: 1.10, ease: 'power2.out' }, 0.24)
+    .fromTo(badge, { scale: 0.28, rotation: -8, opacity: 0 }, { scale: 1.04, rotation: 0, opacity: 1, duration: 0.48, ease: 'back.out(2.0)' }, 0.34)
+    .fromTo(stars, { scale: 0, opacity: 0 }, { scale: 1.15, opacity: 1, duration: 0.46, stagger: 0.055, ease: 'back.out(2.2)' }, 0.40)
+    // 1.32s：幕の裏でロビー画面へ切替
     .add(() => {
       showScreen('screen-lobby');
-    }, 0.90)
-    // 0.95s〜1.45s：幕が気持ちよくフェードアウト＆拡大開放してロビー登場！（合計約1.45秒）
-    .to(badge, { scale: 1.24, opacity: 0, duration: 0.32, ease: 'power2.in' }, 0.95)
-    .to(stars, { scale: 1.6, opacity: 0, duration: 0.30, ease: 'power2.in' }, 0.95)
-    .to(overlay, { opacity: 0, duration: 0.42, ease: 'power2.inOut' }, 1.02);
+    }, 1.32)
+    // 1.40s〜2.08s：幕がなめらかにフェードアウト＆拡大開放してロビー登場！（合計約2.08秒）
+    .to(badge, { scale: 1.22, opacity: 0, duration: 0.44, ease: 'power2.in' }, 1.40)
+    .to(stars, { scale: 1.55, opacity: 0, duration: 0.42, ease: 'power2.in' }, 1.40)
+    .to(overlay, { opacity: 0, duration: 0.56, ease: 'power2.inOut' }, 1.50);
 });
 
 document.getElementById('btn-back-title').addEventListener('click', () => {
