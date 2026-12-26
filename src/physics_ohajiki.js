@@ -1660,6 +1660,8 @@ export class OhajikiGame {
           playSE(isHeavySmash ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : 1.0);
 
           if (isMatchPointBlow) {
+            // 予測に使った吹っ飛び速度をMatter.jsソルバーに上書きされないよう確定適用（通常ヒットの詐欺ズーム完全防止！）
+            defender._pendingPostStepVel = { x: nextDefVx, y: nextDefVy };
             // スマブラ風フィニッシュズーム：①すぐ寄る(110ms) ⇒ ②ド派手演出＆完全静止(700ms) ⇒ ③静止解除＆引き戻し(370ms)
             const zoomInMs = 110;
             const freezeMs = 700;
@@ -2596,22 +2598,37 @@ export class OhajikiGame {
     simDef.restitution = defender.restitution;
     Matter.Body.setAngle(simDef, defender.angle);
     Matter.Body.setVelocity(simDef, { x: postVx, y: postVy });
-    Matter.Composite.add(simEngine.world, [...statics, simDef]);
+    Matter.Body.setAngularVelocity(simDef, defender.angularVelocity || 0);
+    // 分身ダミーも進路上の障害物として考慮（POWER被弾相手は貫通）
+    const cloneBodies = [];
+    if (!skipGimmicksForPower && this.clones?.length) {
+      this.clones.forEach((cl) => {
+        cloneBodies.push(Matter.Bodies.circle(cl.position.x, cl.position.y, 34 * (cl.scaleMult || 1.0), {
+          restitution: 0.9,
+          frictionAir: cl.frictionAir || 0.015,
+          label: 'pred_clone'
+        }));
+      });
+    }
+    Matter.Composite.add(simEngine.world, [...statics, ...cloneBodies, simDef]);
 
     const pendingRem = [];
     let pendingSimDefVel = null;
+    let simSpVictimExpireStep = simSpVictim ? 90 : -1;
+    let simStepIdx = 0;
     Matter.Events.on(simEngine, 'collisionStart', (ev) => {
       for (const pair of ev.pairs) {
         const a = pair.bodyA.parent || pair.bodyA;
         const b = pair.bodyB.parent || pair.bodyB;
         if (a.label === 'pred_wall' || b.label === 'pred_wall') {
           const w = a.label === 'pred_wall' ? a : b;
+          if (w.simHp <= 0 || w._predRemoved) continue;
           const spd = Matter.Body.getSpeed(simDef);
-          if (simSpVictim) {
+          if (simSpVictim && simStepIdx <= simSpVictimExpireStep) {
             const wasIntactWall = w.simHp >= 2;
             const canPierce = Boolean(simSpVictim.canPierceIntactWall) || !wasIntactWall;
-            simSpVictim = null;
             w.simHp = 0;
+            w.isSensor = true;
             if (!w._predRemoved) {
               w._predRemoved = true;
               pendingRem.push(w);
@@ -2619,19 +2636,24 @@ export class OhajikiGame {
             const outX = Math.cos(w.theta);
             const outY = Math.sin(w.theta);
             if (canPierce) {
-              w.isSensor = true;
+              // 実機と同じ260ms（約15ステップ）貫通継続猶予
+              simSpVictimExpireStep = Math.min(simSpVictimExpireStep, simStepIdx + 15);
+              simSpVictim.canPierceIntactWall = true;
               const pierceSpd = Math.max(22.0, spd * 0.96);
               const pv = { x: outX * pierceSpd, y: outY * pierceSpd };
               Matter.Body.setVelocity(simDef, pv);
               pendingSimDefVel = pv;
             } else {
+              simSpVictim = null;
               const safeR = WALL_RADIUS - 32;
               const curAng = Math.atan2(simDef.position.y - ARENA_Y, simDef.position.x - CENTER);
               Matter.Body.setPosition(simDef, {
                 x: CENTER + Math.cos(curAng) * safeR,
                 y: ARENA_Y + Math.sin(curAng) * safeR
               });
-              Matter.Body.setVelocity(simDef, { x: -outX * 2.8, y: -outY * 2.8 });
+              const sv = { x: -outX * 2.8, y: -outY * 2.8 };
+              Matter.Body.setVelocity(simDef, sv);
+              pendingSimDefVel = sv;
             }
             continue;
           }
@@ -2640,14 +2662,14 @@ export class OhajikiGame {
             w.simHp -= heavyBreak ? 2 : 1;
             if (w.simHp <= 0 && !w._predRemoved) {
               w._predRemoved = true;
+              w.isSensor = true;
               pendingRem.push(w);
               if (heavyBreak) {
                 const outX = Math.cos(w.theta);
                 const outY = Math.sin(w.theta);
-                Matter.Body.setVelocity(simDef, {
-                  x: outX * Math.max(14, spd * 0.85),
-                  y: outY * Math.max(14, spd * 0.85)
-                });
+                const pv = { x: outX * Math.max(15, spd * 0.88), y: outY * Math.max(15, spd * 0.88) };
+                Matter.Body.setVelocity(simDef, pv);
+                pendingSimDefVel = pv;
               }
             }
           }
@@ -2658,6 +2680,7 @@ export class OhajikiGame {
     const subDiv = startSpd > 18 ? 3 : 2;
     const subDt = FIXED_DT / subDiv;
     for (let step = 0; step < 90; step++) {
+      simStepIdx = step;
       for (let sd = 0; sd < subDiv; sd++) {
         Matter.Engine.update(simEngine, subDt);
         if (pendingSimDefVel) {
@@ -2670,9 +2693,30 @@ export class OhajikiGame {
           });
         }
       }
-      if (!skipGimmicksForPower && this.mochiPads?.length) {
-        const spd = Matter.Body.getSpeed(simDef);
-        if (spd >= 0.5) {
+      // 実機と同一の低速急ブレーキ（applyQuickBrakingIfSlow）を反映し、崖際生還を正確に予測！
+      const curSpd = Matter.Body.getSpeed(simDef);
+      if (curSpd > 0 && curSpd < 0.72) {
+        Matter.Body.setVelocity(simDef, { x: simDef.velocity.x * 0.80, y: simDef.velocity.y * 0.80 });
+        Matter.Body.setAngularVelocity(simDef, simDef.angularVelocity * 0.80);
+        if (curSpd < 0.26) return false;
+      }
+      if (!skipGimmicksForPower) {
+        // 進路上にルーレットマスやハリセンがある場合は軌道が変わって生還し得るため、撃墜確定とみなさない！
+        if (this.roulettePads?.length && curSpd >= 1.0) {
+          for (const pad of this.roulettePads) {
+            if (Math.hypot(simDef.position.x - pad.x, simDef.position.y - pad.y) < pad.r + 22) {
+              return false;
+            }
+          }
+        }
+        if (this.harisens?.length && curSpd > 0.6) {
+          for (const hr of this.harisens) {
+            if (Math.hypot(simDef.position.x - hr.x, simDef.position.y - hr.y) < hr.r + 28) {
+              return false;
+            }
+          }
+        }
+        if (this.mochiPads?.length && curSpd >= 0.5) {
           for (const pad of this.mochiPads) {
             if (Math.hypot(simDef.position.x - pad.x, simDef.position.y - pad.y) < pad.r + 22) {
               Matter.Body.setVelocity(simDef, { x: simDef.velocity.x * 0.80, y: simDef.velocity.y * 0.80 });
@@ -2682,7 +2726,8 @@ export class OhajikiGame {
         }
       }
       const d = Math.hypot(simDef.position.x - CENTER, simDef.position.y - ARENA_Y);
-      if (d > this.currentRingOutRadius) {
+      // 1pxの境界ズレによる詐欺ズームを防ぐため、確実にリング外へ10px以上抜け切るショットのみtrue！
+      if (d > this.currentRingOutRadius + 10) {
         return true;
       }
       if (Matter.Body.getSpeed(simDef) < 0.35) {
