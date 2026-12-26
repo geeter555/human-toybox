@@ -28,12 +28,24 @@ export async function loadSavedDeck() {
       req.onerror = () => reject(req.error);
     });
     if (!Array.isArray(arr) || arr.length === 0) return await createDefaultDeck();
-    const needsMigration = arr.slice(0, 16).some(
+    let needsMigration = arr.slice(0, 16).some(
       (item) => item?.statsVersion !== STATS_VERSION || item?.borderStyleVersion !== BORDER_STYLE_VERSION
     );
     const loaded = [];
     for (const item of arr.slice(0, 16)) {
       loaded.push(await deserializeFighter(item));
+    }
+    // 既存ユーザーにも4体目デフォルト（SPEED最強：音速ピーン直立マン）を1回だけ自動追加！
+    const SPEED_MIGRATION_KEY = 'nb_speed_starter_added_v1';
+    let alreadyAddedSpeed = false;
+    try { alreadyAddedSpeed = localStorage.getItem(SPEED_MIGRATION_KEY) === '1'; } catch (_) {}
+    if (!alreadyAddedSpeed) {
+      const hasSpeedSample = loaded.some((f) => f?.title === '音速ピーン直立マン');
+      if (!hasSpeedSample && loaded.length < 16) {
+        loaded.push(generateSamplePoseCanvas(3));
+        needsMigration = true;
+      }
+      try { localStorage.setItem(SPEED_MIGRATION_KEY, '1'); } catch (_) {}
     }
     if (needsMigration) {
       await saveDeck(loaded);
@@ -48,8 +60,10 @@ async function createDefaultDeck() {
   const list = [
     generateSamplePoseCanvas(0),
     generateSamplePoseCanvas(1),
-    generateSamplePoseCanvas(2)
+    generateSamplePoseCanvas(2),
+    generateSamplePoseCanvas(3)
   ];
+  try { localStorage.setItem('nb_speed_starter_added_v1', '1'); } catch (_) {}
   await saveDeck(list);
   return list;
 }

@@ -1448,6 +1448,31 @@ const POSES = [
       ctx.beginPath(); ctx.moveTo(102, 112); ctx.lineTo(212, 86); ctx.lineTo(215, 108); ctx.lineTo(104, 136); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(76, 136); ctx.lineTo(50, 178); ctx.lineTo(68, 184); ctx.lineTo(92, 142); ctx.closePath(); ctx.fill();
     }
+  },
+  {
+    title: '音速ピーン直立マン',
+    eyeY: 36,
+    draw: (ctx) => {
+      ctx.scale(3.49, 3.49);
+      // 超スリム＆左右対称の直立ロケットポーズ（SPEED 100特化 → S-3 超加速ミラージュ反射弾！）
+      ctx.fillStyle = '#ffcf99'; ctx.beginPath(); ctx.arc(110, 34, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe047';
+      ctx.beginPath();
+      ctx.roundRect(91, 52, 38, 78, 14);
+      ctx.fill();
+      // ピタッと体に閉じた両腕
+      ctx.fillStyle = '#00d2ff';
+      ctx.beginPath();
+      ctx.roundRect(84, 58, 10, 56, 5);
+      ctx.roundRect(126, 58, 10, 56, 5);
+      ctx.fill();
+      // ピーンと揃えた細長い両脚
+      ctx.fillStyle = '#0095ff';
+      ctx.beginPath();
+      ctx.roundRect(94, 126, 14, 84, 6);
+      ctx.roundRect(112, 126, 14, 84, 6);
+      ctx.fill();
+    }
   }
 ];
 
@@ -1459,10 +1484,16 @@ export function generateSamplePoseCanvas(index = 0) {
   const rctx = raw.getContext('2d');
   rctx.save();
   pose.draw(rctx);
+  const ey = pose.eyeY ?? 48;
   rctx.fillStyle = '#160d2e';
-  rctx.beginPath(); rctx.arc(103, 48, 3.5, 0, Math.PI * 2); rctx.arc(117, 48, 3.5, 0, Math.PI * 2); rctx.fill();
+  rctx.beginPath(); rctx.arc(103, ey, 3.5, 0, Math.PI * 2); rctx.arc(117, ey, 3.5, 0, Math.PI * 2); rctx.fill();
   rctx.restore();
-  const samplePresetOrder = [PRO_WRESTLING_PRESETS.heel, PRO_WRESTLING_PRESETS.king, PRO_WRESTLING_PRESETS.comedian];
+  const samplePresetOrder = [
+    PRO_WRESTLING_PRESETS.heel,
+    PRO_WRESTLING_PRESETS.king,
+    PRO_WRESTLING_PRESETS.comedian,
+    PRO_WRESTLING_PRESETS.listener
+  ];
   const built = buildStickerAndStats(raw, { customTitle: pose.title, quips: samplePresetOrder[index % samplePresetOrder.length] });
   releaseTempCanvas(raw);
   return built;
