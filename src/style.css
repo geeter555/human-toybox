@@ -8584,6 +8584,11 @@ h3,
 /* =========================================================================
    v7.23: タワーバトル専用「最大5体自由ピック ＋ おまかせ（全キャラ）」出場ボックスUI
    ========================================================================= */
+#prep-slot-tabs.hidden,
+#prep-matchup-stage.hidden,
+#bridge-roster-stage.hidden {
+  display: none !important;
+}
 .bridge-roster-stage {
   background: linear-gradient(180deg, #f0f9ff 0%, #fffbeb 100%);
   border: 3.5px solid #1c103b;
