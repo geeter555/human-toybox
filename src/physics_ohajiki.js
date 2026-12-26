@@ -1169,22 +1169,26 @@ export class OhajikiGame {
     // S-3（SPEED最強：超加速ミラージュ反射弾）
     // 2回までクッション壁を割らずに超加速＆相手キャラへ自動ホーミング反射！
     if (isSp && fighterBody.spType === 'speed' && (fighterBody.spMirageBounceCount || 0) < 2) {
+      // 同一フレーム・マルチパート重複衝突で2回分を一気に消費するのを防止！
+      if (now - (fighterBody._lastMirageAt || 0) < 100) return;
       const nextBounce = (fighterBody.spMirageBounceCount || 0) + 1;
       fighterBody.spMirageBounceCount = nextBounce;
       fighterBody.spMirageReflected = true;
       fighterBody.spMirageTargetUntil = now + 920;
+      fighterBody._lastMirageAt = now;
+      fighterBody._lastMirageWall = wall;
       const target = fighterBody === this.p1 ? this.p2 : this.p1;
       if (target) {
         const toAng = Math.atan2(target.position.y - fighterBody.position.y, target.position.x - fighterBody.position.x);
         const boostSpd = nextBounce === 1
           ? Math.min(38, Math.max(26, speed * 1.80))
           : Math.min(41, Math.max(29, speed * 1.15));
-        Matter.Body.setVelocity(fighterBody, {
-          x: Math.cos(toAng) * boostSpd,
-          y: Math.sin(toAng) * boostSpd
-        });
+        const nextVel = { x: Math.cos(toAng) * boostSpd, y: Math.sin(toAng) * boostSpd };
+        Matter.Body.setVelocity(fighterBody, nextVel);
+        // Matter.jsの壁反発ソルバーに上書きされないよう、サブステップ直後にもホーミング速度を確定適用！
+        fighterBody._pendingPostStepVel = nextVel;
       }
-      // 2回反射し終えたら、3回目以降の壁接触は通常通り壁処理できるようマスクを切り替え
+      // 2回反射し終えたら3回目以降は通常処理へ（ただし直後に今跳ね返った壁を割らないよう保護）
       if (nextBounce >= 2) {
         this.setSpPassThrough(fighterBody, 'all');
       }
@@ -1212,6 +1216,8 @@ export class OhajikiGame {
     if (wall.hp <= 0) {
       wall.hp = 0;
       wall.repairTurns = this.climaxTriggered ? 0 : 5;
+      // 同サブステップ内のMatter.jsソルバーが内向き反発しないよう即座にセンサー化！
+      wall.isSensor = true;
       if (!wall._removed) {
         wall._removed = true;
         this.pendingBodyRemovals.push(wall);
@@ -1238,24 +1244,31 @@ export class OhajikiGame {
 
       if (isSpVictim && fighterBody) {
         const canPierce = Boolean(fighterBody.spVictim?.canPierceIntactWall) || !wasIntactWall;
-        fighterBody.spVictim = null;
-        this.setSpPassThrough(fighterBody, false);
         const outX = Math.cos(wall.theta);
         const outY = Math.sin(wall.theta);
         if (canPierce) {
           // 中終盤（50%以上／POWERは35%以上）またはヒビ壁：壁ごと豪快にブチ抜いて場外へ！
-          const pierceSpd = Math.max(19.5, speed * 0.95);
-          Matter.Body.setVelocity(fighterBody, { x: outX * pierceSpd, y: outY * pierceSpd });
+          // 隣壁の角にカスって止まらないよう260msの貫通継続猶予を残し、サブステップ直後にも外向き速度を確定適用！
+          fighterBody.spVictim.until = Math.min(fighterBody.spVictim.until, now + 260);
+          fighterBody.spVictim.canPierceIntactWall = true;
+          const pierceSpd = Math.max(22.0, speed * 0.96);
+          const pVel = { x: outX * pierceSpd, y: outY * pierceSpd };
+          Matter.Body.setVelocity(fighterBody, pVel);
+          fighterBody._pendingPostStepVel = pVel;
           this.addPopup('壁ブチ抜き!!', wall.position.x, wall.position.y - 26, '#ff2a5f');
         } else {
-          // 黄金バランス（序盤0〜49%＆無傷壁）：壁は一撃粉砕して穴を開けるが、相手は崖際でギリギリ踏みとどまる！
+          // 黄金バランス（序盤0〜49%、POWERは0〜34%＆無傷壁）：壁は一撃粉砕して穴を開けるが、相手は崖際でギリギリ踏みとどまる！
+          fighterBody.spVictim = null;
+          this.setSpPassThrough(fighterBody, false);
           const safeR = WALL_RADIUS - 32;
           const curAng = Math.atan2(fighterBody.position.y - ARENA_Y, fighterBody.position.x - CENTER);
           Matter.Body.setPosition(fighterBody, {
             x: CENTER + Math.cos(curAng) * safeR,
             y: ARENA_Y + Math.sin(curAng) * safeR
           });
-          Matter.Body.setVelocity(fighterBody, { x: -outX * 2.8, y: -outY * 2.8 });
+          const saveVel = { x: -outX * 2.8, y: -outY * 2.8 };
+          Matter.Body.setVelocity(fighterBody, saveVel);
+          fighterBody._pendingPostStepVel = saveVel;
           Matter.Body.setAngularVelocity(fighterBody, fighterBody.angularVelocity * 0.35);
           this.addPopup('壁粉砕! 崖際セーフ!', fighterBody.position.x, fighterBody.position.y - 34, '#ffe047');
           playComicFoley('crowd_gasp', 0.65);
@@ -1263,10 +1276,9 @@ export class OhajikiGame {
       } else if (heavyBreak && fighterBody) {
         const outX = Math.cos(wall.theta);
         const outY = Math.sin(wall.theta);
-        Matter.Body.setVelocity(fighterBody, {
-          x: outX * Math.max(14, speed * 0.85),
-          y: outY * Math.max(14, speed * 0.85)
-        });
+        const pVel = { x: outX * Math.max(15, speed * 0.88), y: outY * Math.max(15, speed * 0.88) };
+        Matter.Body.setVelocity(fighterBody, pVel);
+        fighterBody._pendingPostStepVel = pVel;
       }
     } else {
       playSE('bumper', 0.7);
@@ -1577,10 +1589,14 @@ export class OhajikiGame {
           const nextDefVx = defender.velocity.x + (nx / nLen) * bonusKnock;
           const nextDefVy = defender.velocity.y + (ny / nLen) * bonusKnock;
           Matter.Body.setVelocity(defender, { x: nextDefVx, y: nextDefVy });
+          // 必殺ヒット時はMatter.jsの衝突ソルバーに吹っ飛び速度が減衰されないようサブステップ直後にも確定適用！
+          if (isSpHit) {
+            defender._pendingPostStepVel = { x: nextDefVx, y: nextDefVy };
+          }
 
           // 黄金バランス：必殺被弾相手に壁破壊属性を付与（P-1は35%以上、他は50%以上で無傷壁ごとブチ抜き！）
-          // P-1（POWER）被弾相手は道中のギミックも減速せず吹っ飛ばしながら壁へ激突！
-          if (isSpHit) {
+          // ※ただしWEIGHT金剛アーマー発動中は吹っ飛び25%で耐え切る鉄壁仕様のため、強制壁ブチ抜き属性を付与しない！
+          if (isSpHit && !hasArmor) {
             const pierceThreshold = spType === 'power' ? 35 : 50;
             defender.spVictim = {
               until: now + 2600,
@@ -1833,11 +1849,13 @@ export class OhajikiGame {
       }
 
       // 外周クッション壁の直接粉砕：
-      // - S-3(SPEED)の2回反射完了前は壁を割らない（damageWallで2回まで超加速反射ホーミング発火！）
+      // - S-3(SPEED)は2回とも壁破壊無し反射の技。2回目反射直後の壁も絶対に割らないよう保護！
       // - POWER被弾相手は damageWall 側で「黄金バランス（崖際セーフ／貫通KO）」を正確に処理する
-      if (!actor.spActiveShot || (actor.spType === 'speed' && (actor.spMirageBounceCount || 0) < 2)) continue;
+      if (!actor.spActiveShot) continue;
+      if (actor.spType === 'speed' && ((actor.spMirageBounceCount || 0) < 2 || now - (actor._lastMirageAt || 0) < 350)) continue;
       for (const wall of this.walls) {
         if (!wall || wall.hp <= 0 || wall._removed) continue;
+        if (actor.spType === 'speed' && wall === actor._lastMirageWall) continue;
         const tx = Math.cos(wall.angle);
         const ty = Math.sin(wall.angle);
         const nx = Math.cos(wall.theta);
@@ -2055,14 +2073,17 @@ export class OhajikiGame {
             b.lastHarisenAt = now;
             this.fighterTouchedDuringTurn = true;
 
+            const hasHarisenArmor = (b.armorTurns || 0) > 0;
+            const harisenArmorMult = hasHarisenArmor ? 0.25 : 1.0;
             const slapAng = Math.atan2(b.position.y - hr.y, b.position.x - hr.x) + 0.35;
-            const slapSpd = Math.min(33, Math.max(18, spd * 1.25 + 8));
+            const slapSpd = Math.min(33, Math.max(18, spd * 1.25 + 8)) * harisenArmorMult;
             Matter.Body.setVelocity(b, {
               x: Math.cos(slapAng) * slapSpd,
               y: Math.sin(slapAng) * slapSpd
             });
-            Matter.Body.setAngularVelocity(b, 0.65);
-            b.damage = Math.min(300, (b.damage || 0) + 12);
+            Matter.Body.setAngularVelocity(b, 0.65 * harisenArmorMult);
+            const hDmg = Math.max(1, Math.round(12 * harisenArmorMult));
+            b.damage = Math.min(300, (b.damage || 0) + hDmg);
             b.hurtUntil = now + 1100;
             this.triggerJellySquash(b, slapAng, 1.12);
 
@@ -2072,7 +2093,7 @@ export class OhajikiGame {
             this.shake = 16;
             playSE('harisen', 1.0);
             this.spawnHitFlash(b.position.x, b.position.y, 158, '#ffe047');
-            this.addPopup('+12%', hr.x, hr.y - 16, '#ff2a5f');
+            this.addPopup(hasHarisenArmor ? `ヨロイ +${hDmg}%` : `+${hDmg}%`, hr.x, hr.y - 16, hasHarisenArmor ? '#ffe047' : '#ff2a5f');
             break;
           }
         }
@@ -2578,6 +2599,7 @@ export class OhajikiGame {
     Matter.Composite.add(simEngine.world, [...statics, simDef]);
 
     const pendingRem = [];
+    let pendingSimDefVel = null;
     Matter.Events.on(simEngine, 'collisionStart', (ev) => {
       for (const pair of ev.pairs) {
         const a = pair.bodyA.parent || pair.bodyA;
@@ -2597,8 +2619,11 @@ export class OhajikiGame {
             const outX = Math.cos(w.theta);
             const outY = Math.sin(w.theta);
             if (canPierce) {
-              const pierceSpd = Math.max(19.5, spd * 0.95);
-              Matter.Body.setVelocity(simDef, { x: outX * pierceSpd, y: outY * pierceSpd });
+              w.isSensor = true;
+              const pierceSpd = Math.max(22.0, spd * 0.96);
+              const pv = { x: outX * pierceSpd, y: outY * pierceSpd };
+              Matter.Body.setVelocity(simDef, pv);
+              pendingSimDefVel = pv;
             } else {
               const safeR = WALL_RADIUS - 32;
               const curAng = Math.atan2(simDef.position.y - ARENA_Y, simDef.position.x - CENTER);
@@ -2635,6 +2660,10 @@ export class OhajikiGame {
     for (let step = 0; step < 90; step++) {
       for (let sd = 0; sd < subDiv; sd++) {
         Matter.Engine.update(simEngine, subDt);
+        if (pendingSimDefVel) {
+          Matter.Body.setVelocity(simDef, pendingSimDefVel);
+          pendingSimDefVel = null;
+        }
         if (pendingRem.length > 0) {
           pendingRem.splice(0).forEach((rm) => {
             try { Matter.Composite.remove(simEngine.world, rm); } catch (_) {}
@@ -2761,6 +2790,7 @@ export class OhajikiGame {
     let speedHitOpp = false;
     let lastSimWallHitStep = -99;
     let currentStep = 0;
+    let pendingSimSpeedVel = null;
     const speedSegments = [[{ x: simMe.position.x, y: simMe.position.y }]];
     const speedBouncePoints = [];
     let speedOppHitPoint = null;
@@ -2778,7 +2808,7 @@ export class OhajikiGame {
             speedOppHitPoint = { x: simMe.position.x, y: simMe.position.y };
             break;
           }
-          if (other.label === 'sim_wall' && speedBounceCount < 2 && currentStep - lastSimWallHitStep >= 3) {
+          if (other.label === 'sim_wall' && speedBounceCount < 2 && currentStep - lastSimWallHitStep >= 4) {
             lastSimWallHitStep = currentStep;
             speedBounceCount++;
             const bp = { x: simMe.position.x, y: simMe.position.y, bounceNum: speedBounceCount };
@@ -2791,10 +2821,9 @@ export class OhajikiGame {
               const boostSpd = speedBounceCount === 1
                 ? Math.min(38, Math.max(26, curSpd * 1.80))
                 : Math.min(41, Math.max(29, curSpd * 1.15));
-              Matter.Body.setVelocity(simMe, {
-                x: Math.cos(toAng) * boostSpd,
-                y: Math.sin(toAng) * boostSpd
-              });
+              const nv = { x: Math.cos(toAng) * boostSpd, y: Math.sin(toAng) * boostSpd };
+              Matter.Body.setVelocity(simMe, nv);
+              pendingSimSpeedVel = nv;
             }
             break;
           }
@@ -2826,6 +2855,10 @@ export class OhajikiGame {
       const prevY = simMe.position.y;
       for (let sub = 0; sub < simSubDiv; sub++) {
         Matter.Engine.update(simEngine, simSubDt);
+        if (pendingSimSpeedVel) {
+          Matter.Body.setVelocity(simMe, pendingSimSpeedVel);
+          pendingSimSpeedVel = null;
+        }
       }
 
       // ネバネバもちもち床の上を通過する場合は実機と同じブレーキ減速を反映
@@ -2903,6 +2936,9 @@ export class OhajikiGame {
     actor.spMirageReflected = false;
     actor.spMirageBounceCount = 0;
     actor.spMirageTargetUntil = 0;
+    actor._lastMirageAt = 0;
+    actor._lastMirageWall = null;
+    actor._pendingPostStepVel = null;
     this.setSpPassThrough(actor, useSp ? (profile.id === 'speed' ? 'gimmick_only' : 'all') : false);
     if (useSp) {
       actor.spUsedCount = (actor.spUsedCount || 0) + 1;
@@ -2951,9 +2987,19 @@ export class OhajikiGame {
   }
 
   startGiantSwing(attacker, defender, now) {
-    const cx = Math.max(210, Math.min(STAGE_SIZE - 210, (attacker.position.x + defender.position.x) * 0.5));
-    const cy = Math.max(ARENA_Y - 220, Math.min(ARENA_Y + 220, (attacker.position.y + defender.position.y) * 0.5));
+    // 回転半径(78px)を含めても外周壁(426px)に絶対干渉しないよう、中心から半径240pxの円内へ安全クランプ！
+    const rawCx = (attacker.position.x + defender.position.x) * 0.5;
+    const rawCy = (attacker.position.y + defender.position.y) * 0.5;
+    const dxC = rawCx - CENTER;
+    const dyC = rawCy - ARENA_Y;
+    const distC = Math.hypot(dxC, dyC);
+    const maxSwingCenterR = 240;
+    const clampRatio = distC > maxSwingCenterR ? (maxSwingCenterR / distC) : 1;
+    const cx = CENTER + dxC * clampRatio;
+    const cy = ARENA_Y + dyC * clampRatio;
     const preHitDamage = defender.damage || 0;
+    attacker.rouletteHold = null;
+    defender.rouletteHold = null;
 
     // ターゲット方向選定：割れた壁の穴 ＞ ヒビ割れ壁 ＞ 一番近い壁
     const findNearestWallAngle = (filterFn) => {
@@ -3098,11 +3144,14 @@ export class OhajikiGame {
     Matter.Body.setAngularVelocity(defender, 0.72);
 
     // 黄金バランス付与（50%以上or穴・ヒビ壁なら場外KO、序盤無傷壁は壁破壊＋崖際セーフ）
-    defender.spVictim = {
-      until: now + 2600,
-      canPierceIntactWall: preHitDamage >= 50,
-      spType: 'spin'
-    };
+    // ※WEIGHT金剛アーマー中は強制壁ブチ抜きを付与しない！
+    if (!hasArmor) {
+      defender.spVictim = {
+        until: now + 2600,
+        canPierceIntactWall: preHitDamage >= 50,
+        spType: 'spin'
+      };
+    }
 
     // 軸の攻撃者はその場ストップ＆必殺終了
     Matter.Body.setVelocity(attacker, { x: 0, y: 0 });
@@ -3968,14 +4017,19 @@ export class OhajikiGame {
             const subDt = FIXED_DT / subDiv;
             for (let sd = 0; sd < subDiv; sd++) {
               Matter.Engine.update(this.engine, subDt);
-              // 必殺ショット命中後のビリヤード式ストップショット：衝突解決直後に打ったキャラの反動を完全ゼロ停止！
+              // 必殺ショット命中後のビリヤード式ストップショット ＆ 必殺速度（反射・壁貫通・吹っ飛び）のソルバー上書き防止！
               for (const f of [this.p1, this.p2]) {
-                if (f && f._spStopAtImpact) {
+                if (!f) continue;
+                if (f._spStopAtImpact) {
                   f._spStopAtImpact = false;
+                  f._pendingPostStepVel = null;
                   Matter.Body.setVelocity(f, { x: 0, y: 0 });
                   Matter.Body.setAngularVelocity(f, 0);
                   f.spActiveShot = false;
                   this.setSpPassThrough(f, false);
+                } else if (f._pendingPostStepVel) {
+                  Matter.Body.setVelocity(f, f._pendingPostStepVel);
+                  f._pendingPostStepVel = null;
                 }
               }
               this.checkSpGimmickSmash(realNow);
@@ -4552,6 +4606,12 @@ export class OhajikiGame {
       this.p2.spMirageReflected = false;
       this.p1.spMirageBounceCount = 0;
       this.p2.spMirageBounceCount = 0;
+      this.p1._lastMirageAt = 0;
+      this.p2._lastMirageAt = 0;
+      this.p1._lastMirageWall = null;
+      this.p2._lastMirageWall = null;
+      this.p1._pendingPostStepVel = null;
+      this.p2._pendingPostStepVel = null;
       this.p1.spVictim = null;
       this.p2.spVictim = null;
       this.setSpPassThrough(this.p1, false);
