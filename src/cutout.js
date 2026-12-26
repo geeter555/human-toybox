@@ -8,6 +8,7 @@ export const DEFAULT_BORDER_OPTS = {
   outlineMode: 'thin'   // 'none' | 'thin' | 'bold'
 };
 export const BORDER_STYLE_VERSION = 2;
+export const STARTER_PHOTO_VERSION = 1;
 
 export const QUIP_ICON_OPTIONS = ['💢', '🔥', '😱', '😎', '👑', '💀', '🤣', '⚡'];
 
@@ -1476,6 +1477,110 @@ const POSES = [
   }
 ];
 
+export const STARTER_ROSTER = [
+  {
+    index: 0,
+    title: '手足バタバタ風車',
+    imgUrl: '/assets/starters/starter_roll.png',
+    dominantStat: 'spin',
+    reason: '【バラエティ骨格診断】大の字ジャンプの広がりが扇風機レベル！ぶつかるたびゴロゴロ巻き込むROLL特化の遠心力お化け！',
+    quips: PRO_WRESTLING_PRESETS.heel
+  },
+  {
+    index: 1,
+    title: '四股踏み重戦車',
+    imgUrl: '/assets/starters/starter_weight.png',
+    dominantStat: 'weight',
+    reason: '【バラエティ骨格診断】どっしり四股踏みの圧が異常！ちょっとやそっとじゃ吹っ飛ばないWEIGHT特化の重戦車ボディ！',
+    quips: PRO_WRESTLING_PRESETS.king
+  },
+  {
+    index: 2,
+    title: '必殺ストライカー',
+    imgUrl: '/assets/starters/starter_power.png',
+    dominantStat: 'power',
+    reason: '【バラエティ骨格診断】突き出た横蹴りが完全に凶器！触れた相手をギミックごと弾き飛ばすPOWER特化シルエット！',
+    quips: PRO_WRESTLING_PRESETS.comedian
+  },
+  {
+    index: 3,
+    title: '音速ピーン直立マン',
+    imgUrl: '/assets/starters/starter_speed.png',
+    dominantStat: 'speed',
+    reason: '【バラエティ骨格診断】空気抵抗ゼロの真顔ピーン直立！壁反射でカッ飛ぶSPEED特化の超音速フォルム！',
+    quips: PRO_WRESTLING_PRESETS.listener
+  }
+];
+
+function ensureDominantStarterStat(stats, domKey) {
+  if (!stats || !domKey) return stats;
+  const keys = ['weight', 'power', 'speed', 'spin'];
+  const s = {
+    weight: Number(stats.weight) || 65,
+    power: Number(stats.power) || 65,
+    speed: Number(stats.speed) || 65,
+    spin: Number(stats.spin) || 65
+  };
+  const others = keys.filter((k) => k !== domKey);
+  const maxOther = Math.max(...others.map((k) => s[k]));
+  if (s[domKey] > maxOther + 4) return s;
+
+  const targetTotal = s.weight + s.power + s.speed + s.spin;
+  const desiredDom = Math.min(98, Math.max(86, maxOther + 8));
+  let diff = desiredDom - s[domKey];
+  s[domKey] = desiredDom;
+  while (diff > 0) {
+    others.sort((a, b) => s[b] - s[a]);
+    let took = false;
+    for (const k of others) {
+      if (s[k] > 38) {
+        s[k]--;
+        diff--;
+        took = true;
+        break;
+      }
+    }
+    if (!took) break;
+  }
+  const finalSum = s.weight + s.power + s.speed + s.spin;
+  if (finalSum !== targetTotal) {
+    const k = others[0];
+    s[k] = Math.max(38, Math.min(95, s[k] + (targetTotal - finalSum)));
+  }
+  return s;
+}
+
+export async function generateStarterFighterAsync(index = 0) {
+  const entry = STARTER_ROSTER[Math.abs(index) % STARTER_ROSTER.length];
+  try {
+    const loadedImg = await decodeImageFromUrl(entry.imgUrl);
+    if (!loadedImg || (loadedImg.naturalWidth || 0) < 32) {
+      throw new Error('Starter image decode failed');
+    }
+    const raw = document.createElement('canvas');
+    raw.width = STICKER_SIZE;
+    raw.height = STICKER_SIZE;
+    const rctx = raw.getContext('2d');
+    rctx.imageSmoothingEnabled = true;
+    rctx.imageSmoothingQuality = 'high';
+    rctx.drawImage(loadedImg, 0, 0, STICKER_SIZE, STICKER_SIZE);
+    const built = buildStickerAndStats(raw, {
+      customTitle: entry.title,
+      quips: entry.quips
+    });
+    releaseTempCanvas(raw);
+    built.stats = ensureDominantStarterStat(built.stats, entry.dominantStat);
+    built.poseReason = entry.reason;
+    built.starterPhotoVersion = STARTER_PHOTO_VERSION;
+    return built;
+  } catch (_) {
+    const fb = generateSamplePoseCanvas(index);
+    fb.stats = ensureDominantStarterStat(fb.stats, entry.dominantStat);
+    fb.poseReason = entry.reason;
+    return fb;
+  }
+}
+
 export function generateSamplePoseCanvas(index = 0) {
   const pose = POSES[index % POSES.length];
   const raw = document.createElement('canvas');
@@ -1536,6 +1641,7 @@ export async function deserializeFighter(obj) {
     cleanHurtDataUrl: obj.cleanHurtDataUrl || null,
     borderOpts: obj.borderOpts || { ...DEFAULT_BORDER_OPTS },
     borderStyleVersion: obj.borderStyleVersion || 1,
+    starterPhotoVersion: obj.starterPhotoVersion || 0,
     poseReason: poseReason || 'ポーズ骨格から自動計算（バランス型）',
     hull,
     stats,

@@ -34,6 +34,7 @@ import {
   getFighterCleanDrawable,
   getFighterSilhouetteDataUrl,
   generateSamplePoseCanvas,
+  generateStarterFighterAsync,
   PRO_WRESTLING_PRESETS,
   sanitizeFighterQuips,
   rollRandomFighterQuips,
@@ -1453,9 +1454,9 @@ document.getElementById('btn-approve-remote-photo').addEventListener('click', ()
   showShareToast('✅ 相手の実写画像の表示を解禁しました！');
 });
 
-document.getElementById('btn-force-sample-remote').addEventListener('click', () => {
+document.getElementById('btn-force-sample-remote').addEventListener('click', async () => {
   if (!p2p.remoteFighter) return;
-  const sample = generateSamplePoseCanvas(1);
+  const sample = await generateStarterFighterAsync(1);
   sample.title = '健全サンプルキャラ';
   sample._replacedWithSample = true;
   sample.isSilhouetteMasked = false;

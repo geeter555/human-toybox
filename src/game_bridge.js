@@ -815,6 +815,7 @@ export class KumitaisoBridgeGame {
   }
 
   updateTurnPrompt() {
+    if (this.finished || !this.running) return;
     const now = performance.now();
     this.currentDropFighter = this.pickNextDropFighter(this.turnOwner);
     this.cursorX = WORLD_CENTER_X;

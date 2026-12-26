@@ -1,4 +1,11 @@
-import { generateSamplePoseCanvas, deserializeFighter, STATS_VERSION, BORDER_STYLE_VERSION } from './cutout.js';
+import {
+  generateStarterFighterAsync,
+  deserializeFighter,
+  STATS_VERSION,
+  BORDER_STYLE_VERSION,
+  STARTER_PHOTO_VERSION,
+  STARTER_ROSTER
+} from './cutout.js';
 
 const DB_NAME = 'NingenBattleHD_DB';
 const STORE_NAME = 'deck_store';
@@ -35,6 +42,21 @@ export async function loadSavedDeck() {
     for (const item of arr.slice(0, 16)) {
       loaded.push(await deserializeFighter(item));
     }
+    // 既存ユーザーの旧イラスト4プリセットを実写スタジオ写真版へ自動アップグレード！（自作キャラは完全保持）
+    const starterTitleMap = new Map(STARTER_ROSTER.map((r) => [r.title, r.index]));
+    for (let i = 0; i < loaded.length; i++) {
+      const f = loaded[i];
+      if (!f) continue;
+      const sIdx = starterTitleMap.get(f.title);
+      if (sIdx !== undefined && (f.starterPhotoVersion || 0) < STARTER_PHOTO_VERSION) {
+        const upgraded = await generateStarterFighterAsync(sIdx);
+        upgraded.id = f.id || upgraded.id;
+        if (f.quips) upgraded.quips = f.quips;
+        loaded[i] = upgraded;
+        needsMigration = true;
+      }
+    }
+
     // 既存ユーザーにも4体目デフォルト（SPEED最強：音速ピーン直立マン）を1回だけ自動追加！
     const SPEED_MIGRATION_KEY = 'nb_speed_starter_added_v1';
     let alreadyAddedSpeed = false;
@@ -42,7 +64,7 @@ export async function loadSavedDeck() {
     if (!alreadyAddedSpeed) {
       const hasSpeedSample = loaded.some((f) => f?.title === '音速ピーン直立マン');
       if (!hasSpeedSample && loaded.length < 16) {
-        loaded.push(generateSamplePoseCanvas(3));
+        loaded.push(await generateStarterFighterAsync(3));
         needsMigration = true;
       }
       try { localStorage.setItem(SPEED_MIGRATION_KEY, '1'); } catch (_) {}
@@ -57,12 +79,12 @@ export async function loadSavedDeck() {
 }
 
 async function createDefaultDeck() {
-  const list = [
-    generateSamplePoseCanvas(0),
-    generateSamplePoseCanvas(1),
-    generateSamplePoseCanvas(2),
-    generateSamplePoseCanvas(3)
-  ];
+  const list = await Promise.all([
+    generateStarterFighterAsync(0),
+    generateStarterFighterAsync(1),
+    generateStarterFighterAsync(2),
+    generateStarterFighterAsync(3)
+  ]);
   try { localStorage.setItem('nb_speed_starter_added_v1', '1'); } catch (_) {}
   await saveDeck(list);
   return list;
@@ -82,6 +104,7 @@ export async function saveDeck(deck) {
       cleanHurtDataUrl: f.cleanHurtDataUrl || null,
       borderOpts: f.borderOpts || null,
       borderStyleVersion: BORDER_STYLE_VERSION,
+      starterPhotoVersion: f.starterPhotoVersion || 0,
       poseReason: f.poseReason || '',
       quips: f.quips || null,
       allowShare: f.allowShare !== false
@@ -112,6 +135,7 @@ export function exportDeckAsPack(deck) {
       hurtDataUrl: f.hurtDataUrl || null,
       borderOpts: f.borderOpts || null,
       borderStyleVersion: BORDER_STYLE_VERSION,
+      starterPhotoVersion: f.starterPhotoVersion || 0,
       poseReason: f.poseReason || '',
       quips: f.quips || null,
       allowShare: true

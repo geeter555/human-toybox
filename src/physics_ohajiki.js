@@ -35,8 +35,10 @@ const CANCEL_PULL_DIST = 18;
 const FIXED_DT = 1000 / 60;
 const CAT_FIGHTER = 0x0001;
 const CAT_GIMMICK = 0x0002;
+const CAT_WALL = 0x0004;
 const MASK_NORMAL = 0xFFFFFFFF;
-const MASK_SP_PASS = 0xFFFFFFFF & ~CAT_GIMMICK;
+const MASK_SP_PASS_GIMMICK = 0xFFFFFFFF & ~CAT_GIMMICK; // ギミック貫通（壁とは衝突する：SPEED反射＆POWER被弾相手）
+const MASK_SP_PASS = 0xFFFFFFFF & ~(CAT_GIMMICK | CAT_WALL); // ギミック＋壁の両方を貫通粉砕
 const SUDDEN_DEATH_TURNS = 12; // 12ショット経過で全壁崩壊＋外周リング縮小サドンデス！
 const ONLINE_TURN_SEC = 12.0;  // オンライン通信対戦のみ1手12秒
 const SIMUL_AIM_SEC = 6.0;     // 同時発射モードの狙いカウントダウン6秒
@@ -77,7 +79,7 @@ export const SP_SKILL_TYPES = {
     statLabel: 'SPEED最強',
     color: '#00b4ff',
     subColor: '#00f0ff',
-    desc: '壁1回反射で速度1.8倍＆敵へ自動ホーミング！'
+    desc: '壁2回まで無傷反射！超加速＆敵へ自動ホーミング！'
   },
   spin: {
     id: 'spin',
@@ -87,7 +89,7 @@ export const SP_SKILL_TYPES = {
     statLabel: 'ROLL最強',
     color: '#a855f7',
     subColor: '#38bdf8',
-    desc: '0.6秒グルグル回して一番近い穴方向へ豪快投げ！'
+    desc: '1.2秒以上グルグル回して一番近い穴方向へ豪快投げ！'
   }
 };
 
@@ -524,6 +526,7 @@ export class OhajikiGame {
     body.spActiveShot = false;
     body.spType = null;
     body.spMirageReflected = false;
+    body.spMirageBounceCount = 0;
     body.spMirageTargetUntil = 0;
     body.spVictim = null;
     body.armorTurns = 0;
@@ -684,10 +687,14 @@ export class OhajikiGame {
     rebuilt.spActiveShot = Boolean(oldBody.spActiveShot);
     rebuilt.spType = oldBody.spType || null;
     rebuilt.spMirageReflected = Boolean(oldBody.spMirageReflected);
+    rebuilt.spMirageBounceCount = oldBody.spMirageBounceCount || 0;
     rebuilt.spMirageTargetUntil = oldBody.spMirageTargetUntil || 0;
     rebuilt.spVictim = oldBody.spVictim || null;
     rebuilt.armorTurns = oldBody.armorTurns || 0;
-    this.setSpPassThrough(rebuilt, rebuilt.spActiveShot);
+    const passMode = rebuilt.spActiveShot
+      ? ((rebuilt.spType === 'speed' && rebuilt.spMirageBounceCount < 2) ? 'gimmick_only' : 'all')
+      : (rebuilt.spVictim && rebuilt.spVictim.spType === 'power' ? 'gimmick_only' : false);
+    this.setSpPassThrough(rebuilt, passMode);
     rebuilt.hurtUntil = oldBody.hurtUntil;
     rebuilt.lastDashAt = oldBody.lastDashAt || 0;
     rebuilt.trail = oldBody.trail || [];
@@ -705,9 +712,11 @@ export class OhajikiGame {
     return Math.max(0, this.spMaxUses - (body.spUsedCount || 0));
   }
 
-  setSpPassThrough(body, enabled) {
+  setSpPassThrough(body, mode) {
     if (!body) return;
-    const mask = enabled ? MASK_SP_PASS : MASK_NORMAL;
+    let mask = MASK_NORMAL;
+    if (mode === 'gimmick_only') mask = MASK_SP_PASS_GIMMICK;
+    else if (mode === 'all' || mode === true) mask = MASK_SP_PASS;
     body.collisionFilter.mask = mask;
     if (Array.isArray(body.parts)) {
       body.parts.forEach((pt) => {
@@ -886,7 +895,7 @@ export class OhajikiGame {
       angle: theta + Math.PI / 2,
       restitution: 1.08,
       friction: 0.04,
-      collisionFilter: { category: CAT_GIMMICK, mask: MASK_NORMAL },
+      collisionFilter: { category: CAT_WALL, mask: MASK_NORMAL },
       label: 'cushion_wall'
     });
     wBody.wallIndex = i;
@@ -1138,25 +1147,35 @@ export class OhajikiGame {
     const isSpVictim = Boolean(fighterBody?.spVictim && now <= fighterBody.spVictim.until);
 
     // S-3（SPEED最強：超加速ミラージュ反射弾）
-    // 最初の1回だけクッション壁を割らずに超加速(1.8x)＆相手キャラへ自動ホーミング反射！
-    if (isSp && fighterBody.spType === 'speed' && !fighterBody.spMirageReflected) {
+    // 2回までクッション壁を割らずに超加速＆相手キャラへ自動ホーミング反射！
+    if (isSp && fighterBody.spType === 'speed' && (fighterBody.spMirageBounceCount || 0) < 2) {
+      const nextBounce = (fighterBody.spMirageBounceCount || 0) + 1;
+      fighterBody.spMirageBounceCount = nextBounce;
       fighterBody.spMirageReflected = true;
-      fighterBody.spMirageTargetUntil = now + 820;
+      fighterBody.spMirageTargetUntil = now + 920;
       const target = fighterBody === this.p1 ? this.p2 : this.p1;
       if (target) {
         const toAng = Math.atan2(target.position.y - fighterBody.position.y, target.position.x - fighterBody.position.x);
-        const boostSpd = Math.min(38, Math.max(26, speed * 1.80));
+        const boostSpd = nextBounce === 1
+          ? Math.min(38, Math.max(26, speed * 1.80))
+          : Math.min(41, Math.max(29, speed * 1.15));
         Matter.Body.setVelocity(fighterBody, {
           x: Math.cos(toAng) * boostSpd,
           y: Math.sin(toAng) * boostSpd
         });
       }
+      // 2回反射し終えたら、3回目以降の壁接触は通常通り壁処理できるようマスクを切り替え
+      if (nextBounce >= 2) {
+        this.setSpPassThrough(fighterBody, 'all');
+      }
+      wall.lastHitAt = now;
       playSE('confirm_big', 0.96);
       this.shake = 12;
-      this.spawnBurst(wall.position.x, wall.position.y, '#00f0ff', 22);
-      this.spawnHitFlash(wall.position.x, wall.position.y, 150, '#00f0ff');
-      this.shockRings.push({ x: fighterBody.position.x, y: fighterBody.position.y, maxR: 130, color: '#00f0ff', born: now, dur: 340 });
-      this.addPopup('MIRAGE 1.8x!!', fighterBody.position.x, fighterBody.position.y - 34, '#00f0ff');
+      const fxCol = nextBounce === 1 ? '#00f0ff' : '#ff47d6';
+      this.spawnBurst(wall.position.x, wall.position.y, fxCol, 22);
+      this.spawnHitFlash(wall.position.x, wall.position.y, 155, fxCol);
+      this.shockRings.push({ x: fighterBody.position.x, y: fighterBody.position.y, maxR: 135, color: fxCol, born: now, dur: 360 });
+      this.addPopup(nextBounce === 1 ? 'MIRAGE 1.8x!!' : 'MIRAGE 2nd!!', fighterBody.position.x, fighterBody.position.y - 34, fxCol);
       return;
     }
 
@@ -1549,7 +1568,7 @@ export class OhajikiGame {
               spType
             };
             if (spType === 'power') {
-              this.setSpPassThrough(defender, true);
+              this.setSpPassThrough(defender, 'gimmick_only');
             }
           }
           // 実写ポーズ端かすりトルク：接触点（手足先端ほど大きいテコ腕）×速度の外積でリアルな大回転を生む！
@@ -1751,9 +1770,9 @@ export class OhajikiGame {
       smashCircleList(this.miniPillars);
 
       // 外周クッション壁の直接粉砕：
-      // - S-3(SPEED)の1回目反射前は壁を割らない（handleWallHitで1.8x反射ホーミング発火！）
-      // - POWER被弾相手は handleWallHit 側で「黄金バランス（崖際セーフ／貫通KO）」を正確に処理する
-      if (!actor.spActiveShot || (actor.spType === 'speed' && !actor.spMirageReflected)) continue;
+      // - S-3(SPEED)の2回反射完了前は壁を割らない（damageWallで2回まで超加速反射ホーミング発火！）
+      // - POWER被弾相手は damageWall 側で「黄金バランス（崖際セーフ／貫通KO）」を正確に処理する
+      if (!actor.spActiveShot || (actor.spType === 'speed' && (actor.spMirageBounceCount || 0) < 2)) continue;
       for (const wall of this.walls) {
         if (!wall || wall.hp <= 0 || wall._removed) continue;
         const tx = Math.cos(wall.angle);
@@ -2353,7 +2372,8 @@ export class OhajikiGame {
       target.spActiveShot = remoteSp;
       target.spType = remoteSp ? remoteProf.id : null;
       target.spMirageReflected = false;
-      this.setSpPassThrough(target, remoteSp);
+      target.spMirageBounceCount = 0;
+      this.setSpPassThrough(target, remoteSp ? (remoteProf.id === 'speed' ? 'gimmick_only' : 'all') : false);
       if (remoteSp) {
         target.spUsedCount = (target.spUsedCount || 0) + 1;
         target.spGauge = 0;
@@ -2583,8 +2603,12 @@ export class OhajikiGame {
     const simEngine = Matter.Engine.create({ gravity: { x: 0, y: 0 } });
     const statics = [];
 
-    // 必殺ショット中は設置物・壁を接触干渉なしで突き抜けるため、予測ガイドも直進軌道を描画！
-    if (!useSp) {
+    const spProf = useSp ? getFighterSpProfile(actor.fighter) : null;
+    const isSpeedSp = Boolean(useSp && spProf?.id === 'speed');
+
+    // 必殺ショット中は設置物を接触干渉なしで突き抜ける。
+    // ただし S-3（SPEED必殺）は最大2回まで外周クッション壁で自動ホーミング反射するため壁をシミュレーションに含める！
+    if (!useSp || isSpeedSp) {
       this.walls.forEach((w) => {
         if (w.hp <= 0) return;
         statics.push(Matter.Bodies.rectangle(w.position.x, w.position.y, w.segLen || 230, w.segThick || 28, {
@@ -2595,6 +2619,8 @@ export class OhajikiGame {
           label: 'sim_wall'
         }));
       });
+    }
+    if (!useSp) {
       this.cornerPosts.forEach((cp) => {
         statics.push(Matter.Bodies.circle(cp.position.x, cp.position.y, 14, {
           isStatic: true,
@@ -2634,16 +2660,54 @@ export class OhajikiGame {
 
     let firstHit = false;
     let hitLabel = '';
+    let speedBounceCount = 0;
+    let speedHitOpp = false;
+    let lastSimWallHitStep = -99;
+    let currentStep = 0;
+    const speedSegments = [[{ x: simMe.position.x, y: simMe.position.y }]];
+    const speedBouncePoints = [];
+    let speedOppHitPoint = null;
+
     Matter.Events.on(simEngine, 'collisionStart', (ev) => {
-      if (firstHit) return;
       for (const pair of ev.pairs) {
         const a = pair.bodyA.parent || pair.bodyA;
         const b = pair.bodyB.parent || pair.bodyB;
-        if (a.label === 'sim_me' || b.label === 'sim_me') {
-          firstHit = true;
-          hitLabel = a.label === 'sim_me' ? b.label : a.label;
-          break;
+        if (a.label !== 'sim_me' && b.label !== 'sim_me') continue;
+        const other = a.label === 'sim_me' ? b : a;
+
+        if (isSpeedSp) {
+          if (other.label === 'sim_opp') {
+            speedHitOpp = true;
+            speedOppHitPoint = { x: simMe.position.x, y: simMe.position.y };
+            break;
+          }
+          if (other.label === 'sim_wall' && speedBounceCount < 2 && currentStep - lastSimWallHitStep >= 3) {
+            lastSimWallHitStep = currentStep;
+            speedBounceCount++;
+            const bp = { x: simMe.position.x, y: simMe.position.y, bounceNum: speedBounceCount };
+            speedBouncePoints.push(bp);
+            speedSegments[speedSegments.length - 1].push(bp);
+            speedSegments.push([bp]);
+            if (opp) {
+              const curSpd = Matter.Body.getSpeed(simMe);
+              const toAng = Math.atan2(opp.position.y - simMe.position.y, opp.position.x - simMe.position.x);
+              const boostSpd = speedBounceCount === 1
+                ? Math.min(38, Math.max(26, curSpd * 1.80))
+                : Math.min(41, Math.max(29, curSpd * 1.15));
+              Matter.Body.setVelocity(simMe, {
+                x: Math.cos(toAng) * boostSpd,
+                y: Math.sin(toAng) * boostSpd
+              });
+            }
+            break;
+          }
+          continue;
         }
+
+        if (firstHit) return;
+        firstHit = true;
+        hitLabel = other.label;
+        break;
       }
     });
 
@@ -2653,12 +2717,14 @@ export class OhajikiGame {
     let preDist = 0;
     let postDist = 0;
     let wentRingOut = false;
-    const maxPreDist = 340 + (clampedDist / MAX_PULL_DIST) * 160;
-    const maxPostDist = 135;
+    const maxPreDist = isSpeedSp ? 1150 : (340 + (clampedDist / MAX_PULL_DIST) * 160);
+    const maxPostDist = isSpeedSp ? 1150 : 135;
+    const totalSteps = isSpeedSp ? 115 : 36;
     const simSubDiv = Math.hypot(vel.x, vel.y) > 18 ? 3 : 2;
     const simSubDt = FIXED_DT / simSubDiv;
 
-    for (let step = 0; step < 36; step++) {
+    for (let step = 0; step < totalSteps; step++) {
+      currentStep = step;
       const prevX = simMe.position.x;
       const prevY = simMe.position.y;
       for (let sub = 0; sub < simSubDiv; sub++) {
@@ -2680,10 +2746,20 @@ export class OhajikiGame {
 
       const nx = simMe.position.x;
       const ny = simMe.position.y;
-      if (Math.hypot(nx - CENTER, ny - ARENA_Y) > this.currentRingOutRadius - 12) {
+      const outDist = Math.hypot(nx - CENTER, ny - ARENA_Y);
+      if (outDist > this.currentRingOutRadius - 12) {
         wentRingOut = true;
       }
       const segD = Math.hypot(nx - prevX, ny - prevY);
+
+      if (isSpeedSp) {
+        speedSegments[speedSegments.length - 1].push({ x: nx, y: ny });
+        preDist += segD;
+        if (speedHitOpp || outDist > this.currentRingOutRadius + 16 || preDist >= 1600 || segD < 0.25) {
+          break;
+        }
+        continue;
+      }
 
       if (!firstHit) {
         prePoints.push({ x: nx, y: ny });
@@ -2708,7 +2784,11 @@ export class OhajikiGame {
       bounced: Boolean(hitPoint && postPoints.length >= 2),
       hitLabel,
       wentRingOut,
-      endPos: { x: simMe.position.x, y: simMe.position.y }
+      endPos: { x: simMe.position.x, y: simMe.position.y },
+      isSpeedSp,
+      speedSegments: isSpeedSp ? speedSegments : null,
+      speedBouncePoints: isSpeedSp ? speedBouncePoints : null,
+      speedOppHitPoint: isSpeedSp ? speedOppHitPoint : null
     };
     if (!bypassThrottle) {
       this.trajectoryCache = { key: cacheKey, actorLabel: actor.label, result };
@@ -2724,8 +2804,9 @@ export class OhajikiGame {
     actor.spActiveShot = useSp;
     actor.spType = useSp ? profile.id : null;
     actor.spMirageReflected = false;
+    actor.spMirageBounceCount = 0;
     actor.spMirageTargetUntil = 0;
-    this.setSpPassThrough(actor, useSp);
+    this.setSpPassThrough(actor, useSp ? (profile.id === 'speed' ? 'gimmick_only' : 'all') : false);
     if (useSp) {
       actor.spUsedCount = (actor.spUsedCount || 0) + 1;
       actor.spGauge = 0;
@@ -2817,12 +2898,15 @@ export class OhajikiGame {
       cx,
       cy,
       baseAngle,
+      curAng: baseAngle,
       targetAngle,
       targetKind,
       preHitDamage,
       orbitRadius: 78,
       startAt: now,
-      dur: 620,
+      lastAt: now,
+      minDur: 1200, // 最低1.2秒しっかりグルグル回し、穴の位置が合わなければ合うまで追加回転！
+      dur: 1200,
       lastSparkAt: 0
     };
     playSE('confirm_big', 0.96);
@@ -2834,14 +2918,34 @@ export class OhajikiGame {
   updateGiantSwing(now) {
     const sw = this.activeSwing;
     if (!sw) return;
-    const p = Math.max(0, Math.min(1, (now - sw.startAt) / sw.dur));
-    const eased = Math.pow(p, 1.35);
-    // 約2.5回転グルグル加速させてから targetAngle へ綺麗に合わせる
-    let deltaToTarget = sw.targetAngle - sw.baseAngle;
-    while (deltaToTarget < 0) deltaToTarget += Math.PI * 2;
-    const totalRot = Math.PI * 2 * 2 + deltaToTarget;
-    const curAng = sw.baseAngle + totalRot * eased;
+    const elapsed = now - sw.startAt;
+    const dt = Math.max(0, Math.min(48, now - (sw.lastAt || now)));
+    sw.lastAt = now;
 
+    // 0〜1.2秒かけて滑らかに最高速へ加速し、1.2秒経過後も穴方向と合うまで同速で追加グルグル！
+    const ramp = Math.max(0, Math.min(1, elapsed / sw.minDur));
+    const angSpeed = 0.0085 + 0.0155 * Math.pow(ramp, 1.15); // rad/ms（終盤は1周約260msの迫力大回転！）
+    const prevAng = sw.curAng;
+    const nextAng = prevAng + angSpeed * dt;
+    sw.curAng = nextAng;
+
+    const TWO_PI = Math.PI * 2;
+    const normAng = (a) => ((a % TWO_PI) + TWO_PI) % TWO_PI;
+
+    let shouldRelease = false;
+    if (elapsed >= sw.minDur) {
+      const targetNorm = normAng(sw.targetAngle);
+      const prevNorm = normAng(prevAng);
+      const stepDelta = nextAng - prevAng;
+      const distToTarget = normAng(targetNorm - prevNorm);
+      // 現在の回転ステップでターゲット穴方向をピッタリ通過した瞬間（または安全上限1.85秒）に豪快リリース！
+      if (distToTarget <= stepDelta + 0.06 || elapsed >= sw.minDur + 650) {
+        sw.curAng = sw.targetAngle;
+        shouldRelease = true;
+      }
+    }
+
+    const curAng = sw.curAng;
     Matter.Body.setPosition(sw.attacker, { x: sw.cx, y: sw.cy });
     Matter.Body.setAngle(sw.attacker, curAng);
     Matter.Body.setPosition(sw.defender, {
@@ -2863,7 +2967,7 @@ export class OhajikiGame {
       });
     }
 
-    if (p >= 1) {
+    if (shouldRelease) {
       this.releaseGiantSwing(now);
     }
   }
@@ -3412,6 +3516,7 @@ export class OhajikiGame {
   }
 
   triggerTurnCutin(turnLabel) {
+    if (this.finished || !this.running || this.koSequence) return;
     if (this.turnMode !== 'turn') return;
     if (turnLabel !== 'p1' && turnLabel !== 'p2') return;
     const now = performance.now();
@@ -3876,6 +3981,7 @@ export class OhajikiGame {
     this.shotTimer = null;
     this.finishZoom = null;
     this.spCutin = null;
+    this.turnCutin = null;
     this.activeSwing = null;
     if (this.cpuSimulTimer) {
       clearTimeout(this.cpuSimulTimer);
@@ -4050,6 +4156,7 @@ export class OhajikiGame {
       this.p1.spActiveShot = false;
       this.p1.spType = null;
       this.p1.spMirageReflected = false;
+      this.p1.spMirageBounceCount = 0;
       this.p1.spMirageTargetUntil = 0;
       this.p1.spVictim = null;
       this.p1.armorTurns = 0;
@@ -4069,6 +4176,7 @@ export class OhajikiGame {
       this.p2.spActiveShot = false;
       this.p2.spType = null;
       this.p2.spMirageReflected = false;
+      this.p2.spMirageBounceCount = 0;
       this.p2.spMirageTargetUntil = 0;
       this.p2.spVictim = null;
       this.p2.armorTurns = 0;
@@ -4313,6 +4421,8 @@ export class OhajikiGame {
       this.p2.spType = null;
       this.p1.spMirageReflected = false;
       this.p2.spMirageReflected = false;
+      this.p1.spMirageBounceCount = 0;
+      this.p2.spMirageBounceCount = 0;
       this.p1.spVictim = null;
       this.p2.spVictim = null;
       this.setSpPassThrough(this.p1, false);
@@ -5114,33 +5224,81 @@ export class OhajikiGame {
           ? 'rgba(230, 120, 0, 0.74)'
           : 'rgba(0, 136, 224, 0.74)';
     ctx.lineWidth = ratio >= 0.94 ? 5.0 : 4.4;
-    if (traj.prePoints.length >= 2) {
-      ctx.beginPath();
-      ctx.moveTo(traj.prePoints[0].x, traj.prePoints[0].y);
-      for (let i = 1; i < traj.prePoints.length; i++) {
-        ctx.lineTo(traj.prePoints[i].x, traj.prePoints[i].y);
-      }
-      ctx.stroke();
-    }
-
-    if (traj.bounced && traj.hitPoint && traj.postPoints.length >= 2) {
-      ctx.strokeStyle = '#ff2a5f';
-      ctx.lineWidth = 4.2;
-      ctx.beginPath();
-      ctx.moveTo(traj.postPoints[0].x, traj.postPoints[0].y);
-      for (let i = 1; i < traj.postPoints.length; i++) {
-        ctx.lineTo(traj.postPoints[i].x, traj.postPoints[i].y);
-      }
-      ctx.stroke();
+    if (traj.isSpeedSp && Array.isArray(traj.speedSegments)) {
+      const segColors = ['rgba(0, 195, 255, 0.90)', 'rgba(0, 240, 255, 0.96)', 'rgba(255, 71, 214, 0.95)'];
+      traj.speedSegments.forEach((pts, sIdx) => {
+        if (!pts || pts.length < 2) return;
+        ctx.strokeStyle = segColors[Math.min(sIdx, segColors.length - 1)];
+        ctx.lineWidth = sIdx === 0 ? 4.8 : 5.4;
+        ctx.setLineDash(sIdx === 0 ? [10, 8] : [14, 7]);
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x, pts[i].y);
+        }
+        ctx.stroke();
+      });
       ctx.setLineDash([]);
+      if (Array.isArray(traj.speedBouncePoints)) {
+        traj.speedBouncePoints.forEach((bp, bIdx) => {
+          const col = bIdx === 0 ? '#00f0ff' : '#ff47d6';
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, 9.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = 'bold 11px "M PLUS Rounded 1c", sans-serif';
+          ctx.fillStyle = '#1c103b';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(bIdx + 1), bp.x, bp.y + 0.5);
+        });
+      }
+      if (traj.speedOppHitPoint) {
+        const hp = traj.speedOppHitPoint;
+        ctx.strokeStyle = '#ff2a5f';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(hp.x - 22, hp.y); ctx.lineTo(hp.x - 9, hp.y);
+        ctx.moveTo(hp.x + 9, hp.y); ctx.lineTo(hp.x + 22, hp.y);
+        ctx.moveTo(hp.x, hp.y - 22); ctx.lineTo(hp.x, hp.y - 9);
+        ctx.moveTo(hp.x, hp.y + 9); ctx.lineTo(hp.x, hp.y + 22);
+        ctx.stroke();
+      }
+    } else {
+      if (traj.prePoints.length >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(traj.prePoints[0].x, traj.prePoints[0].y);
+        for (let i = 1; i < traj.prePoints.length; i++) {
+          ctx.lineTo(traj.prePoints[i].x, traj.prePoints[i].y);
+        }
+        ctx.stroke();
+      }
 
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(traj.hitPoint.x, traj.hitPoint.y, 7.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      if (traj.bounced && traj.hitPoint && traj.postPoints.length >= 2) {
+        ctx.strokeStyle = '#ff2a5f';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(traj.postPoints[0].x, traj.postPoints[0].y);
+        for (let i = 1; i < traj.postPoints.length; i++) {
+          ctx.lineTo(traj.postPoints[i].x, traj.postPoints[i].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(traj.hitPoint.x, traj.hitPoint.y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
     ctx.restore();
 
