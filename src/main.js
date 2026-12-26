@@ -379,7 +379,7 @@ let bridgeTurnSec = 20; // 20 | 30 | 0 (無制限)
 
 // GAME 03 真顔ハリセン大乱闘設定
 let ragdollTargetWins = 2; // 1 | 2 | 3
-let ragdollStageMode = 'standard'; // 'standard' | 'narrow' | 'ice'
+let ragdollStageMode = 'standard'; // 'standard' | 'ice'
 
 // GAME 04 カベ穴シルエット抜け設定
 let wallholeWalls = 6; // 4 | 6 | 8
@@ -885,7 +885,7 @@ function syncRuleButtonsUI() {
 
   const rChip = document.getElementById('ragdoll-rule-summary-chip');
   if (rChip) {
-    const rStLbl = ragdollStageMode === 'narrow' ? '狭小ケージ' : (ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準アリーナ');
+    const rStLbl = ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準アリーナ';
     rChip.textContent = `${ragdollTargetWins}本先取 / ${rStLbl}`;
   }
   const isRagStd = ragdollTargetWins === 2 && ragdollStageMode === 'standard';
@@ -2740,7 +2740,7 @@ document.querySelectorAll('.rag-wins-opt').forEach((btn) => {
 document.querySelectorAll('.rag-stage-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const v = btn.dataset.rstage;
-    ragdollStageMode = (v === 'narrow' || v === 'ice') ? v : 'standard';
+    ragdollStageMode = v === 'ice' ? 'ice' : 'standard';
     syncRuleButtonsUI();
   });
 });

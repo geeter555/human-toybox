@@ -326,7 +326,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   g.destroy();
 
   // 穴なし・地続きステージ：画面端まで吹っ飛んでも落下せず壁バウンド衝撃波でアリーナ内に留まる！
-  const { g: gb } = createMatch('narrow', { f1: F_POWER(), f2: F_SPEED() });
+  const { g: gb } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
   gb.p2.x = gb.arena.right - 20;
   gb.p2.vx = 28;
   advanceMs(gb, 120);
@@ -339,11 +339,11 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   gb.destroy();
 }
 
-// Test 8: 全3ステージ描画＆CPU対戦シミュレーションでNaNゼロ
+// Test 8: 全2ステージ描画＆CPU対戦シミュレーションでNaNゼロ
 {
   let nanFound = false;
   let drawOk = true;
-  for (const stage of ['standard', 'ice', 'narrow']) {
+  for (const stage of ['standard', 'ice']) {
     const { g: m } = createMatch(stage, { isLocal2P: false, targetWins: 1, f1: F_ROLL(), f2: F_WEIGHT() });
     for (const [vw, vh] of [[1280, 840], [844, 390]]) {
       m.canvas.clientWidth = vw;
@@ -363,7 +363,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
     m.destroy();
   }
   check(
-    '全3ステージ（標準アリーナ/氷/狭小ケージ）CPU対戦＆PC/スマホ横画面描画でNaNゼロ',
+    '全2ステージ（標準アリーナ/氷）CPU対戦＆PC/スマホ横画面描画でNaNゼロ',
     !nanFound && drawOk,
     `nanFound=${nanFound}, drawOk=${drawOk}`
   );
@@ -559,16 +559,16 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   gRel.destroy();
 
   const { g: gNar } = createMatch('narrow');
-  const narWidth = gNar.arena.right - gNar.arena.left;
+  const narFallbackToStd = gNar.stageMode === 'standard' && (gNar.arena.right - gNar.arena.left) === 570;
   gNar.destroy();
 
   check(
-    'v11.4 新ガード＆タメ離し＆狭幅化：ガード完全持続＋1.2秒自然回復＋無防備タメ潰し＋離し発動＋狭幅アリーナ',
+    'v11.4 新ガード＆タメ離し＆狭幅化：ガード完全持続＋1.2秒自然回復＋無防備タメ潰し＋離し発動＋狭小ケージ廃止',
     infiniteHoldOk && crackedHp === 1 && regenHp === 2 &&
     stillChargingAt1800 && counterHintWhileCharging && punishedWhileCharging &&
     noMoveBeforeRelease && firedOnRelease &&
-    stdWidth === 570 && narWidth === 460,
-    `infHold=${infiniteHoldOk}, crack=${crackedHp}, regen=${regenHp}, ch1800=${stillChargingAt1800}, punish=${punishedWhileCharging}, rel=${firedOnRelease}, widths=[${stdWidth},${narWidth}]`
+    stdWidth === 570 && narFallbackToStd,
+    `infHold=${infiniteHoldOk}, crack=${crackedHp}, regen=${regenHp}, ch1800=${stillChargingAt1800}, punish=${punishedWhileCharging}, rel=${firedOnRelease}, stdW=${stdWidth}, narFallback=${narFallbackToStd}`
   );
 }
 
@@ -619,6 +619,49 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
     'v11.4 跳びアッパー駆け引き＆180ms先行入力バッファ：投げ回避＋空中キック追撃＋空振り空中無防備＋先行入力消化',
     evadedThrow && airKickStarted && airKickHit && guardBlockedInAir && bufferedOk && bufferConsumedIntoKick,
     `evade=${evadedThrow}, airStart=${airKickStarted}, airHit=${airKickHit}, airVuln=${guardBlockedInAir}, buf=${bufferedOk}, fired=${bufferConsumedIntoKick}`
+  );
+}
+
+// Test 15: v11.5 コンボ数表示・ピンチ逆転オーラ(RAGE SP1.35倍)・跳びアッパー着地狩りPUNISH!!
+{
+  // 1) コンボ数表示（跳びアッパー→空中キックで2 HITS! & AIR COMBOフラグ）
+  const { g: gCb } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gCb.actionUpper();
+  advanceMs(gCb, 320);
+  gCb.triggerAction('p1', 'kick');
+  advanceMs(gCb, 520);
+  const airComboBannerOk = Boolean(gCb.comboBanner.p1 && gCb.comboBanner.p1.count >= 2 && gCb.comboBanner.p1.isAir);
+  gCb.destroy();
+
+  // 2) ピンチ逆転オーラ（HP25%以下でisInRage=true & SP獲得量1.35倍！）
+  const { g: gRg } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gRg.p1.spGauge = 0;
+  gRg.addSpGauge(gRg.p1, 20);
+  const spHealthy = gRg.p1.spGauge;
+  gRg.p1.hp = 20; // 20/100 = 20% <= 25%
+  gRg.p1.spGauge = 0;
+  const inRageOk = gRg.isInRage(gRg.p1);
+  gRg.addSpGauge(gRg.p1, 20);
+  const spRage = gRg.p1.spGauge;
+  gRg.destroy();
+
+  // 3) 跳びアッパー空振り後の着地狩りPUNISH!!（+15%ボーナス＆専用PUNISH!!ポップ）
+  const { g: gPn } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gPn.p1.x = 240;
+  gPn.p2.x = 740;
+  gPn.triggerAction('p2', 'upper');
+  advanceMs(gPn, 390); // p2の跳びアッパー判定がスカり、空中降下中（無防備！）
+  const vulnFlagOk = gPn.p2.upperWhiffVulnerable === true;
+  gPn.p1.x = gPn.p2.x - 190;
+  gPn.triggerAction('p1', 'punch');
+  advanceMs(gPn, 300);
+  const punishPopOk = gPn.popups.some((p) => String(p.text).includes('PUNISH'));
+  gPn.destroy();
+
+  check(
+    'v11.5 コンボ表示・ピンチ逆転RAGE(SP1.35倍)・アッパー着地狩りPUNISH!!',
+    airComboBannerOk && inRageOk && spRage > spHealthy * 1.30 && vulnFlagOk && punishPopOk,
+    `airCombo=${airComboBannerOk}, rage=${inRageOk}, sp=${spHealthy.toFixed(1)}->${spRage.toFixed(1)}, vuln=${vulnFlagOk}, punish=${punishPopOk}`
   );
 }
 
