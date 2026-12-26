@@ -79,7 +79,7 @@ export const SP_SKILL_TYPES = {
     statLabel: 'SPEED最強',
     color: '#00b4ff',
     subColor: '#00f0ff',
-    desc: '壁2回まで無傷反射！超加速＆敵へ自動ホーミング！'
+    desc: '最速スピード＆壁2回まで無傷鏡面反射！加速するほど威力UP！'
   },
   spin: {
     id: 'spin',
@@ -1153,6 +1153,27 @@ export class OhajikiGame {
     Matter.Composite.add(this.engine.world, [...this.bumpers, ...this.miniPillars]);
   }
 
+  computeMirageBounceVel(vx, vy, wallTheta, nextBounce) {
+    const spd = Math.hypot(vx, vy);
+    const nx = Math.cos(wallTheta);
+    const ny = Math.sin(wallTheta);
+    const dot = vx * nx + vy * ny;
+    let rx = vx;
+    let ry = vy;
+    if (dot > 0) {
+      rx = vx - 2 * dot * nx;
+      ry = vy - 2 * dot * ny;
+    }
+    const rLen = Math.max(0.001, Math.hypot(rx, ry));
+    const boostSpd = nextBounce === 1
+      ? Math.min(46, Math.max(36, spd * 1.32))
+      : Math.min(50, Math.max(42, spd * 1.22));
+    return {
+      x: (rx / rLen) * boostSpd,
+      y: (ry / rLen) * boostSpd
+    };
+  }
+
   damageWall(wall, fighterBody, now) {
     if (!wall || wall.hp <= 0) return;
     if (now - wall.lastHitAt < 180) return;
@@ -1167,7 +1188,7 @@ export class OhajikiGame {
     const isSpVictim = Boolean(fighterBody?.spVictim && now <= fighterBody.spVictim.until);
 
     // S-3（SPEED最強：超加速ミラージュ反射弾）
-    // 2回までクッション壁を割らずに超加速＆相手キャラへ自動ホーミング反射！
+    // ホーミング無しの純粋な鏡面反射！2回までクッション壁を割らずに超加速リコシェ！
     if (isSp && fighterBody.spType === 'speed' && (fighterBody.spMirageBounceCount || 0) < 2) {
       // 同一フレーム・マルチパート重複衝突で2回分を一気に消費するのを防止！
       if (now - (fighterBody._lastMirageAt || 0) < 100) return;
@@ -1177,17 +1198,10 @@ export class OhajikiGame {
       fighterBody.spMirageTargetUntil = now + 920;
       fighterBody._lastMirageAt = now;
       fighterBody._lastMirageWall = wall;
-      const target = fighterBody === this.p1 ? this.p2 : this.p1;
-      if (target) {
-        const toAng = Math.atan2(target.position.y - fighterBody.position.y, target.position.x - fighterBody.position.x);
-        const boostSpd = nextBounce === 1
-          ? Math.min(38, Math.max(26, speed * 1.80))
-          : Math.min(41, Math.max(29, speed * 1.15));
-        const nextVel = { x: Math.cos(toAng) * boostSpd, y: Math.sin(toAng) * boostSpd };
-        Matter.Body.setVelocity(fighterBody, nextVel);
-        // Matter.jsの壁反発ソルバーに上書きされないよう、サブステップ直後にもホーミング速度を確定適用！
-        fighterBody._pendingPostStepVel = nextVel;
-      }
+      const nextVel = this.computeMirageBounceVel(fighterBody.velocity.x, fighterBody.velocity.y, wall.theta, nextBounce);
+      Matter.Body.setVelocity(fighterBody, nextVel);
+      // Matter.jsの壁反発ソルバーに上書きされないよう、サブステップ直後にも反射速度を確定適用！
+      fighterBody._pendingPostStepVel = nextVel;
       // 2回反射し終えたら3回目以降は通常処理へ（ただし直後に今跳ね返った壁を割らないよう保護）
       if (nextBounce >= 2) {
         this.setSpPassThrough(fighterBody, 'all');
@@ -1199,7 +1213,7 @@ export class OhajikiGame {
       this.spawnBurst(wall.position.x, wall.position.y, fxCol, 22);
       this.spawnHitFlash(wall.position.x, wall.position.y, 155, fxCol);
       this.shockRings.push({ x: fighterBody.position.x, y: fighterBody.position.y, maxR: 135, color: fxCol, born: now, dur: 360 });
-      this.addPopup(nextBounce === 1 ? 'MIRAGE 1.8x!!' : 'MIRAGE 2nd!!', fighterBody.position.x, fighterBody.position.y - 34, fxCol);
+      this.addPopup(nextBounce === 1 ? 'MIRAGE 1st!!' : 'MIRAGE 2nd!!', fighterBody.position.x, fighterBody.position.y - 34, fxCol);
       return;
     }
 
@@ -1524,9 +1538,11 @@ export class OhajikiGame {
           const preHitDamage = defender.damage || 0;
           const isHighSpinCrush = !isSpHit && Math.abs(attacker.angularVelocity || 0) >= 0.24;
           const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, impactSpd * 0.36) + (isHighSpinCrush ? 5 : 0));
+          const speedBounces = (isSpHit && spType === 'speed') ? (attacker.spMirageBounceCount || 0) : 0;
+          const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, impactSpd - 22) * 0.58) : 0;
           let spBonusDmg = 32;
           if (spType === 'power') spBonusDmg = 42;
-          else if (spType === 'speed' && attacker.spMirageReflected) spBonusDmg = 38;
+          else if (spType === 'speed') spBonusDmg = 34 + speedVelDmgBonus + speedBounces * 5;
           const hasArmor = (defender.armorTurns || 0) > 0;
           const armorMult = hasArmor ? 0.25 : 1.0;
           const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * armorMult));
@@ -1560,9 +1576,15 @@ export class OhajikiGame {
             : 1.0;
           let spKnockMult = 1.0;
           if (isSpHit) {
-            if (spType === 'power') spKnockMult = 2.55;
-            else if (spType === 'speed' && attacker.spMirageReflected) spKnockMult = 2.45;
-            else spKnockMult = 2.22;
+            if (spType === 'power') {
+              spKnockMult = 2.55;
+            } else if (spType === 'speed') {
+              // SPEED必殺：圧倒的スピードが乗るほど吹っ飛び威力もグンと跳ね上がる！
+              const speedVelKnockScale = 1 + Math.min(0.45, Math.max(0, impactSpd - 22) * 0.016);
+              spKnockMult = 2.28 * speedVelKnockScale;
+            } else {
+              spKnockMult = 2.22;
+            }
           }
           const oneHitMult = this.chaosMode === 'one_hit' ? 2.35 : 1.0;
           const bossArmorMult = (this.chaosMode === 'boss_raid' && defender === this.p1) ? 0.44 : 1.0;
@@ -1594,10 +1616,12 @@ export class OhajikiGame {
             defender._pendingPostStepVel = { x: nextDefVx, y: nextDefVy };
           }
 
-          // 黄金バランス：必殺被弾相手に壁破壊属性を付与（P-1は35%以上、他は50%以上で無傷壁ごとブチ抜き！）
+          // 黄金バランス：必殺被弾相手に壁破壊属性を付与（POWERは35%以上、SPEEDは反射数に応じ50/40/30%以上、他は50%以上で無傷壁貫通！）
           // ※ただしWEIGHT金剛アーマー発動中は吹っ飛び25%で耐え切る鉄壁仕様のため、強制壁ブチ抜き属性を付与しない！
           if (isSpHit && !hasArmor) {
-            const pierceThreshold = spType === 'power' ? 35 : 50;
+            let pierceThreshold = 50;
+            if (spType === 'power') pierceThreshold = 35;
+            else if (spType === 'speed') pierceThreshold = speedBounces >= 2 ? 30 : (speedBounces >= 1 ? 40 : 50);
             defender.spVictim = {
               until: now + 2600,
               canPierceIntactWall: preHitDamage >= pierceThreshold,
@@ -2513,7 +2537,7 @@ export class OhajikiGame {
     const turboBoost = actor.turboReady ? 1.38 : 1.0;
     const spProf = useSp ? getFighterSpProfile(actor.fighter) : null;
     const spBoost = useSp
-      ? (spProf.id === 'power' ? 1.62 : (spProf.id === 'speed' ? 1.58 : 1.52))
+      ? (spProf.id === 'speed' ? 1.92 : (spProf.id === 'power' ? 1.62 : 1.52))
       : 1.0;
     // Tiledステージ定義のショット倍率補正（ゴツゴツ石の床など） ／ ミニ人間：軽快な俊敏ボーナス
     const stageShotMult = useSp
@@ -2778,17 +2802,19 @@ export class OhajikiGame {
     const isSpeedSp = Boolean(useSp && spProf?.id === 'speed');
 
     // 必殺ショット中は設置物を接触干渉なしで突き抜ける。
-    // ただし S-3（SPEED必殺）は最大2回まで外周クッション壁で自動ホーミング反射するため壁をシミュレーションに含める！
+    // ただし S-3（SPEED必殺）は最大2回まで外周クッション壁で鏡面反射するため壁をシミュレーションに含める！
     if (!useSp || isSpeedSp) {
       this.walls.forEach((w) => {
         if (w.hp <= 0) return;
-        statics.push(Matter.Bodies.rectangle(w.position.x, w.position.y, w.segLen || 230, w.segThick || 28, {
+        const wb = Matter.Bodies.rectangle(w.position.x, w.position.y, w.segLen || 230, w.segThick || 28, {
           isStatic: true,
           angle: w.angle,
           restitution: w.restitution,
           friction: w.friction,
           label: 'sim_wall'
-        }));
+        });
+        wb.theta = w.theta;
+        statics.push(wb);
       });
     }
     if (!useSp) {
@@ -2853,22 +2879,21 @@ export class OhajikiGame {
             speedOppHitPoint = { x: simMe.position.x, y: simMe.position.y };
             break;
           }
-          if (other.label === 'sim_wall' && speedBounceCount < 2 && currentStep - lastSimWallHitStep >= 4) {
-            lastSimWallHitStep = currentStep;
-            speedBounceCount++;
-            const bp = { x: simMe.position.x, y: simMe.position.y, bounceNum: speedBounceCount };
-            speedBouncePoints.push(bp);
-            speedSegments[speedSegments.length - 1].push(bp);
-            speedSegments.push([bp]);
-            if (opp) {
-              const curSpd = Matter.Body.getSpeed(simMe);
-              const toAng = Math.atan2(opp.position.y - simMe.position.y, opp.position.x - simMe.position.x);
-              const boostSpd = speedBounceCount === 1
-                ? Math.min(38, Math.max(26, curSpd * 1.80))
-                : Math.min(41, Math.max(29, curSpd * 1.15));
-              const nv = { x: Math.cos(toAng) * boostSpd, y: Math.sin(toAng) * boostSpd };
+          if (other.label === 'sim_wall' && currentStep - lastSimWallHitStep >= 4) {
+            if (speedBounceCount < 2) {
+              lastSimWallHitStep = currentStep;
+              speedBounceCount++;
+              const bp = { x: simMe.position.x, y: simMe.position.y, bounceNum: speedBounceCount };
+              speedBouncePoints.push(bp);
+              speedSegments[speedSegments.length - 1].push(bp);
+              speedSegments.push([bp]);
+              // 実機と100%完全同一の鏡面反射＆加速計算（ホーミング無し）！
+              const nv = this.computeMirageBounceVel(simMe.velocity.x, simMe.velocity.y, other.theta, speedBounceCount);
               Matter.Body.setVelocity(simMe, nv);
               pendingSimSpeedVel = nv;
+            } else {
+              // 3回目の壁到達でガイドをスッキリ終了（2回反射まで明確に表示）
+              speedHitOpp = true;
             }
             break;
           }
@@ -2890,8 +2915,9 @@ export class OhajikiGame {
     let wentRingOut = false;
     const maxPreDist = isSpeedSp ? 1150 : (340 + (clampedDist / MAX_PULL_DIST) * 160);
     const maxPostDist = isSpeedSp ? 1150 : 135;
-    const totalSteps = isSpeedSp ? 115 : 36;
-    const simSubDiv = Math.hypot(vel.x, vel.y) > 18 ? 3 : 2;
+    const totalSteps = isSpeedSp ? 135 : 36;
+    const initVelSpd = Math.hypot(vel.x, vel.y);
+    const simSubDiv = initVelSpd > 32 ? 4 : (initVelSpd > 18 ? 3 : 2);
     const simSubDt = FIXED_DT / simSubDiv;
 
     for (let step = 0; step < totalSteps; step++) {
@@ -2930,7 +2956,7 @@ export class OhajikiGame {
       if (isSpeedSp) {
         speedSegments[speedSegments.length - 1].push({ x: nx, y: ny });
         preDist += segD;
-        if (speedHitOpp || outDist > this.currentRingOutRadius + 16 || preDist >= 1600 || segD < 0.25) {
+        if (speedHitOpp || outDist > this.currentRingOutRadius + 16 || preDist >= 2400 || segD < 0.25) {
           break;
         }
         continue;
@@ -4051,14 +4077,14 @@ export class OhajikiGame {
           this.physicsAccum += frameDelta;
           let subSteps = 0;
           while (this.physicsAccum >= FIXED_DT && subSteps < 3) {
-            // トンネリング防止：高速移動（必殺・超強打）時は3分割、通常時も2分割サブステップで正確に衝突解決！
+            // トンネリング防止：超音速(SPEED必殺)時は4分割、高速時は3分割、通常時も2分割サブステップで正確に衝突解決！
             const maxDynSpd = Math.max(
               Matter.Body.getSpeed(this.p1),
               Matter.Body.getSpeed(this.p2),
               ...this.clones.map((c) => Matter.Body.getSpeed(c)),
               ...this.raidAllies.map((a) => Matter.Body.getSpeed(a))
             );
-            const subDiv = maxDynSpd > 18 ? 3 : 2;
+            const subDiv = maxDynSpd > 32 ? 4 : (maxDynSpd > 18 ? 3 : 2);
             const subDt = FIXED_DT / subDiv;
             for (let sd = 0; sd < subDiv; sd++) {
               Matter.Engine.update(this.engine, subDt);
