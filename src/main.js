@@ -1588,7 +1588,7 @@ function stopSelfieCameraStream() {
   document.getElementById('selfie-countdown-num')?.classList.add('hidden');
 }
 
-document.getElementById('btn-open-timer-cam').addEventListener('click', async () => {
+document.getElementById('btn-open-timer-cam')?.addEventListener('click', async () => {
   if (!navigator.mediaDevices?.getUserMedia) {
     document.getElementById('camera-input')?.click();
     return;
@@ -1861,8 +1861,7 @@ const CONTEXT_HELP_TOPICS = {
     html: `
       <ul class="ctx-help-list">
         <li><strong>既存キャラの再編集：</strong><br>上部の作成済キャラ一覧をタップすると、名前・切り抜き・顔隠し・変顔を何度でもやり直せます！</li>
-        <li><strong>切抜・顔隠しスタジオ：</strong><br>オレンジのボタンから専用の大画面スタジオを開き、ズーム拡大して細かい切り抜き・顔モザイク・サイズ回転ができます。</li>
-        <li><strong>3秒タイマー全身撮影：</strong><br>スマホを置いて離れて全身ポーズ撮影OK！PCでは OBS仮想カメラ / VTube Studio にも対応しています。</li>
+        <li><strong>詳細編集スタジオ：</strong><br>写真取り込み後に「詳細編集」を押すと大画面スタジオが開き、拡大縮小して細かい切り抜き・顔モザイク・サイズ回転ができます。</li>
         <li><strong>変顔写真（任意）：</strong><br>追加登録すると、試合中の強打・落下KO時に自動で変顔へ切り替わります！</li>
       </ul>
     `
@@ -2698,15 +2697,21 @@ const previewSummaryCtx = previewSummaryCanvas?.getContext('2d') || null;
 const zoomStageEl = document.getElementById('cutout-zoom-stage');
 
 let editingFighterId = null; // null = 新規作成 / 既存ID = 再編集モード
+let hasCutoutPhoto = false;  // 新規作成でまだ写真を取り込んでいない間はプレビュー・診断・詳細編集を非表示！
 let undoStack = [];
 let redoStack = [];
 let studioEntryBackup = null;
+
+// 取り込んだ本来の写真状態（サイズ・回転の「リセット」で確実にここへ戻す！）
+let masterInitialCutCanvas = null;
+let masterInitialOrigCanvas = null;
 
 // 拡大縮小＆パン状態（専用スタジオ）
 let editorZoom = 1.0;
 let editorPanX = 0;
 let editorPanY = 0;
 let editorPanMode = false;
+let spaceKeyPanHeld = false;
 let isPanningEditor = false;
 let panStartClientX = 0;
 let panStartClientY = 0;
@@ -2724,11 +2729,35 @@ let photoTransformState = { scale: 1.0, rotateDeg: 0, flipH: false };
 let transformBaseCutCanvas = null;
 let transformBaseOrigCanvas = null;
 
+function syncCutoutPhotoVisibility() {
+  const stageCol = document.getElementById('cutout-stage-col');
+  const layout = document.getElementById('cutout-work-layout');
+  const showStage = Boolean(hasCutoutPhoto || editingFighterId);
+  stageCol?.classList.toggle('hidden', !showStage);
+  layout?.classList.toggle('no-photo-yet', !showStage);
+}
+
+function captureMasterInitialSnapshot() {
+  masterInitialCutCanvas = document.createElement('canvas');
+  masterInitialCutCanvas.width = WORK_SIZE;
+  masterInitialCutCanvas.height = WORK_SIZE;
+  masterInitialCutCanvas.getContext('2d').drawImage(cutoutCanvas, 0, 0);
+  if (originalPhotoCanvas) {
+    masterInitialOrigCanvas = document.createElement('canvas');
+    masterInitialOrigCanvas.width = WORK_SIZE;
+    masterInitialOrigCanvas.height = WORK_SIZE;
+    masterInitialOrigCanvas.getContext('2d').drawImage(originalPhotoCanvas, 0, 0);
+  } else {
+    masterInitialOrigCanvas = null;
+  }
+}
+
 function clampEditorPan() {
   const vp = document.getElementById('cutout-viewport');
   if (!vp) return;
-  const maxPanX = Math.max(0, (vp.clientWidth * (editorZoom - 1)) * 0.52);
-  const maxPanY = Math.max(0, (vp.clientHeight * (editorZoom - 1)) * 0.52);
+  // 100%時でもPCマウス・スマホで自由に位置を動かせるよう余裕を持たせる！
+  const maxPanX = Math.max(vp.clientWidth * 0.35, (vp.clientWidth * (editorZoom - 1)) * 0.55 + vp.clientWidth * 0.18);
+  const maxPanY = Math.max(vp.clientHeight * 0.35, (vp.clientHeight * (editorZoom - 1)) * 0.55 + vp.clientHeight * 0.18);
   editorPanX = Math.max(-maxPanX, Math.min(maxPanX, editorPanX));
   editorPanY = Math.max(-maxPanY, Math.min(maxPanY, editorPanY));
 }
@@ -2740,10 +2769,11 @@ function applyEditorZoomTransform() {
   }
   const pctEl = document.getElementById('btn-editor-zoom-reset');
   if (pctEl) pctEl.textContent = `${Math.round(editorZoom * 100)}%`;
+  const panActive = editorPanMode || spaceKeyPanHeld;
   const panBtn = document.getElementById('btn-editor-pan-toggle');
-  if (panBtn) panBtn.classList.toggle('active-tool', editorPanMode);
+  if (panBtn) panBtn.classList.toggle('active-tool', panActive);
   if (cutoutCanvas) {
-    cutoutCanvas.style.cursor = editorPanMode ? (isPanningEditor ? 'grabbing' : 'grab') : 'none';
+    cutoutCanvas.style.cursor = panActive ? (isPanningEditor ? 'grabbing' : 'grab') : 'none';
   }
 }
 
@@ -3048,9 +3078,12 @@ function pushUndoSnapshot() {
 function openCutoutEditor(editDeckIndex = null) {
   const targetFighter = (typeof editDeckIndex === 'number' && deck[editDeckIndex]) ? deck[editDeckIndex] : null;
   editingFighterId = targetFighter ? targetFighter.id : null;
+  hasCutoutPhoto = Boolean(targetFighter);
 
   originalPhotoCanvas = null;
   initialAICutCanvas = null;
+  masterInitialCutCanvas = null;
+  masterInitialOrigCanvas = null;
   currentMaskObj = null;
   hurtCutoutSource = null;
   undoStack = [];
@@ -3077,6 +3110,7 @@ function openCutoutEditor(editDeckIndex = null) {
       copyInit.width = WORK_SIZE; copyInit.height = WORK_SIZE;
       copyInit.getContext('2d').drawImage(baseSrc, 0, 0, WORK_SIZE, WORK_SIZE);
       initialAICutCanvas = copyInit;
+      captureMasterInitialSnapshot();
     }
     const existingHurt = targetFighter.cleanHurtImg || targetFighter.cleanHurtCanvas || targetFighter.hurtImg || targetFighter.hurtCanvas;
     if (existingHurt) {
@@ -3091,11 +3125,11 @@ function openCutoutEditor(editDeckIndex = null) {
     document.getElementById('fighter-custom-name').value = targetFighter.title || '';
     const allowShareEl = document.getElementById('chk-allow-share');
     if (allowShareEl) allowShareEl.checked = targetFighter.allowShare !== false;
-    document.getElementById('cutout-status').textContent = `「${targetFighter.title}」を再編集中！スタジオで拡大修正や顔隠しができます`;
+    document.getElementById('cutout-status').textContent = `「${targetFighter.title}」を再編集中！詳細編集で拡大修正や顔隠しができます`;
   } else {
     document.getElementById('hurt-photo-badge').textContent = '自動マンガ変顔';
     document.getElementById('fighter-custom-name').value = '';
-    document.getElementById('cutout-status').textContent = '写真を選ぶだけでAI自動切り抜き！既存キャラの再編集もOK';
+    document.getElementById('cutout-status').textContent = 'カメラ起動・写真選択で取り込むと自動でAI切り抜きされます！';
     const baseSrc = getFighterCleanDrawable(getP1Fighter());
     if (baseSrc) cutoutCtx.drawImage(baseSrc, 0, 0, WORK_SIZE, WORK_SIZE);
   }
@@ -3103,6 +3137,7 @@ function openCutoutEditor(editDeckIndex = null) {
   syncBorderControlsUI();
   syncFaceCensorUI();
   syncCutoutEditModeUI();
+  syncCutoutPhotoVisibility();
   setCutoutMobileTab('capture');
   overlayCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
   refreshLiveBorderAndStats();
@@ -3133,21 +3168,30 @@ document.querySelectorAll('.photo-etab').forEach((btn) => {
   });
 });
 
-// ズーム＆パン操作ボタン
-document.getElementById('btn-editor-zoom-in')?.addEventListener('click', () => {
-  editorZoom = Math.min(4.0, +(editorZoom + 0.4).toFixed(2));
-  applyEditorZoomTransform();
-});
-document.getElementById('btn-editor-zoom-out')?.addEventListener('click', () => {
-  editorZoom = Math.max(1.0, +(editorZoom - 0.4).toFixed(2));
-  applyEditorZoomTransform();
-});
+// ズームリセット＆移動操作（PC：Spaceキー長押し／右ドラッグ／移動トグルでいつでも自由移動！）
 document.getElementById('btn-editor-zoom-reset')?.addEventListener('click', () => {
   resetEditorZoomView();
 });
 document.getElementById('btn-editor-pan-toggle')?.addEventListener('click', () => {
   editorPanMode = !editorPanMode;
   applyEditorZoomTransform();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space') return;
+  if (!document.getElementById('screen-photo-editor')?.classList.contains('active')) return;
+  if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  e.preventDefault();
+  if (!spaceKeyPanHeld) {
+    spaceKeyPanHeld = true;
+    applyEditorZoomTransform();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code !== 'Space') return;
+  if (spaceKeyPanHeld) {
+    spaceKeyPanHeld = false;
+    applyEditorZoomTransform();
+  }
 });
 
 // 写真本体の拡大縮小・回転・反転・中央フィット
@@ -3171,11 +3215,21 @@ document.getElementById('btn-photo-flip-h')?.addEventListener('click', () => {
   applyPhotoTransformPreview();
 });
 document.getElementById('btn-photo-transform-reset')?.addEventListener('click', () => {
-  if (!transformBaseCutCanvas) return;
   pushUndoSnapshot();
-  photoTransformState = { scale: 1.0, rotateDeg: 0, flipH: false };
-  syncPhotoTransformSliders();
-  applyPhotoTransformPreview();
+  const restoreCut = masterInitialCutCanvas || initialAICutCanvas || transformBaseCutCanvas;
+  if (restoreCut) {
+    cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+    cutoutCtx.drawImage(restoreCut, 0, 0, WORK_SIZE, WORK_SIZE);
+  }
+  if (masterInitialOrigCanvas && originalPhotoCanvas) {
+    const octx = originalPhotoCanvas.getContext('2d');
+    octx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+    octx.drawImage(masterInitialOrigCanvas, 0, 0, WORK_SIZE, WORK_SIZE);
+  }
+  captureTransformBaseSnapshot();
+  resetEditorZoomView();
+  refreshLiveBorderAndStats();
+  showShareToast('取り込んだ本来の写真状態にリセットしました！');
 });
 document.getElementById('btn-photo-auto-fit')?.addEventListener('click', () => {
   pushUndoSnapshot();
@@ -3280,6 +3334,9 @@ async function processSelectedPhoto(file) {
 
     cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
     cutoutCtx.drawImage(res.cutCanvas, 0, 0);
+    hasCutoutPhoto = true;
+    captureMasterInitialSnapshot();
+    syncCutoutPhotoVisibility();
 
     document.getElementById('ai-mask-threshold').value = '40';
     setActiveCutoutEnginePill(res.engine);
@@ -3287,9 +3344,10 @@ async function processSelectedPhoto(file) {
       await runAutoFaceDetectOnCurrentImage(false);
     }
     refreshLiveBorderAndStats();
+    requestAnimationFrame(() => fitPoseGachaOneLine());
     status.textContent = res.engine === 'passthrough-png'
       ? '✨ 透過PNG（VTuber立ち絵／イラスト）を無劣化でそのまま取り込みました！'
-      : '切り抜き完了！顔モザイク・GB透過・二次元AI・白フチ調整も自由に使えます';
+      : '切り抜き完了！「詳細編集」から拡大修正や顔隠しもできます';
   } catch (_) {
     status.textContent = '切り抜き中にエラーが発生しました。別の画像でお試しください';
   }
@@ -3749,7 +3807,7 @@ function handlePointerMoveOnCutout(e) {
 }
 
 cutoutCanvas.addEventListener('mousedown', (e) => {
-  if (editorPanMode || e.button === 1 || e.button === 2) {
+  if (editorPanMode || spaceKeyPanHeld || e.button === 1 || e.button === 2) {
     isPanningEditor = true;
     panStartClientX = e.clientX;
     panStartClientY = e.clientY;
@@ -3948,6 +4006,11 @@ document.getElementById('hurt-photo-input').addEventListener('change', async (e)
 });
 
 async function saveCutoutFighterToDeck(forceAsNew = false) {
+  if (!editingFighterId && !hasCutoutPhoto) {
+    showShareToast('先に「カメラ起動」または「写真ファイル選択」から写真を取り込んでください！');
+    setCutoutMobileTab('capture');
+    return;
+  }
   if (!document.getElementById('chk-consent').checked) {
     alert('肖像権・著作権トラブル防止のため、確認チェックを入れてください。');
     return;

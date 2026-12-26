@@ -8231,3 +8231,19 @@ h3,
     padding: 7px 3px;
   }
 }
+
+/* v7.15: 写真未読込時は「写真取り込み＆登録」を中央1カラムでスッキリ表示 + 操作ヒント */
+.cutout-work-layout.no-photo-yet {
+  grid-template-columns: minmax(0, 620px) !important;
+  justify-content: center;
+}
+.capture-btn-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.photo-editor-nav-hint {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #475569;
+  text-align: center;
+  line-height: 1.35;
+}

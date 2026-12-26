@@ -5420,21 +5420,82 @@ export class OhajikiGame {
     const ratio = clampedDist / MAX_PULL_DIST;
     const isCancelZone = rawDist < CANCEL_PULL_DIST;
 
-    // 画面の離れた余白を触って操作している時は、指元の引っ張りガイドラインのみシンプルに表示（点線の丸は廃止）
-    if (Math.hypot(this.dragAnchor.x - me.position.x, this.dragAnchor.y - me.position.y) > 75) {
-      ctx.save();
-      if (!isCancelZone) {
-        const aAng = Math.atan2(rawDy, rawDx);
-        const fx = this.dragAnchor.x - Math.cos(aAng) * clampedDist;
-        const fy = this.dragAnchor.y - Math.sin(aAng) * clampedDist;
-        ctx.strokeStyle = 'rgba(28, 16, 59, 0.45)';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
-        ctx.fillStyle = '#ffe047';
-        ctx.beginPath(); ctx.arc(fx, fy, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
-      ctx.restore();
+    // どこから引っ張り始めたか＆引っ張り線を目でハッキリ視認できるアンカー＆ゴムガイドUI！
+    ctx.save();
+    const anchorPulse = 1 + 0.08 * Math.sin(now * 0.012);
+    const pullLineCol = isCancelZone
+      ? '#94a3b8'
+      : (Boolean(me.spArmed && this.getSpRemainingUses(me) > 0 && (me.spGauge || 0) >= 100)
+        ? '#ff0055'
+        : (ratio >= 0.94 ? '#ff2442' : ratio >= 0.45 ? '#ff9f1c' : '#00b4ff'));
+
+    // 1) 引っ張り開始地点（dragAnchor）のキャンセル目安リング ＆ くっきり起点アンカー
+    ctx.strokeStyle = isCancelZone ? 'rgba(255, 71, 126, 0.92)' : 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = isCancelZone ? 3.5 : 2.5;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, CANCEL_PULL_DIST * anchorPulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 開始地点のくっきり二重ターゲット丸（どこから引き始めたか一目瞭然！）
+    ctx.fillStyle = '#1c103b';
+    ctx.beginPath();
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pullLineCol;
+    ctx.beginPath();
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2) 開始地点 → 現在の引っ張り先端までの極太視認ライン＋パワーノブ＆％バッジ
+    if (!isCancelZone) {
+      const aAng = Math.atan2(rawDy, rawDx);
+      const fx = this.dragAnchor.x - Math.cos(aAng) * clampedDist;
+      const fy = this.dragAnchor.y - Math.sin(aAng) * clampedDist;
+
+      ctx.lineCap = 'round';
+      // 外枠（濃紺）
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
+      // 中枠（白）
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 7.5;
+      ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
+      // 芯線（パワー色）
+      ctx.strokeStyle = pullLineCol;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
+
+      // 引っ張り先端ハンドルノブ
+      ctx.fillStyle = pullLineCol;
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(fx, fy, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(fx - 3.5, fy - 3.5, 4.2, 0, Math.PI * 2); ctx.fill();
+
+      // 起点近くにパワー％ピルを表示（画面端ではみ出さないようクランプ）
+      const pctLabel = ratio >= 0.96 ? 'MAX!!' : `${Math.round(ratio * 100)}%`;
+      const pillX = Math.max(54, Math.min(STAGE_SIZE - 54, this.dragAnchor.x));
+      const pillY = Math.max(36, this.dragAnchor.y - 30);
+      ctx.fillStyle = '#1c103b';
+      ctx.beginPath(); ctx.roundRect(pillX - 34, pillY - 13, 68, 26, 13); ctx.fill();
+      ctx.strokeStyle = pullLineCol;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.font = '900 13px "Lilita One", "M PLUS Rounded 1c", sans-serif';
+      ctx.fillStyle = ratio >= 0.96 ? '#ffe047' : '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pctLabel, pillX, pillY + 0.5);
     }
+    ctx.restore();
 
     // 中心へ指を戻した時の明確な「✕ キャンセル」バッジ（頭上の名前と被らないようキャラの下に表示！）
     if (isCancelZone) {

@@ -754,15 +754,15 @@
         <div id="cutout-existing-strip" class="cutout-existing-strip"></div>
       </div>
 
-      <div class="cutout-work-layout">
-        <!-- 左：仕上がりプレビュー ＋ 全画面スタジオ起動 ＋ ポーズ診断 -->
-        <div class="cutout-stage-col">
-          <div id="cutout-preview-box" class="cutout-preview-wrap" title="タップして切抜・顔隠しスタジオを開く">
+      <div id="cutout-work-layout" class="cutout-work-layout no-photo-yet">
+        <!-- 左：仕上がりプレビュー ＋ 詳細編集 ＋ ポーズ診断（新規作成で写真未読込時は非表示！） -->
+        <div id="cutout-stage-col" class="cutout-stage-col hidden">
+          <div id="cutout-preview-box" class="cutout-preview-wrap" title="タップして詳細編集スタジオを開く">
             <canvas id="cutout-preview-canvas" width="512" height="512"></canvas>
           </div>
 
           <button id="btn-open-photo-editor" type="button" class="img-btn btn-orange cutout-open-studio-btn">
-            <span>切抜・顔隠し・拡大縮小を編集する</span>
+            <span>詳細編集</span>
           </button>
 
           <!-- 標準バランスのリアルタイムポーズ骨格診断プレビュー -->
@@ -810,13 +810,10 @@
             </div>
           </div>
 
-          <div class="capture-btn-grid capture-btn-grid-3" data-cutout-tab="capture">
-            <button id="btn-open-timer-cam" type="button" class="img-btn btn-green">
-              <span>3秒タイマー全身撮影</span>
-            </button>
+          <div class="capture-btn-grid capture-btn-grid-2" data-cutout-tab="capture">
             <label class="img-btn btn-orange file-label">
               <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
-              <span>標準カメラ起動</span>
+              <span>カメラ起動</span>
             </label>
             <label class="img-btn btn-blue file-label">
               <input type="file" id="photo-input" accept="image/*" hidden />
@@ -895,13 +892,11 @@
             </div>
           </div>
 
-          <!-- ズーム操作 ＆ 背景確認バー -->
+          <!-- ズームリセット・移動 ＆ 背景確認バー -->
           <div class="photo-editor-zoom-bar">
             <div class="zoom-ctl-group">
-              <button id="btn-editor-zoom-out" type="button" class="mini-pill zoom-step-btn" aria-label="縮小">－</button>
-              <button id="btn-editor-zoom-reset" type="button" class="mini-pill zoom-pct-btn" title="100%に戻す">100%</button>
-              <button id="btn-editor-zoom-in" type="button" class="mini-pill zoom-step-btn" aria-label="拡大">＋</button>
-              <button id="btn-editor-pan-toggle" type="button" class="mini-pill" title="ドラッグで拡大画面を移動">移動</button>
+              <button id="btn-editor-zoom-reset" type="button" class="mini-pill zoom-pct-btn" title="表示を100%・中央に戻す">100%</button>
+              <button id="btn-editor-pan-toggle" type="button" class="mini-pill" title="ONで左ドラッグ移動（PCは右ドラッグ・Spaceキーでも常時移動OK）">移動</button>
             </div>
             <div class="bg-checker-bar photo-editor-bg-bar">
               <button type="button" class="bg-swatch active" data-bg="checker">透過</button>
@@ -909,6 +904,7 @@
               <button type="button" class="bg-swatch" data-bg="dark">黒</button>
             </div>
           </div>
+          <div class="photo-editor-nav-hint">PC：ホイール拡大 ／ 右ドラッグ・Space＋ドラッグで移動　｜　スマホ：2本指で拡大・移動</div>
         </div>
 
         <!-- 右（スマホ下）：切抜・顔隠し・拡大回転の統合ツールパネル -->
@@ -1032,7 +1028,7 @@
               <div class="brush-mode-row">
                 <button id="btn-photo-flip-h" type="button" class="mini-pill">左右反転</button>
                 <button id="btn-photo-auto-fit" type="button" class="mini-pill">中央フィット</button>
-                <button id="btn-photo-transform-reset" type="button" class="mini-pill">変形リセット</button>
+                <button id="btn-photo-transform-reset" type="button" class="mini-pill danger-pill">リセット</button>
               </div>
               <small class="face-drag-hint">取り込んだ写真が小さすぎたり斜めになった時に、ゲーム内でちょうどいい大きさに調整できます。</small>
             </div>
@@ -1621,7 +1617,7 @@
             <span>サウンド・素材・ライセンスクレジット</span>
           </div>
           <ul class="credits-list">
-            <li><b>BGM：</b>OpenTracks（旧 DOVA-SYNDROME）<br>「どうぶつ大運動会」MAKOOTO ／「たのしいパーティ」ゆーぎり ／「MATCH UP!!」マイマイシ ／「パズルDEポンっ！」／「Do-Battle!!」チョコミント ／「Thinking time」HRK ／「Thinking Time」MFP</li>
+            <li><b>BGM：</b>OpenTracks（旧 DOVA-SYNDROME）<br>「どうぶつ大運動会」MAKOOTO ／「たのしいパーティ」ゆーぎり ／「MATCH UP!!」マイマイシ ／「パズルDEポンっ！」motomuge ／「Do-Battle!!」チョコミント ／「Thinking time」HRK ／「Thinking Time」MFP</li>
             <li><b>効果音（SE）：</b>効果音ラボ（Sound Effect Lab） / WebAudio プロシージャル合成</li>
             <li><b>実況ボイス：</b>VOICEVOX:玄野武宏</li>
             <li><b>アイコン：</b>game-icons.net（Lorc, Delapouite, Skoll, Caro Asercion 他 / CC BY 3.0）</li>
