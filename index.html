@@ -1706,7 +1706,7 @@
           <div class="settings-group-head">
             <span>表示・サポート・安全設定</span>
           </div>
-          <div class="settings-inline-toggle">
+          <div id="settings-ragdoll-layout-row" class="settings-inline-toggle hidden">
             <div class="settings-toggle-copy">
               <strong>タイマン乱闘 ボタン配置</strong>
               <small>透過丸ボタンの位置・大きさ・透過度を自由変更</small>
@@ -1785,37 +1785,43 @@
         </div>
         <p class="ragdoll-layout-lead">4つの丸ボタンをドラッグして好きな位置へ配置できます（自動保存）</p>
 
-        <div id="ragdoll-layout-preview" class="ragdoll-layout-preview">
-          <div class="rlp-hud-mock"><span>1P HUD</span><span>ROUND</span><span>2P HUD</span></div>
-          <div class="rlp-ring-mock"></div>
-          <div class="rlp-drag-btn rag-orb-guard" data-drag-key="guard"><span>ガード</span></div>
-          <div class="rlp-drag-btn rag-orb-punch" data-drag-key="punch"><span>殴る</span></div>
-          <div class="rlp-drag-btn rag-orb-kick" data-drag-key="kick"><span>蹴る</span></div>
-          <div class="rlp-drag-btn rag-orb-sp" data-drag-key="sp"><span>必殺SP</span></div>
-        </div>
-
-        <div class="ragdoll-layout-presets">
-          <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="standard">標準（左ガード＋右3技）</button>
-          <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="right_cluster">右下4ボタン集中</button>
-          <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="left_handed">左利き反転</button>
-        </div>
-
-        <div class="ragdoll-layout-sliders">
-          <div class="vol-slider-row">
-            <span class="vol-label">大きさ</span>
-            <input type="range" id="slider-rag-btn-scale" min="70" max="135" value="100" />
-            <b id="val-rag-btn-scale">100%</b>
+        <div class="ragdoll-layout-body">
+          <div class="ragdoll-layout-preview-col">
+            <div id="ragdoll-layout-preview" class="ragdoll-layout-preview">
+              <div class="rlp-hud-mock"><span>1P HUD</span><span>ROUND</span><span>2P HUD</span></div>
+              <div class="rlp-ring-mock"></div>
+              <div class="rlp-drag-btn rag-orb-guard" data-drag-key="guard"><span>ガード</span></div>
+              <div class="rlp-drag-btn rag-orb-punch" data-drag-key="punch"><span>殴る</span></div>
+              <div class="rlp-drag-btn rag-orb-kick" data-drag-key="kick"><span>蹴る</span></div>
+              <div class="rlp-drag-btn rag-orb-sp" data-drag-key="sp"><span>必殺SP</span></div>
+            </div>
           </div>
-          <div class="vol-slider-row">
-            <span class="vol-label">透過濃さ</span>
-            <input type="range" id="slider-rag-btn-opacity" min="35" max="95" value="78" />
-            <b id="val-rag-btn-opacity">78%</b>
-          </div>
-        </div>
 
-        <div class="settings-footer-btns">
-          <button id="btn-rag-layout-reset" type="button" class="mini-pill">初期配置に戻す</button>
-          <button id="btn-rag-layout-save" type="button" class="img-btn btn-orange settings-done-btn"><span>この配置で保存</span></button>
+          <div class="ragdoll-layout-controls-col">
+            <div class="ragdoll-layout-presets">
+              <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="standard">標準（左ガード＋右3技）</button>
+              <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="right_cluster">右下4ボタン集中</button>
+              <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="left_handed">左利き反転</button>
+            </div>
+
+            <div class="ragdoll-layout-sliders">
+              <div class="vol-slider-row">
+                <span class="vol-label">大きさ</span>
+                <input type="range" id="slider-rag-btn-scale" min="70" max="135" value="100" />
+                <b id="val-rag-btn-scale">100%</b>
+              </div>
+              <div class="vol-slider-row">
+                <span class="vol-label">透過濃さ</span>
+                <input type="range" id="slider-rag-btn-opacity" min="35" max="95" value="78" />
+                <b id="val-rag-btn-opacity">78%</b>
+              </div>
+            </div>
+
+            <div class="settings-footer-btns ragdoll-layout-footer">
+              <button id="btn-rag-layout-reset" type="button" class="mini-pill">初期配置に戻す</button>
+              <button id="btn-rag-layout-save" type="button" class="img-btn btn-orange settings-done-btn"><span>この配置で保存</span></button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

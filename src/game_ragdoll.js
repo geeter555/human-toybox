@@ -28,7 +28,7 @@ import { ensureFighterPoseRig, drawHybridActionFighter } from './pose_rig.js';
 import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
-import { MATCH_PHASES, MatchPhaseMachine, CommandLog } from './game_core.js';
+import { MATCH_PHASES, MatchPhaseMachine, CommandLog, PausableTimers } from './game_core.js';
 
 export const RAGDOLL_SP_TYPES = {
   power: {
@@ -157,11 +157,16 @@ export class RagdollBrawlGame {
     this.trails = [];
 
     this.running = false;
+    this.paused = false;
+    this.pausedAt = 0;
+    this.timers = new PausableTimers();
     this.roundTimer = null;
     this.lastFrameAt = performance.now();
     this.physicsAccum = 0;
     this.aiNextThinkAt = 0;
     this._lastSpNotifyKey = '';
+    this.wallImpacts = [];
+    this.shards = [];
 
     this.bgImg = new Image();
     this.bgImg.src = '/assets/ui/stage_ragdoll.jpg';
@@ -244,8 +249,10 @@ export class RagdollBrawlGame {
     f.spGauge = Math.min(100, prev + amount * rollPassive * rollStat);
     if (prev < 100 && f.spGauge >= 100) {
       playSE('confirm_big', 0.9);
-      this.shockRings.push({ x: f.x, y: f.y - 20, maxR: 155, color: f.typeProfile?.color || '#ffe047', born: performance.now(), dur: 380 });
-      this.addPopup('SP MAX!!', f.x, f.y - 125, f.typeProfile?.color || '#ffe047');
+      const col = f.typeProfile?.color || '#ffe047';
+      this.shockRings.push({ x: f.x, y: f.y - 16, maxR: 165, color: col, born: performance.now(), dur: 380 });
+      this.shockRings.push({ x: f.x, y: f.y - 16, maxR: 115, color: '#ffe047', born: performance.now(), dur: 280 });
+      this.spawnBurst(f.x, f.y - 20, '#ffe047', 16);
     }
     this.notifySpUI();
   }
@@ -287,7 +294,7 @@ export class RagdollBrawlGame {
   }
 
   canStartAction(actor, now, kind) {
-    if (!actor || this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.activeThrow || this.activeRush) return false;
+    if (!actor || this.paused || this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.activeThrow || this.activeRush) return false;
     if (now < this.roundPauseUntil) return false;
     if (actor.hp <= 0) return false;
     if (now < actor.stunUntil) return false;
@@ -414,15 +421,35 @@ export class RagdollBrawlGame {
     }
   }
 
+  spawnShatterShards(x, y, color = '#38bdf8', count = 12) {
+    const now = performance.now();
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const sp = 5.0 + Math.random() * 7.5;
+      this.shards.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 2.4,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.35,
+        sz: 12 + Math.random() * 14,
+        color,
+        born: now,
+        dur: 460 + Math.random() * 160
+      });
+    }
+  }
+
   addPopup(text, x, y, color = '#ffe047') {
-    this.popups.push({
+    // 画面の文字ごちゃつきを防ぐため、重要決まり手のみ同時1個・HUD下の安全位置に表示！
+    this.popups = [{
       text,
-      x: Math.max(115, Math.min(WORLD_W - 115, x)),
-      y: Math.max(108, Math.min(WORLD_H - 55, y)),
+      x: Math.max(150, Math.min(WORLD_W - 150, x)),
+      y: Math.max(170, Math.min(WORLD_H - 90, y)),
       color,
       born: performance.now(),
-      dur: 880
-    });
+      dur: 680
+    }];
   }
 
   getActionPhase(f, now) {
@@ -475,10 +502,10 @@ export class RagdollBrawlGame {
       this.hitStopUntil = now + 145;
       this.camShake?.add(0.75, 0, -1, 12);
       playSE('hit_heavy', 0.96);
-      this.flashes.push({ x: mx, y: my, born: now, size: 250 });
-      this.shockRings.push({ x: mx, y: my, maxR: 160, color: '#ffe047', born: now, dur: 340 });
+      this.flashes.push({ x: mx, y: my, born: now, size: 250, style: 'clash' });
+      this.shockRings.push({ x: mx, y: my, maxR: 165, color: '#ffe047', born: now, dur: 340 });
       this.spawnBurst(mx, my, '#ffe047', 24);
-      this.addPopup('相殺クラッシュ!!', mx, my - 46, '#ffe047');
+      this.addPopup('CLASH!!', mx, my - 36, '#ffe047');
       battleShaderFX.triggerShockwave({ normX: mx / WORLD_W, normY: my / WORLD_H, strength: 0.95, chroma: 1.0, rainbow: 0.8, durationMs: 380 });
       return;
     }
@@ -537,10 +564,12 @@ export class RagdollBrawlGame {
 
         const mx = (atk.x + def.x) * 0.5;
         const my = (atk.y + def.y) * 0.5 - 24;
-        this.shockRings.push({ x: def.x + def.facing * 45, y: def.y - 22, maxR: 165, color: '#38bdf8', born: now, dur: 360 });
+        this.flashes.push({ x: def.x + def.facing * 45, y: my, born: now, size: 255, style: 'parry' });
+        this.shockRings.push({ x: def.x + def.facing * 45, y: def.y - 22, maxR: 185, color: '#38bdf8', born: now, dur: 360 });
+        this.shockRings.push({ x: def.x + def.facing * 45, y: def.y - 22, maxR: 120, color: '#ffe047', born: now, dur: 280 });
         this.spawnBurst(mx, my, '#38bdf8', 22);
-        this.addPopup(`ジャストカウンター!! -${counterDmg}`, mx, my - 56, '#38bdf8');
-        this.triggerQuipBalloon(def, 'attack', now);
+        this.spawnBurst(mx, my, '#ffe047', 12);
+        this.addPopup('COUNTER!!', mx, my - 42, '#38bdf8');
 
         if (atk.hp <= 0) {
           this.triggerRoundKO(def, atk, mx, my, Math.atan2(-0.25, dir), '#38bdf8', now);
@@ -581,9 +610,9 @@ export class RagdollBrawlGame {
 
   activateWeightArmor(actor, now) {
     actor.armorUntil = now + 6000;
-    this.shockRings.push({ x: actor.x, y: FLOOR_Y - 16, maxR: 240, color: '#22c55e', born: now, dur: 460 });
-    this.spawnBurst(actor.x, FLOOR_Y - 18, '#4ade80', 24);
-    this.addPopup('金剛アーマー発動!!', actor.x, actor.y - 120, '#4ade80');
+    this.shockRings.push({ x: actor.x, y: FLOOR_Y - 16, maxR: 250, color: '#22c55e', born: now, dur: 460 });
+    this.shockRings.push({ x: actor.x, y: actor.y - 12, maxR: 175, color: '#86efac', born: now, dur: 360 });
+    this.spawnBurst(actor.x, FLOOR_Y - 18, '#4ade80', 26);
   }
 
   executeTypeSpHit(attacker, victim, now) {
@@ -627,7 +656,8 @@ export class RagdollBrawlGame {
         lastTickAt: now
       };
       playSE('confirm_big', 0.95);
-      this.addPopup('大回転サイクロン!!', attacker.x, attacker.y - 120, '#c084fc');
+      this.shockRings.push({ x: attacker.x, y: attacker.y - 20, maxR: 170, color: '#c084fc', born: now, dur: 360 });
+      this.spawnBurst(attacker.x, attacker.y - 20, '#c084fc', 16);
       return;
     }
     this.applyDirectHit(attacker, victim, 'sp_power', now);
@@ -654,9 +684,9 @@ export class RagdollBrawlGame {
           r.attacker.facing = r.victim.x >= r.attacker.x ? 1 : -1;
           playSE('hit', 0.9);
           playComboChime(r.hitsDone + 1, 0.56);
-          this.flashes.push({ x: r.victim.x, y: r.victim.y - 14, born: now, size: 190 });
-          this.spawnBurst(r.victim.x, r.victim.y - 14, '#38bdf8', 14);
-          this.addPopup(`${r.hitsDone}HIT!! -${microDmg}`, r.victim.x, r.victim.y - 88, '#38bdf8');
+          this.flashes.push({ x: r.victim.x, y: r.victim.y - 14, born: now, size: 195, style: 'sp' });
+          this.shockRings.push({ x: r.victim.x, y: r.victim.y - 14, maxR: 115, color: '#38bdf8', born: now, dur: 240 });
+          this.spawnBurst(r.victim.x, r.victim.y - 14, '#38bdf8', 16);
           this.camShake?.add(0.45, r.dir, -0.25, 8);
         } else {
           this.activeRush = null;
@@ -776,16 +806,21 @@ export class RagdollBrawlGame {
     const my = (attacker.y + victim.y) * 0.5 - 24;
     const spColor = attacker.typeProfile?.color || '#ffe047';
 
-    if (isSp) this.addPopup(`${attacker.typeProfile?.short || '必殺'}!! -${dmg}`, mx, my - 62, spColor);
-    else if (isGuardBreak) this.addPopup(`ガードブレイク!! -${dmg}`, mx, my - 58, '#ff6a00');
-    else if (isInterrupt) this.addPopup(`割り込みカウンター!! -${dmg}`, mx, my - 54, '#ff2d78');
-    else if (defHasArmor) this.addPopup(`アーマー半減! -${dmg}`, mx, my - 50, '#4ade80');
-    else this.addPopup(`-${dmg}`, mx, my - 46, isKick ? '#ff9f1c' : '#ffe047');
+    // 文字ポップは決まり手（BREAK / COUNTER）の1ワードのみに絞り、通常ヒット・アーマーはエフェクト＆HPゲージで直感表現！
+    if (isGuardBreak) {
+      this.addPopup('BREAK!!', mx, my - 42, '#ff7b00');
+      this.spawnShatterShards(victim.x, victim.y - 14, '#38bdf8', 14);
+    } else if (isInterrupt) {
+      this.addPopup('COUNTER!!', mx, my - 42, '#ff2d78');
+    } else if (defHasArmor) {
+      this.shockRings.push({ x: victim.x, y: victim.y - 12, maxR: 125, color: '#4ade80', born: now, dur: 280 });
+    }
 
-    this.flashes.push({ x: mx, y: my, born: now, size: isSp ? 290 : (isGuardBreak ? 230 : 185) });
-    this.spawnBurst(mx, my, isSp ? spColor : (isGuardBreak ? '#ff6a00' : '#ff2d78'), isSp ? 30 : 16);
+    const flashStyle = isSp ? 'sp' : (isGuardBreak ? 'break' : (isInterrupt ? 'counter' : (isKick ? 'kick' : 'punch')));
+    this.flashes.push({ x: mx, y: my, born: now, size: isSp ? 295 : (isGuardBreak ? 245 : (isKick ? 210 : 185)), style: flashStyle });
+    this.spawnBurst(mx, my, isSp ? spColor : (isGuardBreak ? '#ff7b00' : (isKick ? '#ff9f1c' : '#ff2d78')), isSp ? 30 : (isGuardBreak ? 24 : 16));
     if (isSp || isGuardBreak || victim.hp <= 0) {
-      this.shockRings.push({ x: mx, y: my, maxR: isSp ? 220 : 165, color: isSp ? spColor : '#ff6a00', born: now, dur: 400 });
+      this.shockRings.push({ x: mx, y: my, maxR: isSp ? 225 : 175, color: isSp ? spColor : '#ff7b00', born: now, dur: 400 });
       battleShaderFX.triggerShockwave({
         normX: Math.max(0.1, Math.min(0.9, mx / WORLD_W)),
         normY: Math.max(0.1, Math.min(0.9, my / WORLD_H)),
@@ -795,8 +830,6 @@ export class RagdollBrawlGame {
         durationMs: 420
       });
     }
-
-    this.triggerQuipBalloon(victim.hp <= victim.maxHp * 0.35 ? victim : attacker, victim.hp <= victim.maxHp * 0.35 ? 'hit' : 'attack', now);
 
     // HP0 到達 → 100%確定のドラマチックKOフィニッシュズーム発動！
     if (victim.hp <= 0) {
@@ -836,7 +869,7 @@ export class RagdollBrawlGame {
     playSE('hit_heavy', 0.55);
     this.spawnBurst(fx, fy, '#ffe047', 30);
     this.spawnBurst(fx, fy, accentCol || '#ff2442', 20);
-    announceAction('finish_blow', '渾身のK.O.フィニッシュ!!', { minGapMs: 300 });
+    // K.O.!! 巨大ロゴに被る実況バナーは出さず、視覚演出に集中させる！
 
     if (this.p1Wins >= this.targetWins || this.p2Wins >= this.targetWins) {
       this.finished = true;
@@ -847,7 +880,7 @@ export class RagdollBrawlGame {
       const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
       this.callbacks.onHighlight?.('climax', '③ タイマンボコスカ乱闘で豪快K.O.決着!!', 500);
       // フィニッシュズームを堪能させてから統一FINISH演出＆リザルトへ
-      this.roundTimer = setTimeout(() => {
+      this.roundTimer = this.timers.setTimeout(() => {
         if (this.running) {
           this.callbacks.onFinish?.(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
         }
@@ -856,7 +889,7 @@ export class RagdollBrawlGame {
       playSE('cheer_round', 0.86);
       this.roundPauseUntil = now + 1500;
       this.notifySpUI();
-      this.roundTimer = setTimeout(() => {
+      this.roundTimer = this.timers.setTimeout(() => {
         if (!this.finished && this.running) this.resetPositionsForNextRound();
       }, 1420);
     }
@@ -986,16 +1019,16 @@ export class RagdollBrawlGame {
         f.vx *= 0.982;
       }
 
-      // 左右画面端＝格ゲー壁バウンド！（穴なし・コーナー攻防！）
+      // 左右画面端＝格ゲー壁バウンド！（文字を出さず壁衝撃波＆火花で直感表現！）
       if (f.x < this.arena.left) {
         f.x = this.arena.left;
         if (f.vx < -9.0) {
           f.vx = Math.abs(f.vx) * 0.52;
           f.vy = Math.min(f.vy, -4.5);
           playSE('wall_break', 0.65);
-          this.shockRings.push({ x: this.arena.left - 12, y: f.y, maxR: 110, color: '#ffe047', born: now, dur: 300 });
-          this.spawnBurst(this.arena.left, f.y, '#ffe047', 12);
-          this.addPopup('WALL BOUNCE!!', this.arena.left + 85, f.y - 72, '#ffe047');
+          this.wallImpacts.push({ side: 'left', x: this.arena.left - 18, y: f.y, born: now, dur: 320 });
+          this.shockRings.push({ x: this.arena.left - 12, y: f.y, maxR: 120, color: '#ffe047', born: now, dur: 300 });
+          this.spawnBurst(this.arena.left, f.y, '#ffe047', 16);
           this.camShake?.add(0.42, 1, 0, 8);
         } else {
           f.vx = 0;
@@ -1006,9 +1039,9 @@ export class RagdollBrawlGame {
           f.vx = -Math.abs(f.vx) * 0.52;
           f.vy = Math.min(f.vy, -4.5);
           playSE('wall_break', 0.65);
-          this.shockRings.push({ x: this.arena.right + 12, y: f.y, maxR: 110, color: '#ffe047', born: now, dur: 300 });
-          this.spawnBurst(this.arena.right, f.y, '#ffe047', 12);
-          this.addPopup('WALL BOUNCE!!', this.arena.right - 85, f.y - 72, '#ffe047');
+          this.wallImpacts.push({ side: 'right', x: this.arena.right + 18, y: f.y, born: now, dur: 320 });
+          this.shockRings.push({ x: this.arena.right + 12, y: f.y, maxR: 120, color: '#ffe047', born: now, dur: 300 });
+          this.spawnBurst(this.arena.right, f.y, '#ffe047', 16);
           this.camShake?.add(0.42, -1, 0, 8);
         } else {
           f.vx = 0;
@@ -1120,11 +1153,64 @@ export class RagdollBrawlGame {
     }
   }
 
+  setPaused(paused) {
+    const next = Boolean(paused);
+    if (this.paused === next) return;
+    const now = performance.now();
+    if (next) {
+      this.paused = true;
+      this.pausedAt = now;
+      this.timers.pause(now);
+      return;
+    }
+    const delta = Math.max(0, now - (this.pausedAt || now));
+    this.paused = false;
+    this.lastFrameAt = now;
+    this.physicsAccum = 0;
+    const shiftVal = (key) => {
+      if (typeof this[key] === 'number' && this[key] > 0) this[key] += delta;
+    };
+    shiftVal('roundPauseUntil');
+    shiftVal('hitStopUntil');
+    shiftVal('aiNextThinkAt');
+    if (this.roundCutin?.born) this.roundCutin.born += delta;
+    if (this.spCutin?.startAt) this.spCutin.startAt += delta;
+    if (this.koBanner?.born) this.koBanner.born += delta;
+    if (this.finishZoom?.startAt) this.finishZoom.startAt += delta;
+    if (this.activeThrow) {
+      if (this.activeThrow.startAt) this.activeThrow.startAt += delta;
+      if (this.activeThrow.lastTickAt) this.activeThrow.lastTickAt += delta;
+    }
+    if (this.activeRush) {
+      if (this.activeRush.startAt) this.activeRush.startAt += delta;
+      if (this.activeRush.nextHitAt) this.activeRush.nextHitAt += delta;
+    }
+    for (const f of [this.p1, this.p2]) {
+      if (!f) continue;
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt']) {
+        if (f[k] > 0) f[k] += delta;
+      }
+      if (f.action?.startAt) f.action.startAt += delta;
+    }
+    for (const arr of [this.popups, this.flashes, this.shockRings, this.particles, this.trails, this.balloons, this.emoteBubbles, this.wallImpacts, this.shards]) {
+      if (!Array.isArray(arr)) continue;
+      for (const item of arr) {
+        if (item && typeof item.born === 'number' && item.born > 0) item.born += delta;
+      }
+    }
+    this.timers.resume(now);
+  }
+
   start() {
     this.running = true;
     this.lastFrameAt = performance.now();
     const step = () => {
       if (!this.running) return;
+      if (this.paused) {
+        this.lastFrameAt = performance.now();
+        requestAnimationFrame(step);
+        return;
+      }
       const now = performance.now();
       const dt = Math.min(48, Math.max(0, now - this.lastFrameAt));
       this.lastFrameAt = now;
@@ -1231,33 +1317,49 @@ export class RagdollBrawlGame {
     ctx.save();
     ctx.translate(f.x, f.y);
 
-    // 3すくみ予備動作テレグラフ（瞬時カウンター読み合いの要！）
+    // 3すくみ予備動作テレグラフ（文字を撤去し、色・形・集中フラッシュで一目で技を判別！）
     if (act && ph.phase === 'startup' && (act.kind === 'kick' || act.kind === 'punch')) {
-      const pulse = 0.72 + 0.28 * Math.sin(ph.progress * Math.PI * 4);
       const isKick = act.kind === 'kick';
       const ringCol = isKick ? '#ff7b00' : '#ff2d78';
+      const innerCol = isKick ? '#ffe047' : '#ffffff';
+      const chargeR = FIGHTER_DRAW_SIZE * (isKick ? 0.50 : 0.40) * (1.16 - ph.progress * 0.34);
       ctx.save();
-      ctx.globalAlpha = pulse;
+      ctx.globalAlpha = 0.78 + 0.22 * Math.sin(ph.progress * Math.PI * 5);
+      // 外側チャージリング
       ctx.strokeStyle = ringCol;
-      ctx.lineWidth = 6;
+      ctx.lineWidth = isKick ? 8 : 6;
       ctx.beginPath();
-      ctx.arc(0, -10, FIGHTER_DRAW_SIZE * 0.42 * (1.12 - ph.progress * 0.18), 0, Math.PI * 2);
+      ctx.arc(0, -10, chargeR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = ringCol;
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
-      const bw = isKick ? 92 : 84;
-      const by = -FIGHTER_DRAW_SIZE * 0.56;
-      ctx.beginPath();
-      ctx.roundRect(-bw * 0.5, by, bw, 32, 16);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = '900 18px "M PLUS Rounded 1c", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(isKick ? '蹴り!' : '殴り!', 0, by + 16);
+      // 内側ハイライト閃光（蹴りは炎の4方向スパーク、殴りは前方の鋭い閃光！）
+      ctx.strokeStyle = innerCol;
+      ctx.lineWidth = 3.5;
+      if (isKick) {
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + ph.progress * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (chargeR * 0.62), -10 + Math.sin(a) * (chargeR * 0.62));
+          ctx.lineTo(Math.cos(a) * (chargeR * 1.12), -10 + Math.sin(a) * (chargeR * 1.12));
+          ctx.stroke();
+        }
+      } else {
+        const fx = f.facing * (FIGHTER_DRAW_SIZE * 0.28);
+        const fy = -18;
+        const sr = 24 + ph.progress * 18;
+        ctx.fillStyle = innerCol;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - sr);
+        ctx.lineTo(fx + sr * 0.28, fy - sr * 0.28);
+        ctx.lineTo(fx + sr, fy);
+        ctx.lineTo(fx + sr * 0.28, fy + sr * 0.28);
+        ctx.lineTo(fx, fy + sr);
+        ctx.lineTo(fx - sr * 0.28, fy + sr * 0.28);
+        ctx.lineTo(fx - sr, fy);
+        ctx.lineTo(fx - sr * 0.28, fy - sr * 0.28);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1799,18 +1901,77 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // ヒットフラッシュ
-    this.flashes = this.flashes.filter((fl) => now - fl.born < 220);
+    // 壁バウンド衝撃フラッシュ（文字の代わりに壁面エネルギーバー＋ひび割れスパーク！）
+    this.wallImpacts = this.wallImpacts.filter((wi) => now - wi.born < wi.dur);
+    for (const wi of this.wallImpacts) {
+      const p = (now - wi.born) / wi.dur;
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 12 * (1 - p);
+      ctx.beginPath();
+      ctx.moveTo(wi.x, wi.y - 110 - p * 40);
+      ctx.lineTo(wi.x, wi.y + 110 + p * 40);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5 * (1 - p);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ガードブレイク破砕シャード
+    this.shards = this.shards.filter((sh) => now - sh.born < sh.dur);
+    for (const sh of this.shards) {
+      const p = (now - sh.born) / sh.dur;
+      sh.x += sh.vx;
+      sh.y += sh.vy;
+      sh.vy += 0.34;
+      sh.rot += sh.vrot;
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      ctx.fillStyle = sh.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.sz * 0.65);
+      ctx.lineTo(sh.sz * 0.55, sh.sz * 0.5);
+      ctx.lineTo(-sh.sz * 0.45, sh.sz * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ヒットフラッシュ（パリィ／ブレイク／通常で明確に色と形を差別化！）
+    this.flashes = this.flashes.filter((fl) => now - fl.born < 230);
     for (const fl of this.flashes) {
-      const p = (now - fl.born) / 220;
+      const p = (now - fl.born) / 230;
       const sz = fl.size * (0.72 + p * 0.52);
       ctx.save();
       ctx.globalAlpha = 1 - p;
       ctx.translate(fl.x, fl.y);
-      if (this.hitFlashImg.complete && this.hitFlashImg.naturalWidth > 0) {
+      if (fl.style === 'parry') {
+        // ジャストカウンター：黄金＋シアンの十字パリィ閃光！
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffe047';
+        ctx.lineWidth = 12 * (1 - p);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.65, 0); ctx.lineTo(sz * 0.65, 0);
+        ctx.moveTo(0, -sz * 0.65); ctx.lineTo(0, sz * 0.65);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5 * (1 - p);
+        ctx.stroke();
+      } else if (this.hitFlashImg.complete && this.hitFlashImg.naturalWidth > 0) {
         ctx.drawImage(this.hitFlashImg, 0, 0, this.hitFlashImg.naturalWidth / 2, this.hitFlashImg.naturalHeight / 2, -sz * 0.5, -sz * 0.5, sz, sz);
       } else {
-        ctx.fillStyle = '#ffe047';
+        ctx.fillStyle = fl.style === 'break' ? '#ff7b00' : '#ffe047';
         ctx.beginPath();
         ctx.arc(0, 0, sz * 0.34, 0, Math.PI * 2);
         ctx.fill();
@@ -1968,7 +2129,7 @@ export class RagdollBrawlGame {
     this.running = false;
     setBgmIntensity('normal');
     battleShaderFX.clear();
-    if (this.roundTimer) clearTimeout(this.roundTimer);
+    this.timers?.clearAll();
     this.canvas.width = 1080;
     this.canvas.height = 1080;
   }

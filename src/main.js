@@ -76,6 +76,7 @@ import {
 } from './ragdoll_layout.js';
 import { WallHoleGame } from './game_wallhole.js';
 import { FindCloneGame } from './game_findclone.js';
+import { PausableTimers } from './game_core.js';
 import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
 import { loadRecords, recordMatchOutcome, getLobbyRecordLabel } from './records_store.js';
 import { FourKomaRecorder, downloadCanvasPng, shareCanvasImageNative } from './highlight_4koma.js';
@@ -1051,6 +1052,54 @@ function resetModalScroll(modalEl) {
   requestAnimationFrame(resetNow);
 }
 
+function isBattleBlockingModalOpen() {
+  if (!document.body.classList.contains('in-battle-mode')) return false;
+  const ids = [
+    'settings-modal',
+    'ragdoll-layout-editor-modal',
+    'quit-match-confirm-modal',
+    'context-help-modal',
+    'guide-modal'
+  ];
+  return ids.some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+}
+
+let battleModalPaused = false;
+let battleModalPausedAt = 0;
+
+function syncBattlePauseState() {
+  const shouldPause = isBattleBlockingModalOpen();
+  // TODO: 本格オンライン対戦実装時は、オンライン対戦中のみポーズ可否をリアルタイム同期仕様へ分岐させる
+  if (shouldPause === battleModalPaused) {
+    activeGame?.setPaused?.(shouldPause);
+    return;
+  }
+  const now = performance.now();
+  battleModalPaused = shouldPause;
+  if (shouldPause) {
+    battleModalPausedAt = now;
+    readyPausableTimers.pause(now);
+    const cutin = document.getElementById('ready-cutin');
+    if (cutin) gsap.getTweensOf(cutin).forEach((tw) => tw.pause());
+    activeGame?.setPaused?.(true);
+  } else {
+    const delta = Math.max(0, now - (battleModalPausedAt || now));
+    if (matchStartedAt > 0) matchStartedAt += delta;
+    readyPausableTimers.resume(now);
+    const cutin = document.getElementById('ready-cutin');
+    if (cutin) gsap.getTweensOf(cutin).forEach((tw) => tw.resume());
+    activeGame?.setPaused?.(false);
+  }
+}
+
+function closeSettingsModal() {
+  document.getElementById('settings-modal')?.classList.add('hidden');
+  syncBattlePauseState();
+}
+
 function openSettingsModal() {
   ensureBGM();
   syncSettingsModalUI();
@@ -1059,8 +1108,15 @@ function openSettingsModal() {
   closeAllAccordions(modal);
   // 戦闘画面から設定を開いた時だけ「試合を中止する」ボタン＆「この種目の操作・コツ」カードを表示！
   const inBattle = document.body.classList.contains('in-battle-mode');
+  const inPrep = Boolean(document.getElementById('screen-game-prep')?.classList.contains('active'));
   const quitWrap = document.getElementById('settings-battle-quit-wrap');
   if (quitWrap) quitWrap.classList.toggle('hidden', !inBattle);
+  // 「タイマン乱闘 ボタン配置」はタイマン乱闘の準備画面／対戦画面の設定にだけ表示！
+  const ragLayoutRow = document.getElementById('settings-ragdoll-layout-row');
+  if (ragLayoutRow) {
+    const showRagdollLayout = selectedGame === 'ragdoll' && (inBattle || inPrep);
+    ragLayoutRow.classList.toggle('hidden', !showRagdollLayout);
+  }
   const tipCard = document.getElementById('settings-battle-tip-card');
   if (tipCard) {
     tipCard.classList.toggle('hidden', !inBattle);
@@ -1076,11 +1132,11 @@ function openSettingsModal() {
   const titleBackWrap = document.getElementById('settings-title-back-wrap');
   if (titleBackWrap) {
     const inTitle = document.body.classList.contains('in-title-mode');
-    const inBattle = document.body.classList.contains('in-battle-mode');
     titleBackWrap.classList.toggle('hidden', inTitle || inBattle);
   }
   modal.classList.remove('hidden');
   resetModalScroll(modal);
+  syncBattlePauseState();
 }
 
 function showScreen(id) {
@@ -1370,15 +1426,15 @@ document.querySelectorAll('.settings-gear-btn').forEach((btn) => {
 });
 
 document.getElementById('btn-close-settings-modal').addEventListener('click', () => {
-  document.getElementById('settings-modal').classList.add('hidden');
+  closeSettingsModal();
 });
 document.getElementById('btn-settings-done').addEventListener('click', () => {
-  document.getElementById('settings-modal').classList.add('hidden');
+  closeSettingsModal();
   showShareToast('設定を保存しました！');
 });
 document.getElementById('settings-modal').addEventListener('click', (e) => {
   if (e.target.id === 'settings-modal') {
-    document.getElementById('settings-modal').classList.add('hidden');
+    closeSettingsModal();
   }
 });
 
@@ -1721,6 +1777,7 @@ function openGuideModal() {
   closeAllAccordions(modal);
   modal.classList.remove('hidden');
   resetModalScroll(modal);
+  syncBattlePauseState();
 }
 
 function closeGuideModal() {
@@ -1728,6 +1785,7 @@ function closeGuideModal() {
   closeAllAccordions(modal);
   resetModalScroll(modal);
   modal.classList.add('hidden');
+  syncBattlePauseState();
 }
 
 function openWhatIsGameModal() {
@@ -2000,6 +2058,7 @@ function openContextHelp(topicKey) {
   playSE('pop', 0.72);
   modal.classList.remove('hidden');
   resetModalScroll(modal);
+  syncBattlePauseState();
 }
 
 function closeContextHelp() {
@@ -2008,6 +2067,7 @@ function closeContextHelp() {
   closeAllAccordions(modal);
   resetModalScroll(modal);
   modal.classList.add('hidden');
+  syncBattlePauseState();
 }
 
 document.querySelectorAll('.ctx-help-btn').forEach((btn) => {
@@ -2383,6 +2443,7 @@ function openRagdollLayoutEditor() {
   editingRagdollLayout = loadRagdollLayout();
   syncRagdollLayoutEditorUI();
   document.getElementById('ragdoll-layout-editor-modal')?.classList.remove('hidden');
+  syncBattlePauseState();
 }
 function closeRagdollLayoutEditor(commit = false) {
   if (commit) {
@@ -2395,7 +2456,82 @@ function closeRagdollLayoutEditor(commit = false) {
     applyRagdollLayoutToDom(editingRagdollLayout);
   }
   document.getElementById('ragdoll-layout-editor-modal')?.classList.add('hidden');
+  syncBattlePauseState();
 }
+
+// スマホ縦持ち90°仮想横画面時のモーダル内タッチスクロール＆スライダー座標補正（実機スマホでの操作詰まりを完全解消！）
+(() => {
+  const isVirtRotatedModal = () =>
+    document.body.classList.contains('ragdoll-battle-active') &&
+    window.innerWidth <= 859 &&
+    window.innerHeight > window.innerWidth;
+
+  const modalIds = ['settings-modal', 'ragdoll-layout-editor-modal', 'context-help-modal'];
+  modalIds.forEach((id) => {
+    const backdrop = document.getElementById(id);
+    const card = backdrop?.querySelector('.share-modal-card');
+    if (!card) return;
+
+    // 1) 90°回転カード内の縦スクロール（画面上の視覚的上下＝物理clientX方向）を指ドラッグで滑らか制御
+    let scrollTouchId = null;
+    let lastPhysX = 0;
+    card.addEventListener('touchstart', (e) => {
+      if (!isVirtRotatedModal() || e.touches.length !== 1) return;
+      const tEl = e.target;
+      if (tEl && (tEl.closest?.('#ragdoll-layout-preview') || tEl.tagName === 'INPUT')) return;
+      scrollTouchId = e.touches[0].identifier;
+      lastPhysX = e.touches[0].clientX;
+    }, { passive: true });
+    card.addEventListener('touchmove', (e) => {
+      if (scrollTouchId === null || !isVirtRotatedModal()) return;
+      const t = Array.from(e.touches).find((item) => item.identifier === scrollTouchId);
+      if (!t) return;
+      const dx = t.clientX - lastPhysX;
+      lastPhysX = t.clientX;
+      if (Math.abs(dx) > 0.5 && card.scrollHeight > card.clientHeight) {
+        // rotate(90deg)では左方向(physX減)が視覚的下、右方向(physX増)が視覚的上
+        card.scrollTop += dx;
+      }
+    }, { passive: true });
+    const endScroll = () => { scrollTouchId = null; };
+    card.addEventListener('touchend', endScroll, { passive: true });
+    card.addEventListener('touchcancel', endScroll, { passive: true });
+
+    // 2) 90°回転内の <input type="range"> を物理Y座標（視覚的左右）で確実に操作可能にする
+    card.querySelectorAll('input[type="range"]').forEach((slider) => {
+      const applyFromClientY = (clientY) => {
+        const rect = slider.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+        const min = Number(slider.min || 0);
+        const max = Number(slider.max || 100);
+        const step = Number(slider.step || 1);
+        const raw = min + ratio * (max - min);
+        const snapped = Math.round(raw / step) * step;
+        const val = String(Math.max(min, Math.min(max, snapped)));
+        if (slider.value !== val) {
+          slider.value = val;
+          slider.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      };
+      let draggingSlider = false;
+      slider.addEventListener('pointerdown', (e) => {
+        if (!isVirtRotatedModal()) return;
+        e.preventDefault();
+        draggingSlider = true;
+        slider.setPointerCapture?.(e.pointerId);
+        applyFromClientY(e.clientY);
+      });
+      slider.addEventListener('pointermove', (e) => {
+        if (!draggingSlider || !isVirtRotatedModal()) return;
+        e.preventDefault();
+        applyFromClientY(e.clientY);
+      });
+      const stopSl = () => { draggingSlider = false; };
+      slider.addEventListener('pointerup', stopSl);
+      slider.addEventListener('pointercancel', stopSl);
+    });
+  });
+})();
 
 document.getElementById('btn-open-ragdoll-layout')?.addEventListener('click', openRagdollLayoutEditor);
 document.getElementById('btn-close-ragdoll-layout')?.addEventListener('click', () => closeRagdollLayoutEditor(false));
@@ -5262,7 +5398,7 @@ document.getElementById('btn-block-remote').addEventListener('click', () => {
 // =========================================================
 // バトル起動 ＆ アクション完全同期「READY... GO!!」カットイン
 // =========================================================
-let readyTimers = [];
+const readyPausableTimers = new PausableTimers();
 let confettiRaf = 0;
 
 function stopVictoryConfetti() {
@@ -5341,8 +5477,9 @@ function startVictoryConfetti() {
 }
 
 function clearReadyTimers() {
-  readyTimers.forEach((t) => clearTimeout(t));
-  readyTimers = [];
+  readyPausableTimers.clearAll();
+  battleModalPaused = false;
+  battleModalPausedAt = 0;
   if (fourKomaPeriodicTimer) {
     clearInterval(fourKomaPeriodicTimer);
     fourKomaPeriodicTimer = null;
@@ -5439,10 +5576,10 @@ function playKoFreezeDramatic(loserFighter, loserName, onComplete) {
     );
   }
 
-  readyTimers.push(setTimeout(() => {
+  readyPausableTimers.setTimeout(() => {
     stage.classList.add('hidden');
     onComplete();
-  }, 780));
+  }, 780);
 }
 
 function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQuickRematch = false) {
@@ -5860,7 +5997,7 @@ function launchSingleStage(stageMode) {
   const readyDelayMs = lastLaunchWasRematch ? 820 : 1320;
   const fadeOutDelayMs = lastLaunchWasRematch ? 1480 : 2180;
 
-  readyTimers.push(setTimeout(() => {
+  readyPausableTimers.setTimeout(() => {
     cutin.innerHTML = isFightBattle
       ? `<div class="ready-cutin-card is-fight"><small>${roundSubLabel}</small><span>FIGHT!!</span></div>`
       : '<div class="ready-cutin-card is-fight"><span>GO!!</span></div>';
@@ -5870,12 +6007,12 @@ function launchSingleStage(stageMode) {
     // Start lightweight 4-koma periodic safety capture after GO!
     const goAt = performance.now();
     fourKomaPeriodicTimer = setInterval(() => {
-      if (!activeGame) return;
+      if (!activeGame || battleModalPaused) return;
       fourKomaRecorder.capturePeriodicIfNeeded(canvas, performance.now() - goAt);
     }, 1000);
-  }, readyDelayMs));
+  }, readyDelayMs);
 
-  readyTimers.push(setTimeout(() => {
+  readyPausableTimers.setTimeout(() => {
     gsap.to(cutin, {
       scale: 1.15,
       opacity: 0,
@@ -5885,12 +6022,12 @@ function launchSingleStage(stageMode) {
         cutin.classList.add('hidden');
         gsap.set(cutin, { scale: 1, opacity: 1 });
         // 全ゲーム共通：READY/GO（FIGHT）が完全に消滅したあと一呼吸おいてコイントス／ターン演出・操作解禁へ直列遷移（絶対非重複！）
-        readyTimers.push(setTimeout(() => {
+        readyPausableTimers.setTimeout(() => {
           activeGame?.unlockAfterGo?.();
-        }, 140));
+        }, 140);
       }
     });
-  }, fadeOutDelayMs));
+  }, fadeOutDelayMs);
 }
 
 document.getElementById('btn-launch-match').addEventListener('click', () => startModeOrGP(selectedGame, false, null, false));
@@ -6046,13 +6183,15 @@ function exitBattleToPrep() {
 document.getElementById('btn-back-prep').addEventListener('click', exitBattleToPrep);
 document.getElementById('btn-settings-quit-match')?.addEventListener('click', () => {
   document.getElementById('quit-match-confirm-modal')?.classList.remove('hidden');
+  syncBattlePauseState();
 });
 document.getElementById('btn-settings-battle-help')?.addEventListener('click', () => {
   document.getElementById('settings-modal')?.classList.add('hidden');
-  openContextHelpModal('prep_game');
+  openContextHelp('prep_game');
 });
 document.getElementById('btn-confirm-quit-no')?.addEventListener('click', () => {
   document.getElementById('quit-match-confirm-modal')?.classList.add('hidden');
+  syncBattlePauseState();
 });
 document.getElementById('btn-confirm-quit-yes')?.addEventListener('click', () => {
   document.getElementById('quit-match-confirm-modal')?.classList.add('hidden');
@@ -6062,6 +6201,7 @@ document.getElementById('btn-confirm-quit-yes')?.addEventListener('click', () =>
 document.getElementById('quit-match-confirm-modal')?.addEventListener('click', (e) => {
   if (e.target.id === 'quit-match-confirm-modal') {
     e.target.classList.add('hidden');
+    syncBattlePauseState();
   }
 });
 
@@ -6112,6 +6252,7 @@ attachHoldRepeatButton('btn-wh-rotr', () => activeGame?.rotateRight?.(), 80);
 
 window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;
+  if (isBattleBlockingModalOpen()) return;
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 

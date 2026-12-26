@@ -3,7 +3,7 @@ import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
 import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
-import { MATCH_PHASES, MatchPhaseMachine, CommandLog } from './game_core.js';
+import { MATCH_PHASES, MatchPhaseMachine, CommandLog, PausableTimers } from './game_core.js';
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 5551234;
@@ -63,6 +63,9 @@ export class FindCloneGame {
     this.pendingTimers = [];
     this.lastView = null;
     this.lastFrameAt = performance.now();
+    this.paused = false;
+    this.pausedAt = 0;
+    this.timers = new PausableTimers();
 
     this.setupRound();
     this.bindInput();
@@ -125,10 +128,10 @@ export class FindCloneGame {
   }
 
   scheduleCpuSearch() {
-    if (this.cpuSpotTimer) clearTimeout(this.cpuSpotTimer);
+    if (this.cpuSpotTimer) this.timers.clearTimeout(this.cpuSpotTimer);
     if (this.isOnline || this.isLocal2P || this.readyLocked || this.finished) return;
     const thinkMs = (this.crowdMode === 'chaos' ? 5400 : 4600) + this.rng() * 2800;
-    this.cpuSpotTimer = setTimeout(() => {
+    this.cpuSpotTimer = this.timers.setTimeout(() => {
       if (this.finished || !this.running || performance.now() < this.roundRevealUntil) return;
       this.claimRealTarget('p2');
     }, thinkMs);
@@ -149,7 +152,7 @@ export class FindCloneGame {
   claimRealTarget(winnerKey, fromRemote = false) {
     const now = performance.now();
     if (this.finished || now < this.roundRevealUntil) return;
-    if (this.cpuSpotTimer) clearTimeout(this.cpuSpotTimer);
+    if (this.cpuSpotTimer) this.timers.clearTimeout(this.cpuSpotTimer);
 
     if (!fromRemote && this.isOnline) {
       this.net.send({ kind: 'fc_found', actor: winnerKey });
@@ -180,7 +183,7 @@ export class FindCloneGame {
     this.callbacks.onHighlight?.('clash', `② ${wName}がニセモノ大群衆から本物を発見!!`, 200);
 
     if (this.p1Wins >= this.targetWins || this.p2Wins >= this.targetWins) {
-      this.pendingTimers.push(setTimeout(() => {
+      this.timers.setTimeout(() => {
         if (!this.running || this.finished) return;
         this.finished = true;
         setBgmIntensity('normal');
@@ -188,14 +191,14 @@ export class FindCloneGame {
         const p1Won = this.p1Wins >= this.targetWins;
         const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
         this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
-      }, 1150));
+      }, 1150);
     } else {
       playSE('cheer_round', 0.82);
       playJingle('milestone', 0.42);
       announceAction('clone_found', `${wName}が本物発見だァ！\n次の群衆が来るゾォ！`);
-      this.pendingTimers.push(setTimeout(() => {
+      this.timers.setTimeout(() => {
         if (!this.finished && this.running) this.setupRound();
-      }, 1500));
+      }, 1500);
     }
   }
 
@@ -220,7 +223,7 @@ export class FindCloneGame {
     this.onDown = (e) => {
       if (e.touches && e.cancelable) e.preventDefault();
       const now = performance.now();
-      if (this.readyLocked || this.finished || now < this.roundRevealUntil || now < this.freezeUntil) return;
+      if (this.paused || this.readyLocked || this.finished || now < this.roundRevealUntil || now < this.freezeUntil) return;
 
       const rect = this.canvas.getBoundingClientRect();
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
@@ -260,11 +263,43 @@ export class FindCloneGame {
     this.scheduleCpuSearch();
   }
 
+  setPaused(paused) {
+    const next = Boolean(paused);
+    if (this.paused === next) return;
+    const now = performance.now();
+    if (next) {
+      this.paused = true;
+      this.pausedAt = now;
+      this.timers.pause(now);
+      return;
+    }
+    const delta = Math.max(0, now - (this.pausedAt || now));
+    this.paused = false;
+    this.lastFrameAt = now;
+    if (this.roundRevealUntil > 0) this.roundRevealUntil += delta;
+    if (this.freezeUntil > 0) this.freezeUntil += delta;
+    if (this.verbFlash?.born) this.verbFlash.born += delta;
+    for (const c of this.crowd) {
+      if (c && c.poofAt > 0) c.poofAt += delta;
+    }
+    for (const arr of [this.particles, this.emoteBubbles]) {
+      for (const item of arr) {
+        if (item && typeof item.born === 'number') item.born += delta;
+      }
+    }
+    this.timers.resume(now);
+  }
+
   start() {
     this.running = true;
     this.lastFrameAt = performance.now();
     const step = () => {
       if (!this.running) return;
+      if (this.paused) {
+        this.lastFrameAt = performance.now();
+        requestAnimationFrame(step);
+        return;
+      }
       const now = performance.now();
       const dtScale = Math.min(2.2, Math.max(0.5, (now - this.lastFrameAt) / 16.667));
       this.lastFrameAt = now;
@@ -645,8 +680,7 @@ export class FindCloneGame {
     this.running = false;
     setBgmIntensity('normal');
     battleShaderFX.clear();
-    if (this.cpuSpotTimer) clearTimeout(this.cpuSpotTimer);
-    this.pendingTimers.forEach((id) => clearTimeout(id));
+    this.timers?.clearAll();
     this.pendingTimers = [];
     this.canvas.removeEventListener('mousedown', this.onDown);
     this.canvas.removeEventListener('touchstart', this.onDown);

@@ -161,7 +161,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   g.triggerAction('p1', 'punch');
   g.triggerAction('p2', 'kick');
   advanceMs(g, 360);
-  const hasInterrupt = g.popups.some((p) => String(p.text).includes('割り込み'));
+  const hasInterrupt = g.popups.some((p) => String(p.text).includes('COUNTER'));
   check(
     '3すくみ①：殴るが蹴り予備動作を潰して割り込みカウンター（HP削り＋無傷）',
     g.p2.hp < g.p2.maxHp && g.p1.hp === g.p1.maxHp && hasInterrupt,
@@ -177,7 +177,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   advanceMs(g, 40);
   g.triggerAction('p1', 'kick');
   advanceMs(g, 480);
-  const hasBreak = g.popups.some((p) => String(p.text).includes('ガードブレイク'));
+  const hasBreak = g.popups.some((p) => String(p.text).includes('BREAK')) && g.shards.length > 0;
   const dealt = g.p2.maxHp - g.p2.hp;
   check(
     '3すくみ②：蹴りがガードを粉砕（ガードブレイク!! 20HP以上大ダメージ）',
@@ -194,7 +194,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   advanceMs(g, 40);
   g.triggerAction('p2', 'punch');
   advanceMs(g, 360);
-  const hasCounter = g.popups.some((p) => String(p.text).includes('ジャストカウンター'));
+  const hasCounter = g.popups.some((p) => String(p.text).includes('COUNTER'));
   check(
     '3すくみ③：ガードが殴りを完全防御→ジャストカウンター反撃（相手HP減少＆SP大量獲得）',
     g.p1.hp === g.p1.maxHp && g.p2.hp < g.p2.maxHp && g.p1.spGauge >= 24 && hasCounter,
@@ -209,7 +209,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   g.triggerAction('p1', 'punch');
   g.triggerAction('p2', 'punch');
   advanceMs(g, 320);
-  const hasClash = g.popups.some((p) => String(p.text).includes('相殺クラッシュ'));
+  const hasClash = g.popups.some((p) => String(p.text).includes('CLASH'));
   check(
     '同時同技（殴る×殴る）で相殺クラッシュ（双方ノーダメ＋SPチャージ）',
     g.p1.hp === g.p1.maxHp && g.p2.hp === g.p2.maxHp && g.p1.spGauge > 0 && g.p2.spGauge > 0 && hasClash,
@@ -319,16 +319,16 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   );
   g.destroy();
 
-  // 穴なし・地続きステージ：画面端まで吹っ飛んでも落下せず壁バウンドでアリーナ内に留まる！
+  // 穴なし・地続きステージ：画面端まで吹っ飛んでも落下せず壁バウンド衝撃波でアリーナ内に留まる！
   const { g: gb } = createMatch('narrow', { f1: F_POWER(), f2: F_SPEED() });
   gb.p2.x = gb.arena.right - 20;
   gb.p2.vx = 28;
-  advanceMs(gb, 360);
-  const bounced = gb.popups.some((p) => String(p.text).includes('WALL BOUNCE'));
+  advanceMs(gb, 120);
+  const bounced = gb.wallImpacts.length > 0;
   check(
-    '穴なし地続き＆壁バウンド：画面端へ強打しても落下せず壁バウンドしてアリーナ内に留まる',
-    gb.p2.x >= gb.arena.left && gb.p2.x <= gb.arena.right && bounced && gb.p1Wins === 0,
-    `p2X=${gb.p2.x.toFixed(1)}, bounced=${bounced}, bounds=[${gb.arena.left},${gb.arena.right}]`
+    '穴なし地続き＆壁バウンド：画面端へ強打しても落下せず壁バウンド（文字なし衝撃波）でアリーナ内に留まる',
+    gb.p2.x >= gb.arena.left && gb.p2.x <= gb.arena.right && bounced && gb.popups.length === 0 && gb.p1Wins === 0,
+    `p2X=${gb.p2.x.toFixed(1)}, bounced=${bounced}, popups=${gb.popups.length}, bounds=[${gb.arena.left},${gb.arena.right}]`
   );
   gb.destroy();
 }
@@ -398,6 +398,26 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
     clamped.buttons.kick.x === 7 && clamped.buttons.kick.y === 88,
     JSON.stringify(clamped)
   );
+}
+
+// Test 10: 設定モーダル一時停止（setPaused）＆通常ヒット文字ポップ削減検証
+{
+  const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  g.triggerAction('p1', 'punch');
+  advanceMs(g, 560);
+  const normalHitPopups = g.popups.length;
+  g.setPaused(true);
+  const blockedWhilePaused = !g.triggerAction('p1', 'kick');
+  const hpBeforePause = g.p2.hp;
+  virtualNowMs += 5000;
+  g.setPaused(false);
+  const canActAfterResume = g.triggerAction('p1', 'guard');
+  check(
+    '一時停止＆文字削減：通常ヒット文字ゼロ／ポーズ中は操作ブロック＆再開後に正常復帰',
+    normalHitPopups === 0 && blockedWhilePaused && g.p2.hp === hpBeforePause && canActAfterResume,
+    `normalHitPopups=${normalHitPopups}, blocked=${blockedWhilePaused}, resumed=${canActAfterResume}`
+  );
+  g.destroy();
 }
 
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);

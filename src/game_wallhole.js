@@ -4,7 +4,7 @@ import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
-import { MATCH_PHASES, MatchPhaseMachine, CommandLog } from './game_core.js';
+import { MATCH_PHASES, MatchPhaseMachine, CommandLog, PausableTimers } from './game_core.js';
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 987654321;
@@ -75,6 +75,9 @@ export class WallHoleGame {
     this.finishTimer = null;
     this.lastView = null;
     this.lastFrameAt = performance.now();
+    this.paused = false;
+    this.pausedAt = 0;
+    this.timers = new PausableTimers();
 
     this.spawnNextWall();
     this.bindInput();
@@ -184,7 +187,7 @@ export class WallHoleGame {
   }
 
   adjustLane(key, dy, dAng) {
-    if (this.readyLocked || this.finished) return;
+    if (this.paused || this.readyLocked || this.finished) return;
     const ln = this.lanes[key];
     if (!ln) return;
     ln.y = Math.max(ln.minY, Math.min(ln.maxY, ln.y + dy));
@@ -230,12 +233,12 @@ export class WallHoleGame {
       };
     };
     this.onDown = (e) => {
-      if (this.readyLocked || this.finished) return;
+      if (this.paused || this.readyLocked || this.finished) return;
       this.dragging = true;
       this.lastDragPt = getWorldPt(e);
     };
     this.onMove = (e) => {
-      if (!this.dragging || !this.lastDragPt || this.readyLocked || this.finished) return;
+      if (this.paused || !this.dragging || !this.lastDragPt || this.readyLocked || this.finished) return;
       if (e.cancelable) e.preventDefault();
       const pt = getWorldPt(e);
       const dx = pt.x - this.lastDragPt.x;
@@ -333,11 +336,45 @@ export class WallHoleGame {
     this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
   }
 
+  setPaused(paused) {
+    const next = Boolean(paused);
+    if (this.paused === next) return;
+    const now = performance.now();
+    if (next) {
+      this.paused = true;
+      this.pausedAt = now;
+      this.dragging = false;
+      this.lastDragPt = null;
+      this.timers.pause(now);
+      return;
+    }
+    const delta = Math.max(0, now - (this.pausedAt || now));
+    this.paused = false;
+    this.lastFrameAt = now;
+    if (this.verbFlash?.born) this.verbFlash.born += delta;
+    for (const ln of [this.lanes.p1, this.lanes.p2]) {
+      if (!ln) continue;
+      if (ln.hurtUntil > 0) ln.hurtUntil += delta;
+      if (ln.passPopAt > 0) ln.passPopAt += delta;
+      if (ln.balloon?.born) ln.balloon.born += delta;
+      if (ln.emote?.born) ln.emote.born += delta;
+    }
+    for (const pt of this.particles) {
+      if (pt && typeof pt.born === 'number') pt.born += delta;
+    }
+    this.timers.resume(now);
+  }
+
   start() {
     this.running = true;
     this.lastFrameAt = performance.now();
     const step = () => {
       if (!this.running) return;
+      if (this.paused) {
+        this.lastFrameAt = performance.now();
+        requestAnimationFrame(step);
+        return;
+      }
       const now = performance.now();
       const dtScale = Math.min(2.2, Math.max(0.5, (now - this.lastFrameAt) / 16.667));
       this.lastFrameAt = now;
@@ -359,7 +396,7 @@ export class WallHoleGame {
           this.evaluateWallPass('p2', this.p2Fighter, now);
 
           if (this.lanes.p1.hearts <= 0 || this.lanes.p2.hearts <= 0) {
-            this.finishTimer = setTimeout(() => {
+            this.finishTimer = this.timers.setTimeout(() => {
               if (this.running) this.finishMatch();
             }, 620);
           }
@@ -764,7 +801,7 @@ export class WallHoleGame {
     this.running = false;
     setBgmIntensity('normal');
     battleShaderFX.clear();
-    if (this.finishTimer) clearTimeout(this.finishTimer);
+    this.timers?.clearAll();
     this.canvas.removeEventListener('mousedown', this.onDown);
     window.removeEventListener('mousemove', this.onMove);
     window.removeEventListener('mouseup', this.onUp);

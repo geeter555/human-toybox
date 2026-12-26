@@ -6,7 +6,7 @@ import { PTM, createPlanckHumanBody, computeBodyWorldBoundsPx, getHumanLocalComP
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { getTowerStageSpec } from './stage_loader.js';
-import { MATCH_PHASES, MatchPhaseMachine, CommandLog, GameEventQueue } from './game_core.js';
+import { MATCH_PHASES, MatchPhaseMachine, CommandLog, GameEventQueue, PausableTimers } from './game_core.js';
 
 const { World, Vec2, Box, RevoluteJoint } = planck;
 
@@ -138,6 +138,9 @@ export class KumitaisoBridgeGame {
     this.cpuTimer = null;
     this.finishTimer = null;
     this.cheerTimer = null;
+    this.paused = false;
+    this.pausedAt = 0;
+    this.timers = new PausableTimers();
 
     // ドラッグ＆タップ誤爆防止用ポインタ状態
     this.pointerActive = false;
@@ -370,7 +373,7 @@ export class KumitaisoBridgeGame {
   }
 
   canIControlNow() {
-    if (this.readyLocked || this.coinToss || this.finished || this.waitingSettle) return false;
+    if (this.paused || this.readyLocked || this.coinToss || this.finished || this.waitingSettle) return false;
     if (performance.now() < (this.turnInputUnlockAt || 0)) return false;
     if (this.isLocal2P) return true;
     if (this.isOnline) return this.turnOwner === this.myLabel;
@@ -843,18 +846,24 @@ export class KumitaisoBridgeGame {
     this.callbacks.onTurn?.(`${whoName}のターン！スライド＆15°回転で積もう`);
 
     if (this.turnOwner === 'p2' && !this.isOnline && !this.isLocal2P && !this.finished) {
-      if (this.cpuTimer) clearTimeout(this.cpuTimer);
+      if (this.cpuTimer) this.timers.clearTimeout(this.cpuTimer);
       const plan = this.chooseSmartCpuDrop();
       // ターンカットインが終了してからCPUが目標位置へスライドして投下！
-      this.cpuTimer = setTimeout(() => {
+      this.cpuTimer = this.timers.setTimeout(() => {
         if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle || this.coinToss) return;
         const startX = this.cursorX;
         const startAng = this.cursorAngle;
-        const animStart = performance.now();
+        let animElapsed = 0;
+        let lastTick = performance.now();
         const animDur = 600;
         const tickAnim = () => {
           if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle) return;
-          const p = Math.min(1, (performance.now() - animStart) / animDur);
+          const tNow = performance.now();
+          if (!this.paused) {
+            animElapsed += Math.min(48, Math.max(0, tNow - lastTick));
+          }
+          lastTick = tNow;
+          const p = Math.min(1, animElapsed / animDur);
           const ease = 1 - Math.pow(1 - p, 3);
           this.cursorX = startX + (plan.x - startX) * ease;
           this.cursorAngle = startAng + (plan.angle - startAng) * ease;
@@ -862,7 +871,7 @@ export class KumitaisoBridgeGame {
         };
         requestAnimationFrame(tickAnim);
 
-        this.cpuTimer = setTimeout(() => {
+        this.cpuTimer = this.timers.setTimeout(() => {
           if (this.finished || !this.running || this.turnOwner !== 'p2' || this.waitingSettle || this.coinToss) return;
           this.cursorX = plan.x;
           this.cursorAngle = plan.angle;
@@ -989,10 +998,49 @@ export class KumitaisoBridgeGame {
     return false;
   }
 
+  setPaused(paused) {
+    const next = Boolean(paused);
+    if (this.paused === next) return;
+    const now = performance.now();
+    if (next) {
+      this.paused = true;
+      this.pausedAt = now;
+      this.pointerActive = false;
+      this.pointerId = null;
+      this.timers.pause(now);
+      return;
+    }
+    const delta = Math.max(0, now - (this.pausedAt || now));
+    this.paused = false;
+    const shiftVal = (key) => {
+      if (typeof this[key] === 'number' && this[key] > 0) this[key] += delta;
+    };
+    shiftVal('turnStartAt');
+    shiftVal('turnInputUnlockAt');
+    shiftVal('settleTimer');
+    shiftVal('urgentPulseAt');
+    shiftVal('rotateFlashAt');
+    shiftVal('stackPopAt');
+    if (this.coinToss?.startAt) this.coinToss.startAt += delta;
+    if (this.turnCutin?.born) this.turnCutin.born += delta;
+    if (this.finishAnim?.born) this.finishAnim.born += delta;
+    for (const arr of [this.stressContacts, this.popups, this.particles, this.emoteBubbles]) {
+      if (!Array.isArray(arr)) continue;
+      for (const item of arr) {
+        if (item && typeof item.born === 'number' && item.born > 0) item.born += delta;
+      }
+    }
+    this.timers.resume(now);
+  }
+
   start() {
     this.running = true;
     const step = () => {
       if (!this.running) return;
+      if (this.paused) {
+        requestAnimationFrame(step);
+        return;
+      }
       const now = performance.now();
       if (this.coinToss) {
         this.updateCoinToss(now);
@@ -2340,8 +2388,8 @@ export class KumitaisoBridgeGame {
     setBgmIntensity('normal');
     battleShaderFX.clear();
     this.events?.clear();
+    this.timers?.clearAll();
     this.syncStampFabLayout(false, 0, 0);
-    if (this.cpuTimer) clearTimeout(this.cpuTimer);
     if (this.finishTimer) clearTimeout(this.finishTimer);
     if (this.cheerTimer) clearTimeout(this.cheerTimer);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);

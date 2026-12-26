@@ -14,7 +14,8 @@ import {
   CommandLog,
   GameEventQueue,
   ObjectPool,
-  buildVoronoiRectShards
+  buildVoronoiRectShards,
+  PausableTimers
 } from './game_core.js';
 
 Matter.Common.setDecomp(decomp);
@@ -213,6 +214,9 @@ export class OhajikiGame {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.callbacks = callbacks;
+    this.paused = false;
+    this.pausedAt = 0;
+    this.timers = new PausableTimers();
     this.net = opts.net || null;
     this.isOnline = Boolean(this.net);
     this.isLocal2P = Boolean(opts.isLocal2P && !this.isOnline);
@@ -3691,7 +3695,7 @@ export class OhajikiGame {
     };
 
     this.onDown = (e) => {
-      if (this.readyLocked || this.finished || this.koSequence || this.coinToss || performance.now() < this.quickWavePauseUntil) return;
+      if (this.paused || this.readyLocked || this.finished || this.koSequence || this.coinToss || performance.now() < this.quickWavePauseUntil) return;
       if (this.turnMode === 'turn' && !this.isSettled()) return;
       const actor = this.controllableBody();
       if (!actor) return;
@@ -3807,9 +3811,9 @@ export class OhajikiGame {
   }
 
   scheduleCpuSimulLock() {
-    if (this.cpuSimulTimer) clearTimeout(this.cpuSimulTimer);
-    if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
-    this.cpuSimulTimer = setTimeout(() => {
+    if (this.cpuSimulTimer) this.timers.clearTimeout(this.cpuSimulTimer);
+    if (this.cpuTurnTimer) this.timers.clearTimeout(this.cpuTurnTimer);
+    this.cpuSimulTimer = this.timers.setTimeout(() => {
       if (this.finished || !this.running || this.koSequence || this.turn !== 'simul_aim') return;
       if (this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) >= 100) this.p2.spArmed = true;
       const aim = this.computeCpuAimVector();
@@ -3988,8 +3992,8 @@ export class OhajikiGame {
 
       if (starter === 'p2' && !this.isOnline && !this.isLocal2P) {
         this.turn = 'cpu_thinking';
-        if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
-        this.cpuTurnTimer = setTimeout(() => {
+        if (this.cpuTurnTimer) this.timers.clearTimeout(this.cpuTurnTimer);
+        this.cpuTurnTimer = this.timers.setTimeout(() => {
           if (this.finished || !this.running || this.koSequence || this.coinToss) return;
           this.computeSmartCpuShot();
         }, 1260);
@@ -4166,6 +4170,57 @@ export class OhajikiGame {
     ctx.restore();
   }
 
+  setPaused(paused) {
+    const next = Boolean(paused);
+    if (this.paused === next) return;
+    const now = performance.now();
+    if (next) {
+      this.paused = true;
+      this.pausedAt = now;
+      this.dragging = false;
+      this.activeDragBody = null;
+      this.timers.pause(now);
+      return;
+    }
+    const delta = Math.max(0, now - (this.pausedAt || now));
+    this.paused = false;
+    this.lastFrameAt = now;
+    this.physicsAccum = 0;
+    const shiftVal = (key) => {
+      if (typeof this[key] === 'number' && this[key] > 0) this[key] += delta;
+    };
+    shiftVal('hitStopUntil');
+    shiftVal('turnInputUnlockAt');
+    shiftVal('quickWavePauseUntil');
+    if (this.koSequence?.startAt) this.koSequence.startAt += delta;
+    if (this.coinToss?.startAt) this.coinToss.startAt += delta;
+    if (this.spCutin?.startAt) this.spCutin.startAt += delta;
+    if (this.activeSwing?.startAt) this.activeSwing.startAt += delta;
+    if (this.activeSwing?.lastTickAt) this.activeSwing.lastTickAt += delta;
+    if (this.turnCutin?.born) this.turnCutin.born += delta;
+    if (this.finishZoom?.startAt) this.finishZoom.startAt += delta;
+    for (const f of [this.p1, this.p2]) {
+      if (!f) continue;
+      if (f.hurtUntil > 0) f.hurtUntil += delta;
+      if (f.spPopAt > 0) f.spPopAt += delta;
+    }
+    const shiftArr = (arr, field) => {
+      if (!Array.isArray(arr)) return;
+      for (const item of arr) {
+        if (item && typeof item[field] === 'number' && item[field] > 0) item[field] += delta;
+      }
+    };
+    shiftArr(this.rouletteHolds, 'until');
+    shiftArr(this.flashes, 'born');
+    shiftArr(this.shockRings, 'born');
+    shiftArr(this.particles, 'born');
+    shiftArr(this.trails, 'born');
+    shiftArr(this.popups, 'born');
+    shiftArr(this.balloons, 'born');
+    shiftArr(this.emoteBubbles, 'born');
+    this.timers.resume(now);
+  }
+
   start() {
     this.running = true;
     this.lastFrameAt = performance.now();
@@ -4173,6 +4228,11 @@ export class OhajikiGame {
 
     const step = (now) => {
       if (!this.running) return;
+      if (this.paused) {
+        this.lastFrameAt = now;
+        requestAnimationFrame(step);
+        return;
+      }
       const frameDelta = Math.min(64, Math.max(0, now - this.lastFrameAt));
       this.lastFrameAt = now;
       const realNow = performance.now();
@@ -4635,7 +4695,8 @@ export class OhajikiGame {
 
       if (nextStarter === 'p2' && !this.isOnline && !this.isLocal2P) {
         this.turn = 'cpu_thinking';
-        setTimeout(() => {
+        if (this.cpuTurnTimer) this.timers.clearTimeout(this.cpuTurnTimer);
+        this.cpuTurnTimer = this.timers.setTimeout(() => {
           if (this.finished || !this.running || this.koSequence) return;
           this.computeSmartCpuShot();
         }, 1260);
@@ -4891,8 +4952,8 @@ export class OhajikiGame {
 
       if (nextTurn === 'p2' && !this.isOnline && !this.isLocal2P) {
         this.turn = 'cpu_thinking';
-        if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
-        this.cpuTurnTimer = setTimeout(() => {
+        if (this.cpuTurnTimer) this.timers.clearTimeout(this.cpuTurnTimer);
+        this.cpuTurnTimer = this.timers.setTimeout(() => {
           if (this.finished || !this.running || this.koSequence) return;
           this.computeSmartCpuShot();
         }, 1260);
@@ -8088,8 +8149,7 @@ export class OhajikiGame {
     battleShaderFX.clear();
     this.events?.clear();
     this.wallShardPool?.clear();
-    if (this.cpuSimulTimer) clearTimeout(this.cpuSimulTimer);
-    if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
+    this.timers?.clearAll();
     this.canvas.removeEventListener('mousedown', this.onDown);
     window.removeEventListener('mousemove', this.onMove);
     window.removeEventListener('mouseup', this.onUp);

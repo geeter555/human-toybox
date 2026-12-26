@@ -1019,12 +1019,15 @@ body.in-title-mode #app {
   position: fixed; inset: 0; z-index: 90;
   background: rgba(24, 16, 52, 0.68); backdrop-filter: blur(4px);
   display: flex; align-items: center; justify-content: center; padding: 14px;
+  touch-action: auto !important;
 }
 .share-modal-card {
   width: min(94vw, 470px);
   max-height: 90dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   background: linear-gradient(180deg, #ffffff 0%, #fff9e6 100%);
   color: #1c103b; border: 5px solid #1c103b; border-radius: 28px;
   padding: 16px 18px 20px; display: grid; gap: 11px;
@@ -1219,6 +1222,24 @@ body.in-title-mode #app {
   width: min(95vw, 500px) !important;
   max-height: 92dvh;
   overflow-y: auto;
+}
+.settings-modal-card > .share-modal-head {
+  position: sticky;
+  top: -16px;
+  z-index: 6;
+  margin: -16px -18px 2px;
+  padding: 13px 18px 10px;
+  background: linear-gradient(180deg, #ffffff 86%, rgba(255, 255, 255, 0.94) 100%);
+  border-bottom: 2px solid rgba(28, 16, 59, 0.12);
+}
+#ragdoll-layout-editor-modal {
+  z-index: 105 !important;
+}
+#context-help-modal {
+  z-index: 108 !important;
+}
+#quit-match-confirm-modal {
+  z-index: 112 !important;
 }
 .settings-title-with-gear {
   display: inline-flex; align-items: center; gap: 7px;
@@ -6552,6 +6573,9 @@ body.reduce-flash-mode .battle-spotlight-bg {
   margin-top: 0 !important;
   border-top: 1.5px dashed rgba(28, 16, 59, 0.14);
 }
+.settings-toggle-list .settings-inline-toggle.hidden {
+  display: none !important;
+}
 .settings-toggle-list .settings-inline-toggle:first-of-type {
   border-top: none;
   padding-top: 2px !important;
@@ -6980,11 +7004,48 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
   body.ragdoll-battle-active #ragdoll-layout-editor-modal .share-modal-card,
   body.ragdoll-battle-active #quit-match-confirm-modal .share-modal-card,
   body.ragdoll-battle-active #context-help-modal .share-modal-card {
-    width: min(92vw, 660px) !important;
-    max-width: min(92vw, 660px) !important;
-    max-height: calc(100dvh - 18px) !important;
-    padding: 12px 16px !important;
+    width: min(94vw, 720px) !important;
+    max-width: min(94vw, 720px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    padding: 10px 14px 12px !important;
     overflow-y: auto !important;
+    touch-action: pan-y !important;
+  }
+  body.ragdoll-battle-active .settings-modal-card > .share-modal-head {
+    top: -10px;
+    margin: -10px -14px 4px;
+    padding: 10px 14px 8px;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-modal-card {
+    gap: 6px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-lead {
+    display: none;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-body {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr) !important;
+    gap: 10px !important;
+    align-items: center !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-preview {
+    margin-bottom: 0 !important;
+    max-height: 220px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-presets {
+    margin-bottom: 6px !important;
+    gap: 4px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-presets .mini-pill {
+    font-size: 0.68rem !important;
+    padding: 4px 8px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-sliders {
+    gap: 5px !important;
+    margin-bottom: 6px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-footer {
+    margin-top: 2px !important;
   }
 }
 
@@ -7003,7 +7064,7 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
     padding: 0 !important;
     z-index: 20 !important;
   }
-  /* 対戦中に開く設定・ボタン配置・試合中止確認・ヘルプモーダルも完全90°横画面仕様！ */
+  /* 対戦中に開く設定・ボタン配置・試合中止確認・ヘルプモーダルも完全90°横画面仕様！（backdrop-filterとアニメtransformを無効化してiOS/Androidタップズレを完全解消） */
   body.ragdoll-battle-active #settings-modal,
   body.ragdoll-battle-active #ragdoll-layout-editor-modal,
   body.ragdoll-battle-active #quit-match-confirm-modal,
@@ -7017,17 +7078,59 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
     height: 100dvw !important;
     transform: translate(-50%, -50%) rotate(90deg) !important;
     transform-origin: center center !important;
-    padding: 10px !important;
+    padding: 8px !important;
+    background: rgba(16, 10, 38, 0.80) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    touch-action: auto !important;
   }
   body.ragdoll-battle-active #settings-modal .share-modal-card,
   body.ragdoll-battle-active #ragdoll-layout-editor-modal .share-modal-card,
   body.ragdoll-battle-active #quit-match-confirm-modal .share-modal-card,
   body.ragdoll-battle-active #context-help-modal .share-modal-card {
-    width: min(88dvh, 660px) !important;
-    max-width: min(88dvh, 660px) !important;
-    max-height: calc(100dvw - 20px) !important;
-    padding: 12px 16px !important;
+    width: min(92dvh, 720px) !important;
+    max-width: min(92dvh, 720px) !important;
+    max-height: calc(100dvw - 16px) !important;
+    padding: 10px 14px 12px !important;
     overflow-y: auto !important;
+    animation: none !important;
+    touch-action: auto !important;
+  }
+  body.ragdoll-battle-active .settings-modal-card > .share-modal-head {
+    top: -10px;
+    margin: -10px -14px 4px;
+    padding: 10px 14px 8px;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-modal-card {
+    gap: 6px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-lead {
+    display: none;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-body {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr) !important;
+    gap: 10px !important;
+    align-items: center !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-preview {
+    margin-bottom: 0 !important;
+    max-height: 220px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-presets {
+    margin-bottom: 6px !important;
+    gap: 4px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-presets .mini-pill {
+    font-size: 0.68rem !important;
+    padding: 4px 8px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-sliders {
+    gap: 5px !important;
+    margin-bottom: 6px !important;
+  }
+  body.ragdoll-battle-active .ragdoll-layout-footer {
+    margin-top: 2px !important;
   }
   body.ragdoll-battle-active .canvas-stage-box.has-ragdoll-dock .hot-commentary-pop {
     top: 72px !important;
@@ -7252,11 +7355,27 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
 
 /* GAME 03 ボタン配置自由エディタモーダル */
 .ragdoll-layout-modal-card {
-  width: min(94vw, 640px) !important;
+  width: min(94vw, 660px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+.ragdoll-layout-modal-card > * {
+  flex-shrink: 0;
+}
+.ragdoll-layout-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ragdoll-layout-preview-col,
+.ragdoll-layout-controls-col {
+  min-width: 0;
 }
 .ragdoll-layout-lead {
-  margin: 0 0 8px;
-  font-size: 0.80rem;
+  margin: 0;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #5b4d7d;
 }
@@ -7271,7 +7390,7 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  margin-bottom: 10px;
+  margin-bottom: 2px;
 }
 .rlp-hud-mock {
   position: absolute;

@@ -277,3 +277,82 @@ export function buildVoronoiRectShards(halfW = 110, halfH = 14, cols = 5, rows =
   }
   return shards;
 }
+
+/**
+ * 6. PausableTimers：設定モーダル等を開いた時に全タイマー（CPU思考・ラウンド遷移・READY/GO等）を
+ *    ミリ秒単位で一時停止し、閉じた瞬間に残り時間そのままから再開させる共通タイマー管理
+ */
+export class PausableTimers {
+  constructor() {
+    this._entries = new Map();
+    this._nextId = 1;
+    this._paused = false;
+    this._pausedAt = 0;
+  }
+
+  get paused() {
+    return this._paused;
+  }
+
+  setTimeout(fn, delayMs = 0) {
+    const id = this._nextId++;
+    const safeDelay = Math.max(0, Number(delayMs) || 0);
+    const entry = {
+      id,
+      fn,
+      remaining: safeDelay,
+      startedAt: performance.now(),
+      handle: null
+    };
+    this._entries.set(id, entry);
+    if (!this._paused) {
+      entry.handle = setTimeout(() => {
+        this._entries.delete(id);
+        fn();
+      }, safeDelay);
+    }
+    return id;
+  }
+
+  clearTimeout(id) {
+    if (!id) return;
+    const entry = this._entries.get(id);
+    if (!entry) return;
+    if (entry.handle) clearTimeout(entry.handle);
+    this._entries.delete(id);
+  }
+
+  pause(now = performance.now()) {
+    if (this._paused) return;
+    this._paused = true;
+    this._pausedAt = now;
+    for (const entry of this._entries.values()) {
+      if (entry.handle) {
+        clearTimeout(entry.handle);
+        entry.handle = null;
+      }
+      const elapsed = Math.max(0, now - entry.startedAt);
+      entry.remaining = Math.max(0, entry.remaining - elapsed);
+    }
+  }
+
+  resume(now = performance.now()) {
+    if (!this._paused) return;
+    this._paused = false;
+    for (const entry of [...this._entries.values()]) {
+      entry.startedAt = now;
+      entry.handle = setTimeout(() => {
+        this._entries.delete(entry.id);
+        entry.fn();
+      }, entry.remaining);
+    }
+  }
+
+  clearAll() {
+    for (const entry of this._entries.values()) {
+      if (entry.handle) clearTimeout(entry.handle);
+    }
+    this._entries.clear();
+    this._paused = false;
+  }
+}
