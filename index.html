@@ -690,11 +690,15 @@
             <button id="btn-deck-save-quips" class="mini-pill active-tool quip-save-btn">このキャラに吹き出しセリフを保存！</button>
           </div>
 
-          <div class="detail-edit-row">
-            <input type="text" id="detail-rename-input" maxlength="12" placeholder="名前を変更" />
-            <button id="btn-detail-rename" class="mini-pill">名前保存</button>
-            <button id="btn-detail-reedit" class="mini-pill active-tool">再編集</button>
-            <button id="btn-detail-delete" class="mini-pill danger-pill">キャラ削除</button>
+          <div class="detail-actions-box">
+            <div class="detail-rename-row">
+              <input type="text" id="detail-rename-input" maxlength="12" placeholder="キャラ名を変更（最大12文字）" />
+              <button id="btn-detail-rename" class="mini-pill">名前保存</button>
+            </div>
+            <div class="detail-action-grid">
+              <button id="btn-detail-reedit" class="mini-pill active-tool">詳細を再編集</button>
+              <button id="btn-detail-delete" class="mini-pill danger-pill">キャラ削除</button>
+            </div>
           </div>
         </div>
       </div>
@@ -808,6 +812,11 @@
               <strong>✕ NGな写真</strong>
               <small>芸能人・アニメ画像・無断撮影・名札や露出</small>
             </div>
+          </div>
+
+          <div id="cutout-error-banner" class="cutout-error-banner hidden" role="alert" data-cutout-tab="capture">
+            <strong>写真を取り込めませんでした</strong>
+            <span id="cutout-error-msg">写真から人物が見つかりませんでした。明るい場所で全身が写った写真をもう一度取り込んでください！</span>
           </div>
 
           <div class="capture-btn-grid capture-btn-grid-2" data-cutout-tab="capture">
@@ -1017,7 +1026,7 @@
               <div class="tool-box-title">写真本体のサイズ・回転・反転</div>
               <div class="slider-inline">
                 <span>キャラ倍率</span>
-                <input type="range" id="photo-scale-slider" min="60" max="160" value="100" />
+                <input type="range" id="photo-scale-slider" min="80" max="125" value="100" />
                 <b id="photo-scale-val">100%</b>
               </div>
               <div class="slider-inline">
@@ -1030,7 +1039,7 @@
                 <button id="btn-photo-auto-fit" type="button" class="mini-pill">中央フィット</button>
                 <button id="btn-photo-transform-reset" type="button" class="mini-pill danger-pill">リセット</button>
               </div>
-              <small class="face-drag-hint">取り込んだ写真が小さすぎたり斜めになった時に、ゲーム内でちょうどいい大きさに調整できます。</small>
+              <small class="face-drag-hint">少し遠い・斜めになった写真を微調整できます（極端な縮小や見切れは全ゲームの公平性のため自動補正されます）。</small>
             </div>
           </div>
         </div>

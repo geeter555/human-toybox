@@ -886,6 +886,75 @@ export async function segmentHighDetailAI(originalCanvas, onProgress) {
   return await tryMulticlassEdgeMatting(originalCanvas, onProgress);
 }
 
+/**
+ * 切り抜き結果に「切り抜ける素材（人物等）」がちゃんと写っているか検証する。
+ * - 背景しか写っていない／暗すぎて真っ白・透明になった／背景と全く分離できなかったケースを検出して
+ *   再撮影・再アップロードを促す明確なエラーメッセージを返す。
+ */
+export function validateCutoutHasSubject(cutCanvas, engine = 'human-ai') {
+  if (!cutCanvas || !cutCanvas.width || !cutCanvas.height) {
+    return {
+      ok: false,
+      reason: 'empty',
+      message: '写真の読み込みに失敗しました。別の写真でもう一度お試しください。'
+    };
+  }
+  const w = cutCanvas.width;
+  const h = cutCanvas.height;
+  const data = cutCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const step = Math.max(2, Math.floor(Math.min(w, h) / 128));
+  let total = 0;
+  let fg = 0;
+  let edgeTotal = 0;
+  let edgeFg = 0;
+  let minX = w, maxX = -1, minY = h, maxY = -1;
+
+  for (let y = 0; y < h; y += step) {
+    const isEdgeY = y < step * 2 || y >= h - step * 2;
+    for (let x = 0; x < w; x += step) {
+      const a = data[(y * w + x) * 4 + 3];
+      total++;
+      const isEdge = isEdgeY || x < step * 2 || x >= w - step * 2;
+      if (isEdge) edgeTotal++;
+      if (a >= 48) {
+        fg++;
+        if (isEdge) edgeFg++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  const fillRatio = total > 0 ? fg / total : 0;
+  const edgeRatio = edgeTotal > 0 ? edgeFg / edgeTotal : 0;
+  const spanW = maxX >= minX ? (maxX - minX + step) / w : 0;
+  const spanH = maxY >= minY ? (maxY - minY + step) / h : 0;
+
+  // 人物・被写体が全く見つからなかった（真っ白／ほぼ透明／ゴミ粒のみ）
+  if (fillRatio < 0.015 || (spanW < 0.09 && spanH < 0.09)) {
+    return {
+      ok: false,
+      reason: 'no_subject',
+      fillRatio,
+      message: '写真から人物（切り抜ける素材）が見つかりませんでした。明るい場所で全身が写った写真をもう一度取り込んでください！'
+    };
+  }
+
+  // 非透過画像なのに背景分離が全く働かず全面ベタ四角のまま残ってしまったケース
+  if (engine !== 'passthrough-png' && fillRatio > 0.94 && edgeRatio > 0.92) {
+    return {
+      ok: false,
+      reason: 'unseparated_bg',
+      fillRatio,
+      message: '人物と背景をうまく判別できませんでした。人物がはっきり写った写真をもう一度取り込んでください！'
+    };
+  }
+
+  return { ok: true, fillRatio, spanW, spanH };
+}
+
 export async function autoCutoutHuman(file, onProgress) {
   const originalCanvas = await loadPhotoToHighResCanvas(file);
 
@@ -949,6 +1018,47 @@ export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borde
   cctx.imageSmoothingEnabled = true;
   cctx.imageSmoothingQuality = 'high';
   cctx.drawImage(sourceCanvas, 0, 0, size, size);
+
+  // 全5ゲームの公平性＆見切れ防止ガード：
+  // 遠すぎる写真や「サイズ・回転」での縮小しすぎ（極小当たり判定）・拡大しすぎ（頭や足の見切れ）を自動補正！
+  const probe = cctx.getImageData(0, 0, size, size).data;
+  const step = Math.max(2, Math.floor(size / 192));
+  let minX = size, minY = size, maxX = -1, maxY = -1;
+  for (let y = 0; y < size; y += step) {
+    for (let x = 0; x < size; x += step) {
+      if (probe[(y * size + x) * 4 + 3] > 36) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX > minX && maxY > minY) {
+    const bw = maxX - minX + step;
+    const bh = maxY - minY + step;
+    const maxSpan = Math.max(bw, bh);
+    const minMargin = Math.min(minX, minY, size - 1 - maxX, size - 1 - maxY);
+    const tooSmall = maxSpan < size * 0.56;
+    const tooEdgeClose = minMargin < size * 0.025 || maxSpan > size * 0.93;
+    if (tooSmall || tooEdgeClose) {
+      const targetSpan = tooSmall ? size * 0.64 : size * 0.88;
+      const normScale = targetSpan / Math.max(1, maxSpan);
+      const dw = bw * normScale;
+      const dh = bh * normScale;
+      const tmp = document.createElement('canvas');
+      tmp.width = size;
+      tmp.height = size;
+      const tctx = tmp.getContext('2d');
+      tctx.imageSmoothingEnabled = true;
+      tctx.imageSmoothingQuality = 'high';
+      tctx.drawImage(clean, minX, minY, bw, bh, (size - dw) * 0.5, (size - dh) * 0.5, dw, dh);
+      cctx.clearRect(0, 0, size, size);
+      cctx.drawImage(tmp, 0, 0);
+      tmp.width = 0;
+      tmp.height = 0;
+    }
+  }
 
   const scale = size / STICKER_SIZE;
   const whitePx = Math.max(0, Number(borderOpts?.whiteWidth ?? DEFAULT_BORDER_OPTS.whiteWidth)) * scale;

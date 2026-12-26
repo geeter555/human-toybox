@@ -18,6 +18,7 @@ import {
   WORK_SIZE,
   DEFAULT_BORDER_OPTS,
   autoCutoutHuman,
+  validateCutoutHasSubject,
   segmentHumanFast,
   renderConfidenceMaskToCanvas,
   segmentHighDetailAI,
@@ -3079,6 +3080,8 @@ function openCutoutEditor(editDeckIndex = null) {
   const targetFighter = (typeof editDeckIndex === 'number' && deck[editDeckIndex]) ? deck[editDeckIndex] : null;
   editingFighterId = targetFighter ? targetFighter.id : null;
   hasCutoutPhoto = Boolean(targetFighter);
+  hideCutoutErrorBanner();
+  resetPhotoFileInputs();
 
   originalPhotoCanvas = null;
   initialAICutCanvas = null;
@@ -3320,12 +3323,45 @@ async function runAutoFaceDetectOnCurrentImage(showToast = false) {
   }
 }
 
+function showCutoutErrorBanner(msg) {
+  const banner = document.getElementById('cutout-error-banner');
+  const txt = document.getElementById('cutout-error-msg');
+  if (txt && msg) txt.textContent = msg;
+  if (banner) banner.classList.remove('hidden');
+}
+
+function hideCutoutErrorBanner() {
+  document.getElementById('cutout-error-banner')?.classList.add('hidden');
+}
+
+function resetPhotoFileInputs() {
+  const cam = document.getElementById('camera-input');
+  const fileIn = document.getElementById('photo-input');
+  if (cam) cam.value = '';
+  if (fileIn) fileIn.value = '';
+}
+
 async function processSelectedPhoto(file) {
   if (!file) return;
   const status = document.getElementById('cutout-status');
+  hideCutoutErrorBanner();
   status.textContent = '高画質（1024px）で画像を解析＆切り抜き中...';
   try {
     const res = await autoCutoutHuman(file, (msg) => { status.textContent = msg; });
+    const subjectCheck = validateCutoutHasSubject(res.cutCanvas, res.engine);
+    if (!subjectCheck.ok) {
+      resetPhotoFileInputs();
+      if (!editingFighterId) {
+        hasCutoutPhoto = false;
+        syncCutoutPhotoVisibility();
+      }
+      showCutoutErrorBanner(subjectCheck.message);
+      status.textContent = '切り抜ける人物が見つかりませんでした。別の写真を取り込んでください';
+      playSE('buzz', 0.85);
+      showShareToast(subjectCheck.message);
+      return;
+    }
+
     originalPhotoCanvas = res.originalCanvas;
     initialAICutCanvas = res.cutCanvas;
     currentMaskObj = res.maskObj;
@@ -3337,6 +3373,7 @@ async function processSelectedPhoto(file) {
     hasCutoutPhoto = true;
     captureMasterInitialSnapshot();
     syncCutoutPhotoVisibility();
+    resetPhotoFileInputs();
 
     document.getElementById('ai-mask-threshold').value = '40';
     setActiveCutoutEnginePill(res.engine);
@@ -3349,7 +3386,11 @@ async function processSelectedPhoto(file) {
       ? '✨ 透過PNG（VTuber立ち絵／イラスト）を無劣化でそのまま取り込みました！'
       : '切り抜き完了！「詳細編集」から拡大修正や顔隠しもできます';
   } catch (_) {
-    status.textContent = '切り抜き中にエラーが発生しました。別の画像でお試しください';
+    resetPhotoFileInputs();
+    const errMsg = '写真の読み込み・切り抜きに失敗しました。別の写真でもう一度お試しください！';
+    showCutoutErrorBanner(errMsg);
+    status.textContent = errMsg;
+    playSE('buzz', 0.85);
   }
 }
 

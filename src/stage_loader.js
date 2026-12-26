@@ -5,8 +5,8 @@
 // おはじきスマッシュ・ぐらぐらタワーバトルへ安全な設定オブジェクトを供給する。
 // 新ステージを追加する際は JSON へマップを足すだけで物理パラメータ・配置を拡張可能。
 
-import ohajikiStagesBundle from './stages/ohajiki_stages.json';
-import towerStagesBundle from './stages/tower_stages.json';
+import ohajikiStagesBundle from './stages/ohajiki_stages.json' with { type: 'json' };
+import towerStagesBundle from './stages/tower_stages.json' with { type: 'json' };
 import { getOhajikiPalette, getTowerPedestalPalette } from './palette.js';
 
 export function readTiledProperties(propArray) {
