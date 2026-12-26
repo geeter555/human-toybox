@@ -150,16 +150,23 @@ async function getMulticlassHumanSegmenter() {
 export async function getFaceDetectorAI() {
   if (mpFaceDetector) return mpFaceDetector;
   const vision = await getVisionFileset();
-  mpFaceDetector = await FaceDetector.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath:
-        'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
-      delegate: 'GPU'
-    },
-    runningMode: 'IMAGE',
-    minDetectionConfidence: 0.42
-  });
-  return mpFaceDetector;
+  const modelUrl =
+    'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+  // GPU初期化が失敗・コンテキスト枯渇する端末（一部スマホ／WebGL併用時）は自動でCPUへフォールバック！
+  for (const delegate of ['GPU', 'CPU']) {
+    try {
+      mpFaceDetector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: modelUrl, delegate },
+        runningMode: 'IMAGE',
+        minDetectionConfidence: 0.25
+      });
+      return mpFaceDetector;
+    } catch (err) {
+      console.warn(`[FaceDetector] ${delegate} init failed:`, err);
+      mpFaceDetector = null;
+    }
+  }
+  throw new Error('FaceDetector unavailable');
 }
 
 export async function loadPhotoToHighResCanvas(file) {
@@ -280,21 +287,21 @@ export function applyChromaKeyCutout(originalCanvas, mode = 'auto', tolerance = 
 }
 
 /**
- * 顔出しNG一般プレイヤー向け：AI顔検出 ＋ シルエット頭部フォールバック
+ * 顔出しNG一般プレイヤー向け：AI顔検出（全身向けマルチスケール2パス）＋ 体幹中心ベースのシルエット頭部フォールバック
  */
-export function estimateHeadFromSilhouette(sourceCanvas) {
-  const probe = 256;
+function findOpaqueBBox(sourceCanvas, probe = 256) {
   const cv = document.createElement('canvas');
   cv.width = probe;
   cv.height = probe;
   const c = cv.getContext('2d');
   c.drawImage(sourceCanvas, 0, 0, probe, probe);
   const d = c.getImageData(0, 0, probe, probe).data;
+  cv.width = 0; cv.height = 0;
 
-  let minY = probe, maxY = 0, minX = probe, maxX = 0, cnt = 0;
+  let minY = probe, maxY = -1, minX = probe, maxX = -1, cnt = 0;
   for (let y = 0; y < probe; y += 2) {
     for (let x = 0; x < probe; x += 2) {
-      if (d[(y * probe + x) * 4 + 3] > 50) {
+      if (d[(y * probe + x) * 4 + 3] > 42) {
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
         if (x < minX) minX = x;
@@ -303,14 +310,52 @@ export function estimateHeadFromSilhouette(sourceCanvas) {
       }
     }
   }
-  cv.width = 0; cv.height = 0;
-  if (cnt < 20) return { x: WORK_SIZE / 2, y: WORK_SIZE * 0.26, r: 96, detectedBy: 'default' };
+  return { d, probe, minX, maxX, minY, maxY, cnt };
+}
 
-  // Average X in the top 22% of the silhouette (usually the head!)
-  const headBandMaxY = minY + Math.max(12, (maxY - minY) * 0.22);
-  let sumX = 0, sumY = 0, hCnt = 0;
-  for (let y = minY; y <= headBandMaxY; y += 2) {
+export function estimateHeadFromSilhouette(sourceCanvas) {
+  const { d, probe, minX, maxX, minY, maxY, cnt } = findOpaqueBBox(sourceCanvas, 256);
+  if (cnt < 20 || maxY <= minY) return { x: WORK_SIZE / 2, y: WORK_SIZE * 0.24, r: 92, detectedBy: 'default' };
+
+  const bodyH = maxY - minY;
+  const scale = WORK_SIZE / probe;
+
+  // 1) 胴体ゾーン（高さ35%〜75%）の横方向重心（万歳・大の字ジャンプでも両腕に引っ張られず体幹中心を正確に特定！）
+  const torsoY0 = Math.floor(minY + bodyH * 0.35);
+  const torsoY1 = Math.ceil(minY + bodyH * 0.75);
+  let tSumX = 0, tCnt = 0;
+  for (let y = torsoY0; y <= torsoY1; y += 2) {
     for (let x = minX; x <= maxX; x += 2) {
+      if (d[(y * probe + x) * 4 + 3] > 50) {
+        tSumX += x;
+        tCnt++;
+      }
+    }
+  }
+  const torsoCx = tCnt > 10 ? (tSumX / tCnt) : (minX + maxX) * 0.5;
+
+  // 2) 体幹中心付近（±24%幅）の上から下へスキャンし、頭部の最初の塊を検出（挙げた両手を無視！）
+  const headHalfSearchW = Math.max(14, (maxX - minX) * 0.24);
+  const hx0 = Math.max(0, Math.floor(torsoCx - headHalfSearchW));
+  const hx1 = Math.min(probe - 1, Math.ceil(torsoCx + headHalfSearchW));
+  let headTopY = -1;
+  for (let y = minY; y <= minY + bodyH * 0.48; y++) {
+    let rowHits = 0;
+    for (let x = hx0; x <= hx1; x++) {
+      if (d[(y * probe + x) * 4 + 3] > 50) rowHits++;
+    }
+    if (rowHits >= 5) {
+      headTopY = y;
+      break;
+    }
+  }
+  if (headTopY < 0) headTopY = minY;
+
+  const headBandH = Math.max(14, Math.min(bodyH * 0.22, (maxY - headTopY) * 0.20));
+  const headEndY = Math.min(maxY, Math.round(headTopY + headBandH));
+  let sumX = 0, sumY = 0, hCnt = 0;
+  for (let y = headTopY; y <= headEndY; y += 2) {
+    for (let x = hx0; x <= hx1; x += 2) {
       if (d[(y * probe + x) * 4 + 3] > 50) {
         sumX += x;
         sumY += y;
@@ -318,45 +363,124 @@ export function estimateHeadFromSilhouette(sourceCanvas) {
       }
     }
   }
-  const scale = WORK_SIZE / probe;
+
   if (hCnt > 5) {
     const hx = (sumX / hCnt) * scale;
     const hy = (sumY / hCnt) * scale;
-    const hr = Math.max(64, Math.min(165, (maxY - minY) * scale * 0.14));
+    const hr = Math.max(54, Math.min(148, (maxY - headTopY) * scale * 0.115));
     return { x: Math.round(hx), y: Math.round(hy), r: Math.round(hr), detectedBy: 'silhouette' };
   }
   return {
-    x: Math.round(((minX + maxX) / 2) * scale),
-    y: Math.round((minY + (maxY - minY) * 0.15) * scale),
-    r: 96,
+    x: Math.round(torsoCx * scale),
+    y: Math.round((headTopY + headBandH * 0.5) * scale),
+    r: 86,
     detectedBy: 'bbox'
   };
 }
 
+function compositeOnNeutralBg(sourceCanvas, outW, outH, sx = 0, sy = 0, sw = sourceCanvas.width, sh = sourceCanvas.height) {
+  const cv = document.createElement('canvas');
+  cv.width = outW;
+  cv.height = outH;
+  const ctx = cv.getContext('2d');
+  // 透過PNGの背景が黒(0,0,0)に潰れてAI顔検出が失敗するのを防ぐため明るいニュートラル背景へ合成！
+  ctx.fillStyle = '#f2f4f8';
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
+  return cv;
+}
+
 export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
-  const target = originalCanvas || cutoutCanvas;
+  const srcForAI = originalCanvas || cutoutCanvas;
+  const silSource = cutoutCanvas || originalCanvas;
+  if (!srcForAI) return { x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.24), r: 92, detectedBy: 'default' };
+
   try {
     const detector = await getFaceDetectorAI();
-    const res = detector.detect(target);
-    if (res && Array.isArray(res.detections) && res.detections.length > 0) {
-      // Pick highest confidence / largest face
-      const best = res.detections.reduce((a, b) => {
-        const areaA = (a.boundingBox?.width || 0) * (a.boundingBox?.height || 0);
-        const areaB = (b.boundingBox?.width || 0) * (b.boundingBox?.height || 0);
-        return areaB > areaA ? b : a;
-      });
-      const bb = best.boundingBox;
-      if (bb && bb.width > 16) {
-        return {
-          x: Math.round(bb.originX + bb.width / 2),
-          y: Math.round(bb.originY + bb.height * 0.46),
-          r: Math.round(Math.max(54, Math.min(220, Math.max(bb.width, bb.height) * 0.62))),
-          detectedBy: 'ai-face'
-        };
+    const candidates = [];
+
+    const collectFromDetection = (res, mapX, mapY, mapScaleX, mapScaleY, bonusWeight = 1.0) => {
+      if (!res || !Array.isArray(res.detections)) return;
+      for (const det of res.detections) {
+        const bb = det.boundingBox;
+        if (!bb || bb.width < 12 || bb.height < 12) continue;
+        const score = (det.categories?.[0]?.score ?? 0.5) * bonusWeight;
+        const x = mapX + (bb.originX + bb.width * 0.5) * mapScaleX;
+        const y = mapY + (bb.originY + bb.height * 0.46) * mapScaleY;
+        const w = bb.width * mapScaleX;
+        const h = bb.height * mapScaleY;
+        if (x < 0 || x > WORK_SIZE || y < 0 || y > WORK_SIZE) continue;
+        candidates.push({
+          x: Math.round(x),
+          y: Math.round(y),
+          r: Math.round(Math.max(46, Math.min(220, Math.max(w, h) * 0.62))),
+          score
+        });
+      }
+    };
+
+    // Pass 1（全身写真の本命！）: シルエットの上半分（頭〜胸）を約2.2倍拡大クロップしてBlazeFaceへ渡す！
+    // ※全身写真では顔が1024px中80〜120pxしかなく、全体渡しだと128x128縮小時に10px未満になって見落とす問題を根本解決！
+    if (silSource) {
+      const box = findOpaqueBBox(silSource, 256);
+      if (box.cnt >= 20 && box.maxY > box.minY) {
+        const toWork = WORK_SIZE / box.probe;
+        const bx = box.minX * toWork;
+        const by = box.minY * toWork;
+        const bw = (box.maxX - box.minX) * toWork;
+        const bh = (box.maxY - box.minY) * toWork;
+        // 顔・頭部を含む上側55%を正方形クロップ（余白付き）
+        const cropSide = Math.max(260, Math.min(WORK_SIZE, Math.max(bh * 0.56, bw * 0.62) + 80));
+        const cropX = Math.max(0, Math.min(WORK_SIZE - cropSide, bx + bw * 0.5 - cropSide * 0.5));
+        const cropY = Math.max(0, Math.min(WORK_SIZE - cropSide, by - 36));
+        const cropCv = compositeOnNeutralBg(srcForAI, 512, 512, cropX, cropY, cropSide, cropSide);
+        try {
+          const resCrop = detector.detect(cropCv);
+          collectFromDetection(resCrop, cropX, cropY, cropSide / 512, cropSide / 512, 1.15);
+        } finally {
+          cropCv.width = 0; cropCv.height = 0;
+        }
       }
     }
-  } catch (_) {}
-  return estimateHeadFromSilhouette(cutoutCanvas || target);
+
+    // Pass 2（アップ写真・全体フォールバック）: ニュートラル背景合成した全体画像でも検出
+    const fullCv = compositeOnNeutralBg(srcForAI, 512, 512, 0, 0, srcForAI.width, srcForAI.height);
+    try {
+      const resFull = detector.detect(fullCv);
+      collectFromDetection(resFull, 0, 0, WORK_SIZE / 512, WORK_SIZE / 512, 1.0);
+    } finally {
+      fullCv.width = 0; fullCv.height = 0;
+    }
+
+    // cutoutCanvas上で実際に不透明（人物本体上）に乗っている候補を最優先し、背景の誤検出を除外！
+    if (candidates.length > 0) {
+      const cutCtx = cutoutCanvas ? cutoutCanvas.getContext('2d') : null;
+      let best = null;
+      let bestRank = -1;
+      for (const c of candidates) {
+        let onPerson = 1.0;
+        if (cutCtx) {
+          const sx = Math.max(0, Math.min(WORK_SIZE - 1, c.x));
+          const sy = Math.max(0, Math.min(WORK_SIZE - 1, c.y));
+          const a = cutCtx.getImageData(sx, sy, 1, 1).data[3];
+          onPerson = a > 30 ? 1.5 : 0.35;
+        }
+        const rank = c.score * onPerson;
+        if (rank > bestRank) {
+          bestRank = rank;
+          best = c;
+        }
+      }
+      if (best) {
+        return { x: best.x, y: best.y, r: best.r, detectedBy: 'ai-face' };
+      }
+    }
+  } catch (err) {
+    console.warn('[FaceDetector] detect failed, falling back to silhouette:', err);
+  }
+  return estimateHeadFromSilhouette(silSource);
 }
 
 /**

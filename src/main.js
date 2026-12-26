@@ -2786,18 +2786,25 @@ function resetEditorZoomView() {
   applyEditorZoomTransform();
 }
 
+let currentEditorTab = 'cut';
+let transformBaseCensor = null;
+let faceDetectSeq = 0;
+
 function setPhotoEditorTab(tabKey) {
+  currentEditorTab = tabKey || 'cut';
   const col = document.querySelector('.photo-editor-tools-col');
-  if (col) col.dataset.editorTab = tabKey;
+  if (col) col.dataset.editorTab = currentEditorTab;
+  cutoutCanvas.classList.toggle('editor-no-brush-cursor', currentEditorTab !== 'cut');
   document.querySelectorAll('.photo-etab').forEach((b) => {
-    b.classList.toggle('active', b.dataset.etab === tabKey);
+    b.classList.toggle('active', b.dataset.etab === currentEditorTab);
   });
   document.querySelectorAll('.photo-editor-pane').forEach((p) => {
-    p.classList.toggle('hidden', p.dataset.editorPane !== tabKey);
+    p.classList.toggle('hidden', p.dataset.editorPane !== currentEditorTab);
   });
-  if (tabKey === 'transform') {
+  if (currentEditorTab === 'transform') {
     captureTransformBaseSnapshot();
   }
+  renderBrushCursorOverlay();
 }
 
 function captureTransformBaseSnapshot() {
@@ -2813,6 +2820,7 @@ function captureTransformBaseSnapshot() {
   } else {
     transformBaseOrigCanvas = null;
   }
+  transformBaseCensor = { ...faceCensorState };
   photoTransformState = { scale: 1.0, rotateDeg: 0, flipH: false };
   syncPhotoTransformSliders();
 }
@@ -2846,6 +2854,22 @@ function applyPhotoTransformPreview() {
   drawTransformed(transformBaseCutCanvas, cutoutCtx);
   if (transformBaseOrigCanvas && originalPhotoCanvas) {
     drawTransformed(transformBaseOrigCanvas, originalPhotoCanvas.getContext('2d'));
+  }
+  // サイズ・回転・左右反転に合わせて顔隠し座標もリアルタイム追従させる！
+  if (transformBaseCensor && faceCensorState.mode && faceCensorState.mode !== 'none') {
+    const half = WORK_SIZE * 0.5;
+    let dx = (transformBaseCensor.x - half) * photoTransformState.scale;
+    const dy = (transformBaseCensor.y - half) * photoTransformState.scale;
+    if (photoTransformState.flipH) dx = -dx;
+    const rad = (photoTransformState.rotateDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    faceCensorState.x = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(half + dx * cos - dy * sin)));
+    faceCensorState.y = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(half + dx * sin + dy * cos)));
+    faceCensorState.r = Math.max(36, Math.min(240, Math.round((transformBaseCensor.r || 96) * photoTransformState.scale)));
+    const baseAng = transformBaseCensor.angleDeg || 0;
+    faceCensorState.angleDeg = Math.max(-75, Math.min(75, Math.round((photoTransformState.flipH ? -baseAng : baseAng) + photoTransformState.rotateDeg)));
+    syncFaceCensorUI();
   }
   scheduleLiveBorderAndStats(60);
 }
@@ -2983,6 +3007,8 @@ let faceCensorState = {
   autoDetected: false
 };
 let draggingFaceCensor = false;
+let faceDragOffsetX = 0;
+let faceDragOffsetY = 0;
 
 function renderLiveFaceCensorLayer() {
   censorCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
@@ -3231,6 +3257,10 @@ document.getElementById('btn-photo-transform-reset')?.addEventListener('click', 
   }
   captureTransformBaseSnapshot();
   resetEditorZoomView();
+  if (faceCensorState.mode !== 'none') {
+    faceCensorState.autoDetected = false;
+    runAutoFaceDetectOnCurrentImage(false);
+  }
   refreshLiveBorderAndStats();
   showShareToast('取り込んだ本来の写真状態にリセットしました！');
 });
@@ -3273,6 +3303,10 @@ document.getElementById('btn-photo-auto-fit')?.addEventListener('click', () => {
     octx.drawImage(snapOrig, minX, minY, bw, bh, dx, dy, dw, dh);
   }
   captureTransformBaseSnapshot();
+  if (faceCensorState.mode !== 'none') {
+    faceCensorState.autoDetected = false;
+    runAutoFaceDetectOnCurrentImage(false);
+  }
   refreshLiveBorderAndStats();
   showShareToast('キャラを中央・最適サイズに自動フィットしました！');
 });
@@ -3308,18 +3342,33 @@ function setActiveCutoutEnginePill(engineId) {
 }
 
 async function runAutoFaceDetectOnCurrentImage(showToast = false) {
-  const det = await detectFaceRegionSmart(originalPhotoCanvas, cutoutCanvas);
-  faceCensorState.x = det.x;
-  faceCensorState.y = det.y;
-  faceCensorState.r = det.r;
-  faceCensorState.autoDetected = true;
-  syncFaceCensorUI();
-  if (showToast) {
-    showShareToast(
-      det.detectedBy === 'ai-face'
-        ? '🎯 AIが顔の位置を自動検出しました！（ドラッグで微調整もOK）'
-        : '🎯 シルエット上部から頭部位置を推定しました！丸枠をドラッグして合わせられます'
-    );
+  const mySeq = ++faceDetectSeq;
+  const detectBtn = document.getElementById('btn-detect-face-ai');
+  const prevBtnText = detectBtn ? detectBtn.textContent : '顔位置を自動検出';
+  if (detectBtn) {
+    detectBtn.disabled = true;
+    detectBtn.textContent = '顔を検出中...';
+  }
+  try {
+    const det = await detectFaceRegionSmart(originalPhotoCanvas, cutoutCanvas);
+    if (mySeq !== faceDetectSeq) return; // 後続の検出リクエストがあれば古い結果を破棄
+    faceCensorState.x = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(det.x)));
+    faceCensorState.y = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(det.y)));
+    faceCensorState.r = Math.max(36, Math.min(240, Math.round(det.r)));
+    faceCensorState.autoDetected = true;
+    syncFaceCensorUI();
+    if (showToast) {
+      showShareToast(
+        det.detectedBy === 'ai-face'
+          ? '🎯 AIが顔の位置を自動検出しました！（ドラッグで微調整もOK）'
+          : '🎯 頭部位置を自動推定しました！黄色枠をドラッグして微調整できます'
+      );
+    }
+  } finally {
+    if (detectBtn && mySeq === faceDetectSeq) {
+      detectBtn.disabled = false;
+      detectBtn.textContent = prevBtnText === '顔を検出中...' ? '顔位置を自動検出' : prevBtnText;
+    }
   }
 }
 
@@ -3591,16 +3640,18 @@ document.querySelectorAll('.face-censor-btn').forEach((btn) => {
     const nextMode = btn.dataset.cmode || 'none';
     const wasNone = faceCensorState.mode === 'none';
     faceCensorState.mode = nextMode;
+    // ボタン切替・スライダー表示を0msで即時反映し、AI顔検出の初回ロード待ちでも無反応に見せない！
+    syncFaceCensorUI();
     if (nextMode !== 'none' && (wasNone || !faceCensorState.autoDetected)) {
       await runAutoFaceDetectOnCurrentImage(false);
     }
-    syncFaceCensorUI();
   });
 });
 
 document.getElementById('btn-detect-face-ai').addEventListener('click', async () => {
   if (faceCensorState.mode === 'none') {
     faceCensorState.mode = 'mosaic';
+    syncFaceCensorUI();
   }
   await runAutoFaceDetectOnCurrentImage(true);
 });
@@ -3746,8 +3797,8 @@ function stampBrushAt(x, y) {
 function renderBrushCursorOverlay() {
   overlayCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
 
-  // Draw draggable Face Censor guide ring when active!
-  if (faceCensorState.mode && faceCensorState.mode !== 'none') {
+  // 顔隠しタブ表示中のみ、ドラッグ移動用の黄色ガイド枠を表示！（切抜タブでブラシ操作を邪魔しない）
+  if (currentEditorTab === 'face' && faceCensorState.mode && faceCensorState.mode !== 'none') {
     overlayCtx.save();
     overlayCtx.strokeStyle = '#ffe047';
     overlayCtx.lineWidth = 5;
@@ -3756,21 +3807,25 @@ function renderBrushCursorOverlay() {
     overlayCtx.arc(faceCensorState.x, faceCensorState.y, faceCensorState.r + 4, 0, Math.PI * 2);
     overlayCtx.stroke();
     overlayCtx.setLineDash([]);
+    const badgeX = Math.max(76, Math.min(WORK_SIZE - 76, faceCensorState.x));
+    const badgeY = Math.max(24, faceCensorState.y - faceCensorState.r - 22);
     overlayCtx.fillStyle = '#1c103b';
     overlayCtx.strokeStyle = '#ffe047';
     overlayCtx.lineWidth = 3;
     overlayCtx.beginPath();
-    overlayCtx.roundRect(faceCensorState.x - 66, Math.max(8, faceCensorState.y - faceCensorState.r - 36), 132, 26, 13);
+    overlayCtx.roundRect(badgeX - 66, badgeY - 13, 132, 26, 13);
     overlayCtx.fill();
     overlayCtx.stroke();
     overlayCtx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
     overlayCtx.fillStyle = '#ffe047';
     overlayCtx.textAlign = 'center';
-    overlayCtx.fillText('🙈 ドラッグで移動', faceCensorState.x, Math.max(26, faceCensorState.y - faceCensorState.r - 18));
+    overlayCtx.textBaseline = 'middle';
+    overlayCtx.fillText('ドラッグで移動', badgeX, badgeY + 0.5);
     overlayCtx.restore();
   }
 
-  if (!hoverPt.visible || draggingFaceCensor) return;
+  // 切抜・ブラシタブ以外ではブラシカーソルを出さない（誤って消してしまう混乱を完全防止！）
+  if (currentEditorTab !== 'cut' || !hoverPt.visible || draggingFaceCensor) return;
   const size = getBrushSize();
   const { x, y } = hoverPt;
   const isErase = brushMode === 'erase';
@@ -3819,16 +3874,34 @@ function getCutoutCoords(e) {
 }
 
 function isInsideFaceCensorHandle(pt) {
+  if (currentEditorTab !== 'face') return false;
   if (!faceCensorState.mode || faceCensorState.mode === 'none') return false;
-  return Math.hypot(pt.x - faceCensorState.x, pt.y - faceCensorState.y) <= faceCensorState.r + 14;
+  return Math.hypot(pt.x - faceCensorState.x, pt.y - faceCensorState.y) <= faceCensorState.r + 18;
+}
+
+function beginFaceCensorDrag(pt) {
+  draggingFaceCensor = true;
+  if (isInsideFaceCensorHandle(pt)) {
+    // 枠内を掴んだ時は現在位置からのオフセットを保持して滑らかに移動（ワープ防止！）
+    faceDragOffsetX = faceCensorState.x - pt.x;
+    faceDragOffsetY = faceCensorState.y - pt.y;
+  } else {
+    // 顔隠しタブで枠外をタップした時はそこへスムーズに中心移動（誤って消しゴムで削らない！）
+    faceDragOffsetX = 0;
+    faceDragOffsetY = 0;
+    faceCensorState.x = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.x)));
+    faceCensorState.y = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.y)));
+    renderLiveFaceCensorLayer();
+  }
+  renderBrushCursorOverlay();
 }
 
 function handlePointerMoveOnCutout(e) {
   const pt = getCutoutCoords(e);
   hoverPt = { x: pt.x, y: pt.y, visible: true };
   if (draggingFaceCensor) {
-    faceCensorState.x = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.x)));
-    faceCensorState.y = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.y)));
+    faceCensorState.x = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.x + faceDragOffsetX)));
+    faceCensorState.y = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(pt.y + faceDragOffsetY)));
     renderLiveFaceCensorLayer();
     renderBrushCursorOverlay();
     return;
@@ -3858,11 +3931,15 @@ cutoutCanvas.addEventListener('mousedown', (e) => {
     return;
   }
   const pt = getCutoutCoords(e);
-  if (isInsideFaceCensorHandle(pt)) {
-    draggingFaceCensor = true;
-    renderBrushCursorOverlay();
+  // 顔隠しタブ中は消しゴムで誤削除せず、ドラッグで顔隠しを配置・移動する！
+  if (currentEditorTab === 'face') {
+    if (faceCensorState.mode && faceCensorState.mode !== 'none') {
+      beginFaceCensorDrag(pt);
+    }
     return;
   }
+  // サイズ・回転タブ中もキャンバス誤タップで消えないよう保護
+  if (currentEditorTab !== 'cut') return;
   pushUndoSnapshot();
   isDrawing = true;
   lastPt = pt;
@@ -3931,11 +4008,13 @@ cutoutCanvas.addEventListener('touchstart', (e) => {
     return;
   }
   const pt = getCutoutCoords(e);
-  if (isInsideFaceCensorHandle(pt)) {
-    draggingFaceCensor = true;
-    renderBrushCursorOverlay();
+  if (currentEditorTab === 'face') {
+    if (faceCensorState.mode && faceCensorState.mode !== 'none') {
+      beginFaceCensorDrag(pt);
+    }
     return;
   }
+  if (currentEditorTab !== 'cut') return;
   pushUndoSnapshot();
   isDrawing = true;
   lastPt = pt;
@@ -4037,13 +4116,29 @@ document.getElementById('btn-reset-cutout').addEventListener('click', () => {
 });
 
 document.getElementById('hurt-photo-input').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
+  const inputEl = e.target;
+  const file = inputEl.files?.[0];
   if (!file) return;
   const badge = document.getElementById('hurt-photo-badge');
   badge.textContent = '変顔AI切り抜き中...';
-  const res = await autoCutoutHuman(file);
-  hurtCutoutSource = res.cutCanvas;
-  badge.textContent = '変顔セット完了！';
+  try {
+    const res = await autoCutoutHuman(file);
+    const check = validateCutoutHasSubject(res.cutCanvas, res.engine);
+    if (!check.ok) {
+      inputEl.value = '';
+      badge.textContent = hurtCutoutSource ? '変顔セット済' : '自動マンガ変顔';
+      playSE('buzz', 0.85);
+      showShareToast(check.message);
+      return;
+    }
+    hurtCutoutSource = res.cutCanvas;
+    badge.textContent = '変顔セット完了！';
+  } catch (_) {
+    inputEl.value = '';
+    badge.textContent = hurtCutoutSource ? '変顔セット済' : '自動マンガ変顔';
+    playSE('buzz', 0.85);
+    showShareToast('変顔写真の読み込みに失敗しました。別の写真でお試しください！');
+  }
 });
 
 async function saveCutoutFighterToDeck(forceAsNew = false) {

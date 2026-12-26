@@ -725,6 +725,8 @@ body.in-title-mode #app {
 }
 #cutout-border-canvas, #cutout-censor-canvas, #cutout-overlay-canvas { pointer-events: none; }
 #cutout-canvas { touch-action: none; cursor: none; }
+#cutout-canvas.editor-no-brush-cursor { cursor: grab; }
+#cutout-canvas.editor-no-brush-cursor:active { cursor: grabbing; }
 
 .bg-checker-bar {
   display: flex; align-items: center; gap: 6px; font-size: 0.75rem; flex-wrap: wrap;
