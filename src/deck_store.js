@@ -52,6 +52,16 @@ export async function loadSavedDeck() {
         const upgraded = await generateStarterFighterAsync(sIdx);
         upgraded.id = f.id || upgraded.id;
         if (f.quips) upgraded.quips = f.quips;
+        if (f.actionDataUrls) {
+          for (const k of ['punch', 'kick', 'guard']) {
+            if (f.actionDataUrls[k]) {
+              if (!upgraded.actionDataUrls) upgraded.actionDataUrls = {};
+              if (!upgraded.actionImgs) upgraded.actionImgs = {};
+              upgraded.actionDataUrls[k] = f.actionDataUrls[k];
+              if (f.actionImgs?.[k]) upgraded.actionImgs[k] = f.actionImgs[k];
+            }
+          }
+        }
         loaded[i] = upgraded;
         needsMigration = true;
       }

@@ -1,5 +1,6 @@
 import { playSE, playComboChime, playComicFoley, setBgmIntensity, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, getFighterInkStamp, sanitizeFighterQuips } from './cutout.js';
+import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
@@ -37,6 +38,8 @@ export class WallHoleGame {
 
     this.p1Name = String(opts.p1Name || 'プレイヤー1').slice(0, 6);
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
+    this.p1AvatarImg = opts.p1AvatarImg || null;
+    this.p2AvatarImg = opts.p2AvatarImg || null;
     this.rng = mulberry32(Number(opts.matchSeed) || 202604);
 
     this.totalWalls = Math.max(4, Math.min(8, Number(opts.wallholeWalls) || 6));
@@ -470,14 +473,13 @@ export class WallHoleGame {
       ctx.roundRect(avX, avY, avSz, avSz, 8);
       ctx.fill();
       ctx.stroke();
-      const sprite = getFighterDrawable(fighter, now < ln.hurtUntil);
-      if (sprite) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(avX + 2, avY + 2, avSz - 4, avSz - 4, 6);
-        ctx.clip();
-        ctx.drawImage(sprite, avX + 2, avY + 2, avSz - 4, avSz - 4);
-        ctx.restore();
+      const avInfo = resolvePlayerAvatar(
+        isP1 ? this.p1AvatarImg : this.p2AvatarImg,
+        fighter,
+        now < ln.hurtUntil
+      );
+      if (avInfo.img) {
+        drawAvatarInsideRect(ctx, avInfo, avX + 2, avY + 2, avSz - 4, avSz - 4, 6);
       }
 
       const textX = isP1 ? avX + avSz + 6 : x + 6;

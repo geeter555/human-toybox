@@ -3,6 +3,7 @@ import decomp from 'poly-decomp';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { playSE, playComboChime, playComicFoley, setBgmIntensity, playJingle, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
+import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
@@ -217,12 +218,14 @@ export class OhajikiGame {
     this.isLocal2P = Boolean(opts.isLocal2P && !this.isOnline);
     this.myLabel = (!this.isOnline || this.net.role === 'host') ? 'p1' : 'p2';
 
-    // カスタムユーザーネーム（最大6文字）
+    // カスタムユーザーネーム（最大6文字）＆プロフィール画像（未設定時は使用キャラ画像）
     this.p1Name = sanitizeTag(opts.p1Name, 'プレイヤー1');
     this.p2Name = sanitizeTag(
       opts.p2Name,
       this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU'
     );
+    this.p1AvatarImg = opts.p1AvatarImg || null;
+    this.p2AvatarImg = opts.p2AvatarImg || null;
 
     const cmKey = opts.chaosMode || 'standard';
     this.chaosMode = CHAOS_MODES[cmKey] ? cmKey : 'standard';
@@ -4021,7 +4024,11 @@ export class OhajikiGame {
     const facePrimary = isP1Face ? '#00a8ff' : '#ff2d78';
     const faceLight = isP1Face ? '#67e8ff' : '#ff85b8';
     const faceBody = isP1Face ? this.p1 : this.p2;
-    const faceSprite = faceBody?.fighter ? getFighterDrawable(faceBody.fighter, false) : null;
+    const faceAvatar = resolvePlayerAvatar(
+      isP1Face ? this.p1AvatarImg : this.p2AvatarImg,
+      faceBody?.fighter,
+      false
+    );
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -4085,17 +4092,9 @@ export class OhajikiGame {
     ctx.arc(0, 0, innerR, 0, Math.PI * 2);
     ctx.fill();
 
-    // ファイター実写ポートレート（丸型クリップ）
-    if (faceSprite) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, innerR - 4, 0, Math.PI * 2);
-      ctx.clip();
-      const sw = faceSprite.naturalWidth || faceSprite.width || 120;
-      const sh = faceSprite.naturalHeight || faceSprite.height || 120;
-      const fit = Math.max((innerR * 1.9) / sw, (innerR * 1.9) / sh);
-      ctx.drawImage(faceSprite, -(sw * fit) / 2, -(sh * fit) * 0.44, sw * fit, sh * fit);
-      ctx.restore();
+    // プレイヤープロフィール画像（未登録時は使用キャラ・丸型クリップ）
+    if (faceAvatar.img) {
+      drawAvatarInsideRect(ctx, faceAvatar, -(innerR - 4), -(innerR - 4), (innerR - 4) * 2, (innerR - 4) * 2, innerR);
     }
 
     // プレイヤー識別ラベル（下縁に1P / 2P）
@@ -6010,7 +6009,11 @@ export class OhajikiGame {
       const pCx = pX0 + pW / 2;
       const pCy = pY0 + pH / 2;
       const pRot = isLeft ? -0.05 : 0.05;
-      const sprite = body?.fighter ? getFighterDrawable(body.fighter, false) : null;
+      const avatarInfo = resolvePlayerAvatar(
+        isLeft ? this.p1AvatarImg : this.p2AvatarImg,
+        body?.fighter,
+        false
+      );
 
       ctx.save();
       ctx.translate(pCx, pCy);
@@ -6020,18 +6023,8 @@ export class OhajikiGame {
       ctx.roundRect(-pW / 2, -pH / 2, pW, pH, Math.max(4, pW * 0.10));
       ctx.fill();
 
-      if (sprite) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(-pW / 2, -pH / 2, pW, pH, Math.max(4, pW * 0.10));
-        ctx.clip();
-        const sw = sprite.naturalWidth || sprite.width || 120;
-        const sh = sprite.naturalHeight || sprite.height || 120;
-        const fitScale = Math.max(pW / sw, pH / sh) * 1.12;
-        const dw = sw * fitScale;
-        const dh = sh * fitScale;
-        ctx.drawImage(sprite, -dw / 2, -dh * 0.44, dw, dh);
-        ctx.restore();
+      if (avatarInfo.img) {
+        drawAvatarInsideRect(ctx, avatarInfo, -pW / 2, -pH / 2, pW, pH, Math.max(4, pW * 0.10));
       }
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = Math.max(1.5, thinWhite * 0.92);

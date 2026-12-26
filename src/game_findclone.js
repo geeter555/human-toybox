@@ -1,5 +1,6 @@
 import { playSE, playComboChime, playComicFoley, setBgmIntensity, playJingle, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
+import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { MATCH_PHASES, MatchPhaseMachine, CommandLog } from './game_core.js';
@@ -32,6 +33,8 @@ export class FindCloneGame {
 
     this.p1Name = String(opts.p1Name || 'プレイヤー1').slice(0, 6);
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
+    this.p1AvatarImg = opts.p1AvatarImg || null;
+    this.p2AvatarImg = opts.p2AvatarImg || null;
     this.rng = mulberry32(Number(opts.matchSeed) || 7772026);
 
     this.targetWins = Math.max(2, Math.min(5, Number(opts.findcloneTargetWins) || 3));
@@ -352,24 +355,48 @@ export class FindCloneGame {
       ctx.fill();
       ctx.stroke();
 
+      // プレイヤープロフィール丸アイコン（未登録時は出場キャラ）
+      const avSz = isCompact ? 34 : 42;
+      const avX = isP1 ? (x + 6) : (x + cardW - avSz - 6);
+      const avY = hudTopY + (hudCardH - avSz) / 2;
+      const avInfo = resolvePlayerAvatar(
+        isP1 ? this.p1AvatarImg : this.p2AvatarImg,
+        isP1 ? this.p1Fighter : this.p2Fighter,
+        false
+      );
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+      ctx.fill();
+      if (avInfo.img) {
+        drawAvatarInsideRect(ctx, avInfo, avX + 1.5, avY + 1.5, avSz - 3, avSz - 3, avSz);
+      }
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const textX = isP1 ? (avX + avSz + 6) : (x + 8);
+      const textW = Math.max(28, cardW - avSz - 20);
       const labelName = appSt.colorblindAssist ? `${isP1 ? '★' : '◆'}${dispName}` : dispName;
-      ctx.font = `900 ${isCompact ? 12 : 15}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `900 ${isCompact ? 11.5 : 14.5}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = isP1 ? 'left' : 'right';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 3.5;
       ctx.fillStyle = '#ffffff';
-      const nx = isP1 ? x + 10 : x + cardW - 10;
-      ctx.strokeText(labelName, nx, hudTopY + (isCompact ? 20 : 24), cardW - 20);
-      ctx.fillText(labelName, nx, hudTopY + (isCompact ? 20 : 24), cardW - 20);
+      const nx = isP1 ? textX : (textX + textW);
+      ctx.strokeText(labelName, nx, hudTopY + (isCompact ? 20 : 24), textW);
+      ctx.fillText(labelName, nx, hudTopY + (isCompact ? 20 : 24), textW);
 
       // 勝利★マーク
-      const starR = isCompact ? 6.5 : 8.2;
-      const starGap = isCompact ? 15 : 19;
+      const starR = isCompact ? 6.0 : 8.0;
+      const starGap = isCompact ? 14 : 18;
       const sy = hudTopY + hudCardH - (isCompact ? 18 : 20);
       for (let i = 0; i < this.targetWins; i++) {
         const sx = isP1
-          ? x + 10 + starR + i * starGap
-          : x + cardW - 10 - starR - (this.targetWins - 1 - i) * starGap;
+          ? textX + starR + i * starGap
+          : (textX + textW) - starR - (this.targetWins - 1 - i) * starGap;
         const filled = i < wins;
         ctx.save();
         ctx.translate(sx, sy);

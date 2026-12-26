@@ -245,14 +245,14 @@
 
         <button class="lobby-game-card" data-game="ragdoll">
           <div class="card-thumb-wrap">
-            <img src="/assets/cards/card_ragdoll.jpg" alt="真顔ハリセン大乱闘" />
+            <img src="/assets/cards/card_ragdoll.jpg" alt="タイマンボコスカ乱闘" />
             <span class="card-number">GAME 03</span>
             <span class="card-record-pill hidden" data-rec-game="ragdoll"></span>
           </div>
           <div class="card-body">
-            <strong>真顔ハリセン大乱闘</strong>
-            <small>殴る・蹴る・ガードの3すくみ＆<wbr>実写ポーズ変形の大乱闘！</small>
-            <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約1分</span><span class="card-meta-pill pill-genre">2D大乱闘</span></div>
+            <strong>タイマンボコスカ乱闘</strong>
+            <small>殴る・蹴る・ガードの3すくみ＆<wbr>タイプ別必殺技の実写格ゲー！</small>
+            <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約1分</span><span class="card-meta-pill pill-genre">3すくみ格闘</span></div>
           </div>
         </button>
 
@@ -445,7 +445,7 @@
           </div>
 
           <div id="ragdoll-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">真顔ハリセン設定</div>
+            <div class="mp-label">タイマンボコスカ設定</div>
             <div class="bridge-quick-bar">
               <button id="btn-ragdoll-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
@@ -559,6 +559,7 @@
           <div id="prep-matchup-stage" class="mp-matchup-stage">
             <div id="matchup-box-p1" class="matchup-fighter active-slot">
               <div class="matchup-top-tags">
+                <img id="prep-p1-avatar-img" class="mini-profile-avatar" alt="プロフィール画像" draggable="false" />
                 <input type="text" id="prep-p1-username" class="card-uname-input p1-uname" maxlength="6" placeholder="プレイヤー1" title="あなたのネーム（最大6文字）" />
               </div>
               <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img" alt="1Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
@@ -672,7 +673,7 @@
           </div>
           <div id="detail-sp-type-card" class="detail-sp-type-card"></div>
 
-          <!-- GAME 03 真顔ハリセン大乱闘用：カスタム技ポーズ登録（任意・未登録技は1枚写真から骨格自動変形） -->
+          <!-- GAME 03 タイマンボコスカ乱闘用：カスタム技ポーズ登録（任意・未登録技は1枚写真から骨格自動変形） -->
           <div id="deck-action-poses-box" class="deck-action-poses-box">
             <div class="deck-action-poses-head">
               <strong>格ゲー技ポーズ（任意・GAME 03用）</strong>
@@ -1333,7 +1334,7 @@
           </div>
         </div>
 
-        <!-- GAME 3: 真顔ハリセン大乱闘 横画面3ボタン＋SP必殺バー（殴る＞蹴る＞ガードの3すくみ！） -->
+        <!-- GAME 3: タイマンボコスカ乱闘 横画面3ボタン＋タイプ別SP必殺バー（殴る＞蹴る＞ガードの3すくみ！） -->
         <div id="ragdoll-controls" class="ragdoll-controls-dock hidden">
           <div class="ragdoll-fight-bar">
             <button id="btn-rag-punch" class="img-btn btn-pink rag-cmd-btn rag-cmd-punch" type="button">
@@ -1350,8 +1351,8 @@
             </button>
             <button id="btn-rag-sp" class="img-btn btn-gold rag-cmd-btn rag-cmd-sp" type="button" disabled>
               <i id="rag-sp-fill" class="rag-sp-fill" style="width:0%"></i>
-              <span id="rag-sp-label" class="rag-cmd-main">黄金SP 0%</span>
-              <small id="rag-sp-sub" class="rag-cmd-sub">無敵ハリセン</small>
+              <span id="rag-sp-label" class="rag-cmd-main">必殺SP 0%</span>
+              <small id="rag-sp-sub" class="rag-cmd-sub">タイプ別必殺技</small>
             </button>
           </div>
         </div>
@@ -1481,7 +1482,7 @@
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！ルールで<strong>台座（標準 / 極細 / 最大傾斜25°シーソー）</strong>・降るキャラ・サイズ・強風・持ち時間（20秒/30秒/無制限）を変更できます。</li>
-                <li><strong>GAME 03 真顔ハリセン大乱闘：</strong>スマホ横画面で遊べる、アイテムなしのリアルタイム3すくみ格闘乱闘！<strong>「殴る」＞「蹴る」＞「ガード」＞「殴る」</strong>の読み合いでダメージ％を溜め、SP100%の無敵「超巨大・黄金ハリセン」で場外へ吹っ飛ばせ！1枚の写真から骨格を自動変形させて動くほか、マイキャラデッキで殴る・蹴る・ガード専用の実写ポーズも登録できます。ルールで<strong>先取本数（1〜3本）＆ステージ（標準リング / 狭小リング / ツルツル氷）</strong>を選択可能。</li>
+                <li><strong>GAME 03 タイマンボコスカ乱闘：</strong>スマホ横画面で遊べる、アイテムなしのリアルタイム3すくみ実写格ゲー！<strong>「殴る」＞「蹴る」＞「ガード」＞「殴る」</strong>の読み合いと、<strong>キャラ4タイプ別の特性＆無敵SP必殺技</strong>で相手を場外へ吹っ飛ばせ！1枚の写真から骨格を自動変形させて動くほか、マイキャラデッキで殴る・蹴る・ガード専用の実写ポーズも登録できます。ルールで<strong>先取本数（1〜3本）＆ステージ（標準リング / 狭小リング / ツルツル氷）</strong>を選択可能。</li>
                 <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転＆上下スライドでフィット！キャラ左側のラインが<strong>緑色</strong>に光っていれば通過OKの合図。引っかかるとキャラ魚拓を残してライフ減少。ルールで<strong>総枚数（4/6/8枚）＆スピード（ふつう/爆速）</strong>を変更可能。</li>
                 <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。ルールで<strong>先取本数（2/3/5本）＆群衆数（標準/カオス大群）</strong>を選択可能。</li>
                 <li><strong>PARTY GP H-1グランプリ：</strong>厳選3種目ツアー、または全5種目フル制覇コースを連戦して総合チャンピオンを決定！</li>
@@ -1512,7 +1513,7 @@
                 <li><strong>アクセシビリティ設定：</strong>設定画面から「画面揺れ演出」「点滅・フラッシュ控えめ」「色覚サポート（1Pに★・2Pに◆併記＋ニセモノさがし色違いに破線リング）」をいつでも切り替えられます。</li>
                 <li><strong>Q. 登録したキャラや記録はどこに保存される？</strong><br>すべてお使いのスマホ・PCブラウザ内（ローカル保存）のみに保存され、外部サーバーへ勝手に保存されることはありません。別端末へ移す場合は「配信パック保存」をご利用ください。</li>
                 <li><strong>Q. オンライン対戦はいつ遊べる？</strong><br>現在、リアルタイム同期の本格オンライン対戦へパワーアップ準備中です。公開までシングルプレイ＆同じ端末での2P対戦をお楽しみください！</li>
-                <li><strong>クレジット：</strong>実況ボイスに <b>VOICEVOX:玄野武宏</b>、ベクターアイコンに <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a>（CC BY 3.0）、フォントに Google Fonts（SIL OFL）、物理演算に Planck.js / Matter.js（MIT）を使用しています。</li>
+                <li><strong>クレジット：</strong>ベクターアイコンに <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a>（CC BY 3.0）、フォントに Google Fonts（SIL OFL）、物理演算に Planck.js / Matter.js（MIT）を使用しています。</li>
               </ul>
             </div>
           </details>
@@ -1611,6 +1612,7 @@
             <small class="settings-uname-note">対戦画面に反映</small>
           </div>
           <div class="settings-uname-row">
+            <img id="settings-profile-avatar-img" class="mini-profile-avatar" alt="プロフィール画像" draggable="false" />
             <input type="text" id="lobby-p1-username" class="uname-input settings-uname-input" maxlength="6" placeholder="プレイヤー1" />
             <button id="btn-settings-save-username" type="button" class="mini-pill active-tool settings-uname-save-btn">決定</button>
           </div>
@@ -1635,15 +1637,8 @@
             <b id="val-se-vol">85%</b>
           </div>
 
-          <div class="vol-slider-row">
-            <span class="vol-label">実況ボイス</span>
-            <input type="range" id="slider-voice-vol" min="0" max="100" value="90" />
-            <b id="val-voice-vol">90%</b>
-          </div>
-
           <div class="settings-sub-actions">
             <button id="btn-test-se" class="mini-pill">効果音テスト</button>
-            <button id="btn-test-voice" class="mini-pill">ボイステスト</button>
           </div>
         </div>
 
@@ -1697,7 +1692,6 @@
           <ul class="credits-list">
             <li><b>BGM：</b>OpenTracks（旧 DOVA-SYNDROME）<br>「どうぶつ大運動会」MAKOOTO ／「たのしいパーティ」ゆーぎり ／「MATCH UP!!」マイマイシ ／「パズルDEポンっ！」motomuge ／「Do-Battle!!」チョコミント ／「Thinking time」HRK ／「Thinking Time」MFP</li>
             <li><b>効果音（SE）：</b>効果音ラボ（Sound Effect Lab） / WebAudio プロシージャル合成</li>
-            <li><b>実況ボイス：</b>VOICEVOX:玄野武宏</li>
             <li><b>アイコン：</b>game-icons.net（Lorc, Delapouite, Skoll, Caro Asercion 他 / CC BY 3.0）</li>
             <li><b>フォント：</b>Google Fonts（Reggae One / Luckiest Guy / Potta One / RocknRoll One / Lilita One / M PLUS Rounded 1c / SIL OFL）</li>
             <li><b>物理演算：</b>Planck.js (Box2D / MIT), Matter.js (MIT)</li>
@@ -1762,7 +1756,29 @@
           <strong id="customize-modal-title">カスタマイズメニュー</strong>
           <button id="btn-close-customize-modal" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
-        <p class="customize-modal-lead">編集したい項目をえらんでください</p>
+        <p class="customize-modal-lead">プロフィール画像・デッキ・スタンプを自由にカスタマイズ！</p>
+
+        <!-- 新規：プレイヤープロフィール画像設定（未登録時は出場キャラ画像を自動採用） -->
+        <div id="customize-profile-box" class="customize-profile-box">
+          <div class="customize-profile-left">
+            <img id="custom-profile-avatar-img" class="profile-avatar-preview" alt="プロフィール画像プレビュー" draggable="false" />
+          </div>
+          <div class="customize-profile-right">
+            <div class="customize-profile-head">
+              <span class="customize-link-badge badge-profile">PROFILE</span>
+              <strong>プロフィール画像</strong>
+            </div>
+            <small id="custom-profile-avatar-status">未登録（各試合の使用キャラを表示）</small>
+            <div class="customize-profile-actions">
+              <label class="mini-pill active-tool profile-upload-btn">
+                <input type="file" id="profile-avatar-file-input" accept="image/*" hidden />
+                <span>画像を選ぶ</span>
+              </label>
+              <button id="btn-clear-profile-avatar" type="button" class="mini-pill danger-pill" disabled>キャラ表示に戻す</button>
+            </div>
+          </div>
+        </div>
+
         <div class="customize-link-grid">
           <button id="btn-custom-open-deck" type="button" class="customize-link-card">
             <span class="customize-link-badge badge-deck">DECK</span>
@@ -1857,9 +1873,9 @@
               <small>手足を引っかけてキャラを積み上げろ！</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/cards/card_ragdoll.jpg" alt="真顔ハリセン大乱闘" />
-              <strong>真顔ハリセン大乱闘</strong>
-              <small>巨大ハリセン＆キックで吹き飛ばせ！</small>
+              <img src="/assets/cards/card_ragdoll.jpg" alt="タイマンボコスカ乱闘" />
+              <strong>タイマンボコスカ乱闘</strong>
+              <small>3すくみ＆タイプ別必殺技の実写格ゲー！</small>
             </div>
           </div>
         </div>

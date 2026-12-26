@@ -59,7 +59,13 @@ import { OhajikiGame, GIMMICK_PRESETS, CHAOS_MODES, SP_SKILL_TYPES, getFighterSp
 import { generateAndDownloadResultCard } from './result_card.js';
 import { preloadVictoryLottie, playVictoryLottie, stopVictoryLottie } from './victory_lottie.js';
 import { KumitaisoBridgeGame } from './game_bridge.js';
-import { RagdollBrawlGame } from './game_ragdoll.js';
+import { RagdollBrawlGame, getRagdollSpProfile } from './game_ragdoll.js';
+import {
+  loadProfileAvatarDataUrl,
+  getProfileAvatarImage,
+  saveProfileAvatarFromFile,
+  clearProfileAvatar
+} from './profile_avatar.js';
 import { WallHoleGame } from './game_wallhole.js';
 import { FindCloneGame } from './game_findclone.js';
 import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
@@ -235,23 +241,23 @@ const GAME_INFO = {
   },
   ragdoll: {
     num: 'GAME 03',
-    title: '真顔ハリセン大乱闘',
+    title: 'タイマンボコスカ乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: 'スマホ横画面で遊べるリアルタイム3すくみ1本道バトル！アイテムなしの純粋な読み合い（殴る＞蹴る＞ガード＞殴る）で％を溜め、SP100%の「超巨大・黄金ハリセン」で相手を場外へ吹っ飛ばせ！',
+    rule: 'スマホ横画面で遊べるリアルタイム3すくみ1本道実写格ゲー！アイテムなしの純粋な読み合い（殴る＞蹴る＞ガード＞殴る）と4タイプ別特性＆必殺技で相手を場外へ吹っ飛ばせ！',
     ruleLines: [
-      'アイテムなしの1本道リアルタイム3すくみ乱闘！（スマホ自動横画面対応）',
-      '「殴る ＞ 蹴る ＞ ガード ＞ 殴る」の読み合い＆無敵の黄金ハリセンSPで場外へ吹っ飛ばせ！'
+      'アイテムなしの1本道リアルタイム3すくみ実写格ゲー！（スマホ自動横画面対応）',
+      '「殴る ＞ 蹴る ＞ ガード ＞ 殴る」の読み合い＆キャラタイプ別SP必殺技で場外へ吹っ飛ばせ！'
     ],
     controls: [
       { key: '① 殴る・蹴る・ガード（3すくみ）', desc: '🔴殴る（最速・蹴り潰し）＞ 🟠蹴る（ガード破壊）＞ 🔵ガード（殴りを反射カウンター！）<br>※PCは A/S/D キー・2Pは J/K/L キーでも操作できます。', svg: SVG_ILLUS.ragKick },
-      { key: '② 黄金ハリセンSP＆技ポーズ', desc: 'ゲージ100%で「黄金SP」（Spaceキー）発動！3すくみ無視の無敵ハリセンで決着！<br>1枚の写真から骨格自動変形するほか、デッキで各技の専用ポーズ写真も登録可能。', svg: SVG_ILLUS.ragJump }
+      { key: '② 4タイプ別特性＆SP必殺技', desc: 'POWER（正拳突き＆火力UP）／WEIGHT（地震ダイブ＆鉄壁アーマー）／SPEED（音速4連打＆最速発生）／ROLL（サイクロン投げ＆SP爆増）！<br>※PCは Space キーでSP発動。デッキで各技の専用写真ポーズも登録可能！', svg: SVG_ILLUS.ragJump }
     ],
     tips: [
-      '<strong>3すくみの極意：</strong>相手の蹴りの予備動作を見たら最速の「殴る」で割り込み！殴り連打には「ガード」で真顔カウンター＋SP大量チャージ！',
-      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」のオリジナル写真を登録すると、技を出した瞬間に自分の実写技ポーズへ切り替わります！'
+      '<strong>キャラタイプが戦術を変える：</strong>POWERは高火力・WEIGHTは鉄壁＆6秒アーマー・SPEEDは最速割り込み・ROLLは必殺連発と崖際投げが強力！',
+      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」の実写写真を登録すると、技を出した瞬間にオリジナル技ポーズへ切り替わります！'
     ],
-    tip: '殴る＞蹴る＞ガード＞殴りの3すくみ読み合い！デッキで殴る・蹴る・ガード専用写真を登録すると自分だけの格ゲー技が炸裂するぞ！'
+    tip: '殴る＞蹴る＞ガード＞殴りの3すくみ＋4タイプ別の特性＆必殺技！デッキで殴る・蹴る・ガードのオリジナル技ポーズ写真も登録できるぞ！'
   },
   wallhole: {
     num: 'GAME 04',
@@ -921,7 +927,6 @@ function syncSettingsModalUI() {
   };
   setVolSlider('slider-bgm-vol', 'val-bgm-vol', st.bgmVolume);
   setVolSlider('slider-se-vol', 'val-se-vol', st.seVolume);
-  setVolSlider('slider-voice-vol', 'val-voice-vol', st.voiceVolume);
 
   const shakeBtn = document.getElementById('btn-settings-shake');
   if (shakeBtn) {
@@ -1393,17 +1398,8 @@ document.getElementById('slider-se-vol').addEventListener('input', (e) => {
   }
 });
 
-document.getElementById('slider-voice-vol').addEventListener('input', (e) => {
-  const v = Number(e.target.value);
-  updateAppSettings({ voiceVolume: v, ...(v > 0 ? { masterMuted: false } : {}) });
-  syncSettingsModalUI();
-});
-
-document.getElementById('btn-test-se').addEventListener('click', () => {
+document.getElementById('btn-test-se')?.addEventListener('click', () => {
   playSE('hit_heavy', 0.95);
-});
-document.getElementById('btn-test-voice').addEventListener('click', () => {
-  announceAction('voice_test', '音量バッチリ！');
 });
 
 document.getElementById('btn-settings-shake').addEventListener('click', () => {
@@ -2052,7 +2048,7 @@ function updateLobbyCounts() {
 const LOBBY_DOG_HINTS = {
   ohajiki: 'おはじきスマッシュ！ラウンド先取戦で大激突！',
   bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
-  ragdoll: '真顔ハリセン大乱闘！殴る・蹴る・ガードの3すくみで吹き飛ばせ！',
+  ragdoll: 'タイマンボコスカ乱闘！殴る・蹴る・ガードとタイプ別必殺技で吹き飛ばせ！',
   wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィット！',
   findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲！',
   grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めろ！'
@@ -2076,13 +2072,59 @@ document.getElementById('btn-lobby-cutout').addEventListener('click', () => {
   openCutoutEditor();
 });
 
+function syncProfileAvatarUI() {
+  const customUrl = loadProfileAvatarDataUrl();
+  const hasCustom = Boolean(customUrl);
+  const fallbackSrc = getP1Fighter()
+    ? getFighterPreviewSrcRespectingSafeMode(getP1Fighter(), false)
+    : '';
+  const dispSrc = hasCustom ? customUrl : fallbackSrc;
+
+  ['custom-profile-avatar-img', 'settings-profile-avatar-img', 'prep-p1-avatar-img'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (dispSrc) el.src = dispSrc;
+    el.classList.toggle('is-custom-profile', hasCustom);
+  });
+
+  const statusEl = document.getElementById('custom-profile-avatar-status');
+  if (statusEl) {
+    statusEl.textContent = hasCustom
+      ? '登録済み（コイントス・試合HUD・勝敗カードに表示中）'
+      : '未登録（各試合の使用キャラ画像を自動表示）';
+  }
+  const clearBtn = document.getElementById('btn-clear-profile-avatar');
+  if (clearBtn) clearBtn.disabled = !hasCustom;
+}
+
 function closeCustomizeModal() {
   document.getElementById('customize-modal')?.classList.add('hidden');
 }
 
 document.getElementById('btn-lobby-customize').addEventListener('click', () => {
   updateLobbyCounts();
+  syncProfileAvatarUI();
   document.getElementById('customize-modal').classList.remove('hidden');
+});
+document.getElementById('profile-avatar-file-input')?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    await saveProfileAvatarFromFile(file);
+    syncProfileAvatarUI();
+    playSE('confirm_big', 0.85);
+    showShareToast('プロフィール画像を登録しました！');
+  } catch (err) {
+    console.warn('[ProfileAvatarUpload]', err);
+    showShareToast('プロフィール画像の読み込みに失敗しました。');
+  }
+});
+document.getElementById('btn-clear-profile-avatar')?.addEventListener('click', () => {
+  clearProfileAvatar();
+  syncProfileAvatarUI();
+  playSE('cancel', 0.75);
+  showShareToast('プロフィール画像を解除しました（使用キャラを表示します）');
 });
 document.getElementById('btn-close-customize-modal').addEventListener('click', closeCustomizeModal);
 document.getElementById('customize-modal').addEventListener('click', (e) => {
@@ -2304,6 +2346,7 @@ function handleP1NameInput(val) {
   userNames.p1 = String(val || '').slice(0, 6);
   saveUsernames();
   syncUsernameInputsUI();
+  syncProfileAvatarUI();
   syncBattleStampButtonsUI();
   syncStreamerCounterUI();
   syncSafeModeUI();
@@ -2338,6 +2381,7 @@ document.getElementById('prep-p2-username').addEventListener('input', (e) => {
   userNames.p2 = String(e.target.value || '').slice(0, 6);
   saveUsernames();
   syncUsernameInputsUI();
+  syncProfileAvatarUI();
   syncBattleStampButtonsUI();
   syncStreamerCounterUI();
   syncSafeModeUI();
@@ -2444,12 +2488,11 @@ function renderGamePrepScreen() {
     const spBadge = document.getElementById(`${prefix}-sp-type-badge`);
     if (spBadge) {
       if (selectedGame === 'ragdoll') {
+        const ragProf = getRagdollSpProfile(fighter);
         const regCount = ACTION_POSE_KEYS.filter((k) => Boolean(fighter.actionDataUrls?.[k] || fighter.actionImgs?.[k])).length;
-        const dotCol = regCount > 0 ? '#ff2d78' : '#00b4ff';
-        spBadge.innerHTML = `<span class="sp-dot" style="background:${dotCol}"></span><span class="sp-btxt">${regCount > 0 ? `技ポーズ ${regCount}/3 登録済` : '骨格自動変形対応'}</span>`;
-        spBadge.title = regCount > 0
-          ? '登録した専用ポーズ写真と骨格自動変形で戦います（デッキで変更可）'
-          : '1枚の写真から殴る・蹴る・ガードを自動変形！デッキで専用ポーズも登録できます';
+        const poseNote = regCount > 0 ? `・技写真${regCount}/3` : '';
+        spBadge.innerHTML = `<span class="sp-dot" style="background:${ragProf.color}"></span><span class="sp-btxt">必殺：${ragProf.short}${poseNote}</span>`;
+        spBadge.title = `【${ragProf.statLabel}】特性：${ragProf.passiveDesc} ／ SP：${ragProf.name}（${ragProf.spDesc}）`;
       } else {
         const spProf = getFighterSpProfile(fighter);
         spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">必殺：${spProf.short}</span>`;
@@ -2468,6 +2511,7 @@ function renderGamePrepScreen() {
   fillFighterGraph('p2', f2);
 
   syncUsernameInputsUI();
+  syncProfileAvatarUI();
   syncBattleStampButtonsUI();
   syncStreamerCounterUI();
   syncSafeModeUI();
@@ -2912,7 +2956,7 @@ ACTION_POSE_KEYS.forEach((actKey) => {
         showShareToast('人物・被写体を検出できませんでした。別の写真でお試しください！');
         return;
       }
-      const sticker = buildActionPoseSticker(res.canvas, currentEditorBorderOpts());
+      const sticker = await buildActionPoseSticker(res.canvas, currentEditorBorderOpts());
       if (!target.actionDataUrls) target.actionDataUrls = {};
       if (!target.actionImgs) target.actionImgs = {};
       target.actionDataUrls[actKey] = sticker.dataUrl;
@@ -5124,13 +5168,15 @@ function launchSingleStage(stageMode) {
     if (!btn || !fill || !lbl) return;
     const pct = Math.max(0, Math.min(100, Math.round(st.mySp || 0)));
     const ready = Boolean(st.ready);
+    const prof = st.spProfile || getRagdollSpProfile(myFighter);
     fill.style.width = `${pct}%`;
+    btn.style.setProperty('--rag-sp-accent', prof.color || '#ffe047');
     btn.disabled = !ready;
     btn.classList.toggle('is-ready', ready);
-    lbl.textContent = ready ? '黄金ハリセン!!' : `黄金SP ${pct}%`;
-    if (sub) sub.textContent = ready ? 'タップで無敵発動!' : '無敵ハリセン';
+    lbl.textContent = ready ? `${prof.short}!!` : `SP ${pct}%`;
+    if (sub) sub.textContent = ready ? 'タップで無敵発動!' : `${prof.statLabel}：${prof.short}`;
   };
-  syncRagdollSpBtnUI({ mySp: 0, ready: false });
+  syncRagdollSpBtnUI({ mySp: 0, ready: false, spProfile: getRagdollSpProfile(myFighter) });
 
   // スマホ横画面ロック（対応ブラウザのみ任意実行・非対応やiOSはCSS90度仮想横画面が自動発動）
   if (stageMode === 'ragdoll' && window.innerWidth <= 920) {
@@ -5314,11 +5360,17 @@ function launchSingleStage(stageMode) {
   const effectiveP1F = stageMode === 'bridge' ? (bridgeRoster[0] || p1F) : p1F;
   const effectiveP2F = stageMode === 'bridge' ? (bridgeRoster[1] || bridgeRoster[0] || p2F) : p2F;
 
+  const myProfileAvatarImg = getProfileAvatarImage();
+  const p1AvatarImg = (!isOnline || p2p.role === 'host') ? myProfileAvatarImg : null;
+  const p2AvatarImg = (isOnline && p2p.role === 'guest') ? myProfileAvatarImg : null;
+
   const gameOpts = {
     net: netBridge,
     isLocal2P,
     p1Name: p1DisplayName,
     p2Name: p2DisplayName,
+    p1AvatarImg,
+    p2AvatarImg,
     targetWins: ohajikiTargetWins,
     gimmickDensity: ohajikiGimmickDensity,
     turnMode: 'turn',
@@ -5500,7 +5552,11 @@ document.querySelectorAll('.cutout-mtab').forEach((btn) => {
 document.getElementById('btn-save-result-card').addEventListener('click', async () => {
   if (!lastFinishedSummary) return;
   playSE('confirm_big', 0.88);
-  const ok = await generateAndDownloadResultCard(lastFinishedSummary);
+  const ok = await generateAndDownloadResultCard({
+    ...lastFinishedSummary,
+    p1AvatarImg: lastFinishedSummary?.p1AvatarImg || getProfileAvatarImage(),
+    p2AvatarImg: lastFinishedSummary?.p2AvatarImg || null
+  });
   if (ok) {
     showShareToast('勝敗ショット記念画像を保存しました！LINEやXに貼って自慢しよう！');
   }
@@ -5729,9 +5785,11 @@ window.addEventListener('keyup', (e) => {
   p2Idx = Math.min(1, deck.length - 1);
   attachSpringButtons();
   updateLobbyCounts();
+  syncProfileAvatarUI();
   syncOnlineShareLabels();
   syncSettingsModalUI();
   syncUsernameInputsUI();
+  syncProfileAvatarUI();
   syncBattleStampButtonsUI();
   syncStreamerCounterUI();
   syncSafeModeUI();

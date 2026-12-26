@@ -1,5 +1,6 @@
 import { DEFAULT_PUBLIC_URL } from './share_qr.js';
 import { getFighterDrawable } from './cutout.js';
+import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 
 function loadImage(src) {
   return new Promise((resolve) => {
@@ -146,6 +147,8 @@ export async function generateAndDownloadResultCard(summary) {
   const loseScore = p1Won ? summary.p2Wins : summary.p1Wins;
   const winFighter = p1Won ? summary.p1Fighter : summary.p2Fighter;
   const loseFighter = p1Won ? summary.p2Fighter : summary.p1Fighter;
+  const winAvatar = resolvePlayerAvatar(p1Won ? summary.p1AvatarImg : summary.p2AvatarImg, winFighter, false);
+  const loseAvatar = resolvePlayerAvatar(p1Won ? summary.p2AvatarImg : summary.p1AvatarImg, loseFighter, false);
 
   // 2. Top Header: Logo + Mode Pill
   if (logoImg) {
@@ -180,18 +183,27 @@ export async function generateAndDownloadResultCard(summary) {
   }
   drawCrown(ctx, winX, winY - 166, 1.05);
 
-  // WINNER Ribbon & Name
+  // WINNER Ribbon & Name (+ Player Profile Avatar)
   ctx.fillStyle = '#ff2442';
   ctx.strokeStyle = '#1c103b';
   ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.roundRect(winX - 150, 528, 300, 68, 22); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(winX - 156, 528, 312, 68, 22); ctx.fill(); ctx.stroke();
+  if (winAvatar.img) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(winX - 122, 562, 24, 0, Math.PI * 2); ctx.fill();
+    drawAvatarInsideRect(ctx, winAvatar, winX - 144, 540, 44, 44, 24);
+    ctx.strokeStyle = '#ffe047';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(winX - 122, 562, 24, 0, Math.PI * 2); ctx.stroke();
+  }
+  const winTxtCx = winAvatar.img ? (winX + 22) : winX;
   ctx.font = 'bold 20px Lilita One, sans-serif';
   ctx.fillStyle = '#ffe047';
   ctx.textAlign = 'center';
-  ctx.fillText('👑 WINNER!!', winX, 553);
-  ctx.font = '400 25px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
+  ctx.fillText('👑 WINNER!!', winTxtCx, 553);
+  ctx.font = '400 24px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${winName}（${winFighter?.title || 'マイキャラ'}）`, winX, 584, 276);
+  ctx.fillText(`${winName}（${winFighter?.title || 'マイキャラ'}）`, winTxtCx, 584, winAvatar.img ? 228 : 276);
 
   // 4. Right Showcase: LOSER Flying Hurt-Face Cutout + Dizzy Stars!
   const loseX = 915, loseY = 360;
@@ -219,14 +231,23 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillStyle = '#2979ff';
   ctx.strokeStyle = '#1c103b';
   ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.roundRect(loseX - 140, 528, 280, 68, 22); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(loseX - 146, 528, 292, 68, 22); ctx.fill(); ctx.stroke();
+  if (loseAvatar.img) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(loseX - 112, 562, 24, 0, Math.PI * 2); ctx.fill();
+    drawAvatarInsideRect(ctx, loseAvatar, loseX - 134, 540, 44, 44, 24);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(loseX - 112, 562, 24, 0, Math.PI * 2); ctx.stroke();
+  }
+  const loseTxtCx = loseAvatar.img ? (loseX + 22) : loseX;
   ctx.font = 'bold 18px Lilita One, sans-serif';
   ctx.fillStyle = '#dbeafe';
   ctx.textAlign = 'center';
-  ctx.fillText('RING OUT...', loseX, 552);
-  ctx.font = '400 23px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
+  ctx.fillText('RING OUT...', loseTxtCx, 552);
+  ctx.font = '400 22px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${loseName}（${loseFighter?.title || '相手キャラ'}）`, loseX, 583, 258);
+  ctx.fillText(`${loseName}（${loseFighter?.title || '相手キャラ'}）`, loseTxtCx, 583, loseAvatar.img ? 210 : 258);
 
   // 5. Center Scoreboard Plaque
   ctx.fillStyle = 'rgba(28, 16, 59, 0.95)';

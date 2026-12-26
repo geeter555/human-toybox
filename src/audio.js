@@ -56,6 +56,8 @@ export const BGM_TRACKS = {
 };
 const BGM_SRC = BGM_FALLBACK_SRC;
 const SETTINGS_STORAGE_KEY = 'nb_app_settings_v27';
+// 実況音声は今後のアップデートで差し替え予定のため一時完全OFF（音声通信・再生・TTSをすべて停止）
+export const COMMENTARY_VOICE_ENABLED = false;
 
 export const DEFAULT_APP_SETTINGS = {
   masterMuted: false,
@@ -317,7 +319,7 @@ export async function preloadSounds() {
     seHtmlFallback[url] = a;
   });
 
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  if (COMMENTARY_VOICE_ENABLED && typeof window !== 'undefined' && 'speechSynthesis' in window) {
     pickBestBrowserJapaneseVoice();
     window.speechSynthesis.onvoiceschanged = pickBestBrowserJapaneseVoice;
   }
@@ -344,7 +346,8 @@ export async function preloadSounds() {
     }).catch(() => {});
   }
 
-  // Decode pre-generated announcer voice clips in polite batches after SEs kick off
+  // Decode pre-generated announcer voice clips only when COMMENTARY_VOICE_ENABLED is true
+  if (!COMMENTARY_VOICE_ENABLED) return;
   try {
     const res = await fetch('/assets/audio/voice/manifest.json', { cache: 'no-store' });
     if (!res.ok) return;
@@ -963,7 +966,7 @@ export function announceAction(clipKey, fallbackText = '', opts = {}) {
     voiceSubtitleListener(fallbackText, clipKey);
   }
 
-  if (appSettings.masterMuted || appSettings.voiceVolume <= 0) return;
+  if (!COMMENTARY_VOICE_ENABLED || appSettings.masterMuted || appSettings.voiceVolume <= 0) return;
 
   if (opts.interrupt !== false) {
     stopCurrentVoice();
@@ -1031,7 +1034,7 @@ export function speakFastBrowserVoice(text, notifyBubble = true) {
   if (notifyBubble && text && voiceSubtitleListener) {
     voiceSubtitleListener(text, 'custom');
   }
-  if (appSettings.masterMuted || appSettings.voiceVolume <= 0) return;
+  if (!COMMENTARY_VOICE_ENABLED || appSettings.masterMuted || appSettings.voiceVolume <= 0) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     if (!preferredBrowserVoice) pickBestBrowserJapaneseVoice();

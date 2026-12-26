@@ -8,7 +8,7 @@ export const DEFAULT_BORDER_OPTS = {
   outlineMode: 'thin'   // 'none' | 'thin' | 'bold'
 };
 export const BORDER_STYLE_VERSION = 2;
-export const STARTER_PHOTO_VERSION = 1;
+export const STARTER_PHOTO_VERSION = 4;
 
 export const QUIP_ICON_OPTIONS = ['💢', '🔥', '😱', '😎', '👑', '💀', '🤣', '⚡'];
 
@@ -1716,6 +1716,11 @@ export const STARTER_ROSTER = [
     index: 0,
     title: '手足バタバタ風車',
     imgUrl: '/assets/starters/starter_roll.png',
+    actionImgUrls: {
+      punch: '/assets/starters/action_roll_punch.png',
+      kick: '/assets/starters/action_roll_kick.png',
+      guard: '/assets/starters/action_roll_guard.png'
+    },
     dominantStat: 'spin',
     reason: '【バラエティ骨格診断】大の字ジャンプの広がりが扇風機レベル！ぶつかるたびゴロゴロ巻き込むROLL特化の遠心力お化け！',
     quips: PRO_WRESTLING_PRESETS.heel
@@ -1806,6 +1811,31 @@ export async function generateStarterFighterAsync(index = 0) {
     built.stats = ensureDominantStarterStat(built.stats, entry.dominantStat);
     built.poseReason = entry.reason;
     built.starterPhotoVersion = STARTER_PHOTO_VERSION;
+    // デフォルト技ポーズ写真（GAME 03 格ゲー用）が設定されていれば自動プリロード＆ステッカー化！
+    if (entry.actionImgUrls) {
+      built.actionDataUrls = {};
+      built.actionImgs = {};
+      for (const actKey of ACTION_POSE_KEYS) {
+        const url = entry.actionImgUrls[actKey];
+        if (!url) continue;
+        try {
+          const actImg = await decodeImageFromUrl(url);
+          if (actImg && (actImg.naturalWidth || 0) >= 32) {
+            const actRaw = document.createElement('canvas');
+            actRaw.width = 512;
+            actRaw.height = 512;
+            const actx = actRaw.getContext('2d');
+            actx.imageSmoothingEnabled = true;
+            actx.imageSmoothingQuality = 'high';
+            actx.drawImage(actImg, 0, 0, 512, 512);
+            const st = await buildActionPoseSticker(actRaw);
+            releaseTempCanvas(actRaw);
+            built.actionDataUrls[actKey] = st.dataUrl;
+            built.actionImgs[actKey] = st.img;
+          }
+        } catch (_) { /* ignore */ }
+      }
+    }
     return built;
   } catch (_) {
     const fb = generateSamplePoseCanvas(index);

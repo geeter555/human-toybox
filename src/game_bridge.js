@@ -1,6 +1,7 @@
 import planck from 'planck';
 import { playSE, playComboChime, playComicFoley, setBgmIntensity, playJingle, announceAction, getAppSettings } from './audio.js';
 import { getFighterDrawable } from './cutout.js';
+import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { PTM, createPlanckHumanBody, computeBodyWorldBoundsPx, getHumanLocalComPx } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
@@ -52,6 +53,8 @@ export class KumitaisoBridgeGame {
 
     this.p1Name = String(opts.p1Name || 'プレイヤー1').slice(0, 6);
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
+    this.p1AvatarImg = opts.p1AvatarImg || null;
+    this.p2AvatarImg = opts.p2AvatarImg || null;
 
     // ルール設定（Tiled互換JSON駆動：標準台座 / 細長台座 / シーソー台座）
     const st = opts.bridgeStage;
@@ -1489,9 +1492,9 @@ export class KumitaisoBridgeGame {
     const settledCount = this.waitingSettle ? Math.max(0, this.stackedHumans.length - 1) : this.stackedHumans.length;
     const heightM = this.getCurrentTowerHeightMeters();
 
-    const maxHudW = isCompact ? (cssW - 16) : Math.min(680, cssW - 220);
+    const maxHudW = isCompact ? (cssW - 16) : Math.min(720, cssW - 220);
     const hudLeft = (cssW - maxHudW) / 2;
-    const cardW = isCompact ? Math.floor(maxHudW * 0.28) : 168;
+    const cardW = isCompact ? Math.floor(maxHudW * 0.31) : 186;
     const centerW = maxHudW - cardW * 2 - 14;
     const centerX = hudLeft + cardW + 7;
 
@@ -1518,18 +1521,44 @@ export class KumitaisoBridgeGame {
       ctx.stroke();
       ctx.shadowBlur = 0;
 
-      ctx.font = `900 ${isCompact ? 13 : 15}px "M PLUS Rounded 1c", sans-serif`;
+      // プレイヤープロフィール丸アイコン（未設定時は出場キャラ画像）
+      const avSz = isCompact ? 30 : 38;
+      const avX = isP1 ? (x + 6) : (x + cardW - avSz - 6);
+      const avY = hudTopY + (hudH - avSz) / 2;
+      const avInfo = resolvePlayerAvatar(
+        isP1 ? this.p1AvatarImg : this.p2AvatarImg,
+        isP1 ? this.p1Fighter : this.p2Fighter,
+        false
+      );
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+      ctx.fill();
+      if (avInfo.img) {
+        drawAvatarInsideRect(ctx, avInfo, avX + 1.5, avY + 1.5, avSz - 3, avSz - 3, avSz);
+      }
+      ctx.strokeStyle = isActive ? '#ffe047' : '#1c103b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const textAreaLeft = isP1 ? (avX + avSz + 4) : (x + 6);
+      const textAreaW = Math.max(24, cardW - avSz - 16);
+      const textCenterX = textAreaLeft + textAreaW / 2;
+
+      ctx.font = `900 ${isCompact ? 12 : 14.5}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3.6;
       ctx.fillStyle = '#ffffff';
-      ctx.strokeText(label, x + cardW / 2, hudTopY + (isCompact ? 22 : 24), cardW - 10);
-      ctx.fillText(label, x + cardW / 2, hudTopY + (isCompact ? 22 : 24), cardW - 10);
+      ctx.strokeText(label, textCenterX, hudTopY + (isCompact ? 22 : 24), textAreaW);
+      ctx.fillText(label, textCenterX, hudTopY + (isCompact ? 22 : 24), textAreaW);
 
-      ctx.font = `800 ${isCompact ? 10 : 11}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
       ctx.fillStyle = isActive ? '#ffe047' : 'rgba(255,255,255,0.75)';
-      ctx.fillText(isActive ? '操作中' : '待機中', x + cardW / 2, hudTopY + (isCompact ? 39 : 41), cardW - 10);
+      ctx.fillText(isActive ? '操作中' : '待機中', textCenterX, hudTopY + (isCompact ? 38 : 41), textAreaW);
       ctx.restore();
     };
 
@@ -2199,7 +2228,11 @@ export class KumitaisoBridgeGame {
     const facePrimary = isP1Face ? '#00a8ff' : '#ff2d78';
     const faceLight = isP1Face ? '#67e8ff' : '#ff85b8';
     const faceFighter = isP1Face ? this.p1Fighter : this.p2Fighter;
-    const faceSprite = faceFighter ? getFighterDrawable(faceFighter, false) : null;
+    const faceAvatar = resolvePlayerAvatar(
+      isP1Face ? this.p1AvatarImg : this.p2AvatarImg,
+      faceFighter,
+      false
+    );
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -2251,16 +2284,8 @@ export class KumitaisoBridgeGame {
     ctx.arc(0, 0, innerR, 0, Math.PI * 2);
     ctx.fill();
 
-    if (faceSprite) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, innerR - 3, 0, Math.PI * 2);
-      ctx.clip();
-      const sw = faceSprite.naturalWidth || faceSprite.width || 120;
-      const sh = faceSprite.naturalHeight || faceSprite.height || 120;
-      const fit = Math.max((innerR * 1.9) / sw, (innerR * 1.9) / sh);
-      ctx.drawImage(faceSprite, -(sw * fit) / 2, -(sh * fit) * 0.44, sw * fit, sh * fit);
-      ctx.restore();
+    if (faceAvatar.img) {
+      drawAvatarInsideRect(ctx, faceAvatar, -(innerR - 3), -(innerR - 3), (innerR - 3) * 2, (innerR - 3) * 2, innerR);
     }
 
     ctx.strokeStyle = '#ffffff';

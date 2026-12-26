@@ -1,16 +1,17 @@
 /**
- * GAME 03: 真顔ハリセン大乱闘（v8.0 横画面1本道・リアルタイム3すくみ格闘大乱闘！）
+ * GAME 03: タイマンボコスカ乱闘（v9.0 横画面1本道・リアルタイム3すくみ＆4タイプ別格闘大乱闘！）
  *
  * - アイテムなし・完全タイマン読み合い勝負（BGM常に一定テンポ 1.0x）
- * - 操作は3ボタン（殴る／蹴る／ガード）＋ SP必殺（超巨大・黄金ハリセン）だけ！
+ * - 操作は3ボタン（殴る／蹴る／ガード）＋ タイプ別SP必殺技だけ！
  * - 3すくみ：
- *     殴る（最速ハリセン） ＞ 蹴る（大振りドロップキックを割り込み潰し！）
- *     蹴る（飛び蹴り）     ＞ ガード（真顔バリアを一撃ガードブレイク＆大吹っ飛び！）
- *     ガード（真顔バリア） ＞ 殴る（キィン!! ジャストカウンター＆SP大幅チャージ！）
- *     SP必殺（100%）       ＝ 3すくみ無視の無敵「超巨大・黄金ハリセン！」
- * - ポーズ表現：
- *     1) ユーザーが登録したカスタム技ポーズ写真（殴る／蹴る／ガード）を優先表示
- *     2) 未登録の技は MediaPipe 33関節リグで1枚の写真からリアルタイム関節変形！
+ *     殴る（最速ストレート） ＞ 蹴る（大振り飛び蹴りを割り込み潰し！）
+ *     蹴る（飛び蹴り）       ＞ ガード（クロスガードを一撃ガードブレイク＆大吹っ飛び！）
+ *     ガード（クロスガード） ＞ 殴る（キィン!! ジャストカウンター＆SP大幅チャージ！）
+ * - 4タイプ別パッシブ特性 ＆ タイプ別SP必殺技（SP 100%・無敵＆ガード貫通）：
+ *     POWER ：攻撃＆吹っ飛び+18%・ガード破壊強化 ／ SP「ギガインパクト正拳突き」
+ *     WEIGHT：被弾吹っ飛び-22%・ガード持続＆反撃強化 ／ SP「どすこいアースクエイク」（＋6秒スーパーアーマー）
+ *     SPEED ：殴る・蹴りの発生最速（-25ms）＆硬直短縮 ／ SP「音速メテオラッシュ」（4連乱打＋SP25%還元）
+ *     ROLL  ：SPゲージ増加+30%・カウンターSP爆増 ／ SP「大回転サイクロン投げ」（空中大回転→最寄り崖外へ投げ！）
  */
 
 import {
@@ -23,9 +24,69 @@ import {
 } from './audio.js';
 import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
 import { ensureFighterPoseRig, drawHybridActionFighter } from './pose_rig.js';
+import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { MATCH_PHASES, MatchPhaseMachine, CommandLog } from './game_core.js';
+
+export const RAGDOLL_SP_TYPES = {
+  power: {
+    key: 'power',
+    statLabel: 'POWER',
+    name: 'ギガインパクト正拳突き',
+    short: '正拳突き',
+    color: '#ff2d55',
+    bandGrad: ['#ff1e42', '#ff7b00', '#ffe047'],
+    passiveTitle: '剛腕フィニッシャー',
+    passiveDesc: '殴る・蹴りの威力＆吹っ飛び+18%、ガード破壊さらに強化！',
+    spDesc: '全タイプ最強の吹っ飛び力で一直線にぶっ飛ばす一撃必殺！'
+  },
+  weight: {
+    key: 'weight',
+    statLabel: 'WEIGHT',
+    name: 'どすこいアースクエイク',
+    short: '地震ダイブ',
+    color: '#22c55e',
+    bandGrad: ['#16a34a', '#4ade80', '#ffe047'],
+    passiveTitle: '不動の鉄壁ボディ',
+    passiveDesc: '被弾吹っ飛び-22%、ガード持続UP＆カウンター反撃強化！',
+    spDesc: 'リング全体衝撃波ダイブ＋6秒間の金剛スーパーアーマー発動！'
+  },
+  speed: {
+    key: 'speed',
+    statLabel: 'SPEED',
+    name: '音速メテオラッシュ',
+    short: '音速連打',
+    color: '#00b4ff',
+    bandGrad: ['#0284c7', '#38bdf8', '#e0f2fe'],
+    passiveTitle: '神速インファイター',
+    passiveDesc: '殴る・蹴りの発生-25ms最速＆硬直短縮で割り込み最強！',
+    spDesc: '超高速4連コンボ乱打→打ち上げアッパー＆SP25%還元！'
+  },
+  roll: {
+    key: 'roll',
+    statLabel: 'ROLL',
+    name: '大回転サイクロン投げ',
+    short: 'サイクロン投げ',
+    color: '#a855f7',
+    bandGrad: ['#7e22ce', '#c084fc', '#ffe047'],
+    passiveTitle: '超回転ゲージマスター',
+    passiveDesc: 'SPゲージ増加+30%＆カウンター時SP爆増で必殺回転率No.1！',
+    spDesc: '相手を掴んで空中グルグル大回転→最も近い崖外へ豪快投げ！'
+  }
+};
+
+export function getRagdollSpProfile(fighter) {
+  const st = fighter?.stats || { power: 60, weight: 60, speed: 60, spin: 60 };
+  const entries = [
+    ['power', Number(st.power) || 0],
+    ['weight', Number(st.weight) || 0],
+    ['speed', Number(st.speed) || 0],
+    ['roll', Number(st.spin) || 0]
+  ];
+  entries.sort((a, b) => b[1] - a[1]);
+  return RAGDOLL_SP_TYPES[entries[0][0]] || RAGDOLL_SP_TYPES.power;
+}
 
 const WORLD_W = 1000;
 const WORLD_H = 480;
@@ -55,6 +116,10 @@ export class RagdollBrawlGame {
 
     this.p1Name = String(opts.p1Name || 'プレイヤー1').slice(0, 6);
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
+    this.p1AvatarImg = opts.p1AvatarImg || null;
+    this.p2AvatarImg = opts.p2AvatarImg || null;
+    this.activeThrow = null;
+    this.activeRush = null;
 
     this.targetWins = Math.max(1, Math.min(3, Number(opts.ragdollTargetWins) || 2));
     const st = opts.ragdollStage;
@@ -71,6 +136,8 @@ export class RagdollBrawlGame {
     this.roundCutin = null;
     this.spCutin = null;
     this.koBlast = null;
+    this.activeThrow = null;
+    this.activeRush = null;
     this.finishZoom = null;
 
     this.camShake = new TraumaCamera({ maxPx: 22, maxRot: 0.014, decayPerSec: 2.3 });
@@ -114,9 +181,12 @@ export class RagdollBrawlGame {
   }
 
   createFighterState(owner, fighter, x, facing) {
+    const typeProfile = getRagdollSpProfile(fighter);
     return {
       owner,
       fighter,
+      typeKey: typeProfile.key,
+      typeProfile,
       x,
       y: FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45,
       vx: 0,
@@ -128,6 +198,7 @@ export class RagdollBrawlGame {
       damage: 0,
       dmgPopAt: 0,
       spGauge: 0,
+      armorUntil: 0,
       hurtUntil: 0,
       stunUntil: 0,
       comboCount: 0,
@@ -147,67 +218,75 @@ export class RagdollBrawlGame {
       !this.readyLocked &&
       !this.finished &&
       !this.spCutin &&
+      !this.activeThrow &&
+      !this.activeRush &&
       performance.now() >= (this.roundPauseUntil || 0) &&
       (my?.spGauge || 0) >= 100
     );
-    const key = `${p1Sp}_${p2Sp}_${ready ? 1 : 0}`;
+    const key = `${p1Sp}_${p2Sp}_${ready ? 1 : 0}_${my?.typeKey || ''}`;
     if (key === this._lastSpNotifyKey) return;
     this._lastSpNotifyKey = key;
     this.callbacks.onRagdollSpState?.({
       p1Sp,
       p2Sp,
       mySp: Math.round(my?.spGauge || 0),
-      ready
+      ready,
+      spProfile: my?.typeProfile || RAGDOLL_SP_TYPES.power
     });
   }
 
   addSpGauge(f, amount) {
     if (!f || amount <= 0) return;
-    const rollBonus = 1 + ((f.fighter?.stats?.spin || 60) - 60) * 0.004;
+    const rollPassive = f.typeKey === 'roll' ? 1.30 : 1.0;
+    const rollStat = 1 + ((f.fighter?.stats?.spin || 60) - 60) * 0.003;
     const prev = f.spGauge || 0;
-    f.spGauge = Math.min(100, prev + amount * rollBonus);
+    f.spGauge = Math.min(100, prev + amount * rollPassive * rollStat);
     if (prev < 100 && f.spGauge >= 100) {
       playSE('confirm_big', 0.9);
-      this.shockRings.push({ x: f.x, y: f.y, maxR: 120, color: '#ffe047', born: performance.now(), dur: 380 });
-      this.addPopup('SP MAX!!', f.x, f.y - 76, '#ffe047');
+      this.shockRings.push({ x: f.x, y: f.y, maxR: 120, color: f.typeProfile?.color || '#ffe047', born: performance.now(), dur: 380 });
+      this.addPopup('SP MAX!!', f.x, f.y - 76, f.typeProfile?.color || '#ffe047');
     }
     this.notifySpUI();
   }
 
   getActionTimings(actor, kind) {
     const spd = actor.fighter?.stats?.speed || 60;
-    const spdFast = ((spd - 60) / 40) * 28; // -28ms..+28ms
+    const spdFast = ((spd - 60) / 40) * 24;
+    const isSpeedType = actor.typeKey === 'speed';
+    const isWeightType = actor.typeKey === 'weight';
+    const typeStartupBonus = isSpeedType ? 25 : 0;
+    const typeRecoveryBonus = isSpeedType ? 30 : 0;
     if (kind === 'punch') {
       return {
-        startupMs: Math.round(Math.max(155, Math.min(235, 195 - spdFast))),
+        startupMs: Math.round(Math.max(125, Math.min(230, 195 - spdFast - typeStartupBonus))),
         activeMs: 165,
-        recoveryMs: 145
+        recoveryMs: Math.max(95, 145 - typeRecoveryBonus)
       };
     }
     if (kind === 'kick') {
       return {
-        startupMs: Math.round(Math.max(300, Math.min(400, 355 - spdFast))),
+        startupMs: Math.round(Math.max(265, Math.min(395, 355 - spdFast - typeStartupBonus))),
         activeMs: 195,
-        recoveryMs: 210
+        recoveryMs: Math.max(150, 210 - typeRecoveryBonus)
       };
     }
     if (kind === 'guard') {
       return {
         startupMs: 0,
-        activeMs: 560,
-        recoveryMs: 220
+        activeMs: isWeightType ? 680 : 560,
+        recoveryMs: isWeightType ? 195 : 220
       };
     }
-    // sp: 超巨大・黄金ハリセン必殺！
+    // sp: タイプ別必殺技！
     return {
-      startupMs: 160,
-      activeMs: 260,
-      recoveryMs: 240
+      startupMs: 140,
+      activeMs: 280,
+      recoveryMs: 230
     };
   }
 
   canStartAction(actor, now, kind) {
-    if (!actor || this.readyLocked || this.finished || this.spCutin || this.finishZoom) return false;
+    if (!actor || this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.activeThrow || this.activeRush) return false;
     if (now < this.roundPauseUntil) return false;
     // すでにリング外へ落下中のキャラは技を出せない
     if (!actor.grounded && actor.y > FLOOR_Y - 12) return false;
@@ -421,8 +500,16 @@ export class RagdollBrawlGame {
     for (const [atk, def, atkAct, defPh] of order) {
       if (atkAct.hitResolved || this.finished) continue;
       const curDist = Math.abs(def.x - atk.x);
-      const reach = atkAct.kind === 'sp' ? 320 : (atkAct.kind === 'kick' ? 225 : 200);
-      if (curDist > reach) continue;
+      const spReach = atk.typeKey === 'weight' ? 420 : (atk.typeKey === 'speed' ? 380 : 340);
+      const reach = atkAct.kind === 'sp' ? spReach : (atkAct.kind === 'kick' ? 225 : 205);
+      if (curDist > reach) {
+        // WEIGHT必殺「どすこいアースクエイク」は離れていても着地衝撃でスーパーアーマー発動！
+        if (atkAct.kind === 'sp' && atk.typeKey === 'weight') {
+          atkAct.hitResolved = true;
+          this.activateWeightArmor(atk, now);
+        }
+        continue;
+      }
 
       atkAct.hitResolved = true;
       const defAct = def.action;
@@ -434,17 +521,20 @@ export class RagdollBrawlGame {
         defAct.counterTriggered = true;
         this.statsCounters[def.owner].counters++;
         const dir = atk.x >= def.x ? 1 : -1;
-        const counterDmg = 10;
+        const isDefWeight = def.typeKey === 'weight';
+        const isDefRoll = def.typeKey === 'roll';
+        const counterDmg = isDefWeight ? 13 : 10;
         atk.damage = Math.min(300, atk.damage + counterDmg);
         atk.dmgPopAt = now;
         atk.hurtUntil = now + 720;
         atk.stunUntil = now + 380;
         atk.action = null;
-        const kb = (7.2 + atk.damage * 0.085) * (this.stageMode === 'ice' ? 1.24 : 1.0);
+        const armorMult = now < (atk.armorUntil || 0) ? 0.45 : 1.0;
+        const kb = (7.2 + atk.damage * 0.085) * (isDefWeight ? 1.25 : 1.0) * (this.stageMode === 'ice' ? 1.24 : 1.0) * armorMult;
         atk.vx = dir * kb;
-        atk.vy = -5.4;
-        atk.angVel = dir * 0.28;
-        this.addSpGauge(def, 26);
+        atk.vy = -5.4 * armorMult;
+        atk.angVel = dir * 0.28 * armorMult;
+        this.addSpGauge(def, isDefRoll ? 34 : 26);
         this.addSpGauge(atk, 6);
         this.hitStopUntil = now + 115;
         this.camShake?.add(0.62, dir, -0.3, 10);
@@ -472,10 +562,10 @@ export class RagdollBrawlGame {
         continue;
       }
 
-      // --- パターンD：SP必殺（3すくみ無視の超巨大・黄金ハリセン！） ---
+      // --- パターンD：タイプ別SP必殺技（3すくみ無視＆無敵＆ガード貫通！） ---
       if (atkAct.kind === 'sp') {
         this.statsCounters[atk.owner].spHits++;
-        this.applyDirectHit(atk, def, 'sp', now);
+        this.executeTypeSpHit(atk, def, now);
         continue;
       }
 
@@ -484,11 +574,144 @@ export class RagdollBrawlGame {
     }
   }
 
-  applyDirectHit(attacker, victim, hitType, now) {
-    const isSp = hitType === 'sp';
+  activateWeightArmor(actor, now) {
+    actor.armorUntil = now + 6000;
+    this.shockRings.push({ x: actor.x, y: FLOOR_Y - 12, maxR: 210, color: '#22c55e', born: now, dur: 460 });
+    this.spawnBurst(actor.x, FLOOR_Y - 14, '#4ade80', 22);
+    this.addPopup('金剛アーマー発動!!', actor.x, actor.y - 84, '#4ade80');
+  }
+
+  executeTypeSpHit(attacker, victim, now) {
+    const tk = attacker.typeKey;
+    if (tk === 'weight') {
+      // どすこいアースクエイク：衝撃波ダイブ＋6秒スーパーアーマー！
+      this.activateWeightArmor(attacker, now);
+      this.applyDirectHit(attacker, victim, 'sp_weight', now);
+      return;
+    }
+    if (tk === 'speed') {
+      // 音速メテオラッシュ：高速4連打コンボ→打ち上げアッパー＋SP25%還元！
+      const dir = victim.x >= attacker.x ? 1 : -1;
+      attacker.x = victim.x - dir * 74;
+      attacker.vx = 0;
+      victim.vx = 0;
+      victim.vy = 0;
+      victim.action = null;
+      victim.stunUntil = now + 520;
+      victim.hurtUntil = now + 900;
+      this.activeRush = {
+        attacker,
+        victim,
+        dir,
+        startAt: now,
+        hitsDone: 0,
+        totalHits: 3,
+        nextHitAt: now
+      };
+      return;
+    }
+    if (tk === 'roll') {
+      // 大回転サイクロン投げ：相手を掴んで空中グルグル大回転→最寄り崖外へ豪快投げ！
+      victim.action = null;
+      victim.vx = 0;
+      victim.vy = 0;
+      attacker.vx = 0;
+      attacker.vy = 0;
+      this.activeThrow = {
+        attacker,
+        victim,
+        startAt: now,
+        dur: 720,
+        lastTickAt: now
+      };
+      playSE('confirm_big', 0.95);
+      this.addPopup('大回転サイクロン!!', attacker.x, attacker.y - 78, '#c084fc');
+      return;
+    }
+    // power: ギガインパクト正拳突き（全タイプ最強の一撃必殺！）
+    this.applyDirectHit(attacker, victim, 'sp_power', now);
+  }
+
+  updateActiveSpSequences(now) {
+    // 1) SPEED「音速メテオラッシュ」高速連打シーケンス
+    if (this.activeRush) {
+      const r = this.activeRush;
+      if (this.finished) {
+        this.activeRush = null;
+      } else if (now >= r.nextHitAt) {
+        if (r.hitsDone < r.totalHits) {
+          r.hitsDone++;
+          r.nextHitAt = now + 92;
+          const microDmg = 8;
+          r.victim.damage = Math.min(300, r.victim.damage + microDmg);
+          r.victim.dmgPopAt = now;
+          r.victim.hurtUntil = now + 680;
+          r.victim.stunUntil = now + 380;
+          r.victim.y = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - r.hitsDone * 9;
+          r.attacker.x = r.victim.x + (r.hitsDone % 2 === 0 ? -74 : 74);
+          r.attacker.facing = r.victim.x >= r.attacker.x ? 1 : -1;
+          playSE('hit', 0.9);
+          playComboChime(r.hitsDone + 1, 0.56);
+          this.flashes.push({ x: r.victim.x, y: r.victim.y - 8, born: now, size: 155 });
+          this.spawnBurst(r.victim.x, r.victim.y - 8, '#38bdf8', 12);
+          this.addPopup(`${r.hitsDone}HIT!! +${microDmg}%`, r.victim.x, r.victim.y - 52, '#38bdf8');
+          this.camShake?.add(0.45, r.dir, -0.25, 8);
+        } else {
+          // 〆のメテオアッパー＋SP25%還元！
+          this.activeRush = null;
+          r.attacker.facing = r.dir;
+          this.addSpGauge(r.attacker, 25);
+          this.applyDirectHit(r.attacker, r.victim, 'sp_speed', now);
+        }
+      }
+    }
+
+    // 2) ROLL「大回転サイクロン投げ」空中旋回→最寄り崖外へ投げ！
+    if (this.activeThrow) {
+      const th = this.activeThrow;
+      if (this.finished) {
+        this.activeThrow = null;
+      } else {
+        const el = now - th.startAt;
+        const p = Math.min(1, el / th.dur);
+        const spinAng = p * Math.PI * 6; // 3回転！
+        const orbitR = 76;
+        th.victim.x = th.attacker.x + Math.cos(spinAng) * orbitR;
+        th.victim.y = th.attacker.y - 24 + Math.sin(spinAng) * 26;
+        th.victim.angle = spinAng * 1.4;
+        th.victim.hurtUntil = now + 400;
+        th.attacker.angle = Math.sin(spinAng) * 0.22;
+        if (now - th.lastTickAt >= 130) {
+          th.lastTickAt = now;
+          playSE('cursor', 0.82);
+          this.spawnBurst(th.victim.x, th.victim.y, '#c084fc', 6);
+        }
+        if (p >= 1) {
+          this.activeThrow = null;
+          th.attacker.angle = 0;
+          // 最も近い崖外方向へ豪快に投げ飛ばす！
+          const edgeDir = th.attacker.x >= CENTER_X ? 1 : -1;
+          th.attacker.facing = edgeDir;
+          th.victim.x = th.attacker.x + edgeDir * 68;
+          th.victim.y = th.attacker.y - 16;
+          this.applyDirectHit(th.attacker, th.victim, 'sp_roll', now, edgeDir);
+        }
+      }
+    }
+  }
+
+  applyDirectHit(attacker, victim, hitType, now, forcedDir = null) {
+    const isSp = hitType === 'sp' || hitType.startsWith('sp_');
+    const isSpPower = hitType === 'sp_power';
+    const isSpWeight = hitType === 'sp_weight';
+    const isSpSpeed = hitType === 'sp_speed';
+    const isSpRoll = hitType === 'sp_roll';
     const isGuardBreak = hitType === 'guard_break';
     const isInterrupt = hitType === 'interrupt';
     const isKick = hitType === 'kick' || isGuardBreak;
+    const isAtkPower = attacker.typeKey === 'power';
+    const isDefWeight = victim.typeKey === 'weight';
+    const defHasArmor = now < (victim.armorUntil || 0);
 
     this.statsCounters[attacker.owner].hits++;
 
@@ -504,35 +727,48 @@ export class RagdollBrawlGame {
     const defWgt = victim.fighter?.stats?.weight || 60;
 
     let baseDmg = 13;
-    if (isSp) baseDmg = 34;
+    if (isSpPower) baseDmg = 38;
+    else if (isSpRoll) baseDmg = 34;
+    else if (isSpWeight) baseDmg = 30;
+    else if (isSpSpeed) baseDmg = 18; // 直前の3連打+24%と合算で約42%+
+    else if (isSp) baseDmg = 34;
     else if (isGuardBreak) baseDmg = 24;
     else if (isKick) baseDmg = 17;
     else if (isInterrupt) baseDmg = 17;
 
-    const dmgGain = Math.round(baseDmg + (atkPow / 100) * (isSp ? 12 : 7));
+    // POWERタイプ特性：通常攻撃＆ガード破壊のダメージ+18%！
+    const powerDmgMult = (!isSp && isAtkPower) ? 1.18 : 1.0;
+    const dmgGain = Math.round((baseDmg + (atkPow / 100) * (isSp ? 12 : 7)) * powerDmgMult);
     victim.damage = Math.min(300, victim.damage + dmgGain);
     victim.dmgPopAt = now;
-    victim.hurtUntil = now + (isSp ? 1350 : (isGuardBreak ? 1100 : 820));
-    victim.stunUntil = now + (isSp ? 680 : (isGuardBreak ? 560 : 280));
+    const stunFactor = defHasArmor ? 0.45 : 1.0;
+    victim.hurtUntil = now + Math.round((isSp ? 1350 : (isGuardBreak ? 1100 : 820)) * (defHasArmor ? 0.65 : 1.0));
+    victim.stunUntil = now + Math.round((isSp ? 680 : (isGuardBreak ? 560 : 280)) * stunFactor);
     victim.action = null;
 
-    // スマブラ黄金バランス：0〜50%はリング内で白熱ラリー、80〜120%から豪快に場外へ吹っ飛ぶ！
-    const weightResist = Math.max(0.72, 1.16 - (defWgt / 100) * 0.36);
+    // スマブラ黄金バランス ＋ 4タイプ特性反映！
+    const weightResist = Math.max(0.72, 1.16 - (defWgt / 100) * 0.36) * (isDefWeight ? 0.78 : 1.0);
+    const armorResist = defHasArmor ? 0.45 : 1.0;
+    const powerKbMult = (!isSp && isAtkPower) ? (isGuardBreak ? 1.30 : 1.18) : 1.0;
     const iceMult = this.stageMode === 'ice' ? 1.24 : 1.0;
     let baseKb = 5.4;
     let dmgScale = 0.088;
-    if (isSp) { baseKb = 13.8; dmgScale = 0.145; }
+    if (isSpPower) { baseKb = 16.0; dmgScale = 0.160; }
+    else if (isSpRoll) { baseKb = 14.8; dmgScale = 0.145; }
+    else if (isSpWeight) { baseKb = 12.2; dmgScale = 0.130; }
+    else if (isSpSpeed) { baseKb = 12.6; dmgScale = 0.132; }
+    else if (isSp) { baseKb = 13.8; dmgScale = 0.145; }
     else if (isGuardBreak) { baseKb = 10.2; dmgScale = 0.125; }
     else if (isKick) { baseKb = 7.4; dmgScale = 0.105; }
     else if (isInterrupt) { baseKb = 7.2; dmgScale = 0.095; }
 
-    const dir = victim.x >= attacker.x ? 1 : -1;
-    const kbVx = (baseKb + victim.damage * dmgScale) * weightResist * iceMult;
-    const kbVy = -Math.min(14.5, 3.6 + kbVx * 0.42);
+    const dir = forcedDir !== null ? forcedDir : (victim.x >= attacker.x ? 1 : -1);
+    const kbVx = (baseKb + victim.damage * dmgScale) * weightResist * armorResist * powerKbMult * iceMult;
+    const kbVy = -Math.min(15.2, (isSpSpeed ? 5.2 : 3.6) + kbVx * (isSpSpeed ? 0.50 : 0.42));
     victim.vx = dir * kbVx;
     victim.vy = kbVy;
     victim.grounded = false;
-    victim.angVel = dir * Math.min(0.48, 0.18 + kbVx * 0.015);
+    victim.angVel = dir * Math.min(0.52, 0.18 + kbVx * 0.015);
 
     this.addSpGauge(attacker, isSp ? 0 : (isGuardBreak ? 20 : 12));
     this.addSpGauge(victim, Math.round(dmgGain * 0.85));
@@ -545,10 +781,11 @@ export class RagdollBrawlGame {
     const doZoom = isLethal && (!this.finishZoom || now - this.finishZoom.startAt > 1600);
 
     playSE(
-      isSp || isGuardBreak ? 'hit_heavy' : (isKick ? 'hit_heavy' : 'harisen'),
-      doZoom ? 0.5 : 1.0
+      isSp || isGuardBreak || isKick ? 'hit_heavy' : 'hit',
+      doZoom ? 0.55 : 1.0
     );
 
+    const spColor = attacker.typeProfile?.color || '#ffe047';
     if (doZoom) {
       this.finishZoom = {
         x: mx,
@@ -559,27 +796,25 @@ export class RagdollBrawlGame {
         freezeMs: 560,
         releaseMs: 320,
         dur: 980,
-        accentCol: isSp ? '#ffe047' : '#ff2442'
+        accentCol: isSp ? spColor : '#ff2442'
       };
       this.hitStopUntil = now + 660;
       playComicFoley('finish_zoom', 1.0);
-      announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
+      announceAction('finish_blow', '渾身のフィニッシュブロー!!', { minGapMs: 300 });
     } else {
       this.hitStopUntil = now + (isSp ? 160 : (isGuardBreak ? 125 : (isKick ? 75 : 55)));
       if (isSp) {
-        announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
+        announceAction('sp_hit', `${attacker.typeProfile?.name || '必殺技'} 炸裂!!`, { minGapMs: 350 });
       } else if (isGuardBreak) {
-        announceAction('harisen_hit', 'ガード粉砕ィィ！\n強烈な飛び蹴り炸裂だァ！', { minGapMs: 650 });
-      } else if (hitType === 'punch') {
-        announceAction('harisen_hit', '巨大ハリセン炸裂ゥ！\nスパーンと顔面直撃だァ！', { minGapMs: 900 });
+        announceAction('harisen_hit', 'ガード粉砕!! 強烈な飛び蹴り炸裂！', { minGapMs: 650 });
       }
     }
 
     this.camShake?.add(isSp || doZoom ? 0.92 : (isGuardBreak ? 0.72 : 0.45), dir, -0.35, isSp ? 16 : 10);
-    this.flashes.push({ x: mx, y: my, born: now, size: isSp ? 250 : (isGuardBreak ? 195 : 148) });
-    this.spawnBurst(mx, my, isSp ? '#ffe047' : (isGuardBreak ? '#ff6a00' : '#ff2d78'), isSp ? 28 : 14);
+    this.flashes.push({ x: mx, y: my, born: now, size: isSp ? 260 : (isGuardBreak ? 195 : 148) });
+    this.spawnBurst(mx, my, isSp ? spColor : (isGuardBreak ? '#ff6a00' : '#ff2d78'), isSp ? 28 : 14);
     if (isSp || isGuardBreak || doZoom) {
-      this.shockRings.push({ x: mx, y: my, maxR: isSp ? 180 : 130, color: isSp ? '#ffe047' : '#ff6a00', born: now, dur: 380 });
+      this.shockRings.push({ x: mx, y: my, maxR: isSp ? 190 : 130, color: isSp ? spColor : '#ff6a00', born: now, dur: 380 });
       battleShaderFX.triggerShockwave({
         normX: Math.max(0.1, Math.min(0.9, mx / WORLD_W)),
         normY: Math.max(0.1, Math.min(0.9, my / WORLD_H)),
@@ -590,9 +825,10 @@ export class RagdollBrawlGame {
       });
     }
 
-    if (isSp) this.addPopup(`黄金ハリセン!! +${dmgGain}%`, mx, my - 46, '#ffe047');
+    if (isSp) this.addPopup(`${attacker.typeProfile?.short || '必殺'}!! +${dmgGain}%`, mx, my - 46, spColor);
     else if (isGuardBreak) this.addPopup(`ガードブレイク!! +${dmgGain}%`, mx, my - 44, '#ff6a00');
     else if (isInterrupt) this.addPopup(`割り込み!! +${dmgGain}%`, mx, my - 40, '#ff2d78');
+    else if (defHasArmor) this.addPopup(`アーマー軽減! +${dmgGain}%`, mx, my - 38, '#4ade80');
     else this.addPopup(`+${dmgGain}%`, mx, my - 34, isKick ? '#ff9f1c' : '#ffe047');
 
     this.triggerQuipBalloon(victim.damage >= 80 ? victim : attacker, victim.damage >= 80 ? 'hit' : 'attack', now);
@@ -697,6 +933,10 @@ export class RagdollBrawlGame {
   }
 
   stepPhysics(now) {
+    if (this.activeRush || this.activeThrow) {
+      this.updateActiveSpSequences(now);
+      return;
+    }
     const halfFloor = this.floorW * 0.5;
     const restY = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45;
     const isIce = this.stageMode === 'ice';
@@ -838,7 +1078,7 @@ export class RagdollBrawlGame {
       this.phaseMachine.transition(MATCH_PHASES.FINISH_ANIM);
       const p1Won = this.p1Wins >= this.targetWins;
       const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
-      this.callbacks.onHighlight?.('climax', '③ 巨大ハリセン大乱闘で場外KO決着!!', 500);
+      this.callbacks.onHighlight?.('climax', '③ タイマンボコスカ乱闘で豪快場外KO決着!!', 500);
       this.callbacks.onFinish?.(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
     } else {
       playSE('hit_heavy', 0.96);
@@ -875,6 +1115,10 @@ export class RagdollBrawlGame {
     this.currentRound++;
     resetF(this.p1, CENTER_X - 115, 1);
     resetF(this.p2, CENTER_X + 115, -1);
+    this.activeThrow = null;
+    this.activeRush = null;
+    this.p1.armorUntil = 0;
+    this.p2.armorUntil = 0;
     this.finishZoom = null;
     this.roundCutin = { text: `ROUND ${this.currentRound}`, born: now, dur: 940 };
     this.roundPauseUntil = now + 960;
@@ -930,7 +1174,11 @@ export class RagdollBrawlGame {
       }
 
       if (this.finishZoom && now - this.finishZoom.startAt >= this.finishZoom.dur) {
-        this.finishZoom = null;
+        this.activeThrow = null;
+    this.activeRush = null;
+    this.p1.armorUntil = 0;
+    this.p2.armorUntil = 0;
+    this.finishZoom = null;
       }
 
       if (!this.readyLocked && !this.finished && now >= this.hitStopUntil) {
@@ -963,7 +1211,7 @@ export class RagdollBrawlGame {
     const topCounters = Math.max(c1.counters, c2.counters);
     const funnyAward = topCounters >= 2
       ? `鉄壁の真顔カウンター王：${c1.counters >= c2.counters ? this.p1Name : this.p2Name}（カウンター ${topCounters}回）`
-      : `ハリセン大乱闘ツッコミ王：${topName}（直撃 ${Math.max(c1.hits, c2.hits)}発）`;
+      : `タイマンボコスカ大乱闘王：${topName}（直撃 ${Math.max(c1.hits, c2.hits)}発）`;
     return {
       p1Name: this.p1Name,
       p2Name: this.p2Name,
@@ -1058,6 +1306,20 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
+    // WEIGHT スーパーアーマー発動中のオーラリング！
+    if (now < (f.armorUntil || 0)) {
+      const pulse = 1 + 0.06 * Math.sin(now * 0.022);
+      ctx.save();
+      ctx.strokeStyle = '#4ade80';
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(0, -4, 78 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // キャラ本体（カスタム技ポーズ写真 ＞ MediaPipe骨格自動変形 ＞ フォールバック）
     ctx.save();
     ctx.rotate(f.angle);
@@ -1071,74 +1333,64 @@ export class RagdollBrawlGame {
     });
     ctx.restore();
 
-    // 技エフェクト（巨大ハリセン／黄金メガハリセン／蹴り衝撃波／真顔ガードバリア）
+    // 王道格ゲー技エフェクト（ハリセン完全廃止！拳の衝撃波／飛び蹴り炎アーク／クロスガード盾／4タイプSP波動）
     if (act && ph.phase === 'active') {
       ctx.save();
       ctx.scale(f.facing, 1);
-      if (act.kind === 'punch' || act.kind === 'sp') {
-        const isSp = act.kind === 'sp';
+      if (act.kind === 'punch') {
         const p = Math.sin(ph.progress * Math.PI);
-        const reach = (isSp ? 68 : 42) + p * (isSp ? 168 : 112);
-        const fanLen = isSp ? 128 : 78;
-        const fanHalfH = isSp ? 58 : 34;
-
-        // 風圧アーク
-        ctx.strokeStyle = isSp ? 'rgba(255, 224, 71, 0.72)' : (f.owner === 'p1' ? 'rgba(0, 180, 255, 0.48)' : 'rgba(255, 45, 120, 0.48)');
-        ctx.lineWidth = (isSp ? 18 : 11) * Math.max(0.3, p);
+        const reach = 38 + p * 96;
+        const punchCol = f.owner === 'p1' ? '#00c2ff' : '#ff2d78';
+        // ストレート拳の衝撃アーク
+        ctx.strokeStyle = punchCol;
+        ctx.lineWidth = 12 * Math.max(0.35, p);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(reach * 0.65, -4, isSp ? 92 : 56, -0.95, 0.95);
+        ctx.arc(reach * 0.72, -10, 48 + p * 18, -0.92, 0.92);
         ctx.stroke();
-
-        // 巨大紙ハリセン（SP時は黄金ハリセン！）
-        ctx.translate(reach, -6);
-        ctx.rotate((1 - p) * -0.62 + 0.12);
-        const grad = ctx.createLinearGradient(0, -fanHalfH, fanLen, fanHalfH);
-        if (isSp) {
-          grad.addColorStop(0, '#fff799');
-          grad.addColorStop(0.5, '#ffd028');
-          grad.addColorStop(1, '#ff7b00');
-        } else {
-          grad.addColorStop(0, '#ffffff');
-          grad.addColorStop(1, '#fff3d6');
-        }
-        ctx.fillStyle = grad;
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = isSp ? 5.5 : 4;
+        ctx.strokeStyle = '#fff59d';
+        ctx.lineWidth = 5 * Math.max(0.35, p);
         ctx.beginPath();
-        ctx.moveTo(0, -12);
-        ctx.lineTo(fanLen, -fanHalfH);
-        ctx.lineTo(fanLen, fanHalfH);
-        ctx.lineTo(0, 12);
-        ctx.closePath();
-        ctx.fill();
+        ctx.arc(reach * 0.76, -10, 40 + p * 14, -0.78, 0.78);
         ctx.stroke();
-
-        ctx.strokeStyle = isSp ? '#b45309' : '#d4a373';
-        ctx.lineWidth = isSp ? 3 : 2.2;
-        for (const r of [-0.6, -0.2, 0.2, 0.6]) {
-          ctx.beginPath();
-          ctx.moveTo(8, r * 14);
-          ctx.lineTo(fanLen - 5, r * fanHalfH);
-          ctx.stroke();
-        }
+        // 高速パンチ衝撃リング
+        ctx.fillStyle = 'rgba(255, 224, 71, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(reach + 16, -10, 14 + p * 16, 26 + p * 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (act.kind === 'sp') {
+        const p = Math.sin(ph.progress * Math.PI);
+        const spCol = f.typeProfile?.color || '#ff2d55';
+        const reach = 64 + p * 150;
+        // タイプ別必殺衝撃波（POWER紅蓮正拳／WEIGHT地震波／SPEED電光／ROLL旋風）
+        ctx.strokeStyle = spCol;
+        ctx.lineWidth = 22 * Math.max(0.35, p);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(reach * 0.65, -8, 86 + p * 26, -1.05, 1.05);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 8 * Math.max(0.35, p);
+        ctx.beginPath();
+        ctx.arc(reach * 0.72, -8, 70 + p * 20, -0.88, 0.88);
+        ctx.stroke();
       } else if (act.kind === 'kick') {
         const p = Math.sin(ph.progress * Math.PI);
         ctx.strokeStyle = '#ff7b00';
-        ctx.lineWidth = 10 * Math.max(0.35, p);
+        ctx.lineWidth = 12 * Math.max(0.35, p);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(14, 18);
-        ctx.lineTo(95 + p * 48, -14);
+        ctx.lineTo(95 + p * 54, -14);
         ctx.stroke();
         ctx.strokeStyle = '#fff59d';
-        ctx.lineWidth = 4.5 * Math.max(0.35, p);
+        ctx.lineWidth = 5 * Math.max(0.35, p);
         ctx.beginPath();
         ctx.moveTo(22, 16);
-        ctx.lineTo(92 + p * 46, -13);
+        ctx.lineTo(92 + p * 50, -13);
         ctx.stroke();
       } else if (act.kind === 'guard') {
-        // 真顔バリア盾（青く輝く半透明ドーム）
+        // クロスガード・エネルギーシールド
         const pulse = 1 + 0.04 * Math.sin(now * 0.025);
         ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
         ctx.strokeStyle = '#38bdf8';
@@ -1217,7 +1469,7 @@ export class RagdollBrawlGame {
       ctx.fill();
       ctx.stroke();
 
-      // 顔サムネ
+      // プレイヤープロフィール画像（未登録時は出場キャラ）
       const avSz = isCompact ? 34 : 44;
       const avX = isP1 ? x + 6 : x + cardW - avSz - 6;
       const avY = hudTopY + (hudCardH - avSz) * 0.5;
@@ -1228,15 +1480,26 @@ export class RagdollBrawlGame {
       ctx.roundRect(avX, avY, avSz, avSz, 8);
       ctx.fill();
       ctx.stroke();
-      const sprite = getFighterDrawable(f.fighter, now < f.hurtUntil);
-      if (sprite) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(avX + 2, avY + 2, avSz - 4, avSz - 4, 6);
-        ctx.clip();
-        ctx.drawImage(sprite, avX + 2, avY + 2, avSz - 4, avSz - 4);
-        ctx.restore();
+      const avInfo = resolvePlayerAvatar(
+        isP1 ? this.p1AvatarImg : this.p2AvatarImg,
+        f.fighter,
+        now < f.hurtUntil
+      );
+      if (avInfo.img) {
+        drawAvatarInsideRect(ctx, avInfo, avX + 2, avY + 2, avSz - 4, avSz - 4, 6);
       }
+      // タイプ識別カラーチップ（アバター下辺に小さく表示）
+      const tp = f.typeProfile || RAGDOLL_SP_TYPES.power;
+      ctx.fillStyle = tp.color;
+      ctx.beginPath();
+      ctx.roundRect(avX, avY + avSz - 11, avSz, 11, 4);
+      ctx.fill();
+      ctx.font = '900 8px "M PLUS Rounded 1c", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(tp.statLabel, avX + avSz * 0.5, avY + avSz - 5.2, avSz - 2);
+      ctx.textBaseline = 'alphabetic';
 
       const textX = isP1 ? avX + avSz + 6 : x + 6;
       const textW = cardW - avSz - 18;
@@ -1352,15 +1615,17 @@ export class RagdollBrawlGame {
     ctx.fillStyle = 'rgba(16, 8, 36, 0.72)';
     ctx.fillRect(0, 0, cssW, cssH);
 
-    // 斜め帯カットイン（おはじきスマッシュと同格の統一演出！）
+    // 斜め帯カットイン（キャラのタイプ別カラー＆必殺技名！）
+    const spProf = ci.actor?.typeProfile || RAGDOLL_SP_TYPES.power;
+    const cols = spProf.bandGrad || ['#ff7b00', '#ffe047', '#ff2d78'];
     ctx.save();
     ctx.translate(cssW * 0.5, cssH * 0.5);
     ctx.rotate(-0.10);
     const bandH = isCompact ? 116 : 156;
     const grad = ctx.createLinearGradient(-cssW, 0, cssW, 0);
-    grad.addColorStop(0, '#ff7b00');
-    grad.addColorStop(0.5, '#ffe047');
-    grad.addColorStop(1, '#ff2d78');
+    grad.addColorStop(0, cols[0]);
+    grad.addColorStop(0.5, cols[1]);
+    grad.addColorStop(1, cols[2]);
     ctx.fillStyle = grad;
     ctx.fillRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
     ctx.strokeStyle = '#1c103b';
@@ -1384,11 +1649,11 @@ export class RagdollBrawlGame {
     ctx.strokeText('SP SMASH!!', cssW * 0.08, -22);
     ctx.fillText('SP SMASH!!', cssW * 0.08, -22);
 
-    ctx.font = `400 ${isCompact ? 26 : 38}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
+    ctx.font = `400 ${isCompact ? 24 : 36}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
     ctx.lineWidth = 8;
     ctx.fillStyle = '#fff9c4';
-    ctx.strokeText('超巨大・黄金ハリセン！', cssW * 0.08, 20);
-    ctx.fillText('超巨大・黄金ハリセン！', cssW * 0.08, 20);
+    ctx.strokeText(spProf.name, cssW * 0.08, 20);
+    ctx.fillText(spProf.name, cssW * 0.08, 20);
     ctx.restore();
     ctx.restore();
   }
