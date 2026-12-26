@@ -1543,10 +1543,11 @@ export class OhajikiGame {
           const speedCalcSpd = (isSpHit && spType === 'speed') ? (impactSpd / 1.8) : impactSpd;
           const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, speedCalcSpd * 0.36) + (isHighSpinCrush ? 5 : 0));
           const speedBounces = (isSpHit && spType === 'speed') ? (attacker.spMirageBounceCount || 0) : 0;
-          const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, speedCalcSpd - 22) * 0.58) : 0;
+          const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, speedCalcSpd - 22) * 0.25) : 0;
           let spBonusDmg = 32;
           if (spType === 'power') spBonusDmg = 42;
-          else if (spType === 'speed') spBonusDmg = 34 + speedVelDmgBonus + speedBounces * 5;
+          // SPEEDは最大2壁反射でもPOWER(+42%)には届かない上限+38%に調整
+          else if (spType === 'speed') spBonusDmg = Math.min(38, 26 + speedVelDmgBonus + speedBounces * 4);
           const hasArmor = (defender.armorTurns || 0) > 0;
           const armorMult = hasArmor ? 0.25 : 1.0;
           const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * armorMult));
@@ -1583,9 +1584,9 @@ export class OhajikiGame {
             if (spType === 'power') {
               spKnockMult = 2.55;
             } else if (spType === 'speed') {
-              // SPEED必殺：威力設計は現行維持（速度1.8倍化前の換算スピードで計算）
-              const speedVelKnockScale = 1 + Math.min(0.45, Math.max(0, speedCalcSpd - 22) * 0.016);
-              spKnockMult = 2.28 * speedVelKnockScale;
+              // SPEED必殺：速度が乗るほど強化されるが、最大でもPOWER(2.55x)未満の2.42x上限に調整
+              const speedVelKnockScale = 1 + Math.min(0.18, Math.max(0, speedCalcSpd - 22) * 0.0055);
+              spKnockMult = Math.min(2.42, 2.05 * speedVelKnockScale);
             } else {
               spKnockMult = 2.22;
             }
@@ -1625,7 +1626,7 @@ export class OhajikiGame {
           if (isSpHit && !hasArmor) {
             let pierceThreshold = 50;
             if (spType === 'power') pierceThreshold = 35;
-            else if (spType === 'speed') pierceThreshold = speedBounces >= 2 ? 30 : (speedBounces >= 1 ? 40 : 50);
+            else if (spType === 'speed') pierceThreshold = speedBounces >= 2 ? 40 : (speedBounces >= 1 ? 45 : 50);
             defender.spVictim = {
               until: now + 2600,
               canPierceIntactWall: preHitDamage >= pierceThreshold,

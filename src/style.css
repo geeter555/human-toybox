@@ -7892,3 +7892,342 @@ h3,
     padding: 3px 4px;
   }
 }
+
+
+/* =========================================================
+   v7.14: キャラ作成再編集バー ＋ 専用フル画面 切抜・顔隠しスタジオ ＋ ポーズお題1行最適化
+   ========================================================= */
+.cutout-reedit-bar {
+  padding: 10px 14px !important;
+  margin-bottom: 12px;
+  display: grid;
+  gap: 8px;
+}
+.reedit-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reedit-bar-head small {
+  font-size: 0.74rem;
+  color: #5b4c80;
+}
+.reedit-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2.5px solid #1c103b;
+  background: #e0f7ff;
+  color: #0b5c9e;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.reedit-mode-pill.is-reedit {
+  background: #fff3b0;
+  color: #b45309;
+}
+.cutout-existing-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  -webkit-overflow-scrolling: touch;
+}
+.reedit-chip {
+  flex: 0 0 auto;
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 4px;
+  border-radius: 14px;
+  border: 3px solid #1c103b;
+  background: #ffffff;
+  color: #1c103b;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #1c103b;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+.reedit-chip img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  display: block;
+}
+.reedit-chip small {
+  width: 100%;
+  font-size: 0.64rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.reedit-chip-new span {
+  font-size: 1.5rem;
+  line-height: 44px;
+  font-weight: 900;
+  color: #0284c7;
+}
+.reedit-chip.active {
+  background: linear-gradient(180deg, #fff59d 0%, #ffd54f 100%);
+  outline: 2.5px solid #ff2a6d;
+  transform: translateY(-2px);
+}
+
+/* キャラ作成メイン画面のプレビュー＆スタジオ起動ボタン */
+.cutout-preview-wrap {
+  position: relative;
+  width: min(100%, 340px);
+  aspect-ratio: 1 / 1;
+  background: repeating-conic-gradient(#e4eef8 0% 25%, #ffffff 0% 50%) 50% / 22px 22px;
+  border: 4.5px solid #1c103b;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(28, 16, 59, 0.16);
+  cursor: pointer;
+}
+#cutout-preview-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cutout-open-studio-btn {
+  width: min(100%, 340px);
+  min-height: 48px;
+  font-size: 0.9rem !important;
+}
+.live-sp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 2px solid #1c103b;
+  background: var(--sp-accent, #0ea5e9);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(28, 16, 59, 0.7);
+}
+.cutout-save-actions {
+  display: grid;
+  gap: 8px;
+}
+.cutout-save-copy-btn {
+  justify-self: center;
+  padding: 6px 16px !important;
+}
+
+/* ポーズお題：PC・スマホともに必ず1行に綺麗に収まる */
+.pose-gacha-result {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis;
+  padding: 10px 10px !important;
+  line-height: 1.25 !important;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* キャラ作成スマホタブ（2タブ構成） */
+.cutout-mobile-tabs-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+/* =========================================================
+   専用フル画面：切抜・顔隠し・拡大縮小編集スタジオ (#screen-photo-editor)
+   ========================================================= */
+.photo-editor-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.photo-editor-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.photo-editor-done-btn {
+  padding: 7px 16px !important;
+  min-height: 38px !important;
+  font-size: 0.86rem !important;
+}
+.photo-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 560px) minmax(290px, 420px);
+  gap: 16px;
+  align-items: start;
+  justify-content: center;
+  width: 100%;
+  max-width: 1020px;
+  margin: 0 auto;
+}
+.photo-editor-stage-col {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.photo-editor-canvas-wrap {
+  width: min(100%, 540px, 64dvh);
+  aspect-ratio: 1 / 1;
+  border-radius: 24px;
+  overflow: hidden;
+  touch-action: none;
+}
+.cutout-zoom-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  will-change: transform;
+}
+.photo-editor-zoom-bar {
+  width: min(100%, 540px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.96);
+  border: 3px solid #1c103b;
+  border-radius: 16px;
+  padding: 6px 10px;
+  box-shadow: 0 4px 0 rgba(28, 16, 59, 0.16);
+}
+.zoom-ctl-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.zoom-step-btn {
+  min-width: 34px;
+  padding: 4px 8px !important;
+  font-size: 0.92rem !important;
+  font-weight: 900;
+}
+.zoom-pct-btn {
+  min-width: 58px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.photo-editor-bg-bar {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 4px !important;
+}
+.photo-editor-tools-col {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.96);
+  border: 4px solid #1c103b;
+  border-radius: 22px;
+  padding: 12px 14px 14px;
+  box-shadow: 0 7px 0 rgba(28, 16, 59, 0.18);
+}
+.editor-ctx-help {
+  top: 10px !important;
+  right: 10px !important;
+}
+.photo-editor-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-right: 40px; /* 右上 ? ヘルプボタンとの干渉を完全ゼロに！ */
+}
+.photo-etab {
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 2.5px solid #1c103b;
+  background: #eef8ff;
+  color: #1c103b;
+  font-family: var(--font-ui-body);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 #1c103b;
+  white-space: nowrap;
+}
+.photo-etab.active {
+  background: linear-gradient(180deg, #fff36b 0%, #ff9d00 100%);
+  outline: 2px solid #ff2a6d;
+}
+.photo-editor-pane {
+  display: grid;
+  gap: 10px;
+}
+#btn-undo-cutout:disabled,
+#btn-redo-cutout:disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+@media (max-width: 860px) {
+  .cutout-reedit-bar {
+    padding: 8px 10px !important;
+    margin-bottom: 8px;
+  }
+  #screen-cutout .cutout-stage-col {
+    position: static;
+    background: rgba(255, 255, 255, 0.92);
+    border: 3px solid #1c103b;
+    border-radius: 18px;
+    padding: 10px;
+    gap: 8px;
+  }
+  .cutout-preview-wrap {
+    width: min(100%, 220px);
+    border-width: 3.5px;
+    border-radius: 18px;
+  }
+  .cutout-open-studio-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.84rem !important;
+  }
+  .photo-editor-top-bar {
+    gap: 6px;
+  }
+  #photo-editor-status {
+    display: none;
+  }
+  .photo-editor-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .photo-editor-canvas-wrap {
+    width: min(94vw, 52dvh, 420px) !important;
+    border-width: 4px !important;
+    border-radius: 18px !important;
+  }
+  .photo-editor-zoom-bar {
+    width: min(94vw, 420px);
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .photo-editor-tools-col {
+    padding: 10px 10px 12px;
+    border-width: 3px;
+    border-radius: 18px;
+  }
+  .photo-etab {
+    font-size: 0.74rem;
+    padding: 7px 3px;
+  }
+}

@@ -693,6 +693,7 @@
           <div class="detail-edit-row">
             <input type="text" id="detail-rename-input" maxlength="12" placeholder="名前を変更" />
             <button id="btn-detail-rename" class="mini-pill">名前保存</button>
+            <button id="btn-detail-reedit" class="mini-pill active-tool">再編集</button>
             <button id="btn-detail-delete" class="mini-pill danger-pill">キャラ削除</button>
           </div>
         </div>
@@ -733,7 +734,7 @@
     </section>
 
     <!-- =================================================================
-         高画質AI切り抜き＆白フチ自由調整＆リアルタイム性能診断画面 (#screen-cutout)
+         キャラ作成・再編集メイン画面 (#screen-cutout)
          ================================================================= -->
     <section id="screen-cutout" class="screen">
       <header class="top-bar cutout-top-bar">
@@ -744,26 +745,31 @@
         </div>
       </header>
 
+      <!-- 既存キャラの再編集ピッカーバー（新規作成 ↔ 作成済キャラ再編集をワンタップ切替！） -->
+      <div class="cutout-reedit-bar card-panel">
+        <div class="reedit-bar-head">
+          <strong id="cutout-edit-mode-badge" class="reedit-mode-pill">＋ 新規キャラ作成中</strong>
+          <small>作成済キャラをタップするとそのまま再編集できます</small>
+        </div>
+        <div id="cutout-existing-strip" class="cutout-existing-strip"></div>
+      </div>
+
       <div class="cutout-work-layout">
-        <!-- 左：1024px HD キャンバス（背面ライブ白フチ ＋ 本体 ＋ 消しゴム範囲枠）＆ ポーズ診断 -->
+        <!-- 左：仕上がりプレビュー ＋ 全画面スタジオ起動 ＋ ポーズ診断 -->
         <div class="cutout-stage-col">
-          <div id="cutout-viewport" class="cutout-canvas-wrap">
-            <canvas id="cutout-border-canvas" width="1024" height="1024"></canvas>
-            <canvas id="cutout-canvas" width="1024" height="1024"></canvas>
-            <canvas id="cutout-censor-canvas" width="1024" height="1024"></canvas>
-            <canvas id="cutout-overlay-canvas" width="1024" height="1024"></canvas>
+          <div id="cutout-preview-box" class="cutout-preview-wrap" title="タップして切抜・顔隠しスタジオを開く">
+            <canvas id="cutout-preview-canvas" width="512" height="512"></canvas>
           </div>
-          <div class="bg-checker-bar">
-            <span>確認背景：</span>
-            <button class="bg-swatch active" data-bg="checker">透過チェック</button>
-            <button class="bg-swatch" data-bg="green">グリーン</button>
-            <button class="bg-swatch" data-bg="dark">ダーク</button>
-          </div>
+
+          <button id="btn-open-photo-editor" type="button" class="img-btn btn-orange cutout-open-studio-btn">
+            <span>切抜・顔隠し・拡大縮小を編集する</span>
+          </button>
 
           <!-- 標準バランスのリアルタイムポーズ骨格診断プレビュー -->
           <div class="live-stat-card">
             <div class="live-stat-head">
               <span id="live-pose-title" class="title-chip">手足バタバタ風車</span>
+              <span id="live-sp-badge" class="live-sp-badge">必殺：大回転スイング</span>
             </div>
             <div id="live-pose-reason" class="live-reason-txt">ポーズのシルエット比率から標準バランスで自動計算中</div>
             <div class="stats-grid compact-stats">
@@ -775,28 +781,21 @@
           </div>
         </div>
 
-        <!-- 右：写真読込・AI切り抜き・消しゴム・方針A白フチスライダー（スマホは5タブ親指バーで切替！） -->
+        <!-- 右：撮影・写真読込・ムチャぶりお題・仕上げ保存（スマホは2タブで超スッキリ！） -->
         <div class="cutout-tools-col has-ctx-help" data-active-tab="capture">
           <div class="ctx-panel-head cutout-ctx-head">
-            <span class="ctx-panel-head-title">キャラ作成ツール</span>
+            <span class="ctx-panel-head-title">写真取り込み ＆ 登録</span>
           </div>
-          <button type="button" class="ctx-help-btn cutout-ctx-help" data-help-topic="cutout" title="切り抜き・顔モザイク・変顔のヘルプを見る" aria-label="切り抜きスタジオのヘルプ">?</button>
-          <div id="cutout-mobile-tabs" class="cutout-mobile-tabs" role="tablist" aria-label="編集ツール切替">
+          <button type="button" class="ctx-help-btn cutout-ctx-help" data-help-topic="cutout" title="切り抜き・顔モザイク・変顔のヘルプを見る" aria-label="キャラ作成のヘルプ">?</button>
+
+          <div id="cutout-mobile-tabs" class="cutout-mobile-tabs cutout-mobile-tabs-2" role="tablist" aria-label="キャラ作成タブ切替">
             <button type="button" class="cutout-mtab active" data-ctab="capture">
               <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><path d="M9 4l1.5 2H14l1.5-2H19a3 3 0 013 3v11a3 3 0 01-3 3H5a3 3 0 01-3-3V7a3 3 0 013-3h4z"/><circle cx="12" cy="12.5" r="3.8"/></svg>
-              <small>撮影</small>
-            </button>
-            <button type="button" class="cutout-mtab" data-ctab="cut">
-              <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/></svg>
-              <small>切抜</small>
-            </button>
-            <button type="button" class="cutout-mtab" data-ctab="face">
-              <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.58 10.58a2 2 0 002.83 2.83"/><path d="M9.88 5.09A10.94 10.94 0 0112 5c7 0 10 7 10 7a18.5 18.5 0 01-2.16 3.19"/><path d="M6.61 6.61A13.5 13.5 0 002 12s3 7 10 7a9.74 9.74 0 005.39-1.61"/></svg>
-              <small>顔隠</small>
+              <small>撮影・お題</small>
             </button>
             <button type="button" class="cutout-mtab" data-ctab="save">
               <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-              <small>保存</small>
+              <small>名前・保存</small>
             </button>
           </div>
 
@@ -825,7 +824,7 @@
             </label>
           </div>
 
-          <!-- ① バカゲー撮影支援：ムチャぶりお題ポーズガチャ！ -->
+          <!-- ムチャぶりお題ポーズガチャ（必ず1行に収まる設計＋バカお題36種！） -->
           <div class="tool-box pose-gacha-box" data-cutout-tab="capture">
             <div class="pose-gacha-head">
               <span class="tool-box-title" style="border:none;padding:0;">ポーズに迷ったら！ムチャぶりお題ガチャ</span>
@@ -835,98 +834,6 @@
             <div class="pose-gacha-sub">
               <small>友達にこのお題を出して全力ポーズを撮らせよう！</small>
               <button id="btn-apply-gacha-name" class="mini-pill">このお題風の名前にする</button>
-            </div>
-          </div>
-
-          <!-- 実写 ＆ VTuber・二次元アバター完全対応！切り抜きエンジン切替 -->
-          <div class="tool-box vtuber-ready-box" data-cutout-tab="cut">
-            <div class="tool-box-title">切り抜きモード<span class="jp-k">（実写・透過PNG・GB対応）</span></div>
-            <div class="ai-mode-btns ai-mode-btns-4">
-              <button id="btn-ai-human" type="button" class="mini-pill active-tool">実写人物AI（高速）</button>
-              <button id="btn-ai-hd" type="button" class="mini-pill">二次元・高精細AI</button>
-              <button id="btn-cut-passthrough" type="button" class="mini-pill">透過PNGそのまま</button>
-              <button id="btn-cut-chroma" type="button" class="mini-pill">GB・単色背景透過</button>
-            </div>
-            <div id="ai-threshold-row" class="slider-inline hidden">
-              <span>AI人物判定の広さ</span>
-              <input type="range" id="ai-mask-threshold" min="15" max="75" value="40" />
-            </div>
-            <div id="chroma-controls-row" class="chroma-controls-row hidden">
-              <select id="chroma-color-mode" class="mini-select" title="透過する背景色">
-                <option value="auto">自動（四隅の色）</option>
-                <option value="green">グリーンバック(GB)</option>
-                <option value="blue">ブルーバック(BB)</option>
-                <option value="white">白背景</option>
-              </select>
-              <span class="chroma-lbl">透過感度</span>
-              <input type="range" id="chroma-tolerance-slider" min="15" max="95" value="48" />
-              <b id="chroma-tolerance-val">48</b>
-            </div>
-          </div>
-
-          <!-- 顔出しNGの一般人向け：顔だけモザイク・目隠し機能（任意ON/OFF・保存時ピクセル焼き込み） -->
-          <div class="tool-box face-censor-box" data-cutout-tab="face">
-            <div class="face-censor-head">
-              <span class="tool-box-title" style="border:none;padding:0;">顔だけモザイク・目隠し<span class="jp-k">（任意）</span></span>
-              <button id="btn-detect-face-ai" type="button" class="mini-pill">顔位置を自動検出</button>
-            </div>
-            <div class="face-censor-pills">
-              <button type="button" class="mini-pill face-censor-btn active-tool" data-cmode="none">OFF（素顔）</button>
-              <button type="button" class="mini-pill face-censor-btn" data-cmode="mosaic">モザイク</button>
-              <button type="button" class="mini-pill face-censor-btn" data-cmode="bar">黒目線</button>
-              <button type="button" class="mini-pill face-censor-btn" data-cmode="sunglasses">グラサン</button>
-              <button type="button" class="mini-pill face-censor-btn" data-cmode="smile">お面</button>
-            </div>
-            <div id="face-censor-controls" class="face-censor-controls hidden">
-              <div class="slider-inline">
-                <span>サイズ</span>
-                <input type="range" id="face-censor-size" min="36" max="240" value="96" />
-                <b id="face-censor-size-val">96</b>
-              </div>
-              <div id="face-mosaic-coarse-row" class="slider-inline">
-                <span>モザイク粗さ</span>
-                <input type="range" id="face-censor-block" min="10" max="48" value="24" />
-                <b id="face-censor-block-val">24</b>
-              </div>
-              <div id="face-angle-row" class="slider-inline hidden">
-                <span>傾き角度</span>
-                <input type="range" id="face-censor-angle" min="-75" max="75" value="0" />
-                <b id="face-censor-angle-val">0°</b>
-              </div>
-              <small class="face-drag-hint">プレビュー上の黄色い丸枠をドラッグして顔の位置へ移動できます（保存時に画像へ直接焼き込まれます）。</small>
-            </div>
-          </div>
-
-          <!-- 消しゴム / 復元ブラシ / 部分モザイクブラシ ＆ 形（丸・四角・棒）切替 -->
-          <div class="tool-box" data-cutout-tab="cut">
-            <div class="tool-box-title">手動仕上げツール<span class="jp-k">（消しゴム・復元・モザイク）</span></div>
-            <div class="brush-mode-row">
-              <button id="btn-mode-erase" type="button" class="mini-pill active-tool">消しゴム</button>
-              <button id="btn-mode-restore" type="button" class="mini-pill">復元ブラシ</button>
-              <button id="btn-mode-mosaic" type="button" class="mini-pill">モザイク筆</button>
-              <button id="btn-undo-cutout" type="button" class="mini-pill">戻す</button>
-              <button id="btn-reset-cutout" type="button" class="mini-pill">リセット</button>
-            </div>
-
-            <div class="shape-picker-row">
-              <span>形：</span>
-              <button class="shape-btn active-tool" data-shape="circle">● 丸</button>
-              <button class="shape-btn" data-shape="square">■ 四角</button>
-              <button class="shape-btn" data-shape="bar">▬ 棒</button>
-            </div>
-
-            <div id="bar-angle-row" class="shape-picker-row hidden">
-              <span>棒の向き：</span>
-              <button class="angle-btn active-tool" data-angle="0">横 ▬</button>
-              <button class="angle-btn" data-angle="90">縦 ▮</button>
-              <button class="angle-btn" data-angle="45">斜め ╲</button>
-              <button class="angle-btn" data-angle="135">斜め ╱</button>
-            </div>
-
-            <div class="slider-inline">
-              <span>ブラシ太さ</span>
-              <input type="range" id="eraser-size" min="10" max="110" value="42" />
-              <span id="eraser-size-val">42</span>
             </div>
           </div>
 
@@ -950,9 +857,186 @@
             </label>
           </div>
 
-          <button id="btn-save-fighter" class="img-btn btn-green btn-large" data-cutout-tab="save">
-            <span>デッキに保存！</span>
-          </button>
+          <div class="cutout-save-actions" data-cutout-tab="save">
+            <button id="btn-save-fighter" class="img-btn btn-green btn-large">
+              <span id="btn-save-fighter-label">デッキに保存！</span>
+            </button>
+            <button id="btn-save-fighter-as-new" type="button" class="mini-pill cutout-save-copy-btn hidden">
+              別キャラとして新規保存する
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         専用フル画面：切抜・顔隠し・拡大縮小編集スタジオ (#screen-photo-editor)
+         ================================================================= -->
+    <section id="screen-photo-editor" class="screen">
+      <header class="top-bar photo-editor-top-bar">
+        <button id="btn-photo-editor-cancel" type="button" class="img-btn btn-pink"><span>キャンセル</span></button>
+        <div id="photo-editor-status" class="brand-badge">拡大して細かく切抜・顔隠しを編集！</div>
+        <div class="top-right-pills photo-editor-head-actions">
+          <button id="btn-undo-cutout" type="button" class="mini-pill" title="1手戻す">戻す</button>
+          <button id="btn-redo-cutout" type="button" class="mini-pill" title="やり直す">進む</button>
+          <button id="btn-photo-editor-done" type="button" class="img-btn btn-green photo-editor-done-btn"><span>編集完了</span></button>
+        </div>
+      </header>
+
+      <div class="photo-editor-layout">
+        <!-- 左（スマホ上）：大画面ズーム＆パン対応キャンバス -->
+        <div class="photo-editor-stage-col">
+          <div id="cutout-viewport" class="cutout-canvas-wrap photo-editor-canvas-wrap">
+            <div id="cutout-zoom-stage" class="cutout-zoom-stage">
+              <canvas id="cutout-border-canvas" width="1024" height="1024"></canvas>
+              <canvas id="cutout-canvas" width="1024" height="1024"></canvas>
+              <canvas id="cutout-censor-canvas" width="1024" height="1024"></canvas>
+              <canvas id="cutout-overlay-canvas" width="1024" height="1024"></canvas>
+            </div>
+          </div>
+
+          <!-- ズーム操作 ＆ 背景確認バー -->
+          <div class="photo-editor-zoom-bar">
+            <div class="zoom-ctl-group">
+              <button id="btn-editor-zoom-out" type="button" class="mini-pill zoom-step-btn" aria-label="縮小">－</button>
+              <button id="btn-editor-zoom-reset" type="button" class="mini-pill zoom-pct-btn" title="100%に戻す">100%</button>
+              <button id="btn-editor-zoom-in" type="button" class="mini-pill zoom-step-btn" aria-label="拡大">＋</button>
+              <button id="btn-editor-pan-toggle" type="button" class="mini-pill" title="ドラッグで拡大画面を移動">移動</button>
+            </div>
+            <div class="bg-checker-bar photo-editor-bg-bar">
+              <button type="button" class="bg-swatch active" data-bg="checker">透過</button>
+              <button type="button" class="bg-swatch" data-bg="green">緑</button>
+              <button type="button" class="bg-swatch" data-bg="dark">黒</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右（スマホ下）：切抜・顔隠し・拡大回転の統合ツールパネル -->
+        <div class="photo-editor-tools-col has-ctx-help" data-editor-tab="cut">
+          <button type="button" class="ctx-help-btn editor-ctx-help" data-help-topic="photo_editor" title="編集スタジオの操作ガイドを見る" aria-label="編集スタジオのヘルプ">?</button>
+
+          <div class="photo-editor-tabs" role="tablist" aria-label="編集モード切替">
+            <button type="button" class="photo-etab active" data-etab="cut">切抜・ブラシ</button>
+            <button type="button" class="photo-etab" data-etab="face">顔隠し</button>
+            <button type="button" class="photo-etab" data-etab="transform">サイズ・回転</button>
+          </div>
+
+          <!-- タブ①：自動切抜 ＋ 手動ブラシ -->
+          <div class="photo-editor-pane" data-editor-pane="cut">
+            <div class="tool-box vtuber-ready-box">
+              <div class="tool-box-title">自動切り抜き<span class="jp-k">（実写・透過PNG・GB対応）</span></div>
+              <div class="ai-mode-btns ai-mode-btns-4">
+                <button id="btn-ai-human" type="button" class="mini-pill active-tool">実写人物AI</button>
+                <button id="btn-ai-hd" type="button" class="mini-pill">二次元高精細AI</button>
+                <button id="btn-cut-passthrough" type="button" class="mini-pill">透過PNGそのまま</button>
+                <button id="btn-cut-chroma" type="button" class="mini-pill">GB・単色透過</button>
+              </div>
+              <div id="ai-threshold-row" class="slider-inline hidden">
+                <span>AI判定の広さ</span>
+                <input type="range" id="ai-mask-threshold" min="15" max="75" value="40" />
+              </div>
+              <div id="chroma-controls-row" class="chroma-controls-row hidden">
+                <select id="chroma-color-mode" class="mini-select" title="透過する背景色">
+                  <option value="auto">自動（四隅の色）</option>
+                  <option value="green">グリーンバック(GB)</option>
+                  <option value="blue">ブルーバック(BB)</option>
+                  <option value="white">白背景</option>
+                </select>
+                <span class="chroma-lbl">感度</span>
+                <input type="range" id="chroma-tolerance-slider" min="15" max="95" value="48" />
+                <b id="chroma-tolerance-val">48</b>
+              </div>
+            </div>
+
+            <div class="tool-box">
+              <div class="tool-box-title">手動仕上げブラシ<span class="jp-k">（拡大して細かく修正！）</span></div>
+              <div class="brush-mode-row">
+                <button id="btn-mode-erase" type="button" class="mini-pill active-tool">消しゴム</button>
+                <button id="btn-mode-restore" type="button" class="mini-pill">復元ブラシ</button>
+                <button id="btn-mode-mosaic" type="button" class="mini-pill">モザイク筆</button>
+                <button id="btn-reset-cutout" type="button" class="mini-pill danger-pill">初期に戻す</button>
+              </div>
+
+              <div class="shape-picker-row">
+                <span>形：</span>
+                <button type="button" class="shape-btn active-tool" data-shape="circle">● 丸</button>
+                <button type="button" class="shape-btn" data-shape="square">■ 四角</button>
+                <button type="button" class="shape-btn" data-shape="bar">▬ 棒</button>
+              </div>
+
+              <div id="bar-angle-row" class="shape-picker-row hidden">
+                <span>向き：</span>
+                <button type="button" class="angle-btn active-tool" data-angle="0">横 ▬</button>
+                <button type="button" class="angle-btn" data-angle="90">縦 ▮</button>
+                <button type="button" class="angle-btn" data-angle="45">斜め ╲</button>
+                <button type="button" class="angle-btn" data-angle="135">斜め ╱</button>
+              </div>
+
+              <div class="slider-inline">
+                <span>太さ</span>
+                <input type="range" id="eraser-size" min="8" max="110" value="42" />
+                <b id="eraser-size-val">42</b>
+              </div>
+            </div>
+          </div>
+
+          <!-- タブ②：顔だけモザイク・目隠し -->
+          <div class="photo-editor-pane hidden" data-editor-pane="face">
+            <div class="tool-box face-censor-box">
+              <div class="face-censor-head">
+                <span class="tool-box-title" style="border:none;padding:0;">顔だけモザイク・目隠し</span>
+                <button id="btn-detect-face-ai" type="button" class="mini-pill active-tool">顔位置を自動検出</button>
+              </div>
+              <div class="face-censor-pills">
+                <button type="button" class="mini-pill face-censor-btn active-tool" data-cmode="none">OFF（素顔）</button>
+                <button type="button" class="mini-pill face-censor-btn" data-cmode="mosaic">モザイク</button>
+                <button type="button" class="mini-pill face-censor-btn" data-cmode="bar">黒目線</button>
+                <button type="button" class="mini-pill face-censor-btn" data-cmode="sunglasses">グラサン</button>
+                <button type="button" class="mini-pill face-censor-btn" data-cmode="smile">お面</button>
+              </div>
+              <div id="face-censor-controls" class="face-censor-controls hidden">
+                <div class="slider-inline">
+                  <span>サイズ</span>
+                  <input type="range" id="face-censor-size" min="36" max="240" value="96" />
+                  <b id="face-censor-size-val">96</b>
+                </div>
+                <div id="face-mosaic-coarse-row" class="slider-inline">
+                  <span>粗さ</span>
+                  <input type="range" id="face-censor-block" min="10" max="48" value="24" />
+                  <b id="face-censor-block-val">24</b>
+                </div>
+                <div id="face-angle-row" class="slider-inline hidden">
+                  <span>傾き</span>
+                  <input type="range" id="face-censor-angle" min="-75" max="75" value="0" />
+                  <b id="face-censor-angle-val">0°</b>
+                </div>
+                <small class="face-drag-hint">キャンバス上の黄色い丸枠をドラッグして顔の位置へ合わせられます（保存時に画像へ直接焼き込まれます）。</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- タブ③：取り込んだ写真のサイズ・回転・反転・中央フィット -->
+          <div class="photo-editor-pane hidden" data-editor-pane="transform">
+            <div class="tool-box">
+              <div class="tool-box-title">写真本体のサイズ・回転・反転</div>
+              <div class="slider-inline">
+                <span>キャラ倍率</span>
+                <input type="range" id="photo-scale-slider" min="60" max="160" value="100" />
+                <b id="photo-scale-val">100%</b>
+              </div>
+              <div class="slider-inline">
+                <span>傾き回転</span>
+                <input type="range" id="photo-rotate-slider" min="-45" max="45" value="0" />
+                <b id="photo-rotate-val">0°</b>
+              </div>
+              <div class="brush-mode-row">
+                <button id="btn-photo-flip-h" type="button" class="mini-pill">左右反転</button>
+                <button id="btn-photo-auto-fit" type="button" class="mini-pill">中央フィット</button>
+                <button id="btn-photo-transform-reset" type="button" class="mini-pill">変形リセット</button>
+              </div>
+              <small class="face-drag-hint">取り込んだ写真が小さすぎたり斜めになった時に、ゲーム内でちょうどいい大きさに調整できます。</small>
+            </div>
+          </div>
         </div>
       </div>
     </section>
