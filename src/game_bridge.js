@@ -1091,12 +1091,8 @@ export class KumitaisoBridgeGame {
     const curM = this.getCurrentTowerHeightMeters();
     if (curM > this.peakHeightM) this.peakHeightM = curM;
 
-    // 【A2】ピンチ連動・動的BGM（グラつき危険＝クライマックス / 5m以上or残り5秒以下＝テンションUP！）
-    const isUrgentNow = !this.waitingSettle && this.turnTimeLimitSec > 0 && this.canIControlNow()
-      && (this.turnTimeLimitSec - (now - this.turnStartAt) / 1000) <= 5.2;
-    if (this.wobbleDanger) setBgmIntensity('climax');
-    else if (isUrgentNow || curM >= 4.8) setBgmIntensity('tension');
-    else setBgmIntensity('normal');
+    // タワーバトルのBGMテンポは常に一定（1.0x）で安定再生する
+    setBgmIntensity('normal');
     const settledCount = this.waitingSettle ? Math.max(0, this.stackedHumans.length - 1) : this.stackedHumans.length;
     if (this.bestStackCount > 0 && !this.bestRecordBeaten && settledCount > this.bestStackCount) {
       this.bestRecordBeaten = true;

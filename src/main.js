@@ -3753,22 +3753,30 @@ function traceBrushPath(ctx, x, y, shape, size, angleDeg) {
 function stampBrushAt(x, y) {
   const size = getBrushSize();
   if (brushMode === 'erase') {
-    cutoutCtx.save();
-    cutoutCtx.globalCompositeOperation = 'destination-out';
-    if (brushShape === 'bar') {
-      cutoutCtx.translate(x, y);
-      cutoutCtx.rotate((barAngleDeg * Math.PI) / 180);
-      const len = size * 3.4;
-      const thick = Math.max(12, size * 0.44);
-      cutoutCtx.fillRect(-len / 2, -thick / 2, len, thick);
-    } else if (brushShape === 'square') {
-      cutoutCtx.fillRect(x - size, y - size, size * 2, size * 2);
-    } else {
-      cutoutCtx.beginPath();
-      cutoutCtx.arc(x, y, size, 0, Math.PI * 2);
-      cutoutCtx.fill();
-    }
-    cutoutCtx.restore();
+    const eraseStrokeOn = (ctx, pad = 0) => {
+      if (!ctx) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      if (brushShape === 'bar') {
+        ctx.translate(x, y);
+        ctx.rotate((barAngleDeg * Math.PI) / 180);
+        const len = size * 3.4 + pad * 2;
+        const thick = Math.max(12, size * 0.44) + pad * 2;
+        ctx.fillRect(-len / 2, -thick / 2, len, thick);
+      } else if (brushShape === 'square') {
+        const s = size + pad;
+        ctx.fillRect(x - s, y - s, s * 2, s * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, size + pad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    // 本体の切り抜きレイヤー＋背面の白フチプレビューレイヤーを同時にリアルタイム消去！
+    // （背面レイヤーが残って「どこまで消したか見えない」現象を完全解消。離した時に新輪郭へ白フチ再生成）
+    eraseStrokeOn(cutoutCtx, 0);
+    eraseStrokeOn(borderBackdropCanvas?.getContext('2d'), 4);
   } else if (brushMode === 'restore' && originalPhotoCanvas) {
     cutoutCtx.save();
     if (brushShape === 'bar') {
@@ -5427,12 +5435,25 @@ window.addEventListener('keyup', (e) => {
 
     p2p.joinRoom(invitedRoom, getP1Fighter(), userNames.p1);
     showShareToast(`招待リンクからルーム【${invitedRoom}】へ自動合流中...！`);
-
-    // Unlock BGM on first user tap after deep-link entry
-    const unlockOnce = () => {
-      ensureBGM();
-      window.removeEventListener('pointerdown', unlockOnce);
-    };
-    window.addEventListener('pointerdown', unlockOnce);
   }
+
+  // 通常起動（タイトル画面）でも確実にBGMが鳴るよう、初回ユーザー操作（タップ・クリック・キー入力）で自動解禁！
+  // ※iOS Safari等ではpointerdownだけだと拒否される場合があるため、click/touchend/keydownも併用し、再生成功まで確実に監視する
+  const unlockBgmOnGesture = () => {
+    const res = ensureBGM();
+    if (res && typeof res.then === 'function') {
+      res.then((started) => {
+        if (started) {
+          window.removeEventListener('pointerdown', unlockBgmOnGesture);
+          window.removeEventListener('click', unlockBgmOnGesture);
+          window.removeEventListener('touchend', unlockBgmOnGesture);
+          window.removeEventListener('keydown', unlockBgmOnGesture);
+        }
+      });
+    }
+  };
+  window.addEventListener('pointerdown', unlockBgmOnGesture, { passive: true });
+  window.addEventListener('click', unlockBgmOnGesture, { passive: true });
+  window.addEventListener('touchend', unlockBgmOnGesture, { passive: true });
+  window.addEventListener('keydown', unlockBgmOnGesture);
 })();

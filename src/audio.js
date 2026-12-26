@@ -288,6 +288,12 @@ export async function preloadSounds() {
 
   bgmAudio = createOrGetBgmAudio('title');
   bgmAudio.volume = getEffectiveBgmGain();
+  // 自動再生が許可されているブラウザ環境ではタイトル画面表示と同時に即座にタイトルBGMを再生！
+  if (bgmAudio.volume > 0) {
+    bgmAudio.play().then(() => {
+      bgmUnlocked = true;
+    }).catch(() => {});
+  }
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     pickBestBrowserJapaneseVoice();
@@ -394,13 +400,22 @@ export function setBgmTrack(trackId = 'lobby') {
 }
 
 export function ensureBGM() {
-  bgmUnlocked = true;
   getAudioCtx();
   if (!bgmAudio) bgmAudio = createOrGetBgmAudio(currentBgmTrackId);
   const gain = getEffectiveBgmGain();
   bgmAudio.volume = gain;
-  if (gain <= 0) return;
-  if (bgmAudio.paused) bgmAudio.play().catch(() => {});
+  if (gain <= 0) {
+    bgmUnlocked = true;
+    return Promise.resolve(true);
+  }
+  if (!bgmAudio.paused) {
+    bgmUnlocked = true;
+    return Promise.resolve(true);
+  }
+  return bgmAudio.play().then(() => {
+    bgmUnlocked = true;
+    return true;
+  }).catch(() => false);
 }
 
 /**
