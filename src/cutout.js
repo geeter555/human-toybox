@@ -1838,12 +1838,34 @@ export function generateSamplePoseCanvas(index = 0) {
   return built;
 }
 
+export const ACTION_POSE_KEYS = ['punch', 'kick', 'guard'];
+
+export async function buildActionPoseSticker(sourceCanvas, borderOpts = DEFAULT_BORDER_OPTS) {
+  const { out } = addHighResStickerBorder(sourceCanvas, 512, borderOpts);
+  const dataUrl = out.toDataURL('image/png');
+  releaseTempCanvas(out);
+  const img = await decodeImageFromUrl(dataUrl);
+  return { dataUrl, img };
+}
+
+export function getFighterActionDrawable(fighter, actionKey) {
+  if (!fighter || !actionKey) return null;
+  if (fighter.isSilhouetteMasked) return null;
+  const img = fighter.actionImgs?.[actionKey];
+  if (img && img.complete && img.naturalWidth > 0) return img;
+  return null;
+}
+
 export async function deserializeFighter(obj) {
-  const [img, cleanImg, hurtImg, cleanHurtImg] = await Promise.all([
+  const rawActions = obj.actionDataUrls || {};
+  const [img, cleanImg, hurtImg, cleanHurtImg, punchImg, kickImg, guardImg] = await Promise.all([
     decodeImageFromUrl(obj.dataUrl),
     obj.cleanDataUrl ? decodeImageFromUrl(obj.cleanDataUrl) : Promise.resolve(null),
     obj.hurtDataUrl ? decodeImageFromUrl(obj.hurtDataUrl) : Promise.resolve(null),
-    obj.cleanHurtDataUrl ? decodeImageFromUrl(obj.cleanHurtDataUrl) : Promise.resolve(null)
+    obj.cleanHurtDataUrl ? decodeImageFromUrl(obj.cleanHurtDataUrl) : Promise.resolve(null),
+    rawActions.punch ? decodeImageFromUrl(rawActions.punch) : Promise.resolve(null),
+    rawActions.kick ? decodeImageFromUrl(rawActions.kick) : Promise.resolve(null),
+    rawActions.guard ? decodeImageFromUrl(rawActions.guard) : Promise.resolve(null)
   ]);
 
   let stats = obj.stats;
@@ -1873,6 +1895,16 @@ export async function deserializeFighter(obj) {
     cleanHurtImg,
     cleanHurtCanvas: cleanHurtImg,
     cleanHurtDataUrl: obj.cleanHurtDataUrl || null,
+    actionDataUrls: {
+      punch: rawActions.punch || null,
+      kick: rawActions.kick || null,
+      guard: rawActions.guard || null
+    },
+    actionImgs: {
+      punch: punchImg || null,
+      kick: kickImg || null,
+      guard: guardImg || null
+    },
     borderOpts: obj.borderOpts || { ...DEFAULT_BORDER_OPTS },
     borderStyleVersion: obj.borderStyleVersion || 1,
     starterPhotoVersion: obj.starterPhotoVersion || 0,

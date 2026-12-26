@@ -251,7 +251,7 @@
           </div>
           <div class="card-body">
             <strong>真顔ハリセン大乱闘</strong>
-            <small>伸びる巨大ハリセン「スパーン!!」＆<wbr>ドロップキックの2D大乱闘！</small>
+            <small>殴る・蹴る・ガードの3すくみ＆<wbr>実写ポーズ変形の大乱闘！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約1分</span><span class="card-meta-pill pill-genre">2D大乱闘</span></div>
           </div>
         </button>
@@ -465,7 +465,7 @@
                 <div class="mp-label" style="margin-top:8px;">リングステージ</div>
                 <div class="density-rule-btns">
                   <button class="mini-pill rag-stage-opt active-tool" data-rstage="standard">標準リング<small>王道タイマン</small></button>
-                  <button class="mini-pill rag-stage-opt" data-rstage="platforms">2段足場<small>空中奇襲アリ!</small></button>
+                  <button class="mini-pill rag-stage-opt" data-rstage="narrow">狭小リング<small>即崖際スリル!</small></button>
                   <button class="mini-pill rag-stage-opt" data-rstage="ice">ツルツル氷<small>超スリップ乱闘!</small></button>
                 </div>
               </div>
@@ -671,6 +671,58 @@
             <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="d-bar-spin"></i></div><b id="d-val-spin">60</b></div>
           </div>
           <div id="detail-sp-type-card" class="detail-sp-type-card"></div>
+
+          <!-- GAME 03 真顔ハリセン大乱闘用：カスタム技ポーズ登録（任意・未登録技は1枚写真から骨格自動変形） -->
+          <div id="deck-action-poses-box" class="deck-action-poses-box">
+            <div class="deck-action-poses-head">
+              <strong>格ゲー技ポーズ（任意・GAME 03用）</strong>
+              <small>未登録の技は1枚の写真から骨格自動変形します</small>
+            </div>
+            <div class="deck-action-poses-grid">
+              <div class="deck-act-slot" data-act="punch">
+                <span class="deck-act-badge is-punch">殴る</span>
+                <div class="deck-act-preview-box">
+                  <img id="deck-act-thumb-punch" class="deck-act-thumb hidden" alt="殴るポーズ" draggable="false" />
+                  <span id="deck-act-empty-punch" class="deck-act-empty">骨格自動変形</span>
+                </div>
+                <div class="deck-act-btns">
+                  <label class="mini-pill deck-act-upload-btn">
+                    <input type="file" id="deck-act-file-punch" accept="image/*" hidden />
+                    <span>写真登録</span>
+                  </label>
+                  <button id="btn-deck-act-clear-punch" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                </div>
+              </div>
+              <div class="deck-act-slot" data-act="kick">
+                <span class="deck-act-badge is-kick">蹴る</span>
+                <div class="deck-act-preview-box">
+                  <img id="deck-act-thumb-kick" class="deck-act-thumb hidden" alt="蹴るポーズ" draggable="false" />
+                  <span id="deck-act-empty-kick" class="deck-act-empty">骨格自動変形</span>
+                </div>
+                <div class="deck-act-btns">
+                  <label class="mini-pill deck-act-upload-btn">
+                    <input type="file" id="deck-act-file-kick" accept="image/*" hidden />
+                    <span>写真登録</span>
+                  </label>
+                  <button id="btn-deck-act-clear-kick" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                </div>
+              </div>
+              <div class="deck-act-slot" data-act="guard">
+                <span class="deck-act-badge is-guard">ガード</span>
+                <div class="deck-act-preview-box">
+                  <img id="deck-act-thumb-guard" class="deck-act-thumb hidden" alt="ガードポーズ" draggable="false" />
+                  <span id="deck-act-empty-guard" class="deck-act-empty">骨格自動変形</span>
+                </div>
+                <div class="deck-act-btns">
+                  <label class="mini-pill deck-act-upload-btn">
+                    <input type="file" id="deck-act-file-guard" accept="image/*" hidden />
+                    <span>写真登録</span>
+                  </label>
+                  <button id="btn-deck-act-clear-guard" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <!-- 衝突・落下時の「一言吹き出し」自由入力ボックス -->
           <div class="deck-quips-box">
@@ -1281,16 +1333,26 @@
           </div>
         </div>
 
-        <!-- GAME 3: 真顔ハリセン大乱闘 2段エルゴノミクス操作ドック（上段：必殺アクション／下段：左右移動＆ジャンプ） -->
+        <!-- GAME 3: 真顔ハリセン大乱闘 横画面3ボタン＋SP必殺バー（殴る＞蹴る＞ガードの3すくみ！） -->
         <div id="ragdoll-controls" class="ragdoll-controls-dock hidden">
-          <div class="ragdoll-action-row">
-            <button id="btn-rag-harisen" class="img-btn btn-pink rag-act-btn" type="button"><span>巨大ハリセン！</span></button>
-            <button id="btn-rag-kick" class="img-btn btn-orange rag-act-btn" type="button"><span>ドロップキック！</span></button>
-          </div>
-          <div class="ragdoll-move-row">
-            <button id="btn-rag-left" class="img-btn btn-blue rag-move-btn" type="button"><span>◀ 左移動</span></button>
-            <button id="btn-rag-jump" class="img-btn btn-gold rag-jump-btn" type="button"><span>▲ ジャンプ</span></button>
-            <button id="btn-rag-right" class="img-btn btn-blue rag-move-btn" type="button"><span>右移動 ▶</span></button>
+          <div class="ragdoll-fight-bar">
+            <button id="btn-rag-punch" class="img-btn btn-pink rag-cmd-btn rag-cmd-punch" type="button">
+              <span class="rag-cmd-main">殴る</span>
+              <small class="rag-cmd-sub">最速・蹴り潰し</small>
+            </button>
+            <button id="btn-rag-kick" class="img-btn btn-orange rag-cmd-btn rag-cmd-kick" type="button">
+              <span class="rag-cmd-main">蹴る</span>
+              <small class="rag-cmd-sub">ガード破壊</small>
+            </button>
+            <button id="btn-rag-guard" class="img-btn btn-blue rag-cmd-btn rag-cmd-guard" type="button">
+              <span class="rag-cmd-main">ガード</span>
+              <small class="rag-cmd-sub">殴り反射</small>
+            </button>
+            <button id="btn-rag-sp" class="img-btn btn-gold rag-cmd-btn rag-cmd-sp" type="button" disabled>
+              <i id="rag-sp-fill" class="rag-sp-fill" style="width:0%"></i>
+              <span id="rag-sp-label" class="rag-cmd-main">黄金SP 0%</span>
+              <small id="rag-sp-sub" class="rag-cmd-sub">無敵ハリセン</small>
+            </button>
           </div>
         </div>
 
@@ -1419,7 +1481,7 @@
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！ルールで<strong>台座（標準 / 極細 / 最大傾斜25°シーソー）</strong>・降るキャラ・サイズ・強風・持ち時間（20秒/30秒/無制限）を変更できます。</li>
-                <li><strong>GAME 03 真顔ハリセン大乱闘：</strong>切り抜きポーズそのままの輪郭物理で戦う2Dスマッシュ乱闘！下段の◀▶長押し移動＆▲2段ジャンプ復帰を駆使し、上段の「巨大ハリセン」「ドロップキック」で％を溜めて四方の場外へ張り飛ばそう！画面外へ飛んでも虫眼鏡インジケーターで位置が分かります。ルールで<strong>先取本数（1〜3本）＆ステージ（標準リング / 2段足場 / ツルツル氷）</strong>を選択可能。</li>
+                <li><strong>GAME 03 真顔ハリセン大乱闘：</strong>スマホ横画面で遊べる、アイテムなしのリアルタイム3すくみ格闘乱闘！<strong>「殴る」＞「蹴る」＞「ガード」＞「殴る」</strong>の読み合いでダメージ％を溜め、SP100%の無敵「超巨大・黄金ハリセン」で場外へ吹っ飛ばせ！1枚の写真から骨格を自動変形させて動くほか、マイキャラデッキで殴る・蹴る・ガード専用の実写ポーズも登録できます。ルールで<strong>先取本数（1〜3本）＆ステージ（標準リング / 狭小リング / ツルツル氷）</strong>を選択可能。</li>
                 <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転＆上下スライドでフィット！キャラ左側のラインが<strong>緑色</strong>に光っていれば通過OKの合図。引っかかるとキャラ魚拓を残してライフ減少。ルールで<strong>総枚数（4/6/8枚）＆スピード（ふつう/爆速）</strong>を変更可能。</li>
                 <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。ルールで<strong>先取本数（2/3/5本）＆群衆数（標準/カオス大群）</strong>を選択可能。</li>
                 <li><strong>PARTY GP H-1グランプリ：</strong>厳選3種目ツアー、または全5種目フル制覇コースを連戦して総合チャンピオンを決定！</li>

@@ -28,6 +28,8 @@ import {
   bakeFaceCensorToNewCanvas,
   stampMosaicBrushOnCanvas,
   buildStickerAndStats,
+  buildActionPoseSticker,
+  ACTION_POSE_KEYS,
   analyzePoseStats,
   renderLiveBorderBackdrop,
   restyleExistingFighter,
@@ -236,20 +238,20 @@ const GAME_INFO = {
     title: '真顔ハリセン大乱闘',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
-    rule: '切り抜いたポーズのまま暴れ回る2Dスマッシュ大乱闘！ゴム腕で伸びる「巨大ハリセン」と「ドロップキック」でダメージ％を溜め、相手を場外へ規定本数吹っ飛ばせば勝利！',
+    rule: 'スマホ横画面で遊べるリアルタイム3すくみ1本道バトル！アイテムなしの純粋な読み合い（殴る＞蹴る＞ガード＞殴る）で％を溜め、SP100%の「超巨大・黄金ハリセン」で相手を場外へ吹っ飛ばせ！',
     ruleLines: [
-      '実写ポーズのまま暴れる、はちゃめちゃ2Dスマッシュ乱闘バトル！',
-      '攻撃でダメージ％を溜めて、相手を場外へ吹っ飛ばし規定本数を先取せよ！'
+      'アイテムなしの1本道リアルタイム3すくみ乱闘！（スマホ自動横画面対応）',
+      '「殴る ＞ 蹴る ＞ ガード ＞ 殴る」の読み合い＆無敵の黄金ハリセンSPで場外へ吹っ飛ばせ！'
     ],
     controls: [
-      { key: '① 左右移動＆2段ジャンプ', desc: '下段の◀▶ボタン長押しで移動、▲ボタンで2段ジャンプ＆復帰！<br>（キーボード A・D移動 / Wジャンプ）', svg: SVG_ILLUS.ragJump },
-      { key: '② 巨大ハリセン＆キック', desc: '上段の「巨大ハリセン」（Fキー）でリーチ攻撃！<br>「ドロップキック」（Space）で一気に吹っ飛ばせ！', svg: SVG_ILLUS.ragKick }
+      { key: '① 殴る・蹴る・ガード（3すくみ）', desc: '🔴殴る（最速・蹴り潰し）＞ 🟠蹴る（ガード破壊）＞ 🔵ガード（殴りを反射カウンター！）<br>※PCは A/S/D キー・2Pは J/K/L キーでも操作できます。', svg: SVG_ILLUS.ragKick },
+      { key: '② 黄金ハリセンSP＆技ポーズ', desc: 'ゲージ100%で「黄金SP」（Spaceキー）発動！3すくみ無視の無敵ハリセンで決着！<br>1枚の写真から骨格自動変形するほか、デッキで各技の専用ポーズ写真も登録可能。', svg: SVG_ILLUS.ragJump }
     ],
     tips: [
-      '<strong>ハリセン主力戦法：</strong>巨大ハリセンはリーチが長く、当てると特大タンコブ＆高ダメージ！',
-      '<strong>2段ジャンプ復帰：</strong>吹っ飛ばされても2段ジャンプと左右移動でリングへ戻れるぞ！'
+      '<strong>3すくみの極意：</strong>相手の蹴りの予備動作を見たら最速の「殴る」で割り込み！殴り連打には「ガード」で真顔カウンター＋SP大量チャージ！',
+      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」のオリジナル写真を登録すると、技を出した瞬間に自分の実写技ポーズへ切り替わります！'
     ],
-    tip: '巨大ハリセンで％を溜め、ドロップキックや強打で場外へ吹っ飛ばそう！'
+    tip: '殴る＞蹴る＞ガード＞殴りの3すくみ読み合い！デッキで殴る・蹴る・ガード専用写真を登録すると自分だけの格ゲー技が炸裂するぞ！'
   },
   wallhole: {
     num: 'GAME 04',
@@ -362,7 +364,7 @@ let bridgeTurnSec = 20; // 20 | 30 | 0 (無制限)
 
 // GAME 03 真顔ハリセン大乱闘設定
 let ragdollTargetWins = 2; // 1 | 2 | 3
-let ragdollStageMode = 'standard'; // 'standard' | 'platforms' | 'ice'
+let ragdollStageMode = 'standard'; // 'standard' | 'narrow' | 'ice'
 
 // GAME 04 カベ穴シルエット抜け設定
 let wallholeWalls = 6; // 4 | 6 | 8
@@ -868,7 +870,7 @@ function syncRuleButtonsUI() {
 
   const rChip = document.getElementById('ragdoll-rule-summary-chip');
   if (rChip) {
-    const rStLbl = ragdollStageMode === 'platforms' ? '2段足場' : (ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準リング');
+    const rStLbl = ragdollStageMode === 'narrow' ? '狭小リング' : (ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準リング');
     rChip.textContent = `${ragdollTargetWins}本先取 / ${rStLbl}`;
   }
   const isRagStd = ragdollTargetWins === 2 && ragdollStageMode === 'standard';
@@ -2050,7 +2052,7 @@ function updateLobbyCounts() {
 const LOBBY_DOG_HINTS = {
   ohajiki: 'おはじきスマッシュ！ラウンド先取戦で大激突！',
   bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
-  ragdoll: '真顔ハリセン大乱闘！巨大ハリセン＆顔面ドロップキックで吹き飛ばせ！',
+  ragdoll: '真顔ハリセン大乱闘！殴る・蹴る・ガードの3すくみで吹き飛ばせ！',
   wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィット！',
   findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲！',
   grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めろ！'
@@ -2209,7 +2211,7 @@ document.querySelectorAll('.rag-wins-opt').forEach((btn) => {
 document.querySelectorAll('.rag-stage-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
     const v = btn.dataset.rstage;
-    ragdollStageMode = (v === 'platforms' || v === 'ice') ? v : 'standard';
+    ragdollStageMode = (v === 'narrow' || v === 'ice') ? v : 'standard';
     syncRuleButtonsUI();
   });
 });
@@ -2441,9 +2443,18 @@ function renderGamePrepScreen() {
     document.getElementById(`${prefix}-val-spin`).textContent = st.spin;
     const spBadge = document.getElementById(`${prefix}-sp-type-badge`);
     if (spBadge) {
-      const spProf = getFighterSpProfile(fighter);
-      spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">必殺：${spProf.short}</span>`;
-      spBadge.title = `【${spProf.statLabel}】${spProf.name}：${spProf.desc}`;
+      if (selectedGame === 'ragdoll') {
+        const regCount = ACTION_POSE_KEYS.filter((k) => Boolean(fighter.actionDataUrls?.[k] || fighter.actionImgs?.[k])).length;
+        const dotCol = regCount > 0 ? '#ff2d78' : '#00b4ff';
+        spBadge.innerHTML = `<span class="sp-dot" style="background:${dotCol}"></span><span class="sp-btxt">${regCount > 0 ? `技ポーズ ${regCount}/3 登録済` : '骨格自動変形対応'}</span>`;
+        spBadge.title = regCount > 0
+          ? '登録した専用ポーズ写真と骨格自動変形で戦います（デッキで変更可）'
+          : '1枚の写真から殴る・蹴る・ガードを自動変形！デッキで専用ポーズも登録できます';
+      } else {
+        const spProf = getFighterSpProfile(fighter);
+        spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">必殺：${spProf.short}</span>`;
+        spBadge.title = `【${spProf.statLabel}】${spProf.name}：${spProf.desc}`;
+      }
     }
   };
 
@@ -2774,6 +2785,22 @@ function renderFullDeckScreen() {
       spCard.innerHTML = `<div class="dsp-head"><span class="dsp-pill">${spProf.statLabel}</span><strong>必殺：${spProf.name}</strong></div><small>${spProf.desc}</small>`;
     }
 
+    // GAME 03 カスタム技ポーズ（殴る・蹴る・ガード）サムネイル更新
+    ACTION_POSE_KEYS.forEach((actKey) => {
+      const thumbEl = document.getElementById(`deck-act-thumb-${actKey}`);
+      const emptyEl = document.getElementById(`deck-act-empty-${actKey}`);
+      const clearBtn = document.getElementById(`btn-deck-act-clear-${actKey}`);
+      const dataUrl = target.actionDataUrls?.[actKey] || '';
+      const hasPose = Boolean(dataUrl);
+      if (thumbEl) {
+        thumbEl.classList.toggle('hidden', !hasPose);
+        if (hasPose) thumbEl.src = dataUrl;
+        else thumbEl.removeAttribute('src');
+      }
+      if (emptyEl) emptyEl.classList.toggle('hidden', hasPose);
+      if (clearBtn) clearBtn.disabled = !hasPose;
+    });
+
     const tQuips = sanitizeFighterQuips(target.quips, detailIdx);
     target.quips = tQuips;
     const quipIconEl = document.getElementById('deck-quip-icon');
@@ -2850,6 +2877,64 @@ document.getElementById('btn-detail-rename').addEventListener('click', async () 
 document.getElementById('btn-detail-reedit')?.addEventListener('click', () => {
   returnScreenFromCutout = 'screen-deck';
   openCutoutEditor(detailIdx);
+});
+
+// GAME 03 カスタム技ポーズ（殴る・蹴る・ガード）写真登録＆解除
+const ACTION_POSE_LABELS = { punch: '殴る', kick: '蹴る', guard: 'ガード' };
+ACTION_POSE_KEYS.forEach((actKey) => {
+  const fileEl = document.getElementById(`deck-act-file-${actKey}`);
+  const clearBtn = document.getElementById(`btn-deck-act-clear-${actKey}`);
+
+  fileEl?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    const target = deck[detailIdx];
+    if (!file || !target) return;
+
+    const label = ACTION_POSE_LABELS[actKey] || actKey;
+    showShareToast(`「${label}」ポーズをAI切り抜き中…`);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = reject;
+        fr.readAsDataURL(file);
+      });
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = dataUrl;
+      });
+      const res = await autoCutoutHuman(img);
+      const check = validateCutoutHasSubject(res.canvas);
+      if (!check.ok) {
+        showShareToast('人物・被写体を検出できませんでした。別の写真でお試しください！');
+        return;
+      }
+      const sticker = buildActionPoseSticker(res.canvas, currentEditorBorderOpts());
+      if (!target.actionDataUrls) target.actionDataUrls = {};
+      if (!target.actionImgs) target.actionImgs = {};
+      target.actionDataUrls[actKey] = sticker.dataUrl;
+      target.actionImgs[actKey] = sticker.img;
+      await saveDeck(deck);
+      renderFullDeckScreen();
+      showShareToast(`「${target.title}」の【${label}】技ポーズを登録しました！`);
+    } catch (err) {
+      console.warn('[ActionPoseUpload]', err);
+      showShareToast('技ポーズの切り抜きに失敗しました。別の写真でお試しください。');
+    }
+  });
+
+  clearBtn?.addEventListener('click', async () => {
+    const target = deck[detailIdx];
+    if (!target || !target.actionDataUrls?.[actKey]) return;
+    delete target.actionDataUrls[actKey];
+    if (target.actionImgs) delete target.actionImgs[actKey];
+    await saveDeck(deck);
+    renderFullDeckScreen();
+    showShareToast(`【${ACTION_POSE_LABELS[actKey]}】技ポーズを解除（骨格自動変形に戻しました）`);
+  });
 });
 document.getElementById('btn-detail-delete').addEventListener('click', async () => {
   if (deck.length <= 1) {
@@ -4388,6 +4473,10 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
   if (existingTarget?.starterPhotoVersion) {
     created.starterPhotoVersion = existingTarget.starterPhotoVersion;
   }
+  if (existingTarget?.actionDataUrls && Object.keys(existingTarget.actionDataUrls).length > 0) {
+    created.actionDataUrls = { ...existingTarget.actionDataUrls };
+    created.actionImgs = { ...(existingTarget.actionImgs || {}) };
+  }
   if (finalSourceCanvas !== cutoutCanvas) {
     finalSourceCanvas.width = 0; finalSourceCanvas.height = 0;
   }
@@ -5027,6 +5116,29 @@ function launchSingleStage(stageMode) {
     spProfile: getFighterSpProfile(myFighter)
   });
 
+  const syncRagdollSpBtnUI = (st = {}) => {
+    const btn = document.getElementById('btn-rag-sp');
+    const fill = document.getElementById('rag-sp-fill');
+    const lbl = document.getElementById('rag-sp-label');
+    const sub = document.getElementById('rag-sp-sub');
+    if (!btn || !fill || !lbl) return;
+    const pct = Math.max(0, Math.min(100, Math.round(st.mySp || 0)));
+    const ready = Boolean(st.ready);
+    fill.style.width = `${pct}%`;
+    btn.disabled = !ready;
+    btn.classList.toggle('is-ready', ready);
+    lbl.textContent = ready ? '黄金ハリセン!!' : `黄金SP ${pct}%`;
+    if (sub) sub.textContent = ready ? 'タップで無敵発動!' : '無敵ハリセン';
+  };
+  syncRagdollSpBtnUI({ mySp: 0, ready: false });
+
+  // スマホ横画面ロック（対応ブラウザのみ任意実行・非対応やiOSはCSS90度仮想横画面が自動発動）
+  if (stageMode === 'ragdoll' && window.innerWidth <= 920) {
+    try {
+      window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
+    } catch (_) { /* ignore */ }
+  }
+
   // Host is always p1 in OhajikiGame, Guest is p2
   const p1DisplayName = (!isOnline || p2p.role === 'host')
     ? userNames.p1
@@ -5044,6 +5156,9 @@ function launchSingleStage(stageMode) {
     },
     onSpUpdate: (spState) => {
       syncSpBtnUI(spState);
+    },
+    onRagdollSpState: (ragSp) => {
+      syncRagdollSpBtnUI(ragSp);
     },
     onHighlight: (kind, caption, intensity = 1) => {
       fourKomaRecorder.capture(canvas, kind, caption, intensity);
@@ -5426,6 +5541,9 @@ function exitBattleToPrep() {
   setBgmIntensity('normal');
   battleShaderFX.clear();
   updateTowerStampFabLayout({ visible: false });
+  try {
+    window.screen?.orientation?.unlock?.();
+  } catch (_) { /* ignore */ }
   if (activeGame) {
     activeGame.destroy();
     activeGame = null;
@@ -5481,28 +5599,20 @@ attachHoldRepeatButton('btn-rot-left', () => activeGame?.rotateLeft?.(), 110);
 attachHoldRepeatButton('btn-rot-right', () => activeGame?.rotateRight?.(), 110);
 document.getElementById('btn-tower-drop').addEventListener('click', () => activeGame?.dropCurrentHuman?.());
 
-function attachContinuousMoveButton(id, dir) {
+function bindInstantActionButton(id, fn) {
   const el = document.getElementById(id);
   if (!el) return;
-  const startMove = (e) => {
+  el.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
-    if (activeGame?.setMoveInput) activeGame.setMoveInput(dir);
-    else if (dir < 0) activeGame?.moveLeft?.();
-    else activeGame?.moveRight?.();
-  };
-  const stopMove = () => {
-    if (activeGame?.setMoveInput) activeGame.setMoveInput(0);
-  };
-  el.addEventListener('pointerdown', startMove);
-  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((evName) => {
-    el.addEventListener(evName, stopMove);
+    if (el.disabled) return;
+    e.preventDefault();
+    fn();
   });
 }
-attachContinuousMoveButton('btn-rag-left', -1);
-attachContinuousMoveButton('btn-rag-right', 1);
-document.getElementById('btn-rag-jump')?.addEventListener('pointerdown', () => activeGame?.jump?.());
-document.getElementById('btn-rag-harisen')?.addEventListener('pointerdown', () => activeGame?.harisenSlap?.());
-document.getElementById('btn-rag-kick')?.addEventListener('pointerdown', () => activeGame?.dropKick?.());
+bindInstantActionButton('btn-rag-punch', () => activeGame?.actionPunch?.());
+bindInstantActionButton('btn-rag-kick', () => activeGame?.actionKick?.());
+bindInstantActionButton('btn-rag-guard', () => activeGame?.actionGuard?.());
+bindInstantActionButton('btn-rag-sp', () => activeGame?.actionSp?.());
 
 attachHoldRepeatButton('btn-wh-up', () => activeGame?.moveUp?.(), 80);
 attachHoldRepeatButton('btn-wh-down', () => activeGame?.moveDown?.(), 80);
@@ -5513,6 +5623,28 @@ window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+  // GAME 03 真顔ハリセン大乱闘：3すくみ＋SP専用キー操作（P1: A/S/D + Space、ローカル2P: J/K/L + Enter）
+  if (activeGame.actionPunch) {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === 'a' || k === 'z' || k === 'f') { activeGame.actionPunch(); return; }
+    if (k === 's' || k === 'x') { activeGame.actionKick(); return; }
+    if (k === 'd' || k === 'c' || k === 'w') { activeGame.actionGuard(); return; }
+    if (e.key === ' ') { e.preventDefault(); activeGame.actionSp(); return; }
+    if (activeGame.isLocal2P && activeGame.local2PAction) {
+      if (k === 'j' || e.key === 'ArrowLeft' || e.key === '/') { e.preventDefault(); activeGame.local2PAction('punch'); return; }
+      if (k === 'k' || e.key === 'ArrowDown') { e.preventDefault(); activeGame.local2PAction('kick'); return; }
+      if (k === 'l' || e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); activeGame.local2PAction('guard'); return; }
+      if (k === 'u' || e.key === 'Enter') { e.preventDefault(); activeGame.local2PAction('sp'); return; }
+    } else {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); activeGame.actionPunch(); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.actionKick(); return; }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); activeGame.actionGuard(); return; }
+      if (e.key === 'Enter') { e.preventDefault(); activeGame.actionSp(); return; }
+    }
+    return;
+  }
   if (e.key === 'a' || e.key === 'A') {
     if (activeGame.setMoveInput) activeGame.setMoveInput(-1);
     else if (activeGame.moveLeft) activeGame.moveLeft();
