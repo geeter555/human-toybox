@@ -2332,15 +2332,24 @@ input[type="range"]::-webkit-slider-thumb:hover {
   flex-wrap: wrap;
 }
 .face-censor-pills {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
 }
 .face-censor-pills .mini-pill {
-  padding: 5px 10px !important;
+  width: 100%;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px !important;
   font-size: 0.73rem !important;
+  white-space: nowrap;
+  text-align: center;
+}
+.face-censor-pills .face-censor-btn[data-cmode="none"] {
+  grid-column: 1 / -1;
 }
 .face-censor-controls {
   margin-top: 8px;
