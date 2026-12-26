@@ -7349,7 +7349,7 @@ export class OhajikiGame {
       ctx.restore();
     }
 
-    // 右側：SP SMASH!! バッジ ＋ 必殺技名 ＋ 最強タイプ表記
+    // 右側：SP SMASH!! バッジ ＋ 必殺技名（スッキリ2段・迫力大サイズ）
     const textX = 155 + (1 - slideIn) * 260;
     ctx.save();
     ctx.translate(textX, 0);
@@ -7360,28 +7360,21 @@ export class OhajikiGame {
     ctx.fillStyle = '#120826';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 4;
-    ctx.fillRect(-112, -96, 224, 38);
-    ctx.strokeRect(-112, -96, 224, 38);
-    ctx.font = '400 24px "Luckiest Guy", sans-serif';
+    ctx.fillRect(-118, -82, 236, 42);
+    ctx.strokeRect(-118, -82, 236, 42);
+    ctx.font = '400 26px "Luckiest Guy", sans-serif';
     ctx.fillStyle = '#ffe047';
-    ctx.fillText('SP SMASH!!', 0, -76);
+    ctx.fillText('SP SMASH!!', 0, -59);
 
-    // 技名メイン
-    ctx.font = '400 44px "Dela Gothic One", "RocknRoll One", sans-serif';
+    // 技名メイン（大きく中央寄せ）
+    ctx.font = '400 50px "Dela Gothic One", "RocknRoll One", sans-serif';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#120826';
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 13;
     ctx.fillStyle = '#ffffff';
     const titleTxt = `${prof.name}!!`;
-    ctx.strokeText(titleTxt, 0, -8, 520);
-    ctx.fillText(titleTxt, 0, -8, 520);
-
-    // タイプ＆効果ショート
-    ctx.font = '900 22px "M PLUS Rounded 1c", sans-serif';
-    ctx.lineWidth = 7;
-    ctx.fillStyle = '#fff8c9';
-    ctx.strokeText(`${prof.statLabel} 必殺`, 0, 56, 480);
-    ctx.fillText(`${prof.statLabel} 必殺`, 0, 56, 480);
+    ctx.strokeText(titleTxt, 0, 24, 540);
+    ctx.fillText(titleTxt, 0, 24, 540);
 
     ctx.restore();
     ctx.restore();

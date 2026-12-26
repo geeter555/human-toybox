@@ -1916,7 +1916,7 @@ export class KumitaisoBridgeGame {
       if (el < this.turnCutin.dur) {
         const p = el / this.turnCutin.dur;
         const alpha = p < 0.18 ? p / 0.18 : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
-        const bandY = Math.round(view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.48);
+        const bandY = Math.round(cssH * 0.5);
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
@@ -1941,7 +1941,7 @@ export class KumitaisoBridgeGame {
       const el = now - this.finishAnim.born;
       if (el >= 0 && el < this.finishAnim.dur) {
         const p = el / this.finishAnim.dur;
-        const bandY = Math.round(view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.48);
+        const bandY = Math.round(cssH * 0.5);
         let sc = 1;
         let alpha = 1;
         if (p < 0.22) {

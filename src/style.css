@@ -6616,11 +6616,13 @@ body.reduce-flash-mode .battle-spotlight-bg {
    v6.6 全ゲーム共通「FINISH!!」決着演出 ＆ GAME 03 真顔ハリセン大乱闘フルレイアウト
    ========================================================================= */
 
-/* 1. 全ゲーム共通「FINISH!!」オーバーレイ（タワーバトルと100%同一デザイン） */
+/* 1. 全ゲーム共通「FINISH!!」オーバーレイ（全種目・PC/スマホ共通で画面ど真ん中固定！） */
 .universal-finish-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 34;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 60;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6644,20 +6646,32 @@ body.reduce-flash-mode .battle-spotlight-bg {
 }
 .ufo-ring {
   position: absolute;
+  inset: 0;
+  margin: auto;
   width: 170px;
   height: 170px;
   border-radius: 50%;
   border: 6px solid #ffe047;
   pointer-events: none;
+  transform-origin: center center;
 }
 .ufo-text {
   position: relative;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-left: 0.04em;
+  padding-top: 0.08em;
+  margin: 0;
   font-family: 'Luckiest Guy', 'Potta One', sans-serif;
   font-size: clamp(3.4rem, 13vw, 5.4rem);
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform-origin: center center;
   background: linear-gradient(180deg, #fff799 0%, #ffbe0b 46%, #ff3d68 100%);
   -webkit-background-clip: text;
   background-clip: text;

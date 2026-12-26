@@ -43,7 +43,17 @@ const SOUND_MAX_DURATION = {
   pop: 0.55
 };
 
-const BGM_SRC = '/assets/audio/bgm_athletic.mp3'; // OpenTracks: MAKOOTO「どうぶつ大運動会」
+const BGM_FALLBACK_SRC = '/assets/audio/bgm_athletic.mp3'; // OpenTracks: MAKOOTO「どうぶつ大運動会」
+export const BGM_TRACKS = {
+  title: '/assets/audio/bgm_title_party.mp3',          // OpenTracks: ゆーぎり「たのしいパーティ」
+  lobby: '/assets/audio/bgm_athletic.mp3',             // OpenTracks: MAKOOTO「どうぶつ大運動会」（ロビー・準備画面）
+  ohajiki: '/assets/audio/bgm_ohajiki_matchup.mp3',    // OpenTracks: マイマイシ「MATCH UP!!」
+  bridge: '/assets/audio/bgm_tower_puzzle.mp3',        // OpenTracks:「パズルDEポンっ！」
+  ragdoll: '/assets/audio/bgm_ragdoll_dobattle.mp3',   // OpenTracks: チョコミント「Do-Battle!!」
+  wallhole: '/assets/audio/bgm_wallhole_thinking.mp3', // OpenTracks: HRK「Thinking time」
+  findclone: '/assets/audio/bgm_findclone_thinking.mp3'// OpenTracks: MFP「Thinking Time」
+};
+const BGM_SRC = BGM_FALLBACK_SRC;
 const SETTINGS_STORAGE_KEY = 'nb_app_settings_v27';
 
 export const DEFAULT_APP_SETTINGS = {
@@ -98,6 +108,9 @@ const lastVariantIdx = {}; // key -> last random index
 let bgmAudio = null;
 let bgmUnlocked = false;
 let bgmIntensityLevel = 'normal'; // 'normal' | 'tension' | 'climax'
+let currentBgmTrackId = 'title';
+const bgmTrackPool = {};
+const bgmTrackMissing = new Set();
 
 let audioCtx = null;
 const voiceBuffers = {};
@@ -210,9 +223,7 @@ export async function preloadSounds() {
     seHtmlFallback[url] = a;
   });
 
-  bgmAudio = new Audio(BGM_SRC);
-  bgmAudio.loop = true;
-  bgmAudio.preload = 'auto';
+  bgmAudio = createOrGetBgmAudio('title');
   bgmAudio.volume = getEffectiveBgmGain();
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -265,10 +276,63 @@ export async function preloadSounds() {
   } catch (_) {}
 }
 
+function createOrGetBgmAudio(trackId) {
+  const key = BGM_TRACKS[trackId] ? trackId : 'lobby';
+  if (bgmTrackMissing.has(key)) {
+    return createOrGetBgmAudio('lobby');
+  }
+  if (!bgmTrackPool[key]) {
+    const a = new Audio(BGM_TRACKS[key]);
+    a.loop = true;
+    a.preload = key === 'lobby' || key === 'title' ? 'auto' : 'none';
+    a.volume = getEffectiveBgmGain();
+    a.addEventListener('error', () => {
+      if (key !== 'lobby') {
+        bgmTrackMissing.add(key);
+        if (bgmAudio === a) {
+          const fb = createOrGetBgmAudio('lobby');
+          bgmAudio = fb;
+          fb.volume = getEffectiveBgmGain();
+          if (bgmUnlocked && fb.volume > 0 && fb.paused) fb.play().catch(() => {});
+        }
+      }
+    });
+    bgmTrackPool[key] = a;
+  }
+  return bgmTrackPool[key];
+}
+
+export function setBgmTrack(trackId = 'lobby') {
+  const nextId = BGM_TRACKS[trackId] ? trackId : 'lobby';
+  currentBgmTrackId = nextId;
+  const nextAudio = createOrGetBgmAudio(nextId);
+  if (bgmAudio === nextAudio) {
+    ensureBGM();
+    return;
+  }
+  if (bgmAudio) {
+    try {
+      bgmAudio.pause();
+      bgmAudio.currentTime = 0;
+    } catch (_) {}
+  }
+  bgmAudio = nextAudio;
+  bgmIntensityLevel = 'normal';
+  try {
+    bgmAudio.playbackRate = 1.0;
+    bgmAudio.currentTime = 0;
+  } catch (_) {}
+  const gain = getEffectiveBgmGain();
+  bgmAudio.volume = gain;
+  if (bgmUnlocked && gain > 0) {
+    bgmAudio.play().catch(() => {});
+  }
+}
+
 export function ensureBGM() {
   bgmUnlocked = true;
   getAudioCtx();
-  if (!bgmAudio) return;
+  if (!bgmAudio) bgmAudio = createOrGetBgmAudio(currentBgmTrackId);
   const gain = getEffectiveBgmGain();
   bgmAudio.volume = gain;
   if (gain <= 0) return;

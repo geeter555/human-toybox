@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import {
   preloadSounds,
   ensureBGM,
+  setBgmTrack,
   playSE,
   playJingle,
   setBgmIntensity,
@@ -1064,8 +1065,12 @@ function showScreen(id) {
 
   if (id === 'screen-title') {
     playTitleLogoIntro();
+    setBgmTrack('title');
   } else {
     pauseTitleLogoAnim();
+    if (id !== 'screen-battle') {
+      setBgmTrack('lobby');
+    }
   }
 }
 
@@ -3974,6 +3979,7 @@ function launchSingleStage(stageMode) {
   currentTurnGuidance = GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX';
   setMcDogSpeech(currentTurnGuidance, false);
   showScreen('screen-battle');
+  setBgmTrack(stageMode);
 
   const canvas = document.getElementById('battle-canvas');
   const isOnline = playMode === 'multi' && p2p.isOnline();
