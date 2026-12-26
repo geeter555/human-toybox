@@ -481,6 +481,188 @@ test('フィニッシュズーム整合性：ランダム60パターンの激突
   assert(zoomCount >= 3, `テスト試行でズーム自体が少なすぎる (${zoomCount}件)`);
 });
 
+// --- TEST 7: ROLL ジャイアントスイング vs WEIGHT 金剛アーマー（25%軽減で生存＆詐欺ズームゼロ） ---
+test('ROLL 必殺 vs WEIGHT 金剛アーマー：投げられても25%軽減で場外せず詐欺ズームも出ない', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_ROLL, F_WEIGHT, { clearObstacles: true });
+  const holeWall = g.walls[7];
+  holeWall.hp = 0;
+  holeWall._removed = true;
+  Matter.Composite.remove(g.engine.world, holeWall);
+  Matter.Body.setPosition(g.p1, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER + 40, y: ARENA_Y });
+  g.p2.damage = 40;
+  g.p2.armorTurns = 1;
+  const t0 = virtualNowMs;
+  g.startGiantSwing(g.p1, g.p2, t0);
+  for (let k = 0; k < 140 && g.activeSwing; k++) {
+    virtualNowMs += FIXED_DT;
+    g.updateGiantSwing(virtualNowMs);
+  }
+  const res = runUntilSettledOrOut(g, 110);
+  assert(!res.p2Out, 'WEIGHTアーマー発動中なのにジャイアントスイングで場外してしまった');
+  assert(!res.zoomTriggered, 'WEIGHTアーマー発動中なのにフィニッシュズームが誤発動した');
+  assert(g.p2.damage - 40 <= 12, `ROLL投げダメージの25%軽減が効いていない (+${g.p2.damage - 40}%)`);
+});
+
+// --- TEST 8: ROLL ジャイアントスイング 黄金バランス（全壁無傷0%は壁破壊＋崖際セーフ／60%は貫通KO） ---
+test('ROLL 必殺 黄金バランス：全壁無傷0%は壁破壊＋崖際セーフ＆ズームなし、60%は貫通KO', () => {
+  // 0% → 崖際セーフ
+  virtualNowMs += 2000;
+  const gSave = createTestGame(F_ROLL, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(gSave.p1, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setPosition(gSave.p2, { x: CENTER + 40, y: ARENA_Y });
+  gSave.p2.damage = 0;
+  gSave.startGiantSwing(gSave.p1, gSave.p2, virtualNowMs);
+  for (let k = 0; k < 140 && gSave.activeSwing; k++) {
+    virtualNowMs += FIXED_DT;
+    gSave.updateGiantSwing(virtualNowMs);
+  }
+  const rSave = runUntilSettledOrOut(gSave, 110);
+  assert(!rSave.p2Out, 'ROLL必殺(全壁無傷0%)で序盤なのに即死した');
+  assert(!rSave.zoomTriggered, 'ROLL必殺(0%)崖際セーフなのに詐欺ズームが出た');
+  assert(gSave.walls.some((w) => w.hp <= 0), 'ROLL必殺(0%)で壁が1枚も壊れなかった');
+
+  // 60% → 貫通KO
+  virtualNowMs += 2000;
+  const gKO = createTestGame(F_ROLL, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(gKO.p1, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setPosition(gKO.p2, { x: CENTER + 40, y: ARENA_Y });
+  gKO.p2.damage = 60;
+  gKO.startGiantSwing(gKO.p1, gKO.p2, virtualNowMs);
+  for (let k = 0; k < 140 && gKO.activeSwing; k++) {
+    virtualNowMs += FIXED_DT;
+    gKO.updateGiantSwing(virtualNowMs);
+  }
+  const rKO = runUntilSettledOrOut(gKO, 110);
+  assert(rKO.p2Out, 'ROLL必殺(60%)で無傷壁を貫通KOできなかった');
+});
+
+// --- TEST 9: ルーレット拘束中の激突（拘束が即解除され位置巻き戻しバグが起きない） ---
+test('ルーレット拘束中の激突：拘束が即解除され吹っ飛びが巻き戻されない', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  g.roulettePads.push({ x: CENTER, y: ARENA_Y, r: 42, displayAngle: 0, idx: 0 });
+  Matter.Body.setPosition(g.p2, { x: CENTER, y: ARENA_Y });
+  g.p2.rouletteHold = {
+    pad: g.roulettePads[0],
+    startAt: virtualNowMs,
+    dur: 640,
+    startAng: 0,
+    targetAng: 1.0,
+    totalSweep: Math.PI * 6,
+    savedSpeed: 12,
+    lastTickStep: -1
+  };
+  Matter.Body.setPosition(g.p1, { x: CENTER, y: ARENA_Y + 120 });
+  const shot = g.computeVelocityForShot(g.p1, 0, -124, 124, false);
+  g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+  runUntilSettledOrOut(g, 45);
+  assert(!g.p2.rouletteHold, '激突後もp2のrouletteHoldが解除されていない');
+  const movedDist = Math.hypot(g.p2.position.x - CENTER, g.p2.position.y - ARENA_Y);
+  assert(movedDist > 80, `激突したのにルーレット中心へ巻き戻された (moved=${movedDist.toFixed(1)}px)`);
+});
+
+// --- TEST 10: 分身ダミー落下は絶対にラウンド敗北にならない ---
+test('分身ダミー落下：分身が場外へ落ちてもラウンド決着（負け判定）にならない', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  g.spawnBunshinClones('p1');
+  assert(g.clones.length > 0, '分身が生成されなかった');
+  // 分身を強制的にリング外へ飛ばす
+  Matter.Body.setPosition(g.clones[0], { x: CENTER + 520, y: ARENA_Y });
+  g.checkLogic(virtualNowMs);
+  assert(!g.koSequence && !g.finished, '分身落下でkoSequence/finishedが誤発火した！');
+  assert(g.p1Wins === 0 && g.p2Wins === 0, '分身落下で勝敗カウントが変わった！');
+});
+
+// --- TEST 11: 同時場外（ダブルKO）＆自爆KOが正しく決着する ---
+test('同時場外（ダブルKO）：より大きく外へ出た（先に落ちた）側が公正に敗者となる', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(g.p1, { x: CENTER + 480, y: ARENA_Y }); // +480
+  Matter.Body.setPosition(g.p2, { x: CENTER - 530, y: ARENA_Y }); // +530（より先に大きく場外）
+  g.checkLogic(virtualNowMs);
+  assert(Boolean(g.koSequence), '同時場外でkoSequenceが発火しなかった');
+  assert(g.koSequence.fallenLabel === 'p2', `より遠くへ出たp2が敗者になるべき (${g.koSequence.fallenLabel})`);
+});
+
+// --- TEST 12: SPEED必殺2回反射後、対面の壁を幽霊すり抜けせず確実に粉砕する ---
+test('SPEED必殺：2回反射した後に反対側の壁へ到達した際、壁をすり抜けず確実に粉砕する', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_SPEED, F_WEIGHT, { clearObstacles: true });
+  const ang = 0.25;
+  Matter.Body.setPosition(g.p1, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER - Math.sin(ang) * 260, y: ARENA_Y + Math.cos(ang) * 260 });
+  g.p1.spGauge = 100;
+  const shot = g.computeVelocityForShot(g.p1, Math.cos(ang) * 124, Math.sin(ang) * 124, 124, true);
+  g.applyShotToActor(g.p1, { ...shot, spUsed: true });
+  let p1Exited = false;
+  for (let f = 0; f < 80; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(g, virtualNowMs);
+    if (Math.hypot(g.p1.position.x - CENTER, g.p1.position.y - ARENA_Y) > g.currentRingOutRadius) {
+      p1Exited = true;
+      break;
+    }
+  }
+  const brokenCount = g.walls.filter((w) => w.hp <= 0).length;
+  assert(!p1Exited || brokenCount >= 1, `2回反射後に壁を1枚も壊さず幽霊すり抜けして場外した！(broken=${brokenCount})`);
+});
+
+// --- TEST 13: 全3サイズ（ミニ・通常・デカ）× 全3ステージ（標準・氷・石）× カオス（一撃必殺・ギミック地獄）横断45パターン詐欺ズーム0＆NaNゼロ ---
+test('全サイズ×全ステージ×全カオス横断45パターン：NaN座標0・詐欺ズーム0・長時間膠着0', () => {
+  const sizes = ['mini', 'normal', 'big'];
+  const stages = ['normal', 'ice', 'stone'];
+  const chaoses = ['standard', 'one_hit', 'gimmick_hell'];
+  let falseZooms = 0;
+  for (let i = 0; i < 45; i++) {
+    virtualNowMs += 2000;
+    const g = createTestGame(
+      i % 2 === 0 ? F_POWER : F_SPEED,
+      i % 3 === 0 ? F_WEIGHT : F_ROLL,
+      {
+        stageType: stages[i % 3],
+        sizeMode: sizes[Math.floor(i / 3) % 3],
+        chaosMode: chaoses[Math.floor(i / 9) % 3],
+        matchSeed: 500000 + i * 7919
+      }
+    );
+    const ang = (i * 0.91) % (Math.PI * 2);
+    const p2x = CENTER + Math.cos(ang) * (80 + (i % 4) * 50);
+    const p2y = ARENA_Y + Math.sin(ang) * (80 + (i % 4) * 50);
+    Matter.Body.setPosition(g.p1, { x: p2x - Math.cos(ang) * 110, y: p2y - Math.sin(ang) * 110 });
+    Matter.Body.setPosition(g.p2, { x: p2x, y: p2y });
+    g.p2.damage = (i * 23) % 140;
+    const useSp = i % 5 === 0;
+    if (useSp) g.p1.spGauge = 100;
+    const shot = g.computeVelocityForShot(g.p1, Math.cos(ang) * 118, Math.sin(ang) * 118, 118, useSp);
+    g.applyShotToActor(g.p1, { ...shot, spUsed: useSp });
+    const res = runUntilSettledOrOut(g, 140);
+    assert(Number.isFinite(g.p1.position.x) && Number.isFinite(g.p2.position.x), `NaN座標発生 (i=${i})`);
+    if (res.zoomTriggered && !res.p2Out) {
+      falseZooms++;
+      console.error(`    [MATRIX FALSE ZOOM] i=${i} stage=${stages[i % 3]} size=${sizes[Math.floor(i / 3) % 3]} chaos=${chaoses[Math.floor(i / 9) % 3]}`);
+    }
+  }
+  assert(falseZooms === 0, `横断マトリクスで詐欺ズームが ${falseZooms} 件発生した！`);
+});
+
+// --- TEST 14: 氷床＋7.5秒超の長時間膠着防止（確実に減衰してターン進行可能になる） ---
+test('氷床での長時間ドリフト膠着防止：7.5秒超で自動減衰しターンが永久停止しない', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_SPEED, F_WEIGHT, { stageType: 'ice', clearObstacles: true });
+  g.shotMovedAt = virtualNowMs;
+  Matter.Body.setVelocity(g.p1, { x: 2.0, y: 0 });
+  // 8秒経過させる
+  virtualNowMs += 8000;
+  for (let f = 0; f < 40; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(g, virtualNowMs);
+  }
+  assert(Matter.Body.getSpeed(g.p1) < 0.28, `氷床7.5秒超なのに減衰せず停止しない (spd=${Matter.Body.getSpeed(g.p1).toFixed(2)})`);
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);

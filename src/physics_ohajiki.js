@@ -1482,6 +1482,9 @@ export class OhajikiGame {
           if (now - (this.lastFighterClash || 0) < 110) return;
           this.lastFighterClash = now;
           this.comboHits++;
+          // ルーレット回転拘束中に相手と激突した場合は即座に拘束解除＋1.2秒再吸着クールダウン（同フレーム再捕獲を完全防止！）
+          if (this.p1.rouletteHold) { this.p1.rouletteHold = null; this.p1.lastRouletteAt = now; }
+          if (this.p2.rouletteHold) { this.p2.rouletteHold = null; this.p2.lastRouletteAt = now; }
 
           const spd1 = Matter.Body.getSpeed(this.p1);
           const spd2 = Matter.Body.getSpeed(this.p2);
@@ -1916,10 +1919,10 @@ export class OhajikiGame {
       }
 
       // 外周クッション壁の直接粉砕：
-      // - S-3(SPEED)は2回とも壁破壊無し反射の技。2回目反射直後の壁も絶対に割らないよう保護！
+      // - S-3(SPEED)は2回とも壁破壊無し反射の技。2回目反射直後の同一壁・隣接角(90ms以内)のみ保護し、対面の壁へ到達した時は確実に粉砕！
       // - POWER被弾相手は damageWall 側で「黄金バランス（崖際セーフ／貫通KO）」を正確に処理する
       if (!actor.spActiveShot) continue;
-      if (actor.spType === 'speed' && ((actor.spMirageBounceCount || 0) < 2 || now - (actor._lastMirageAt || 0) < 350)) continue;
+      if (actor.spType === 'speed' && ((actor.spMirageBounceCount || 0) < 2 || now - (actor._lastMirageAt || 0) < 90)) continue;
       for (const wall of this.walls) {
         if (!wall || wall.hp <= 0 || wall._removed) continue;
         if (actor.spType === 'speed' && wall === actor._lastMirageWall) continue;
@@ -3098,6 +3101,8 @@ export class OhajikiGame {
   }
 
   applyShotToActor(actor, shot) {
+    const now = performance.now();
+    this.shotMovedAt = now;
     const useSp = Boolean(shot.spUsed && this.getSpRemainingUses(actor) > 0 && (actor.spGauge || 0) >= 100);
     const profile = getFighterSpProfile(actor.fighter);
     actor.turboReady = false;
@@ -3169,8 +3174,8 @@ export class OhajikiGame {
     const cx = CENTER + dxC * clampRatio;
     const cy = ARENA_Y + dyC * clampRatio;
     const preHitDamage = defender.damage || 0;
-    attacker.rouletteHold = null;
-    defender.rouletteHold = null;
+    if (attacker.rouletteHold) { attacker.rouletteHold = null; attacker.lastRouletteAt = now; }
+    if (defender.rouletteHold) { defender.rouletteHold = null; defender.lastRouletteAt = now; }
 
     // ターゲット方向選定：割れた壁の穴（正面から最も綺麗に抜ける穴を最優先！） ＞ ヒビ割れ壁 ＞ 一番近い壁
     const findBestWallAngle = (filterFn, preferCleanEntry = false) => {
@@ -3301,6 +3306,7 @@ export class OhajikiGame {
     const sw = this.activeSwing;
     this.activeSwing = null;
     if (!sw) return;
+    this.shotMovedAt = now;
     const { attacker, defender, targetAngle, targetKind, preHitDamage, cx, cy } = sw;
 
     const hasArmor = (defender.armorTurns || 0) > 0;
@@ -3726,10 +3732,17 @@ export class OhajikiGame {
   }
 
   applyQuickBrakingIfSlow(now) {
-    if (now - this.shotMovedAt < 260) return;
+    if (!this.shotMovedAt || now - this.shotMovedAt < 260) return;
+    // 氷床・バンパー連打等で7.5秒以上動き続けた場合は緩やかに減衰させ、ターン永久停止・膠着を完全防止！
+    const longShotDamp =
+      !this.activeSwing && !this.p1?.rouletteHold && !this.p2?.rouletteHold && (now - this.shotMovedAt > 7500);
     [this.p1, this.p2, ...this.clones, ...this.raidAllies].forEach((b) => {
+      if (!b || b.rouletteHold) return;
       const spd = Matter.Body.getSpeed(b);
-      if (spd > 0 && spd < 0.72) {
+      if (longShotDamp && spd >= 0.72) {
+        Matter.Body.setVelocity(b, { x: b.velocity.x * 0.88, y: b.velocity.y * 0.88 });
+        Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.88);
+      } else if (spd > 0 && spd < 0.72) {
         Matter.Body.setVelocity(b, { x: b.velocity.x * 0.80, y: b.velocity.y * 0.80 });
         Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.80);
         if (spd < 0.26) {
@@ -4800,6 +4813,8 @@ export class OhajikiGame {
       this.p2._lastMirageWall = null;
       this.p1._pendingPostStepVel = null;
       this.p2._pendingPostStepVel = null;
+      this.p1._pendingPostStepAngVel = null;
+      this.p2._pendingPostStepAngVel = null;
       this.p1.spVictim = null;
       this.p2.spVictim = null;
       this.setSpPassThrough(this.p1, false);
