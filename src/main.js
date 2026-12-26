@@ -5734,16 +5734,31 @@ function launchSingleStage(stageMode) {
     const fill = document.getElementById('rag-sp-fill');
     const lbl = document.getElementById('rag-sp-label');
     const sub = document.getElementById('rag-sp-sub');
-    if (!btn || !fill || !lbl) return;
-    const pct = Math.max(0, Math.min(100, Math.round(st.mySp || 0)));
-    const ready = Boolean(st.ready);
-    const prof = st.spProfile || getRagdollSpProfile(myFighter);
-    fill.style.height = `${pct}%`;
-    btn.style.setProperty('--rag-sp-accent', prof.color || '#ffe047');
-    btn.disabled = !ready;
-    btn.classList.toggle('is-ready', ready);
-    lbl.textContent = ready ? '必殺SP!!' : `SP ${pct}%`;
-    if (sub) sub.textContent = prof.short;
+    if (btn && fill && lbl) {
+      const pct = Math.max(0, Math.min(100, Math.round(st.mySp || 0)));
+      const ready = Boolean(st.ready);
+      const prof = st.spProfile || getRagdollSpProfile(myFighter);
+      fill.style.height = `${pct}%`;
+      btn.style.setProperty('--rag-sp-accent', prof.color || '#ffe047');
+      btn.disabled = !ready;
+      btn.classList.toggle('is-ready', ready);
+      lbl.textContent = ready ? '必殺SP!!' : `SP ${pct}%`;
+      if (sub) sub.textContent = prof.short;
+    }
+    // 案①：見切りスロー中に「今押せば勝てるボタン」を金色に光らせる！
+    const hint = st.hintAction || null;
+    const punchBtn = document.getElementById('btn-rag-punch');
+    const kickBtn = document.getElementById('btn-rag-kick');
+    const guardBtn = document.getElementById('btn-rag-guard');
+    punchBtn?.classList.toggle('is-counter-hint', hint === 'punch');
+    kickBtn?.classList.toggle('is-counter-hint', hint === 'kick');
+    guardBtn?.classList.toggle('is-counter-hint', hint === 'guard');
+    guardBtn?.classList.toggle('is-holding', Boolean(st.guardHolding));
+    const punchSub = punchBtn?.querySelector('.rag-orb-sub');
+    if (punchSub) {
+      const cStep = Number(st.punchComboStep) || 0;
+      punchSub.textContent = cStep === 2 ? '〆アッパー!' : (cStep === 1 ? '2連撃!' : '連打コンボ');
+    }
   };
   syncRagdollSpBtnUI({ mySp: 0, ready: false, spProfile: getRagdollSpProfile(myFighter) });
   if (stageMode === 'ragdoll') {
@@ -6242,7 +6257,24 @@ function bindInstantActionButton(id, fn) {
 }
 bindInstantActionButton('btn-rag-punch', () => activeGame?.actionPunch?.());
 bindInstantActionButton('btn-rag-kick', () => activeGame?.actionKick?.());
-bindInstantActionButton('btn-rag-guard', () => activeGame?.actionGuard?.());
+(() => {
+  const gBtn = document.getElementById('btn-rag-guard');
+  if (!gBtn) return;
+  gBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (gBtn.disabled) return;
+    e.preventDefault();
+    gBtn.setPointerCapture?.(e.pointerId);
+    if (activeGame?.actionGuardHold) activeGame.actionGuardHold(true);
+    else activeGame?.actionGuard?.();
+  });
+  const endGuard = () => {
+    activeGame?.actionGuardHold?.(false);
+  };
+  gBtn.addEventListener('pointerup', endGuard);
+  gBtn.addEventListener('pointercancel', endGuard);
+  gBtn.addEventListener('lostpointercapture', endGuard);
+})();
 bindInstantActionButton('btn-rag-sp', () => activeGame?.actionSp?.());
 
 attachHoldRepeatButton('btn-wh-up', () => activeGame?.moveUp?.(), 80);
@@ -6262,7 +6294,11 @@ window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     if (k === 'a' || k === 'z' || k === 'f') { activeGame.actionPunch(); return; }
     if (k === 's' || k === 'x') { activeGame.actionKick(); return; }
-    if (k === 'd' || k === 'c' || k === 'w') { activeGame.actionGuard(); return; }
+    if (k === 'd' || k === 'c' || k === 'w') {
+      if (activeGame.actionGuardHold) activeGame.actionGuardHold(true);
+      else activeGame.actionGuard();
+      return;
+    }
     if (e.key === ' ') { e.preventDefault(); activeGame.actionSp(); return; }
     if (activeGame.isLocal2P && activeGame.local2PAction) {
       if (k === 'j' || e.key === 'ArrowLeft' || e.key === '/') { e.preventDefault(); activeGame.local2PAction('punch'); return; }
@@ -6272,7 +6308,12 @@ window.addEventListener('keydown', (e) => {
     } else {
       if (e.key === 'ArrowLeft') { e.preventDefault(); activeGame.actionPunch(); return; }
       if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.actionKick(); return; }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); activeGame.actionGuard(); return; }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (activeGame.actionGuardHold) activeGame.actionGuardHold(true);
+        else activeGame.actionGuard();
+        return;
+      }
       if (e.key === 'Enter') { e.preventDefault(); activeGame.actionSp(); return; }
     }
     return;
@@ -6336,6 +6377,12 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
+  if (activeGame?.actionGuardHold) {
+    const k = e.key.toLowerCase();
+    if (k === 'd' || k === 'c' || k === 'w' || e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+      activeGame.actionGuardHold(false);
+    }
+  }
   if (!activeGame?.setMoveInput) return;
   if (e.key === 'a' || e.key === 'A' || e.key === 'd' || e.key === 'D') {
     activeGame.setMoveInput(0);

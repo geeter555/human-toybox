@@ -308,8 +308,8 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
 // Test 7: HP0 KO決着＋100%確定フィニッシュズーム＋穴なし壁バウンド
 {
   const { g } = createMatch('standard', { targetWins: 1, f1: F_POWER(), f2: F_SPEED() });
-  g.p2.hp = 12;
-  g.p2.displayHp = 12;
+  g.p2.hp = 10;
+  g.p2.displayHp = 10;
   g.triggerAction('p1', 'punch');
   advanceMs(g, 420);
   check(
@@ -418,6 +418,56 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
     `normalHitPopups=${normalHitPopups}, blocked=${blockedWhilePaused}, resumed=${canActAfterResume}`
   );
   g.destroy();
+}
+
+// Test 11: 案①〜③ 新仕様検証（勝てるボタン発光ヒント・殴り3連自動コンボ・長押しガード維持）
+{
+  const { g } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  // 1) 勝てるボタン発光ヒント（蹴りタメ→殴る／殴りタメ→ガード／ガード中→蹴り）
+  g.triggerAction('p2', 'kick');
+  advanceMs(g, 40);
+  const hintVsKick = g.getCounterHintAction(virtualNowMs);
+  g.p2.action = null;
+  g.triggerAction('p2', 'punch');
+  advanceMs(g, 40);
+  const hintVsPunch = g.getCounterHintAction(virtualNowMs);
+  g.p2.action = null;
+  g.triggerAction('p2', 'guard');
+  advanceMs(g, 40);
+  const hintVsGuard = g.getCounterHintAction(virtualNowMs);
+  g.p2.action = null;
+  g.p2.cooldownUntil = 0;
+
+  // 2) 殴り3連自動コンボ（1段ジャブ→2段ストレート→3段〆アッパー大吹っ飛び！）
+  g.triggerAction('p1', 'punch');
+  advanceMs(g, 360);
+  const stepAfter1 = g.p1.punchComboStep;
+  g.triggerAction('p1', 'punch');
+  advanceMs(g, 340);
+  const stepAfter2 = g.p1.punchComboStep;
+  g.triggerAction('p1', 'punch');
+  advanceMs(g, 360);
+  const stepAfter3 = g.p1.punchComboStep;
+  const comboTotalDmg = g.p2.maxHp - g.p2.hp;
+
+  // 3) ガード長押し維持（1.2秒まで維持＆離すと解除）
+  const { g: gg } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gg.actionGuardHold(true);
+  advanceMs(gg, 900);
+  const stillHoldingAt900 = Boolean(gg.p1.action && gg.p1.action.kind === 'guard' && gg.getActionPhase(gg.p1, virtualNowMs).phase === 'active');
+  gg.actionGuardHold(false);
+  advanceMs(gg, 250);
+  const endedAfterRelease = !gg.p1.action;
+
+  check(
+    '新格ゲー手軽化システム：勝てるボタンヒント・殴り3連自動コンボ・長押しガード維持',
+    hintVsKick === 'punch' && hintVsPunch === 'guard' && hintVsGuard === 'kick' &&
+    stepAfter1 === 1 && stepAfter2 === 2 && stepAfter3 === 0 && comboTotalDmg >= 28 &&
+    stillHoldingAt900 && endedAfterRelease,
+    `hints=[${hintVsKick},${hintVsPunch},${hintVsGuard}], combo=[${stepAfter1},${stepAfter2},${stepAfter3}], dmg=${comboTotalDmg}, hold=${stillHoldingAt900}, rel=${endedAfterRelease}`
+  );
+  g.destroy();
+  gg.destroy();
 }
 
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);

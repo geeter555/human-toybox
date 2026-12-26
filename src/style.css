@@ -6866,6 +6866,26 @@ body.ragdoll-battle-active .ready-cutin {
   from { transform: translate(-50%, -50%) scale(1); }
   to { transform: translate(-50%, -50%) scale(1.07); }
 }
+/* 案①：見切りスロー中に「今押せば勝てるボタン」が金色に発光脈動！ */
+.rag-orb-btn.is-counter-hint {
+  opacity: 0.98 !important;
+  border-color: #ffe047 !important;
+  box-shadow:
+    0 0 0 4px #1c103b,
+    0 0 0 8px #ffe047,
+    0 0 28px rgba(255, 224, 71, 0.98),
+    inset 0 0 18px rgba(255, 255, 255, 0.55) !important;
+  animation: ragCounterHintPulse 0.34s ease-in-out infinite alternate !important;
+}
+@keyframes ragCounterHintPulse {
+  from { transform: translate(-50%, -50%) scale(1.04); filter: brightness(1.08); }
+  to { transform: translate(-50%, -50%) scale(1.16); filter: brightness(1.24); }
+}
+.rag-orb-guard.is-holding {
+  opacity: 0.96 !important;
+  border-color: #7dd3fc !important;
+  box-shadow: 0 0 0 3px #1c103b, 0 0 22px rgba(56, 189, 248, 0.95), inset 0 0 16px rgba(255, 255, 255, 0.45) !important;
+}
 .rag-orb-main {
   position: relative;
   z-index: 2;
