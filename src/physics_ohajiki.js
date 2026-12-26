@@ -84,7 +84,7 @@ export const SP_SKILL_TYPES = {
     code: 'R-3',
     name: '大回転ジャイアントスイング',
     short: '大回転スイング',
-    statLabel: 'SPIN最強',
+    statLabel: 'ROLL最強',
     color: '#a855f7',
     subColor: '#38bdf8',
     desc: '0.6秒グルグル回して一番近い穴方向へ豪快投げ！'

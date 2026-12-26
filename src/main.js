@@ -1820,7 +1820,7 @@ const CONTEXT_HELP_TOPICS = {
           <div><strong>初速・伸び</strong><br>直立・スリムな縦長ポーズで上昇。ショット初速が速く減速しにくい！</div>
         </div>
         <div class="ctx-param-item">
-          <span class="param-pill pp-spin">SPIN</span>
+          <span class="param-pill pp-spin">ROLL</span>
           <div><strong>回転力・暴れ性能</strong><br>大の字・片足上げ等で上昇。相手を回したりタワーで手足が引っかかりやすい！</div>
         </div>
       </div>
@@ -2548,7 +2548,7 @@ function renderFullDeckScreen() {
     document.getElementById('detail-fighter-title').textContent = target.title;
     document.getElementById('detail-rename-input').value = target.title;
     document.getElementById('detail-pose-reason').textContent =
-      target.poseReason || 'ポーズ骨格から自動計算（バランス型）';
+      (target.poseReason || 'ポーズ骨格から自動計算（バランス型）').replace(/SPIN/g, 'ROLL');
     applyFighterPreview(target, document.getElementById('detail-fighter-img'), showingHurtPreview);
 
     document.getElementById('d-bar-weight').style.width = `${target.stats.weight}%`;

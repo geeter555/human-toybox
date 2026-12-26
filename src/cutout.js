@@ -1207,7 +1207,7 @@ export function analyzePoseStats(cleanSourceCanvas) {
     '【バラエティ骨格診断】下半身の圧が異常！ちょっとやそっとじゃ吹っ飛ばないWEIGHT特化の重戦車ボディ！',
     '【バラエティ骨格診断】突き出た手足が完全に凶器！触れた相手を無理やり弾き飛ばすPOWER特化シルエット！',
     '【バラエティ骨格診断】無駄のない（？）シュールな流線型！摩擦を無視してカッ飛ぶSPEED特化フォルム！',
-    '【バラエティ骨格診断】手足の広がりが扇風機レベル！ぶつかるたびゴロゴロ巻き込むSPIN特化の遠心力お化け！'
+    '【バラエティ骨格診断】手足の広がりが扇風機レベル！ぶつかるたびゴロゴロ巻き込むROLL特化の遠心力お化け！'
   ];
   const pool = funnyTitlePools[domIdx] || funnyTitlePools[0];
   const pickedTitle = pool[seedHash % pool.length];
