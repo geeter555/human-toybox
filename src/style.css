@@ -7792,3 +7792,89 @@ h3,
     line-height: 1.52 !important;
   }
 }
+
+/* =========================================================================
+   v7.5 おはじきスマッシュ 4タイプ必殺タイプバッジ（準備画面・デッキ詳細）
+   ========================================================================= */
+.prep-sp-type-badge {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: #1c103b;
+  color: #ffe047;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prep-sp-type-badge .sp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1.5px solid #ffffff;
+}
+.prep-sp-type-badge .sp-btxt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-sp-type-card {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #fff9e6;
+  border: 2.5px solid #1c103b;
+  border-left: 6px solid var(--sp-accent, #ff2a5f);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.detail-sp-type-card .dsp-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.detail-sp-type-card .dsp-pill {
+  background: var(--sp-accent, #ff2a5f);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.detail-sp-type-card strong {
+  font-size: 0.82rem;
+  color: #1c103b;
+}
+.detail-sp-type-card small {
+  font-size: 0.72rem;
+  color: #4b3a6e;
+  line-height: 1.45;
+}
+@media (max-width: 820px) {
+  .prep-sp-type-badge {
+    padding: 3px 5px;
+    font-size: 0.6rem;
+    gap: 4px;
+  }
+  .prep-sp-type-badge .sp-dot {
+    width: 6px;
+    height: 6px;
+  }
+}
+@media (max-width: 375px) {
+  .prep-sp-type-badge {
+    font-size: 0.56rem;
+    padding: 3px 4px;
+  }
+}

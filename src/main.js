@@ -50,7 +50,7 @@ import {
   buildDiscordCopyBlock,
   isMobileSharePreferred
 } from './share_qr.js';
-import { OhajikiGame, GIMMICK_PRESETS, CHAOS_MODES } from './physics_ohajiki.js';
+import { OhajikiGame, GIMMICK_PRESETS, CHAOS_MODES, SP_SKILL_TYPES, getFighterSpProfile } from './physics_ohajiki.js';
 import { generateAndDownloadResultCard } from './result_card.js';
 import { preloadVictoryLottie, playVictoryLottie, stopVictoryLottie } from './victory_lottie.js';
 import { KumitaisoBridgeGame } from './game_bridge.js';
@@ -195,7 +195,7 @@ const GAME_INFO = {
     controls: [
       { key: '① 引っ張って発射', desc: '画面のどこをドラッグしても狙えます。<br>元の位置へ戻せばキャンセルOK！', svg: SVG_ILLUS.pullMax },
       { key: '② 点線ガイド＆罠ギミック', desc: '点線ガイドで反射先を確認！<br>星バンパー・もち床・ルーレットマスを活用しよう。', svg: SVG_ILLUS.bounceItem },
-      { key: '③ 必殺SPショット', desc: 'ゲージ100%で全ギミックを貫通粉砕！<br>敵に当たるとその場で止まり相手だけ吹っ飛ぶ！', svg: SVG_ILLUS.spSmash },
+      { key: '③ 4タイプ必殺SPショット', desc: 'ゲージ100%で斜め帯カットイン発動！<br>最強能力値でメテオ・ヨロイ・反射・大回転投げに変化！', svg: SVG_ILLUS.spSmash },
       { key: '④ 壁破壊＆5ターン修復', desc: 'ヒビ割れた壁を壊すと場外穴が出現。<br>壊れた壁は5ターン後に自動修復されます。', svg: SVG_ILLUS.wallRepair }
     ],
     tips: [
@@ -2383,6 +2383,12 @@ function renderGamePrepScreen() {
     document.getElementById(`${prefix}-val-power`).textContent = st.power;
     document.getElementById(`${prefix}-val-speed`).textContent = st.speed;
     document.getElementById(`${prefix}-val-spin`).textContent = st.spin;
+    const spBadge = document.getElementById(`${prefix}-sp-type-badge`);
+    if (spBadge) {
+      const spProf = getFighterSpProfile(fighter);
+      spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">必殺：${spProf.short}</span>`;
+      spBadge.title = `【${spProf.statLabel}】${spProf.name}：${spProf.desc}`;
+    }
   };
 
   const f1 = getP1Fighter();
@@ -2548,6 +2554,12 @@ function renderFullDeckScreen() {
     document.getElementById('d-val-power').textContent = target.stats.power;
     document.getElementById('d-val-speed').textContent = target.stats.speed;
     document.getElementById('d-val-spin').textContent = target.stats.spin;
+    const spCard = document.getElementById('detail-sp-type-card');
+    if (spCard) {
+      const spProf = getFighterSpProfile(target);
+      spCard.style.setProperty('--sp-accent', spProf.color);
+      spCard.innerHTML = `<div class="dsp-head"><span class="dsp-pill">${spProf.statLabel}</span><strong>必殺：${spProf.name}</strong></div><small>${spProf.desc}</small>`;
+    }
 
     const tQuips = sanitizeFighterQuips(target.quips, detailIdx);
     target.quips = tQuips;
@@ -4008,19 +4020,28 @@ function launchSingleStage(stageMode) {
     spBtn.disabled = exhausted || !spState.ready;
     spBtn.classList.toggle('is-ready', Boolean(!exhausted && spState.ready && !spState.armed));
     spBtn.classList.toggle('is-armed', Boolean(!exhausted && spState.armed));
-    const useTag = maxUses < 50 ? `（残${remUses}/${maxUses}回）` : '';
+    const useTag = maxUses < 50 ? `（残${remUses}/${maxUses}）` : '';
+    const spShort = spState.spProfile?.short || 'SP';
     if (exhausted) {
-      spLbl.textContent = `必殺SP 使用済み（0/${maxUses}回）`;
+      spLbl.textContent = `必殺SP 使用済み（0/${maxUses}）`;
     } else if (spState.armed) {
-      spLbl.textContent = '必殺SP ON!!（全ギミック貫通粉砕）';
+      spLbl.textContent = `必殺ON：${spShort}!!`;
     } else if (spState.ready) {
-      spLbl.textContent = `必殺SP 発動!!${useTag}`;
+      spLbl.textContent = `必殺：${spShort} 発動!!${useTag}`;
     } else {
-      spLbl.textContent = `必殺SP ${pct}%${useTag}`;
+      spLbl.textContent = `必殺[${spShort}] ${pct}%${useTag}`;
     }
   };
   const initMaxSpUses = ohajikiChaosMode === 'hundred_slash' ? 99 : (ohajikiTargetWins >= 4 ? 2 : 1);
-  syncSpBtnUI({ gauge: 0, ready: false, armed: false, remainingUses: initMaxSpUses, maxUses: initMaxSpUses, exhausted: false });
+  syncSpBtnUI({
+    gauge: 0,
+    ready: false,
+    armed: false,
+    remainingUses: initMaxSpUses,
+    maxUses: initMaxSpUses,
+    exhausted: false,
+    spProfile: getFighterSpProfile(myFighter)
+  });
 
   // Host is always p1 in OhajikiGame, Guest is p2
   const p1DisplayName = (!isOnline || p2p.role === 'host')
