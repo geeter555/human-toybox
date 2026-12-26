@@ -959,6 +959,26 @@ export class OhajikiGame {
         oldW.baseColor = WALL_BASE_COLOR;
       }
     }
+    // POWER必殺で吹き飛ばされた壁間ポールも次ラウンドで全10本復元！
+    this.cornerPosts.forEach((cp) => {
+      try { Matter.Composite.remove(this.engine.world, cp); } catch (_) {}
+    });
+    this.cornerPosts = [];
+    const segCount = Math.max(1, this.walls.length || 10);
+    for (let i = 0; i < segCount; i++) {
+      const jointTheta = ((i + 0.5) * Math.PI * 2) / segCount;
+      const px = CENTER + Math.cos(jointTheta) * WALL_RADIUS;
+      const py = ARENA_Y + Math.sin(jointTheta) * WALL_RADIUS;
+      const post = Matter.Bodies.circle(px, py, 14, {
+        isStatic: true,
+        restitution: 1.18,
+        friction: 0.02,
+        collisionFilter: { category: CAT_GIMMICK, mask: MASK_NORMAL },
+        label: 'corner_post'
+      });
+      this.cornerPosts.push(post);
+    }
+    Matter.Composite.add(this.engine.world, this.cornerPosts);
   }
 
   processWallAutoRepairs() {
@@ -1764,6 +1784,53 @@ export class OhajikiGame {
       };
       smashCircleList(this.bumpers);
       smashCircleList(this.miniPillars);
+      // POWER必殺（発射本人＋吹っ飛んだ敵）は壁間のポールも豪快に吹っ飛ばす！
+      if (actor.spType === 'power' || isPowerVictim) {
+        smashCircleList(this.cornerPosts);
+      }
+
+      // 必殺時はネバネバ床・ルーレット・ダッシュ床・ハリセンもサブステップ中に即座に弾き飛ばし、一切の影響を受けない！
+      const padReach = Math.max(30, fR);
+      if (this.mochiPads?.length) {
+        for (let i = this.mochiPads.length - 1; i >= 0; i--) {
+          const pad = this.mochiPads[i];
+          if (Math.hypot(ax - pad.x, ay - pad.y) <= pad.r + padReach) {
+            const flyAng = Math.atan2(pad.y - ay, pad.x - ax);
+            this.smashPropOut('mochi_pad', pad.x, pad.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, pad.r);
+            this.mochiPads.splice(i, 1);
+          }
+        }
+      }
+      if (this.roulettePads?.length) {
+        for (let i = this.roulettePads.length - 1; i >= 0; i--) {
+          const pad = this.roulettePads[i];
+          if (Math.hypot(ax - pad.x, ay - pad.y) <= pad.r + padReach) {
+            const flyAng = Math.atan2(pad.y - ay, pad.x - ax);
+            this.smashPropOut('roulette_pad', pad.x, pad.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, pad.r, pad.displayAngle || 0);
+            this.roulettePads.splice(i, 1);
+          }
+        }
+      }
+      if (this.dashPads?.length) {
+        for (let i = this.dashPads.length - 1; i >= 0; i--) {
+          const pad = this.dashPads[i];
+          if (Math.hypot(ax - pad.x, ay - pad.y) <= pad.r + padReach) {
+            const flyAng = Math.atan2(pad.y - ay, pad.x - ax);
+            this.smashPropOut('dash_pad', pad.x, pad.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, pad.r, pad.angle || 0);
+            this.dashPads.splice(i, 1);
+          }
+        }
+      }
+      if (this.harisens?.length) {
+        for (let i = this.harisens.length - 1; i >= 0; i--) {
+          const hr = this.harisens[i];
+          if (Math.hypot(ax - hr.x, ay - hr.y) <= hr.r + padReach) {
+            const flyAng = Math.atan2(hr.y - ay, hr.x - ax);
+            this.smashPropOut('harisen', hr.x, hr.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, hr.r, hr.angle || 0);
+            this.harisens.splice(i, 1);
+          }
+        }
+      }
 
       // 外周クッション壁の直接粉砕：
       // - S-3(SPEED)の2回反射完了前は壁を割らない（damageWallで2回まで超加速反射ホーミング発火！）
@@ -1934,7 +2001,8 @@ export class OhajikiGame {
       for (let i = this.dashPads.length - 1; i >= 0; i--) {
         const pad = this.dashPads[i];
         if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 24) {
-          if (b.spActiveShot) {
+          const isPowerVictim = Boolean(b.spVictim && now <= b.spVictim.until && b.spVictim.spType === 'power');
+          if (b.spActiveShot || isPowerVictim) {
             const flyAng = Math.atan2(pad.y - b.position.y, pad.x - b.position.x);
             this.smashPropOut('dash_pad', pad.x, pad.y, Math.cos(flyAng) * 30, Math.sin(flyAng) * 30, pad.r, pad.angle);
             this.dashPads.splice(i, 1);
@@ -2469,14 +2537,14 @@ export class OhajikiGame {
     });
 
     const statics = [...simWalls];
-    this.cornerPosts.forEach((cp) => {
-      statics.push(Matter.Bodies.circle(cp.position.x, cp.position.y, 14, {
-        isStatic: true,
-        restitution: cp.restitution,
-        label: 'pred_post'
-      }));
-    });
     if (!skipGimmicksForPower) {
+      this.cornerPosts.forEach((cp) => {
+        statics.push(Matter.Bodies.circle(cp.position.x, cp.position.y, 14, {
+          isStatic: true,
+          restitution: cp.restitution,
+          label: 'pred_post'
+        }));
+      });
       this.bumpers.forEach((b) => {
         statics.push(Matter.Bodies.circle(b.position.x, b.position.y, 31, {
           isStatic: true,
@@ -2564,7 +2632,7 @@ export class OhajikiGame {
 
     const subDiv = startSpd > 18 ? 3 : 2;
     const subDt = FIXED_DT / subDiv;
-    for (let step = 0; step < 58; step++) {
+    for (let step = 0; step < 90; step++) {
       for (let sd = 0; sd < subDiv; sd++) {
         Matter.Engine.update(simEngine, subDt);
         if (pendingRem.length > 0) {
@@ -2573,7 +2641,7 @@ export class OhajikiGame {
           });
         }
       }
-      if (this.mochiPads?.length) {
+      if (!skipGimmicksForPower && this.mochiPads?.length) {
         const spd = Matter.Body.getSpeed(simDef);
         if (spd >= 0.5) {
           for (const pad of this.mochiPads) {
@@ -3049,9 +3117,26 @@ export class OhajikiGame {
       this.predictDefenderRingOut(defender, throwVx, throwVy) &&
       (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
-    playSE('hit_heavy', isSwingLethalKO ? 0.45 : 1.0);
+    playSE('hit_heavy', isSwingLethalKO ? 0.42 : 1.0);
     if (isSwingLethalKO) {
+      // ジャイアントスイング撃墜確定時もスマブラ式フィニッシュズームを完全発動！
+      const zoomInMs = 110;
+      const freezeMs = 700;
+      const releaseMs = 370;
+      this.finishZoom = {
+        x: defender.position.x,
+        y: defender.position.y,
+        impactAng: targetAngle,
+        startAt: now,
+        zoomInMs,
+        freezeMs,
+        releaseMs,
+        dur: zoomInMs + freezeMs + releaseMs,
+        accentCol: '#a855f7'
+      };
+      this.hitStopUntil = now + zoomInMs + freezeMs;
       playComicFoley('finish_zoom', 1.0);
+      announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
     }
     this.shake = 24;
     this.spawnHitFlash(defender.position.x, defender.position.y, 240, '#38bdf8');
@@ -4189,8 +4274,10 @@ export class OhajikiGame {
       const isOneHit = this.chaosMode === 'one_hit';
       const isRaid = this.chaosMode === 'boss_raid';
 
+      // 勝った側の吹っ飛び%は次ラウンドへ引継ぎ！負けて落ちた側のみ0%復活（一撃必殺は全員300%維持）
       if (!isRaid) {
-        this.p1.damage = isOneHit ? 300 : 0;
+        if (isOneHit) this.p1.damage = 300;
+        else if (seq.fallenLabel === 'p1') this.p1.damage = 0;
       }
       this.p1.bigTurns = 0;
       this.p1.turboReady = false;
@@ -4211,7 +4298,8 @@ export class OhajikiGame {
         this.p2Name = sanitizeTag(nextRaidF.title, `挑戦者${this.currentRound}`);
       }
 
-      this.p2.damage = isOneHit ? 300 : 0;
+      if (isOneHit) this.p2.damage = 300;
+      else if (seq.fallenLabel === 'p2' || isRaid) this.p2.damage = 0;
       this.p2.bigTurns = 0;
       this.p2.turboReady = false;
       this.p2.spActiveShot = false;
@@ -6029,6 +6117,20 @@ export class OhajikiGame {
         ctx.beginPath();
         ctx.moveTo(22, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11);
         ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (fp.kind === 'corner_post') {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-4, -4, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (fp.kind === 'dash_pad') {
+        ctx.fillStyle = '#00e5ff';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill();
       } else if (fp.kind === 'wall') {
         ctx.fillStyle = '#60a5fa';
         ctx.strokeStyle = '#1c103b';
