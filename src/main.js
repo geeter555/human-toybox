@@ -1826,6 +1826,28 @@ document.getElementById('btn-back-title').addEventListener('click', () => {
 // 各画面の枠右上「？」ヘルプマーク → マッチするガイド情報を即ポップアップ表示
 // =========================================================
 const CONTEXT_HELP_TOPICS = {
+  bridge_pick: {
+    title: 'タワーバトルのキャラ選択とポーズ物理',
+    html: `
+      <p class="ctx-help-lead">
+        ぐらぐらタワーバトルでは、ここで選んだキャラたちが<strong>ランダム順（袋シャッフル）</strong>で交互に降ってきます！
+      </p>
+      <div class="ctx-param-stack">
+        <div class="ctx-param-item">
+          <span class="param-pill pp-power">最大5体ピック</span>
+          <div><strong>好きなキャラを1〜5体えらぶ</strong><br>撮ったばかりのキャラや友達メンバーだけを選んでタワー戦！1体だけ選べば同じポーズだけで積み上げる遊び方もできます。</div>
+        </div>
+        <div class="ctx-param-item">
+          <span class="param-pill pp-speed">おまかせ</span>
+          <div><strong>デッキ全員からランダム出現</strong><br>「おまかせ（ALL）」を選ぶと、マイキャラデッキに登録されている全キャラが偏りなくランダム順で登場します。</div>
+        </div>
+        <div class="ctx-param-item">
+          <span class="param-pill pp-weight">ポーズ物理</span>
+          <div><strong>シルエットと厚みがそのままリアル重心に！</strong><br>能力値ではなく写真の形そのものが勝負！太い胴体・お尻は重く、細い手足は軽く引っ掛かりやすいリアル物理で積み上がります。</div>
+        </div>
+      </div>
+    `
+  },
   params: {
     title: 'キャラパラメータの意味と試合への効き方',
     html: `
@@ -2481,7 +2503,8 @@ function renderGamePrepScreen() {
       : 'マイキャラデッキ（タップでセット）';
   }
   if (prepHelpBtn) {
-    prepHelpBtn.dataset.helpTopic = isBridgePrep ? 'bridge' : 'params';
+    prepHelpBtn.dataset.helpTopic = isBridgePrep ? 'bridge_pick' : 'params';
+    prepHelpBtn.title = isBridgePrep ? 'タワーバトルのキャラ選択・ポーズ物理の説明を見る' : 'キャラパラメータの意味を見る';
   }
 
   const grid = document.getElementById('prep-deck-grid');

@@ -1554,18 +1554,22 @@ export class KumitaisoBridgeGame {
 
     const countTxt = `${settledCount}体積み`;
     const heightTxt = `${heightM.toFixed(1)}m`;
-    const countFont = `900 ${isCompact ? 15 : 19}px "M PLUS Rounded 1c", sans-serif`;
-    const heightFont = `900 ${isCompact ? 15 : 18}px "Lilita One", sans-serif`;
+    const showStatusSub = this.waitingSettle;
+    const countFont = `900 ${showStatusSub ? (isCompact ? 15 : 19) : (isCompact ? 17 : 22)}px "M PLUS Rounded 1c", sans-serif`;
+    const heightFont = `900 ${showStatusSub ? (isCompact ? 15 : 18) : (isCompact ? 17 : 21)}px "Lilita One", sans-serif`;
     ctx.font = countFont;
     const countW = ctx.measureText(countTxt).width;
     ctx.font = heightFont;
     const heightW = ctx.measureText(heightTxt).width;
     const pairGap = isCompact ? 8 : 14;
-    const maxPairW = centerW - 14;
+    const maxPairW = centerW - 16;
     const pairScale = Math.min(1, maxPairW / Math.max(1, countW + pairGap + heightW));
     const scaledTotalW = (countW + pairGap + heightW) * pairScale;
     const pairStartX = centerX + (centerW - scaledTotalW) / 2;
-    const rowY = hudTopY + (isCompact ? 22 : 24);
+    // 「台座・ランダム」表記を廃止し、通常時は枠のど真ん中（上下左右中央）に「〇体積み 〇m」を美しく配置！
+    const rowY = showStatusSub
+      ? (hudTopY + (isCompact ? 19 : 21))
+      : (hudTopY + hudH * 0.5 + 1);
     let stackPopSc = 1.0;
     if (this.stackPopAt > 0 && !appSt.reduceFlash) {
       const spAge = (now - this.stackPopAt) / 380;
@@ -1595,15 +1599,14 @@ export class KumitaisoBridgeGame {
     ctx.fillText(heightTxt, countW + pairGap, 1);
     ctx.restore();
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = `800 ${isCompact ? 10 : 11}px "M PLUS Rounded 1c", sans-serif`;
-    ctx.fillStyle = this.waitingSettle ? '#ff9f1c' : '#e2dbff';
-    const stageName = this.stageMode === 'narrow' ? '極細台座' : (this.stageMode === 'seesaw' ? 'シーソー台座' : '標準台座');
-    const subTxt = this.waitingSettle
-      ? (this.wobbleDanger ? 'グラグラ危険…耐えろ!!' : 'バランス判定中...')
-      : `${stageName} ｜ ${this.charPoolMode === 'random' ? 'ランダム' : '固定'}`;
-    ctx.fillText(subTxt, centerX + centerW / 2, hudTopY + hudH - 7, centerW - 14);
+    if (showStatusSub) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `800 ${isCompact ? 10 : 11}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.fillStyle = this.wobbleDanger ? '#ff5e7e' : '#ffbe1e';
+      const subTxt = this.wobbleDanger ? 'グラグラ危険…耐えろ!!' : 'バランス判定中...';
+      ctx.fillText(subTxt, centerX + centerW / 2, hudTopY + hudH - 6, centerW - 14);
+    }
     ctx.restore();
 
     // サブHUD：残り秒数は枠なし大数字（残り5秒以下で赤文字強調＆奥から迫るアニメーション！）
