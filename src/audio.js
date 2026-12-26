@@ -15,6 +15,7 @@ const SOUND_GROUPS = {
     '/assets/audio/hit_smash1.mp3',
     '/assets/audio/hit_smash2.mp3'
   ],
+  finish_zoom: ['/assets/audio/finish_zoom.wav'],
   wall_break: ['/assets/audio/wall_break.mp3'],
   bumper: ['/assets/audio/bumper_boing.wav'],
   glue: ['/assets/audio/glue_snap.wav'],
@@ -111,6 +112,9 @@ let bgmIntensityLevel = 'normal'; // 'normal' | 'tension' | 'climax'
 let currentBgmTrackId = 'title';
 const bgmTrackPool = {};
 const bgmTrackMissing = new Set();
+let bgmDuckFactor = 1.0;
+let bgmDuckHoldTimer = null;
+let bgmDuckRecoverRaf = null;
 
 let audioCtx = null;
 const voiceBuffers = {};
@@ -128,7 +132,66 @@ export function setVoiceSubtitleListener(fn) {
 function getEffectiveBgmGain() {
   if (appSettings.masterMuted || appSettings.bgmVolume <= 0) return 0;
   // 100% maps to 0.38 max so energetic brass BGM never masks punch SE or MC commentary
-  return (appSettings.bgmVolume / 100) * 0.38;
+  return (appSettings.bgmVolume / 100) * 0.38 * bgmDuckFactor;
+}
+
+function cancelBgmDuck() {
+  if (bgmDuckHoldTimer) {
+    clearTimeout(bgmDuckHoldTimer);
+    bgmDuckHoldTimer = null;
+  }
+  if (bgmDuckRecoverRaf && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(bgmDuckRecoverRaf);
+    bgmDuckRecoverRaf = null;
+  }
+  bgmDuckFactor = 1.0;
+}
+
+/**
+ * フィニッシュズーム等の決定的な瞬間にBGMを一瞬引っ込め、SEの衝撃と時空停止感を際立たせる
+ */
+export function duckBgmTemporarily(duckRatio = 0.16, holdMs = 740, recoverMs = 280) {
+  if (!bgmAudio || appSettings.masterMuted || appSettings.bgmVolume <= 0) return;
+  cancelBgmDuck();
+  bgmDuckFactor = Math.max(0.05, Math.min(1.0, duckRatio));
+  try {
+    bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain()));
+  } catch (_) {}
+
+  bgmDuckHoldTimer = setTimeout(() => {
+    bgmDuckHoldTimer = null;
+    const startAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const fromRatio = bgmDuckFactor;
+    const step = () => {
+      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const p = Math.min(1, (now - startAt) / Math.max(16, recoverMs));
+      bgmDuckFactor = fromRatio + (1.0 - fromRatio) * (1 - Math.pow(1 - p, 2));
+      if (bgmAudio) {
+        try {
+          bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain()));
+        } catch (_) {}
+      }
+      if (p < 1 && typeof requestAnimationFrame === 'function') {
+        bgmDuckRecoverRaf = requestAnimationFrame(step);
+      } else {
+        bgmDuckFactor = 1.0;
+        bgmDuckRecoverRaf = null;
+        if (bgmAudio) {
+          try {
+            bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain()));
+          } catch (_) {}
+        }
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      bgmDuckRecoverRaf = requestAnimationFrame(step);
+    } else {
+      bgmDuckFactor = 1.0;
+      if (bgmAudio) {
+        try { bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain())); } catch (_) {}
+      }
+    }
+  }, holdMs);
 }
 
 function applyLiveAudioVolumes() {
@@ -318,6 +381,7 @@ export function setBgmTrack(trackId = 'lobby') {
   }
   bgmAudio = nextAudio;
   bgmIntensityLevel = 'normal';
+  cancelBgmDuck();
   try {
     bgmAudio.playbackRate = 1.0;
     bgmAudio.currentTime = 0;
@@ -751,70 +815,61 @@ export function playComicFoley(kind, volume = 0.55) {
       jet.connect(jlp); jlp.connect(jg); jg.connect(ctx.destination);
       jet.start(t0); jet.stop(t0 + 0.38);
     } else if (kind === 'finish_zoom') {
-      // フィニッシュズーム（脳汁MAX！スマブラ撃墜風の「ズギャァァァン!!＋空間歪み＋稲妻クリスタル余韻」）
-      // 1) 超重低音サブベースドロップ（空間がグッと沈む感覚）
+      // スマブラSP撃墜ズーム風：BGMを一瞬ダッキングし、スタジオ品質マスターWAV「バキィィッ!!ズドガァァァン…」をゼロ遅延再生！
+      duckBgmTemporarily(0.16, 740, 280);
+      const zoomUrl = SOUND_GROUPS.finish_zoom && SOUND_GROUPS.finish_zoom[0];
+      if (zoomUrl && (seWebBuffers[zoomUrl] || seHtmlFallback[zoomUrl])) {
+        playSE('finish_zoom', Math.min(1.0, volume * 1.05));
+        return;
+      }
+
+      // フォールバック（WAV未デコード時）：落雷クラック＋重低音ドロップ＋プラズマ衝撃波（キラキラ和音なし）
       const sub = ctx.createOscillator();
       const subG = ctx.createGain();
       sub.type = 'sine';
-      sub.frequency.setValueAtTime(175, t0);
-      sub.frequency.exponentialRampToValueAtTime(29, t0 + 0.62);
+      sub.frequency.setValueAtTime(160, t0);
+      sub.frequency.exponentialRampToValueAtTime(32, t0 + 0.52);
       subG.gain.setValueAtTime(0.001, t0);
-      subG.gain.linearRampToValueAtTime(Math.min(1.0, vol * 1.15), t0 + 0.012);
-      subG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.68);
+      subG.gain.linearRampToValueAtTime(Math.min(1.0, vol * 1.15), t0 + 0.008);
+      subG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.72);
       sub.connect(subG); subG.connect(ctx.destination);
-      sub.start(t0); sub.stop(t0 + 0.72);
+      sub.start(t0); sub.stop(t0 + 0.76);
 
-      // 2) 高電圧スパーク閃光ノイズ（バチィィッ!!）
-      const nDur = 0.56;
+      const nDur = 0.58;
       const nBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
       const nData = nBuf.getChannelData(0);
       for (let i = 0; i < nData.length; i++) {
-        const env = Math.exp(-i / (ctx.sampleRate * 0.14));
-        nData[i] = (Math.random() * 2 - 1) * env;
+        const sec = i / ctx.sampleRate;
+        const burst = 0.55 + 0.45 * Math.pow(Math.max(0, Math.sin(2 * Math.PI * 110 * sec)), 3);
+        nData[i] = (Math.random() * 2 - 1) * Math.exp(-sec / 0.14) * burst;
       }
       const nSrc = ctx.createBufferSource();
       nSrc.buffer = nBuf;
-      const nBp = ctx.createBiquadFilter();
-      nBp.type = 'bandpass';
-      nBp.Q.value = 1.2;
-      nBp.frequency.setValueAtTime(3800, t0);
-      nBp.frequency.exponentialRampToValueAtTime(360, t0 + nDur);
+      const nLp = ctx.createBiquadFilter();
+      nLp.type = 'lowpass';
+      nLp.frequency.setValueAtTime(6800, t0);
+      nLp.frequency.exponentialRampToValueAtTime(260, t0 + nDur);
       const nGain = ctx.createGain();
       nGain.gain.setValueAtTime(0.001, t0);
-      nGain.gain.linearRampToValueAtTime(vol * 0.95, t0 + 0.008);
+      nGain.gain.linearRampToValueAtTime(vol * 1.0, t0 + 0.006);
       nGain.gain.exponentialRampToValueAtTime(0.001, t0 + nDur);
-      nSrc.connect(nBp); nBp.connect(nGain); nGain.connect(ctx.destination);
+      nSrc.connect(nLp); nLp.connect(nGain); nGain.connect(ctx.destination);
       nSrc.start(t0); nSrc.stop(t0 + nDur + 0.02);
 
-      // 3) 衝撃の塊（矩形波アタック 90ms）
-      const punch = ctx.createOscillator();
-      const pg = ctx.createGain();
-      punch.type = 'square';
-      const plp = ctx.createBiquadFilter();
-      plp.type = 'lowpass';
-      plp.frequency.setValueAtTime(920, t0);
-      punch.frequency.setValueAtTime(118, t0);
-      punch.frequency.exponentialRampToValueAtTime(52, t0 + 0.11);
-      pg.gain.setValueAtTime(0.001, t0);
-      pg.gain.linearRampToValueAtTime(vol * 0.45, t0 + 0.006);
-      pg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.13);
-      punch.connect(plp); plp.connect(pg); pg.connect(ctx.destination);
-      punch.start(t0); punch.stop(t0 + 0.15);
-
-      // 4) 脳汁クリスタル倍音キラァァーン（2093Hz / 2637Hz / 3136Hz 高域煌めき残響）
-      [1567.98, 2093.0, 2637.02, 3135.96].forEach((hz, i) => {
-        const c = ctx.createOscillator();
-        const cg = ctx.createGain();
-        const st = t0 + 0.025 + i * 0.028;
-        c.type = 'triangle';
-        c.frequency.setValueAtTime(hz, st);
-        c.frequency.exponentialRampToValueAtTime(hz * 1.03, st + 0.58);
-        cg.gain.setValueAtTime(0.001, st);
-        cg.gain.linearRampToValueAtTime(vol * 0.24, st + 0.015);
-        cg.gain.exponentialRampToValueAtTime(0.001, st + 0.64);
-        c.connect(cg); cg.connect(ctx.destination);
-        c.start(st); c.stop(st + 0.68);
-      });
+      const edge = ctx.createOscillator();
+      const eg = ctx.createGain();
+      edge.type = 'sawtooth';
+      const elp = ctx.createBiquadFilter();
+      elp.type = 'lowpass';
+      elp.frequency.setValueAtTime(3200, t0);
+      elp.frequency.exponentialRampToValueAtTime(340, t0 + 0.14);
+      edge.frequency.setValueAtTime(2600, t0);
+      edge.frequency.exponentialRampToValueAtTime(190, t0 + 0.12);
+      eg.gain.setValueAtTime(0.001, t0);
+      eg.gain.linearRampToValueAtTime(vol * 0.48, t0 + 0.004);
+      eg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.15);
+      edge.connect(elp); elp.connect(eg); eg.connect(ctx.destination);
+      edge.start(t0); edge.stop(t0 + 0.17);
     } else if (kind === 'turn_switch') {
       // ターン切り替わり（「〇〇のターン！」）：軽快で気持ちいい「シャッ・ポンッ♪」
       const swDur = 0.07;

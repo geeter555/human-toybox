@@ -1612,20 +1612,16 @@ export class OhajikiGame {
           const midX = (this.p1.position.x + this.p2.position.x) / 2;
           const midY = (this.p1.position.y + this.p2.position.y) / 2;
 
-          // スマブラ式「真・王手フィニッシュズーム」判定：
-          // ① マッチポイント時に、激突後の実物理軌道予測で「このまま場外KOになる！」と確定したショット
-          // ② 高ダメージ相手（45%以上）への必殺SPスマッシュ命中
-          const attackerWins = attacker === this.p1 ? this.p1Wins : this.p2Wins;
-          const isLethalMatchPointKO =
-            attackerWins === this.targetWins - 1 &&
-            this.predictDefenderRingOut(defender, nextDefVx, nextDefVy);
-          const isHeavySpBlow = isSpHit;
+          // スマブラ式「撃墜確定フィニッシュズーム」判定：
+          // 通常弾き・必殺SPショットを問わず、どのラウンドでも激突後の実物理軌道予測で
+          // 「このまま場外KO確定！」と判定された時のみ発動する
+          const isLethalKO = this.predictDefenderRingOut(defender, nextDefVx, nextDefVy);
           const isMatchPointBlow =
-            (isLethalMatchPointKO || isHeavySpBlow) &&
+            isLethalKO &&
             (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
           const isHeavySmash = isSpHit || isMatchPointBlow || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
-          playSE(isHeavySmash ? 'hit_heavy' : 'hit', 1.0);
+          playSE(isHeavySmash ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : 1.0);
 
           if (isMatchPointBlow) {
             // スマブラ風フィニッシュズーム：①すぐ寄る(110ms) ⇒ ②ド派手演出＆完全静止(700ms) ⇒ ③静止解除＆引き戻し(370ms)
@@ -2450,6 +2446,12 @@ export class OhajikiGame {
     const startSpd = Math.hypot(postVx, postVy);
     if (startSpd < 9.5) return false;
 
+    const nowTs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    let simSpVictim = (defender.spVictim && nowTs <= defender.spVictim.until)
+      ? { ...defender.spVictim }
+      : null;
+    const skipGimmicksForPower = Boolean(simSpVictim && simSpVictim.spType === 'power');
+
     const simEngine = Matter.Engine.create({ gravity: { x: 0, y: 0 } });
     const simWalls = [];
     this.walls.forEach((w) => {
@@ -2474,20 +2476,22 @@ export class OhajikiGame {
         label: 'pred_post'
       }));
     });
-    this.bumpers.forEach((b) => {
-      statics.push(Matter.Bodies.circle(b.position.x, b.position.y, 31, {
-        isStatic: true,
-        restitution: b.restitution,
-        label: 'pred_bumper'
-      }));
-    });
-    this.miniPillars.forEach((p) => {
-      statics.push(Matter.Bodies.circle(p.position.x, p.position.y, 17, {
-        isStatic: true,
-        restitution: p.restitution,
-        label: 'pred_pillar'
-      }));
-    });
+    if (!skipGimmicksForPower) {
+      this.bumpers.forEach((b) => {
+        statics.push(Matter.Bodies.circle(b.position.x, b.position.y, 31, {
+          isStatic: true,
+          restitution: b.restitution,
+          label: 'pred_bumper'
+        }));
+      });
+      this.miniPillars.forEach((p) => {
+        statics.push(Matter.Bodies.circle(p.position.x, p.position.y, 17, {
+          isStatic: true,
+          restitution: p.restitution,
+          label: 'pred_pillar'
+        }));
+      });
+    }
 
     const simDef = this.createBody(
       defender.position.x,
@@ -2513,6 +2517,31 @@ export class OhajikiGame {
         if (a.label === 'pred_wall' || b.label === 'pred_wall') {
           const w = a.label === 'pred_wall' ? a : b;
           const spd = Matter.Body.getSpeed(simDef);
+          if (simSpVictim) {
+            const wasIntactWall = w.simHp >= 2;
+            const canPierce = Boolean(simSpVictim.canPierceIntactWall) || !wasIntactWall;
+            simSpVictim = null;
+            w.simHp = 0;
+            if (!w._predRemoved) {
+              w._predRemoved = true;
+              pendingRem.push(w);
+            }
+            const outX = Math.cos(w.theta);
+            const outY = Math.sin(w.theta);
+            if (canPierce) {
+              const pierceSpd = Math.max(19.5, spd * 0.95);
+              Matter.Body.setVelocity(simDef, { x: outX * pierceSpd, y: outY * pierceSpd });
+            } else {
+              const safeR = WALL_RADIUS - 32;
+              const curAng = Math.atan2(simDef.position.y - ARENA_Y, simDef.position.x - CENTER);
+              Matter.Body.setPosition(simDef, {
+                x: CENTER + Math.cos(curAng) * safeR,
+                y: ARENA_Y + Math.sin(curAng) * safeR
+              });
+              Matter.Body.setVelocity(simDef, { x: -outX * 2.8, y: -outY * 2.8 });
+            }
+            continue;
+          }
           const heavyBreak = this.chaosMode === 'one_hit' || (simDef.damage >= 90 && spd >= 14.0);
           if (heavyBreak || (w.simHp <= 1 && (spd >= 5.5 || simDef.damage >= 65))) {
             w.simHp -= heavyBreak ? 2 : 1;
@@ -3014,8 +3043,16 @@ export class OhajikiGame {
     attacker.spType = null;
     this.setSpPassThrough(attacker, false);
 
-    playSE('hit_heavy', 1.0);
-    playComicFoley('finish_zoom', 0.96);
+    const throwVx = Math.cos(targetAngle) * throwSpd;
+    const throwVy = Math.sin(targetAngle) * throwSpd;
+    const isSwingLethalKO =
+      this.predictDefenderRingOut(defender, throwVx, throwVy) &&
+      (!this.finishZoom || now - this.finishZoom.startAt > 1800);
+
+    playSE('hit_heavy', isSwingLethalKO ? 0.45 : 1.0);
+    if (isSwingLethalKO) {
+      playComicFoley('finish_zoom', 1.0);
+    }
     this.shake = 24;
     this.spawnHitFlash(defender.position.x, defender.position.y, 240, '#38bdf8');
     this.shockRings.push({ x: cx, y: cy, maxR: 165, color: '#a855f7', born: now, dur: 420 });
@@ -3029,22 +3066,26 @@ export class OhajikiGame {
       rainbow: 1.0,
       durationMs: 480
     });
-    // スマブラ風フィニッシュズーム演出
-    const zoomInMs = 100;
-    const freezeMs = 520;
-    const releaseMs = 340;
-    this.finishZoom = {
-      x: defender.position.x,
-      y: defender.position.y,
-      impactAng: targetAngle,
-      startAt: now,
-      zoomInMs,
-      freezeMs,
-      releaseMs,
-      dur: zoomInMs + freezeMs + releaseMs,
-      accentCol: '#a855f7'
-    };
-    this.hitStopUntil = now + zoomInMs + freezeMs;
+    if (isSwingLethalKO) {
+      // スマブラ風フィニッシュズーム演出（撃墜確定時のみ発動）
+      const zoomInMs = 100;
+      const freezeMs = 520;
+      const releaseMs = 340;
+      this.finishZoom = {
+        x: defender.position.x,
+        y: defender.position.y,
+        impactAng: targetAngle,
+        startAt: now,
+        zoomInMs,
+        freezeMs,
+        releaseMs,
+        dur: zoomInMs + freezeMs + releaseMs,
+        accentCol: '#a855f7'
+      };
+      this.hitStopUntil = now + zoomInMs + freezeMs;
+    } else {
+      this.hitStopUntil = now + 115;
+    }
   }
 
   fireFighter(actor, dx, dy, clampedDist) {
