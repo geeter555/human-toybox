@@ -1165,9 +1165,10 @@ export class OhajikiGame {
       ry = vy - 2 * dot * ny;
     }
     const rLen = Math.max(0.001, Math.hypot(rx, ry));
+    // 超音速1.8倍仕様：壁反射ごとにさらにブースト（1壁目64〜82 / 2壁目74〜90）
     const boostSpd = nextBounce === 1
-      ? Math.min(46, Math.max(36, spd * 1.32))
-      : Math.min(50, Math.max(42, spd * 1.22));
+      ? Math.min(82, Math.max(64, spd * 1.26))
+      : Math.min(90, Math.max(74, spd * 1.18));
     return {
       x: (rx / rLen) * boostSpd,
       y: (ry / rLen) * boostSpd
@@ -1188,10 +1189,11 @@ export class OhajikiGame {
     const isSpVictim = Boolean(fighterBody?.spVictim && now <= fighterBody.spVictim.until);
 
     // S-3（SPEED最強：超加速ミラージュ反射弾）
-    // ホーミング無しの純粋な鏡面反射！2回までクッション壁を割らずに超加速リコシェ！
+    // ホーミング無しの純粋な鏡面反射！2回までクッション壁を割らずに超音速リコシェ！
     if (isSp && fighterBody.spType === 'speed' && (fighterBody.spMirageBounceCount || 0) < 2) {
-      // 同一フレーム・マルチパート重複衝突で2回分を一気に消費するのを防止！
-      if (now - (fighterBody._lastMirageAt || 0) < 100) return;
+      // 同一壁マルチパート重複衝突は100msガード、別壁への高速連続反射は25msで即発火！
+      const minGap = wall === fighterBody._lastMirageWall ? 100 : 25;
+      if (now - (fighterBody._lastMirageAt || 0) < minGap) return;
       const nextBounce = (fighterBody.spMirageBounceCount || 0) + 1;
       fighterBody.spMirageBounceCount = nextBounce;
       fighterBody.spMirageReflected = true;
@@ -1537,9 +1539,11 @@ export class OhajikiGame {
           // 高速回転アタック判定（ポーズの端が引っ掛かって大回転ヒットした時の追加ボーナス＆演出！）
           const preHitDamage = defender.damage || 0;
           const isHighSpinCrush = !isSpHit && Math.abs(attacker.angularVelocity || 0) >= 0.24;
-          const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, impactSpd * 0.36) + (isHighSpinCrush ? 5 : 0));
+          // SPEED必殺は見た目スピードを1.8倍化しているため、威力設計は現行バランスを保つよう1/1.8換算で計算！
+          const speedCalcSpd = (isSpHit && spType === 'speed') ? (impactSpd / 1.8) : impactSpd;
+          const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, speedCalcSpd * 0.36) + (isHighSpinCrush ? 5 : 0));
           const speedBounces = (isSpHit && spType === 'speed') ? (attacker.spMirageBounceCount || 0) : 0;
-          const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, impactSpd - 22) * 0.58) : 0;
+          const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, speedCalcSpd - 22) * 0.58) : 0;
           let spBonusDmg = 32;
           if (spType === 'power') spBonusDmg = 42;
           else if (spType === 'speed') spBonusDmg = 34 + speedVelDmgBonus + speedBounces * 5;
@@ -1579,8 +1583,8 @@ export class OhajikiGame {
             if (spType === 'power') {
               spKnockMult = 2.55;
             } else if (spType === 'speed') {
-              // SPEED必殺：圧倒的スピードが乗るほど吹っ飛び威力もグンと跳ね上がる！
-              const speedVelKnockScale = 1 + Math.min(0.45, Math.max(0, impactSpd - 22) * 0.016);
+              // SPEED必殺：威力設計は現行維持（速度1.8倍化前の換算スピードで計算）
+              const speedVelKnockScale = 1 + Math.min(0.45, Math.max(0, speedCalcSpd - 22) * 0.016);
               spKnockMult = 2.28 * speedVelKnockScale;
             } else {
               spKnockMult = 2.22;
@@ -2536,8 +2540,9 @@ export class OhajikiGame {
     const st = actor.fighter.stats;
     const turboBoost = actor.turboReady ? 1.38 : 1.0;
     const spProf = useSp ? getFighterSpProfile(actor.fighter) : null;
+    // SPEED必殺は他必殺より圧倒的に速い超音速（1.92 * 1.8 = 3.45倍）！
     const spBoost = useSp
-      ? (spProf.id === 'speed' ? 1.92 : (spProf.id === 'power' ? 1.62 : 1.52))
+      ? (spProf.id === 'speed' ? 3.45 : (spProf.id === 'power' ? 1.62 : 1.52))
       : 1.0;
     // Tiledステージ定義のショット倍率補正（ゴツゴツ石の床など） ／ ミニ人間：軽快な俊敏ボーナス
     const stageShotMult = useSp
@@ -2860,6 +2865,7 @@ export class OhajikiGame {
     let speedBounceCount = 0;
     let speedHitOpp = false;
     let lastSimWallHitStep = -99;
+    let lastSimWall = null;
     let currentStep = 0;
     let pendingSimSpeedVel = null;
     const speedSegments = [[{ x: simMe.position.x, y: simMe.position.y }]];
@@ -2879,15 +2885,17 @@ export class OhajikiGame {
             speedOppHitPoint = { x: simMe.position.x, y: simMe.position.y };
             break;
           }
-          if (other.label === 'sim_wall' && currentStep - lastSimWallHitStep >= 4) {
+          const minStepGap = other === lastSimWall ? 4 : 1;
+          if (other.label === 'sim_wall' && currentStep - lastSimWallHitStep >= minStepGap) {
             if (speedBounceCount < 2) {
               lastSimWallHitStep = currentStep;
+              lastSimWall = other;
               speedBounceCount++;
               const bp = { x: simMe.position.x, y: simMe.position.y, bounceNum: speedBounceCount };
               speedBouncePoints.push(bp);
               speedSegments[speedSegments.length - 1].push(bp);
               speedSegments.push([bp]);
-              // 実機と100%完全同一の鏡面反射＆加速計算（ホーミング無し）！
+              // 実機と100%完全同一の鏡面反射＆超音速ブースト計算（ホーミング無し）！
               const nv = this.computeMirageBounceVel(simMe.velocity.x, simMe.velocity.y, other.theta, speedBounceCount);
               Matter.Body.setVelocity(simMe, nv);
               pendingSimSpeedVel = nv;
@@ -2915,15 +2923,17 @@ export class OhajikiGame {
     let wentRingOut = false;
     const maxPreDist = isSpeedSp ? 1150 : (340 + (clampedDist / MAX_PULL_DIST) * 160);
     const maxPostDist = isSpeedSp ? 1150 : 135;
-    const totalSteps = isSpeedSp ? 135 : 36;
+    const totalSteps = isSpeedSp ? 120 : 36;
     const initVelSpd = Math.hypot(vel.x, vel.y);
-    const simSubDiv = initVelSpd > 32 ? 4 : (initVelSpd > 18 ? 3 : 2);
-    const simSubDt = FIXED_DT / simSubDiv;
+    const baseSimSubDiv = Math.max(2, Math.min(10, Math.ceil(initVelSpd / 10)));
 
     for (let step = 0; step < totalSteps; step++) {
       currentStep = step;
       const prevX = simMe.position.x;
       const prevY = simMe.position.y;
+      const curSimSpd = Matter.Body.getSpeed(simMe);
+      const simSubDiv = Math.max(baseSimSubDiv, Math.min(10, Math.ceil(curSimSpd / 10)));
+      const simSubDt = FIXED_DT / simSubDiv;
       for (let sub = 0; sub < simSubDiv; sub++) {
         Matter.Engine.update(simEngine, simSubDt);
         if (pendingSimSpeedVel) {
@@ -2956,7 +2966,7 @@ export class OhajikiGame {
       if (isSpeedSp) {
         speedSegments[speedSegments.length - 1].push({ x: nx, y: ny });
         preDist += segD;
-        if (speedHitOpp || outDist > this.currentRingOutRadius + 16 || preDist >= 2400 || segD < 0.25) {
+        if (speedHitOpp || outDist > this.currentRingOutRadius + 16 || preDist >= 3000 || segD < 0.25) {
           break;
         }
         continue;
@@ -4077,14 +4087,14 @@ export class OhajikiGame {
           this.physicsAccum += frameDelta;
           let subSteps = 0;
           while (this.physicsAccum >= FIXED_DT && subSteps < 3) {
-            // トンネリング防止：超音速(SPEED必殺)時は4分割、高速時は3分割、通常時も2分割サブステップで正確に衝突解決！
+            // トンネリング完全防止：速度に応じて1サブステップ移動量を10px以下に抑える動的サブステップ（最大10分割）！
             const maxDynSpd = Math.max(
               Matter.Body.getSpeed(this.p1),
               Matter.Body.getSpeed(this.p2),
               ...this.clones.map((c) => Matter.Body.getSpeed(c)),
               ...this.raidAllies.map((a) => Matter.Body.getSpeed(a))
             );
-            const subDiv = maxDynSpd > 32 ? 4 : (maxDynSpd > 18 ? 3 : 2);
+            const subDiv = Math.max(2, Math.min(10, Math.ceil(maxDynSpd / 10)));
             const subDt = FIXED_DT / subDiv;
             for (let sd = 0; sd < subDiv; sd++) {
               Matter.Engine.update(this.engine, subDt);
