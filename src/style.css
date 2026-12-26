@@ -8319,6 +8319,48 @@ h3,
   padding: 6px 10px;
 }
 
+/* 登録済みキャラ一覧：キャラ作成画面と同じ横スクロールバー形式に統一！ */
+#screen-deck .full-deck-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px 10px;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+#screen-deck .full-deck-card {
+  flex: 0 0 auto;
+  width: 86px;
+  padding: 7px 5px;
+  border-radius: 16px;
+  border-width: 3px;
+  scroll-snap-align: start;
+  transition: transform 0.12s ease;
+}
+#screen-deck .full-deck-card.active {
+  background: linear-gradient(180deg, #fff59d 0%, #ffd54f 100%);
+  outline: 3px solid #ff2a6d;
+  outline-offset: -1px;
+  transform: translateY(-2px);
+}
+#screen-deck .full-deck-card canvas,
+#screen-deck .full-deck-card img {
+  width: 60px;
+  height: 60px;
+}
+#screen-deck .full-deck-card small {
+  width: 100%;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
 #screen-deck .fighter-header {
   display: flex;
   align-items: center;
@@ -8477,6 +8519,19 @@ h3,
   }
   #screen-deck .deck-panel-head > strong {
     padding-right: 36px;
+  }
+  #screen-deck .full-deck-card {
+    width: 74px;
+    padding: 6px 4px;
+    border-radius: 14px;
+  }
+  #screen-deck .full-deck-card canvas,
+  #screen-deck .full-deck-card img {
+    width: 50px;
+    height: 50px;
+  }
+  #screen-deck .full-deck-card small {
+    font-size: 0.64rem;
   }
   #screen-deck .fighter-header {
     padding-right: 36px;
