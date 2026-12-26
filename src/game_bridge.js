@@ -831,6 +831,7 @@ export class KumitaisoBridgeGame {
       born: now,
       dur: cutinDur
     };
+    playComicFoley('turn_switch', 0.76);
     this.turnInputUnlockAt = now + unlockDelay;
     this.turnStartAt = this.turnInputUnlockAt;
     this.callbacks.onTurn?.(`${whoName}のターン！スライド＆15°回転で積もう`);

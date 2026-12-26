@@ -57,7 +57,7 @@ export const SP_SKILL_TYPES = {
     statLabel: 'POWER最強',
     color: '#ff2a5f',
     subColor: '#ff8800',
-    desc: '超高威力＆相手35%以上なら無傷壁ごとブチ抜き！'
+    desc: '超高威力＆当たった敵もギミック＆壁を粉砕！35%以上で貫通KO！'
   },
   weight: {
     id: 'weight',
@@ -67,7 +67,7 @@ export const SP_SKILL_TYPES = {
     statLabel: 'WEIGHT最強',
     color: '#f59e0b',
     subColor: '#ffe047',
-    desc: '強力打撃＋次の相手ターン吹っ飛び半減アーマー！'
+    desc: '強力打撃＋次の相手ターン吹っ飛び率25%アーマー！'
   },
   speed: {
     id: 'speed',
@@ -1200,6 +1200,7 @@ export class OhajikiGame {
       if (isSpVictim && fighterBody) {
         const canPierce = Boolean(fighterBody.spVictim?.canPierceIntactWall) || !wasIntactWall;
         fighterBody.spVictim = null;
+        this.setSpPassThrough(fighterBody, false);
         const outX = Math.cos(wall.theta);
         const outY = Math.sin(wall.theta);
         if (canPierce) {
@@ -1476,7 +1477,7 @@ export class OhajikiGame {
           if (spType === 'power') spBonusDmg = 42;
           else if (spType === 'speed' && attacker.spMirageReflected) spBonusDmg = 38;
           const hasArmor = (defender.armorTurns || 0) > 0;
-          const armorMult = hasArmor ? 0.50 : 1.0;
+          const armorMult = hasArmor ? 0.25 : 1.0;
           const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * armorMult));
           defender.damage = Math.min(300, defender.damage + dmgGain);
           defender.dmgPopAt = now;
@@ -1484,8 +1485,8 @@ export class OhajikiGame {
           attacker.dmgPopAt = now;
           playComboChime(this.comboHits, 0.42);
           if (hasArmor) {
-            this.shockRings.push({ x: defender.position.x, y: defender.position.y, maxR: 112, color: '#ffe047', born: now, dur: 360 });
-            this.addPopup('ヨロイ半減!!', defender.position.x, defender.position.y - 38, '#ffe047');
+            this.shockRings.push({ x: defender.position.x, y: defender.position.y, maxR: 118, color: '#ffe047', born: now, dur: 380 });
+            this.addPopup('ヨロイ25%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
           }
           // 衝突方向への方向性キックバック付き Trauma² シェイク！
           this.camShake?.add(
@@ -1539,6 +1540,7 @@ export class OhajikiGame {
           Matter.Body.setVelocity(defender, { x: nextDefVx, y: nextDefVy });
 
           // 黄金バランス：必殺被弾相手に壁破壊属性を付与（P-1は35%以上、他は50%以上で無傷壁ごとブチ抜き！）
+          // P-1（POWER）被弾相手は道中のギミックも減速せず吹っ飛ばしながら壁へ激突！
           if (isSpHit) {
             const pierceThreshold = spType === 'power' ? 35 : 50;
             defender.spVictim = {
@@ -1546,6 +1548,9 @@ export class OhajikiGame {
               canPierceIntactWall: preHitDamage >= pierceThreshold,
               spType
             };
+            if (spType === 'power') {
+              this.setSpPassThrough(defender, true);
+            }
           }
           // 実写ポーズ端かすりトルク：接触点（手足先端ほど大きいテコ腕）×速度の外積でリアルな大回転を生む！
           const rx = contactPt ? (contactPt.x - defender.position.x) : nx;
@@ -1622,6 +1627,7 @@ export class OhajikiGame {
             // 寄る〜静止フェーズ中は物理を完全静止させ、解除と同時にフル速度で豪快に吹っ飛ばす！
             this.hitStopUntil = now + zoomInMs + freezeMs;
             this.shake = 22;
+            playComicFoley('finish_zoom', 1.0);
             battleShaderFX.triggerShockwave({
               normX: midX / STAGE_SIZE,
               normY: midY / STAGE_SIZE,
@@ -1715,10 +1721,11 @@ export class OhajikiGame {
     this.spawnBurst(x, y, '#ff6a00', 20);
   }
 
-  // 必殺ショット中：設置物（星バンパー・柱・壁）と物理衝突せず、そのまま速度を殺さず直進しつつ設置物だけ画面外へ粉砕！
+  // 必殺ショット中（およびPOWER必殺を食らった相手）：設置物と物理干渉せず画面外へ粉砕！
   checkSpGimmickSmash(now) {
     for (const actor of [this.p1, this.p2]) {
-      if (!actor || !actor.spActiveShot) continue;
+      const isPowerVictim = Boolean(actor?.spVictim && now <= actor.spVictim.until && actor.spVictim.spType === 'power');
+      if (!actor || (!actor.spActiveShot && !isPowerVictim)) continue;
       const spd = Matter.Body.getSpeed(actor);
       if (spd < 0.8) continue;
       const ax = actor.position.x;
@@ -1743,7 +1750,10 @@ export class OhajikiGame {
       smashCircleList(this.bumpers);
       smashCircleList(this.miniPillars);
 
-      // 外周クッション壁も接触干渉ゼロで粉砕して突き抜ける
+      // 外周クッション壁の直接粉砕：
+      // - S-3(SPEED)の1回目反射前は壁を割らない（handleWallHitで1.8x反射ホーミング発火！）
+      // - POWER被弾相手は handleWallHit 側で「黄金バランス（崖際セーフ／貫通KO）」を正確に処理する
+      if (!actor.spActiveShot || (actor.spType === 'speed' && !actor.spMirageReflected)) continue;
       for (const wall of this.walls) {
         if (!wall || wall.hp <= 0 || wall._removed) continue;
         const tx = Math.cos(wall.angle);
@@ -1781,7 +1791,8 @@ export class OhajikiGame {
       for (let i = this.mochiPads.length - 1; i >= 0; i--) {
         const pad = this.mochiPads[i];
         if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 22) {
-          if (b.spActiveShot) {
+          const isPowerVictim = Boolean(b.spVictim && now <= b.spVictim.until && b.spVictim.spType === 'power');
+          if (b.spActiveShot || isPowerVictim) {
             const flyAng = Math.atan2(pad.y - b.position.y, pad.x - b.position.x);
             this.smashPropOut('mochi_pad', pad.x, pad.y, Math.cos(flyAng) * 30, Math.sin(flyAng) * 30, pad.r);
             this.mochiPads.splice(i, 1);
@@ -1815,7 +1826,8 @@ export class OhajikiGame {
       for (let i = this.roulettePads.length - 1; i >= 0; i--) {
         const pad = this.roulettePads[i];
         if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 20) {
-          if (b.spActiveShot) {
+          const isPowerVictim = Boolean(b.spVictim && now <= b.spVictim.until && b.spVictim.spType === 'power');
+          if (b.spActiveShot || isPowerVictim) {
             const flyAng = Math.atan2(pad.y - b.position.y, pad.x - b.position.x);
             this.smashPropOut('roulette_pad', pad.x, pad.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, pad.r, pad.displayAngle || 0);
             this.roulettePads.splice(i, 1);
@@ -1948,7 +1960,8 @@ export class OhajikiGame {
         for (let i = this.harisens.length - 1; i >= 0; i--) {
           const hr = this.harisens[i];
           if (Math.hypot(b.position.x - hr.x, b.position.y - hr.y) < hr.r + 26) {
-            if (b.spActiveShot) {
+            const isPowerVictim = Boolean(b.spVictim && now <= b.spVictim.until && b.spVictim.spType === 'power');
+            if (b.spActiveShot || isPowerVictim) {
               const flyAng = Math.atan2(hr.y - b.position.y, hr.x - b.position.x);
               this.smashPropOut('harisen', hr.x, hr.y, Math.cos(flyAng) * 32, Math.sin(flyAng) * 32, hr.r, hr.angle || 0);
               this.harisens.splice(i, 1);
@@ -2741,7 +2754,8 @@ export class OhajikiGame {
       startAt: now,
       dur: 550
     };
-    playSE('confirm_big', 1.0);
+    playSE('confirm_big', 0.72);
+    playComicFoley('sp_cutin', 0.95);
     this.shake = 10;
   }
 
@@ -2754,7 +2768,7 @@ export class OhajikiGame {
       this.shotMovedAt = now;
       this.applyShotToActor(actor, shot);
       this.notifySpUI();
-      playSE('hit_heavy', 0.72);
+      playComicFoley('sp_launch', 0.95);
     }
   }
 
@@ -2861,14 +2875,14 @@ export class OhajikiGame {
     const { attacker, defender, targetAngle, preHitDamage, cx, cy } = sw;
 
     const hasArmor = (defender.armorTurns || 0) > 0;
-    const armorMult = hasArmor ? 0.50 : 1.0;
+    const armorMult = hasArmor ? 0.25 : 1.0;
     const dmgGain = Math.max(1, Math.round(42 * armorMult));
     defender.damage = Math.min(300, defender.damage + dmgGain);
     defender.dmgPopAt = now;
     defender.hurtUntil = now + 1200;
     this.addSpGauge(defender, dmgGain * 0.72);
     if (hasArmor) {
-      this.addPopup('ヨロイ半減!!', defender.position.x, defender.position.y - 38, '#ffe047');
+      this.addPopup('ヨロイ25%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
     }
 
     const throwSpd = Math.min(44, (24 + (defender.damage / 100) * 14) * armorMult);
@@ -2897,6 +2911,7 @@ export class OhajikiGame {
     this.setSpPassThrough(attacker, false);
 
     playSE('hit_heavy', 1.0);
+    playComicFoley('finish_zoom', 0.96);
     this.shake = 24;
     this.spawnHitFlash(defender.position.x, defender.position.y, 240, '#38bdf8');
     this.shockRings.push({ x: cx, y: cy, maxR: 165, color: '#a855f7', born: now, dur: 420 });
@@ -3406,6 +3421,7 @@ export class OhajikiGame {
       label: turnLabel,
       name: this.getPlayerDisplayTag(turnLabel)
     };
+    playComicFoley('turn_switch', 0.76);
     // 「〇〇 のターン！」を見せてから実際に操作できるまで約0.78秒の猶予を設ける
     this.turnInputUnlockAt = now + 780;
     this.phaseMachine.transition(MATCH_PHASES.TURN_CUTIN, { turn: turnLabel });

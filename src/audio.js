@@ -661,6 +661,189 @@ export function playComicFoley(kind, volume = 0.55) {
       g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.036);
       osc.connect(g); g.connect(ctx.destination);
       osc.start(t0); osc.stop(t0 + 0.04);
+    } else if (kind === 'sp_cutin') {
+      // 必殺カットイン：「シャキィィーン!!＋重厚パワー和音＋低音ズドン！」
+      // 1) 高域金属斬撃フラッシュ
+      const slash = ctx.createOscillator();
+      const sg = ctx.createGain();
+      slash.type = 'sawtooth';
+      const shp = ctx.createBiquadFilter();
+      shp.type = 'highpass';
+      shp.frequency.setValueAtTime(1400, t0);
+      slash.frequency.setValueAtTime(1320, t0);
+      slash.frequency.exponentialRampToValueAtTime(3520, t0 + 0.14);
+      slash.frequency.exponentialRampToValueAtTime(1980, t0 + 0.34);
+      sg.gain.setValueAtTime(0.001, t0);
+      sg.gain.linearRampToValueAtTime(vol * 0.44, t0 + 0.015);
+      sg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
+      slash.connect(shp); shp.connect(sg); sg.connect(ctx.destination);
+      slash.start(t0); slash.stop(t0 + 0.40);
+      // 2) パワースティング和音
+      [220, 329.63, 440, 659.25].forEach((hz, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        const st = t0 + 0.02 + i * 0.018;
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(hz, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(vol * 0.24, st + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.42);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(st); o.stop(st + 0.45);
+      });
+      // 3) 腹に響く低音ズドン
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(150, t0 + 0.03);
+      sub.frequency.exponentialRampToValueAtTime(42, t0 + 0.32);
+      subG.gain.setValueAtTime(0.001, t0 + 0.03);
+      subG.gain.linearRampToValueAtTime(vol * 0.85, t0 + 0.045);
+      subG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+      sub.connect(subG); subG.connect(ctx.destination);
+      sub.start(t0 + 0.03); sub.stop(t0 + 0.38);
+    } else if (kind === 'sp_launch') {
+      // 必殺ショット発射直後（1回だけ鳴る）：「バシュゥゥーン!!」超音速ジェット発射＋ソニックブーム
+      const dur = 0.42;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.16));
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.6;
+      bp.frequency.setValueAtTime(620, t0);
+      bp.frequency.exponentialRampToValueAtTime(2800, t0 + 0.07);
+      bp.frequency.exponentialRampToValueAtTime(340, t0 + dur);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.001, t0);
+      ng.gain.linearRampToValueAtTime(vol * 0.92, t0 + 0.014);
+      ng.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      noise.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+      noise.start(t0); noise.stop(t0 + dur + 0.02);
+
+      // ソニックブーム低音キック
+      const boom = ctx.createOscillator();
+      const bg = ctx.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(210, t0);
+      boom.frequency.exponentialRampToValueAtTime(46, t0 + 0.24);
+      bg.gain.setValueAtTime(0.001, t0);
+      bg.gain.linearRampToValueAtTime(vol * 0.90, t0 + 0.01);
+      bg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
+      boom.connect(bg); bg.connect(ctx.destination);
+      boom.start(t0); boom.stop(t0 + 0.30);
+
+      // 上昇ジェット・レーザー尾
+      const jet = ctx.createOscillator();
+      const jg = ctx.createGain();
+      jet.type = 'sawtooth';
+      const jlp = ctx.createBiquadFilter();
+      jlp.type = 'lowpass';
+      jlp.frequency.setValueAtTime(2600, t0);
+      jet.frequency.setValueAtTime(380, t0);
+      jet.frequency.exponentialRampToValueAtTime(1520, t0 + 0.14);
+      jet.frequency.exponentialRampToValueAtTime(520, t0 + 0.34);
+      jg.gain.setValueAtTime(0.001, t0);
+      jg.gain.linearRampToValueAtTime(vol * 0.34, t0 + 0.015);
+      jg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+      jet.connect(jlp); jlp.connect(jg); jg.connect(ctx.destination);
+      jet.start(t0); jet.stop(t0 + 0.38);
+    } else if (kind === 'finish_zoom') {
+      // フィニッシュズーム（脳汁MAX！スマブラ撃墜風の「ズギャァァァン!!＋空間歪み＋稲妻クリスタル余韻」）
+      // 1) 超重低音サブベースドロップ（空間がグッと沈む感覚）
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(175, t0);
+      sub.frequency.exponentialRampToValueAtTime(29, t0 + 0.62);
+      subG.gain.setValueAtTime(0.001, t0);
+      subG.gain.linearRampToValueAtTime(Math.min(1.0, vol * 1.15), t0 + 0.012);
+      subG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.68);
+      sub.connect(subG); subG.connect(ctx.destination);
+      sub.start(t0); sub.stop(t0 + 0.72);
+
+      // 2) 高電圧スパーク閃光ノイズ（バチィィッ!!）
+      const nDur = 0.56;
+      const nBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
+      const nData = nBuf.getChannelData(0);
+      for (let i = 0; i < nData.length; i++) {
+        const env = Math.exp(-i / (ctx.sampleRate * 0.14));
+        nData[i] = (Math.random() * 2 - 1) * env;
+      }
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = nBuf;
+      const nBp = ctx.createBiquadFilter();
+      nBp.type = 'bandpass';
+      nBp.Q.value = 1.2;
+      nBp.frequency.setValueAtTime(3800, t0);
+      nBp.frequency.exponentialRampToValueAtTime(360, t0 + nDur);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, t0);
+      nGain.gain.linearRampToValueAtTime(vol * 0.95, t0 + 0.008);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + nDur);
+      nSrc.connect(nBp); nBp.connect(nGain); nGain.connect(ctx.destination);
+      nSrc.start(t0); nSrc.stop(t0 + nDur + 0.02);
+
+      // 3) 衝撃の塊（矩形波アタック 90ms）
+      const punch = ctx.createOscillator();
+      const pg = ctx.createGain();
+      punch.type = 'square';
+      const plp = ctx.createBiquadFilter();
+      plp.type = 'lowpass';
+      plp.frequency.setValueAtTime(920, t0);
+      punch.frequency.setValueAtTime(118, t0);
+      punch.frequency.exponentialRampToValueAtTime(52, t0 + 0.11);
+      pg.gain.setValueAtTime(0.001, t0);
+      pg.gain.linearRampToValueAtTime(vol * 0.45, t0 + 0.006);
+      pg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.13);
+      punch.connect(plp); plp.connect(pg); pg.connect(ctx.destination);
+      punch.start(t0); punch.stop(t0 + 0.15);
+
+      // 4) 脳汁クリスタル倍音キラァァーン（2093Hz / 2637Hz / 3136Hz 高域煌めき残響）
+      [1567.98, 2093.0, 2637.02, 3135.96].forEach((hz, i) => {
+        const c = ctx.createOscillator();
+        const cg = ctx.createGain();
+        const st = t0 + 0.025 + i * 0.028;
+        c.type = 'triangle';
+        c.frequency.setValueAtTime(hz, st);
+        c.frequency.exponentialRampToValueAtTime(hz * 1.03, st + 0.58);
+        cg.gain.setValueAtTime(0.001, st);
+        cg.gain.linearRampToValueAtTime(vol * 0.24, st + 0.015);
+        cg.gain.exponentialRampToValueAtTime(0.001, st + 0.64);
+        c.connect(cg); cg.connect(ctx.destination);
+        c.start(st); c.stop(st + 0.68);
+      });
+    } else if (kind === 'turn_switch') {
+      // ターン切り替わり（「〇〇のターン！」）：軽快で気持ちいい「シャッ・ポンッ♪」
+      const swDur = 0.07;
+      const swBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * swDur), ctx.sampleRate);
+      const swData = swBuf.getChannelData(0);
+      for (let i = 0; i < swData.length; i++) swData[i] = (Math.random() * 2 - 1) * (1 - i / swData.length);
+      const swSrc = ctx.createBufferSource();
+      swSrc.buffer = swBuf;
+      const swHp = ctx.createBiquadFilter();
+      swHp.type = 'highpass';
+      swHp.frequency.setValueAtTime(1800, t0);
+      const swG = ctx.createGain();
+      swG.gain.setValueAtTime(vol * 0.26, t0);
+      swG.gain.exponentialRampToValueAtTime(0.001, t0 + swDur);
+      swSrc.connect(swHp); swHp.connect(swG); swG.connect(ctx.destination);
+      swSrc.start(t0); swSrc.stop(t0 + swDur + 0.01);
+
+      [659.25, 987.77].forEach((hz, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        const st = t0 + i * 0.055;
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(hz, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(vol * 0.42, st + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.14);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(st); o.stop(st + 0.16);
+      });
     }
   } catch (_) {}
 }
