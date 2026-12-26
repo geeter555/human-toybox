@@ -1834,7 +1834,7 @@ const CONTEXT_HELP_TOPICS = {
       </p>
       <div class="ctx-param-stack">
         <div class="ctx-param-item">
-          <span class="param-pill pp-power">最大5体ピック</span>
+          <span class="param-pill pp-power">5体ピック</span>
           <div><strong>好きなキャラを1〜5体えらぶ</strong><br>撮ったばかりのキャラや友達メンバーだけを選んでタワー戦！1体だけ選べば同じポーズだけで積み上げる遊び方もできます。</div>
         </div>
         <div class="ctx-param-item">
@@ -1842,7 +1842,7 @@ const CONTEXT_HELP_TOPICS = {
           <div><strong>デッキ全員からランダム出現</strong><br>「おまかせ（ALL）」を選ぶと、マイキャラデッキに登録されている全キャラが偏りなくランダム順で登場します。</div>
         </div>
         <div class="ctx-param-item">
-          <span class="param-pill pp-weight">ポーズ物理</span>
+          <span class="param-pill pp-weight">物理重心</span>
           <div><strong>シルエットと厚みがそのままリアル重心に！</strong><br>能力値ではなく写真の形そのものが勝負！太い胴体・お尻は重く、細い手足は軽く引っ掛かりやすいリアル物理で積み上がります。</div>
         </div>
       </div>
