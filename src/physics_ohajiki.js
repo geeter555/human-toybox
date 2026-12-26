@@ -1716,62 +1716,30 @@ export class OhajikiGame {
           const midX = (this.p1.position.x + this.p2.position.x) / 2;
           const midY = (this.p1.position.y + this.p2.position.y) / 2;
 
-          // スマブラ式「撃墜確定フィニッシュズーム」判定：
-          // 通常弾き・必殺SPショットを問わず、どのラウンドでも激突後の実物理軌道予測で
-          // 「このまま場外KO確定！」と判定された時のみ発動する（アーマー中は絶対に詐欺発動させない）
-          const isLethalKO = !hasArmor && this.predictDefenderRingOut(defender, nextDefVx, nextDefVy, attacker);
-          const isMatchPointBlow =
-            isLethalKO &&
-            (!this.finishZoom || now - this.finishZoom.startAt > 1800);
-
-          const isHeavySmash = isSpHit || isMatchPointBlow || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
-          playSE(isHeavySmash ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : 1.0);
-
-          if (isMatchPointBlow) {
-            // 予測に使った吹っ飛び速度をMatter.jsソルバーに上書きされないよう確定適用（通常ヒットの詐欺ズーム完全防止！）
-            defender._pendingPostStepVel = { x: nextDefVx, y: nextDefVy };
-            // スマブラ風フィニッシュズーム：①すぐ寄る(110ms) ⇒ ②ド派手演出＆完全静止(700ms) ⇒ ③静止解除＆引き戻し(370ms)
-            const zoomInMs = 110;
-            const freezeMs = 700;
-            const releaseMs = 370;
-            this.finishZoom = {
-              x: midX,
-              y: midY,
+          const isHeavySmash = isSpHit || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
+          // スマブラ式「撃墜確定フィニッシュズーム」は Matter.js 速度ソルバー確定直後（同サブステップ内）に
+          // 真の吹っ飛び速度で厳密判定する（ソルバー前の仮速度による取りこぼし＆詐欺ズームを両方ゼロにする！）
+          if (!hasArmor && (!this.finishZoom || now - this.finishZoom.startAt > 1800)) {
+            this._pendingFinishZoomCheck = {
+              attacker,
+              defender,
+              isSpHit,
+              isHeavySmash,
+              midX,
+              midY,
               impactAng: Math.atan2(ny, nx),
-              startAt: now,
-              zoomInMs,
-              freezeMs,
-              releaseMs,
-              dur: zoomInMs + freezeMs + releaseMs,
-              accentCol: isSpHit ? '#ff0044' : '#ff2442'
+              now
             };
-            // 寄る〜静止フェーズ中は物理を完全静止させ、解除と同時にフル速度で豪快に吹っ飛ばす！
-            this.hitStopUntil = now + zoomInMs + freezeMs;
-            this.shake = 22;
-            playComicFoley('finish_zoom', 1.0);
-            battleShaderFX.triggerShockwave({
-              normX: midX / STAGE_SIZE,
-              normY: midY / STAGE_SIZE,
-              strength: 1.2,
-              chroma: 1.3,
-              rainbow: isSpHit ? 1.0 : 0.72,
-              durationMs: 480
-            });
-            announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
-          } else if (isSpHit) {
-            this.hitStopUntil = now + 115;
-            this.shake = 23;
-            announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
           } else {
-            this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
-            this.shake = isHeavySmash ? 20 : 15;
-            const clashClips = [
-              ['clash_1', '激突ゥ！'],
-              ['clash_2', 'ゴロゴロ大回転ッ！'],
-              ['clash_3', 'ナイスヒットォ！']
-            ];
-            const pick = clashClips[Math.floor(Math.random() * clashClips.length)];
-            announceAction(pick[0], pick[1], { minGapMs: 420 });
+            playSE(isHeavySmash ? 'hit_heavy' : 'hit', 1.0);
+            if (isSpHit) {
+              this.hitStopUntil = now + 115;
+              this.shake = 23;
+              announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
+            } else {
+              this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
+              this.shake = isHeavySmash ? 20 : 15;
+            }
           }
 
           this.p1.hurtUntil = now + 1150;
@@ -1842,8 +1810,61 @@ export class OhajikiGame {
     this.spawnBurst(x, y, '#ff6a00', 20);
   }
 
+  flushPendingFinishZoom(now) {
+    const chk = this._pendingFinishZoomCheck;
+    if (!chk) return;
+    this._pendingFinishZoomCheck = null;
+    const { attacker, defender, isSpHit, isHeavySmash, midX, midY, impactAng } = chk;
+    const hasArmor = (defender.armorTurns || 0) > 0;
+    const realVx = defender.velocity.x;
+    const realVy = defender.velocity.y;
+    const isLethalKO = !hasArmor && this.predictDefenderRingOut(defender, realVx, realVy, attacker);
+    const isMatchPointBlow =
+      isLethalKO &&
+      (!this.finishZoom || now - this.finishZoom.startAt > 1800);
+
+    playSE((isHeavySmash || isMatchPointBlow) ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : 1.0);
+
+    if (isMatchPointBlow) {
+      const zoomInMs = 110;
+      const freezeMs = 700;
+      const releaseMs = 370;
+      this.finishZoom = {
+        x: midX,
+        y: midY,
+        impactAng,
+        startAt: now,
+        zoomInMs,
+        freezeMs,
+        releaseMs,
+        dur: zoomInMs + freezeMs + releaseMs,
+        accentCol: isSpHit ? '#ff0044' : '#ff2442'
+      };
+      this.hitStopUntil = now + zoomInMs + freezeMs;
+      this.shake = 22;
+      playComicFoley('finish_zoom', 1.0);
+      battleShaderFX.triggerShockwave({
+        normX: midX / STAGE_SIZE,
+        normY: midY / STAGE_SIZE,
+        strength: 1.2,
+        chroma: 1.3,
+        rainbow: isSpHit ? 1.0 : 0.72,
+        durationMs: 480
+      });
+      announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
+    } else if (isSpHit) {
+      this.hitStopUntil = now + 115;
+      this.shake = 23;
+      announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
+    } else {
+      this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
+      this.shake = isHeavySmash ? 20 : 15;
+    }
+  }
+
   // 必殺ショット中（およびPOWER必殺・ROLLジャイアントスイングで吹っ飛んだ相手）：設置物と物理干渉せず画面外へ粉砕！
   checkSpGimmickSmash(now) {
+    this.flushPendingFinishZoom(now);
     for (const actor of [this.p1, this.p2]) {
       const isPowerOrSpinVictim = Boolean(
         actor?.spVictim && now <= actor.spVictim.until &&
@@ -2607,7 +2628,7 @@ export class OhajikiGame {
    */
   predictDefenderRingOut(defender, postVx, postVy, attacker = null) {
     const startSpd = Math.hypot(postVx, postVy);
-    if (startSpd < 9.5) return false;
+    if (startSpd < 5.0) return false;
     // W-3 金剛アーマー中は撃墜確定の詐欺ズームを絶対に発生させない
     if ((defender.armorTurns || 0) > 0) return false;
 
@@ -2793,7 +2814,7 @@ export class OhajikiGame {
       }
     });
 
-    for (let step = 0; step < 90; step++) {
+    for (let step = 0; step < 145; step++) {
       simStepIdx = step;
       const stepSpd = Matter.Body.getSpeed(simDef);
       // 実機と同じ動的サブステップ（1ステップ移動量10px以下）で完全一致させる！
@@ -2848,11 +2869,11 @@ export class OhajikiGame {
         }
       }
       const d = Math.hypot(simDef.position.x - CENTER, simDef.position.y - ARENA_Y);
-      // 境界ギリギリや超低速転がり落ちによる詐欺ズームを完全排除するため、
-      // リング外へ+22px以上かつ残り速度2.2以上で勢いよく抜け切るショットのみ確定！
-      if (d > this.currentRingOutRadius + 22) {
-        if (curSpd < 2.2) return false;
-        if (nonBrokenBounceCount >= 1 && !simSpVictim && curSpd < 6.0) return false;
+      // 境界ギリギリや超低速転がり落ちによる詐欺ズームを完全排除しつつ、
+      // 勢いよくリング外へ抜け切るショットを漏れなく確定！
+      if (d > this.currentRingOutRadius + 18) {
+        if (curSpd < 1.8) return false;
+        if (nonBrokenBounceCount >= 1 && !simSpVictim && curSpd < 5.8) return false;
         return true;
       }
       if (curSpd < 0.35) {

@@ -85,6 +85,7 @@ const { RagdollBrawlGame, getRagdollSpProfile } = await import('../src/game_ragd
 const { ACTION_POSE_KEYS, getFighterActionDrawable } = await import('../src/cutout.js');
 const { resolvePlayerAvatar } = await import('../src/profile_avatar.js');
 const { COMMENTARY_VOICE_ENABLED } = await import('../src/audio.js');
+const { sanitizeRagdollLayout, RAGDOLL_LAYOUT_PRESETS, getDefaultRagdollLayout } = await import('../src/ragdoll_layout.js');
 
 function makeFighter(id, title, stats = { weight: 65, power: 68, speed: 65, spin: 65 }) {
   return {
@@ -403,7 +404,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
   const avWithProfile = resolvePlayerAvatar(fakeProfile, f, false);
   const avWithoutProfile = resolvePlayerAvatar(null, f, false);
   check(
-    'プロフィール画像：登録時はプロフィール画像・未登録時は出場キャラへ自動フォールバック＋実況音声OFF確認',
+    'プレイヤー画像：登録時はプレイヤー画像・未登録時は出場キャラへ自動フォールバック＋実況音声OFF確認',
     avWithProfile.isProfile && avWithProfile.img === fakeProfile &&
     !avWithoutProfile.isProfile && avWithoutProfile.img === fakeFighterImg &&
     COMMENTARY_VOICE_ENABLED === false &&
@@ -411,6 +412,23 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v9.0 自動回帰テス�
     getFighterActionDrawable(f, 'kick') === fakeFighterImg &&
     getFighterActionDrawable(f, 'punch') === null,
     `voiceEnabled=${COMMENTARY_VOICE_ENABLED}`
+  );
+
+  // Test 10: 透過丸ボタン配置のサニタイズ＆3プリセット検証
+  const defL = getDefaultRagdollLayout();
+  const clamped = sanitizeRagdollLayout({
+    scale: 9.9,
+    opacity: 0.05,
+    buttons: { punch: { x: 999, y: -50 }, kick: { x: -10, y: 120 } }
+  });
+  check(
+    '透過丸ボタン配置カスタム：極端な座標・サイズ・透過度が安全範囲へ自動クランプ＆3プリセット存在',
+    Object.keys(RAGDOLL_LAYOUT_PRESETS).length === 3 &&
+    defL.buttons.guard.x < 30 && defL.buttons.punch.x > 60 &&
+    clamped.scale === 1.35 && clamped.opacity === 0.35 &&
+    clamped.buttons.punch.x === 93 && clamped.buttons.punch.y === 20 &&
+    clamped.buttons.kick.x === 7 && clamped.buttons.kick.y === 88,
+    JSON.stringify(clamped)
   );
 }
 

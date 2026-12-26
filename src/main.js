@@ -63,9 +63,17 @@ import { RagdollBrawlGame, getRagdollSpProfile } from './game_ragdoll.js';
 import {
   loadProfileAvatarDataUrl,
   getProfileAvatarImage,
-  saveProfileAvatarFromFile,
+  saveProfileAvatarDataUrl,
   clearProfileAvatar
 } from './profile_avatar.js';
+import {
+  RAGDOLL_BUTTON_KEYS,
+  RAGDOLL_LAYOUT_PRESETS,
+  getDefaultRagdollLayout,
+  loadRagdollLayout,
+  saveRagdollLayout,
+  applyRagdollLayoutToDom
+} from './ragdoll_layout.js';
 import { WallHoleGame } from './game_wallhole.js';
 import { FindCloneGame } from './game_findclone.js';
 import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
@@ -468,11 +476,11 @@ function saveUsernames() {
 }
 
 function syncUsernameInputsUI() {
-  const lobbyIn = document.getElementById('lobby-p1-username');
-  const prepP1In = document.getElementById('prep-p1-username');
+  const profileIn = document.getElementById('profile-p1-username');
+  const prepP1Tag = document.getElementById('prep-p1-tag');
   const prepP2In = document.getElementById('prep-p2-username');
-  if (lobbyIn && document.activeElement !== lobbyIn) lobbyIn.value = userNames.p1;
-  if (prepP1In && document.activeElement !== prepP1In) prepP1In.value = userNames.p1;
+  if (profileIn && document.activeElement !== profileIn) profileIn.value = userNames.p1;
+  if (prepP1Tag) prepP1Tag.textContent = userNames.p1;
   if (prepP2In && document.activeElement !== prepP2In) prepP2In.value = userNames.p2;
 }
 const CUSTOM_STAMPS_KEY = 'nb_custom_stamps_v38';
@@ -2080,21 +2088,143 @@ function syncProfileAvatarUI() {
     : '';
   const dispSrc = hasCustom ? customUrl : fallbackSrc;
 
-  ['custom-profile-avatar-img', 'settings-profile-avatar-img', 'prep-p1-avatar-img'].forEach((id) => {
+  ['player-avatar-preview-img', 'prep-p1-avatar-img'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     if (dispSrc) el.src = dispSrc;
     el.classList.toggle('is-custom-profile', hasCustom);
   });
 
-  const statusEl = document.getElementById('custom-profile-avatar-status');
+  const statusEl = document.getElementById('player-avatar-status-text');
   if (statusEl) {
     statusEl.textContent = hasCustom
       ? '登録済み（コイントス・試合HUD・勝敗カードに表示中）'
       : '未登録（各試合の使用キャラ画像を自動表示）';
   }
-  const clearBtn = document.getElementById('btn-clear-profile-avatar');
+  const clearBtn = document.getElementById('btn-clear-player-avatar');
   if (clearBtn) clearBtn.disabled = !hasCustom;
+}
+
+// =========================================================
+// プレイヤー設定画面 (#screen-player-profile) ＋ 丸型自由トリミングエディタ
+// =========================================================
+const playerCropState = {
+  img: null,
+  zoom: 1.2,
+  offsetX: 0,
+  offsetY: 0,
+  dragging: false,
+  dragStartX: 0,
+  dragStartY: 0,
+  baseOffsetX: 0,
+  baseOffsetY: 0
+};
+
+function renderPlayerCropCanvas() {
+  const cv = document.getElementById('player-crop-canvas');
+  if (!cv || !playerCropState.img) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width;
+  const H = cv.height;
+  const img = playerCropState.img;
+  const sw = img.naturalWidth || img.width || 256;
+  const sh = img.naturalHeight || img.height || 256;
+  const baseScale = Math.max(W / sw, H / sh);
+  const scale = baseScale * playerCropState.zoom;
+  const dw = sw * scale;
+  const dh = sh * scale;
+
+  // 画像が円の端から隙間を作らないようドラッグ範囲を自動クランプ
+  const maxOx = Math.max(0, (dw - W * 0.88) * 0.5);
+  const maxOy = Math.max(0, (dh - H * 0.88) * 0.5);
+  playerCropState.offsetX = Math.max(-maxOx, Math.min(maxOx, playerCropState.offsetX));
+  playerCropState.offsetY = Math.max(-maxOy, Math.min(maxOy, playerCropState.offsetY));
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#140c2c';
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(
+    img,
+    (W - dw) * 0.5 + playerCropState.offsetX,
+    (H - dh) * 0.5 + playerCropState.offsetY,
+    dw,
+    dh
+  );
+
+  // 円外を半透明マスクで暗くして切り抜き範囲を明確に可視化！
+  const r = W * 0.44;
+  ctx.save();
+  ctx.fillStyle = 'rgba(14, 8, 34, 0.62)';
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.arc(W * 0.5, H * 0.5, r, 0, Math.PI * 2, true);
+  ctx.fill('evenodd');
+
+  ctx.strokeStyle = '#ffe047';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(W * 0.5, H * 0.5, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5 - r, H * 0.5); ctx.lineTo(W * 0.5 + r, H * 0.5);
+  ctx.moveTo(W * 0.5, H * 0.5 - r); ctx.lineTo(W * 0.5, H * 0.5 + r);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function exportCroppedPlayerAvatarDataUrl() {
+  const cv = document.getElementById('player-crop-canvas');
+  const img = playerCropState.img;
+  if (!cv || !img) return null;
+  const W = cv.width;
+  const H = cv.height;
+  const r = W * 0.44;
+  const sw = img.naturalWidth || img.width || 256;
+  const sh = img.naturalHeight || img.height || 256;
+  const baseScale = Math.max(W / sw, H / sh);
+  const scale = baseScale * playerCropState.zoom;
+  const dw = sw * scale;
+  const dh = sh * scale;
+
+  const outSize = 256;
+  const out = document.createElement('canvas');
+  out.width = outSize;
+  out.height = outSize;
+  const octx = out.getContext('2d');
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+  octx.fillStyle = '#ffffff';
+  octx.fillRect(0, 0, outSize, outSize);
+
+  // 円内接矩形 (cx-r .. cx+r) を 256x256 へぴったり写像
+  const factor = outSize / (r * 2);
+  const imgLeft = (W - dw) * 0.5 + playerCropState.offsetX;
+  const imgTop = (H - dh) * 0.5 + playerCropState.offsetY;
+  const cropLeft = W * 0.5 - r;
+  const cropTop = H * 0.5 - r;
+  octx.drawImage(
+    img,
+    (imgLeft - cropLeft) * factor,
+    (imgTop - cropTop) * factor,
+    dw * factor,
+    dh * factor
+  );
+  const dataUrl = out.toDataURL('image/jpeg', 0.90);
+  out.width = 0; out.height = 0;
+  return dataUrl;
+}
+
+function openPlayerProfileScreen() {
+  document.getElementById('player-crop-stage-wrap')?.classList.add('hidden');
+  playerCropState.img = null;
+  syncUsernameInputsUI();
+  syncProfileAvatarUI();
+  showScreen('screen-player-profile');
 }
 
 function closeCustomizeModal() {
@@ -2103,29 +2233,249 @@ function closeCustomizeModal() {
 
 document.getElementById('btn-lobby-customize').addEventListener('click', () => {
   updateLobbyCounts();
-  syncProfileAvatarUI();
   document.getElementById('customize-modal').classList.remove('hidden');
 });
-document.getElementById('profile-avatar-file-input')?.addEventListener('change', async (e) => {
+document.getElementById('btn-custom-open-player')?.addEventListener('click', () => {
+  closeCustomizeModal();
+  openPlayerProfileScreen();
+});
+document.getElementById('btn-player-profile-back')?.addEventListener('click', () => {
+  updateLobbyCounts();
+  showScreen('screen-lobby');
+});
+document.getElementById('btn-player-profile-settings')?.addEventListener('click', () => {
+  openSettingsModal();
+});
+document.getElementById('player-avatar-file-input')?.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   e.target.value = '';
   if (!file) return;
   try {
-    await saveProfileAvatarFromFile(file);
-    syncProfileAvatarUI();
-    playSE('confirm_big', 0.85);
-    showShareToast('プロフィール画像を登録しました！');
+    const rawUrl = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = rawUrl;
+    });
+    playerCropState.img = img;
+    playerCropState.zoom = 1.2;
+    playerCropState.offsetX = 0;
+    playerCropState.offsetY = 0;
+    const zSl = document.getElementById('player-crop-zoom');
+    const zVl = document.getElementById('player-crop-zoom-val');
+    if (zSl) zSl.value = '120';
+    if (zVl) zVl.textContent = '120%';
+    document.getElementById('player-crop-stage-wrap')?.classList.remove('hidden');
+    renderPlayerCropCanvas();
   } catch (err) {
-    console.warn('[ProfileAvatarUpload]', err);
-    showShareToast('プロフィール画像の読み込みに失敗しました。');
+    console.warn('[PlayerAvatarCropLoad]', err);
+    showShareToast('画像の読み込みに失敗しました。別の写真をお試しください。');
   }
 });
-document.getElementById('btn-clear-profile-avatar')?.addEventListener('click', () => {
+(() => {
+  const cropCv = document.getElementById('player-crop-canvas');
+  if (!cropCv) return;
+  cropCv.addEventListener('pointerdown', (e) => {
+    if (!playerCropState.img) return;
+    cropCv.setPointerCapture?.(e.pointerId);
+    playerCropState.dragging = true;
+    playerCropState.dragStartX = e.clientX;
+    playerCropState.dragStartY = e.clientY;
+    playerCropState.baseOffsetX = playerCropState.offsetX;
+    playerCropState.baseOffsetY = playerCropState.offsetY;
+  });
+  cropCv.addEventListener('pointermove', (e) => {
+    if (!playerCropState.dragging || !playerCropState.img) return;
+    const rect = cropCv.getBoundingClientRect();
+    const scaleX = cropCv.width / Math.max(1, rect.width);
+    const scaleY = cropCv.height / Math.max(1, rect.height);
+    playerCropState.offsetX = playerCropState.baseOffsetX + (e.clientX - playerCropState.dragStartX) * scaleX;
+    playerCropState.offsetY = playerCropState.baseOffsetY + (e.clientY - playerCropState.dragStartY) * scaleY;
+    renderPlayerCropCanvas();
+  });
+  const endDrag = () => { playerCropState.dragging = false; };
+  cropCv.addEventListener('pointerup', endDrag);
+  cropCv.addEventListener('pointercancel', endDrag);
+  cropCv.addEventListener('wheel', (e) => {
+    if (!playerCropState.img) return;
+    e.preventDefault();
+    const nextPct = Math.max(100, Math.min(350, Math.round(playerCropState.zoom * 100 - Math.sign(e.deltaY) * 14)));
+    playerCropState.zoom = nextPct / 100;
+    const zSl = document.getElementById('player-crop-zoom');
+    const zVl = document.getElementById('player-crop-zoom-val');
+    if (zSl) zSl.value = String(nextPct);
+    if (zVl) zVl.textContent = `${nextPct}%`;
+    renderPlayerCropCanvas();
+  }, { passive: false });
+})();
+document.getElementById('player-crop-zoom')?.addEventListener('input', (e) => {
+  const pct = Math.max(100, Math.min(350, Number(e.target.value) || 120));
+  playerCropState.zoom = pct / 100;
+  const zVl = document.getElementById('player-crop-zoom-val');
+  if (zVl) zVl.textContent = `${pct}%`;
+  renderPlayerCropCanvas();
+});
+document.getElementById('btn-player-crop-cancel')?.addEventListener('click', () => {
+  playerCropState.img = null;
+  document.getElementById('player-crop-stage-wrap')?.classList.add('hidden');
+});
+document.getElementById('btn-player-crop-save')?.addEventListener('click', async () => {
+  const dataUrl = exportCroppedPlayerAvatarDataUrl();
+  if (!dataUrl) return;
+  await saveProfileAvatarDataUrl(dataUrl);
+  playerCropState.img = null;
+  document.getElementById('player-crop-stage-wrap')?.classList.add('hidden');
+  syncProfileAvatarUI();
+  playSE('confirm_big', 0.88);
+  showShareToast('プレイヤー画像を保存しました！');
+});
+document.getElementById('btn-clear-player-avatar')?.addEventListener('click', () => {
   clearProfileAvatar();
   syncProfileAvatarUI();
   playSE('cancel', 0.75);
-  showShareToast('プロフィール画像を解除しました（使用キャラを表示します）');
+  showShareToast('プレイヤー画像を解除しました（使用キャラを表示します）');
 });
+
+// =========================================================
+// GAME 03 タイマンボコスカ乱闘：透過丸ボタン配置自由エディタ
+// =========================================================
+let editingRagdollLayout = loadRagdollLayout();
+
+function syncRagdollLayoutEditorUI() {
+  const preview = document.getElementById('ragdoll-layout-preview');
+  const scSl = document.getElementById('slider-rag-btn-scale');
+  const scVl = document.getElementById('val-rag-btn-scale');
+  const opSl = document.getElementById('slider-rag-btn-opacity');
+  const opVl = document.getElementById('val-rag-btn-opacity');
+  const scPct = Math.round((editingRagdollLayout.scale || 1) * 100);
+  const opPct = Math.round((editingRagdollLayout.opacity || 0.78) * 100);
+  if (scSl) {
+    scSl.value = String(scPct);
+    scSl.style.setProperty('--slider-pct', `${Math.round(((scPct - 70) / 65) * 100)}%`);
+  }
+  if (scVl) scVl.textContent = `${scPct}%`;
+  if (opSl) {
+    opSl.value = String(opPct);
+    opSl.style.setProperty('--slider-pct', `${Math.round(((opPct - 35) / 60) * 100)}%`);
+  }
+  if (opVl) opVl.textContent = `${opPct}%`;
+  if (preview) {
+    preview.style.setProperty('--rag-btn-scale', String(editingRagdollLayout.scale));
+    preview.style.setProperty('--rag-btn-opacity', String(editingRagdollLayout.opacity));
+    RAGDOLL_BUTTON_KEYS.forEach((k) => {
+      const el = preview.querySelector(`[data-drag-key="${k}"]`);
+      if (!el) return;
+      el.style.left = `${editingRagdollLayout.buttons[k].x}%`;
+      el.style.top = `${editingRagdollLayout.buttons[k].y}%`;
+    });
+  }
+  applyRagdollLayoutToDom(editingRagdollLayout);
+}
+
+function openRagdollLayoutEditor() {
+  editingRagdollLayout = loadRagdollLayout();
+  syncRagdollLayoutEditorUI();
+  document.getElementById('ragdoll-layout-editor-modal')?.classList.remove('hidden');
+}
+function closeRagdollLayoutEditor(commit = false) {
+  if (commit) {
+    editingRagdollLayout = saveRagdollLayout(editingRagdollLayout);
+    applyRagdollLayoutToDom(editingRagdollLayout);
+    playSE('confirm_big', 0.85);
+    showShareToast('タイマン乱闘のボタン配置を保存しました！');
+  } else {
+    editingRagdollLayout = loadRagdollLayout();
+    applyRagdollLayoutToDom(editingRagdollLayout);
+  }
+  document.getElementById('ragdoll-layout-editor-modal')?.classList.add('hidden');
+}
+
+document.getElementById('btn-open-ragdoll-layout')?.addEventListener('click', openRagdollLayoutEditor);
+document.getElementById('btn-close-ragdoll-layout')?.addEventListener('click', () => closeRagdollLayoutEditor(false));
+document.getElementById('btn-rag-layout-save')?.addEventListener('click', () => closeRagdollLayoutEditor(true));
+document.getElementById('btn-rag-layout-reset')?.addEventListener('click', () => {
+  editingRagdollLayout = getDefaultRagdollLayout();
+  syncRagdollLayoutEditorUI();
+  playSE('pop', 0.8);
+});
+document.querySelectorAll('.rlp-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const p = RAGDOLL_LAYOUT_PRESETS[btn.dataset.rlpPreset];
+    if (!p) return;
+    editingRagdollLayout = {
+      scale: p.scale,
+      opacity: p.opacity,
+      buttons: {
+        guard: { ...p.buttons.guard },
+        punch: { ...p.buttons.punch },
+        kick:  { ...p.buttons.kick },
+        sp:    { ...p.buttons.sp }
+      }
+    };
+    syncRagdollLayoutEditorUI();
+    playSE('pop', 0.8);
+  });
+});
+document.getElementById('slider-rag-btn-scale')?.addEventListener('input', (e) => {
+  editingRagdollLayout.scale = Math.max(0.7, Math.min(1.35, Number(e.target.value) / 100));
+  syncRagdollLayoutEditorUI();
+});
+document.getElementById('slider-rag-btn-opacity')?.addEventListener('input', (e) => {
+  editingRagdollLayout.opacity = Math.max(0.35, Math.min(0.95, Number(e.target.value) / 100));
+  syncRagdollLayoutEditorUI();
+});
+(() => {
+  const preview = document.getElementById('ragdoll-layout-preview');
+  if (!preview) return;
+  let draggingKey = null;
+  const updateFromClient = (clientX, clientY) => {
+    if (!draggingKey) return;
+    const rect = preview.getBoundingClientRect();
+    // 縦持ち90°仮想横画面時は rect の縦横が回転しているため、CSS回転を自動補正！
+    const isVirtRotated = document.body.classList.contains('ragdoll-battle-active') &&
+      window.innerWidth <= 859 && window.innerHeight > window.innerWidth;
+    let nx, ny;
+    if (isVirtRotated) {
+      nx = ((clientY - rect.top) / Math.max(1, rect.height)) * 100;
+      ny = ((rect.right - clientX) / Math.max(1, rect.width)) * 100;
+    } else {
+      nx = ((clientX - rect.left) / Math.max(1, rect.width)) * 100;
+      ny = ((clientY - rect.top) / Math.max(1, rect.height)) * 100;
+    }
+    editingRagdollLayout.buttons[draggingKey] = {
+      x: Math.round(Math.max(7, Math.min(93, nx))),
+      y: Math.round(Math.max(20, Math.min(88, ny)))
+    };
+    syncRagdollLayoutEditorUI();
+  };
+  preview.querySelectorAll('.rlp-drag-btn').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      draggingKey = btn.dataset.dragKey;
+      btn.classList.add('is-dragging');
+      preview.setPointerCapture?.(e.pointerId);
+      updateFromClient(e.clientX, e.clientY);
+    });
+  });
+  preview.addEventListener('pointermove', (e) => {
+    if (!draggingKey) return;
+    e.preventDefault();
+    updateFromClient(e.clientX, e.clientY);
+  });
+  const endDrag = () => {
+    if (!draggingKey) return;
+    preview.querySelectorAll('.rlp-drag-btn.is-dragging').forEach((b) => b.classList.remove('is-dragging'));
+    draggingKey = null;
+  };
+  preview.addEventListener('pointerup', endDrag);
+  preview.addEventListener('pointercancel', endDrag);
+})();
 document.getElementById('btn-close-customize-modal').addEventListener('click', closeCustomizeModal);
 document.getElementById('customize-modal').addEventListener('click', (e) => {
   if (e.target.id === 'customize-modal') closeCustomizeModal();
@@ -2356,9 +2706,9 @@ function handleP1NameInput(val) {
   if (slotTab1) slotTab1.textContent = `${userNames.p1}（あなた）選択中`;
 }
 
-document.getElementById('lobby-p1-username')?.addEventListener('input', (e) => handleP1NameInput(e.target.value));
-const commitSettingsUsername = () => {
-  const inp = document.getElementById('lobby-p1-username');
+document.getElementById('profile-p1-username')?.addEventListener('input', (e) => handleP1NameInput(e.target.value));
+const commitProfileUsername = () => {
+  const inp = document.getElementById('profile-p1-username');
   if (!inp) return;
   const trimmed = String(inp.value || '').trim().slice(0, 6) || 'プレイヤー1';
   handleP1NameInput(trimmed);
@@ -2367,15 +2717,13 @@ const commitSettingsUsername = () => {
   playSE('confirm_big', 0.86);
   showShareToast(`プレイヤー名を「${userNames.p1}」に決定しました！`);
 };
-document.getElementById('btn-settings-save-username')?.addEventListener('click', commitSettingsUsername);
-document.getElementById('lobby-p1-username')?.addEventListener('keydown', (e) => {
+document.getElementById('btn-profile-save-username')?.addEventListener('click', commitProfileUsername);
+document.getElementById('profile-p1-username')?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    commitSettingsUsername();
+    commitProfileUsername();
   }
 });
-document.getElementById('prep-p1-username').addEventListener('input', (e) => handleP1NameInput(e.target.value));
-document.getElementById('prep-p1-username').addEventListener('click', (e) => e.stopPropagation());
 
 document.getElementById('prep-p2-username').addEventListener('input', (e) => {
   userNames.p2 = String(e.target.value || '').slice(0, 6);
@@ -2923,11 +3271,65 @@ document.getElementById('btn-detail-reedit')?.addEventListener('click', () => {
   openCutoutEditor(detailIdx);
 });
 
-// GAME 03 カスタム技ポーズ（殴る・蹴る・ガード）写真登録＆解除
+// GAME 03 カスタム技ポーズ（殴る・蹴る・ガード）写真登録・詳細編集・解除
 const ACTION_POSE_LABELS = { punch: '殴る', kick: '蹴る', guard: 'ガード' };
+let actionPoseEditContext = null; // null | { fighterIdx, actKey }
+
+async function openActionPoseInPhotoEditor(fighterIdx, actKey) {
+  const target = deck[fighterIdx];
+  if (!target) return;
+  const srcUrl = target.actionDataUrls?.[actKey] || target.cleanDataUrl || target.dataUrl;
+  if (!srcUrl) {
+    showShareToast('先に「写真登録」から画像を取り込んでください！');
+    return;
+  }
+  try {
+    const loaded = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = srcUrl;
+    });
+    const baseCv = document.createElement('canvas');
+    baseCv.width = WORK_SIZE;
+    baseCv.height = WORK_SIZE;
+    const bctx = baseCv.getContext('2d');
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = 'high';
+    const sw = loaded.naturalWidth || loaded.width || WORK_SIZE;
+    const sh = loaded.naturalHeight || loaded.height || WORK_SIZE;
+    const sc = Math.min((WORK_SIZE * 0.92) / sw, (WORK_SIZE * 0.92) / sh);
+    const dw = sw * sc;
+    const dh = sh * sc;
+    bctx.drawImage(loaded, (WORK_SIZE - dw) * 0.5, (WORK_SIZE - dh) * 0.5, dw, dh);
+
+    cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+    cutoutCtx.drawImage(baseCv, 0, 0);
+    originalPhotoCanvas = baseCv;
+    initialAICutCanvas = (() => {
+      const c = document.createElement('canvas');
+      c.width = WORK_SIZE; c.height = WORK_SIZE;
+      c.getContext('2d').drawImage(baseCv, 0, 0);
+      return c;
+    })();
+    faceCensorState = { mode: 'none', x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.25), r: 96, blockSize: 24, angleDeg: 0, autoDetected: false };
+    actionPoseEditContext = { fighterIdx, actKey };
+    openPhotoEditorStudio('cut');
+  } catch (err) {
+    console.warn('[OpenActionPoseEditor]', err);
+    showShareToast('詳細編集の起動に失敗しました。');
+  }
+}
+
 ACTION_POSE_KEYS.forEach((actKey) => {
   const fileEl = document.getElementById(`deck-act-file-${actKey}`);
+  const editBtn = document.getElementById(`btn-deck-act-edit-${actKey}`);
   const clearBtn = document.getElementById(`btn-deck-act-clear-${actKey}`);
+
+  editBtn?.addEventListener('click', () => {
+    playSE('pop', 0.8);
+    openActionPoseInPhotoEditor(detailIdx, actKey);
+  });
 
   fileEl?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
@@ -3303,7 +3705,7 @@ function openPhotoEditorStudio(initialTab = 'cut') {
   requestAnimationFrame(() => applyEditorZoomTransform());
 }
 
-function closePhotoEditorStudio(applyChanges = true) {
+async function closePhotoEditorStudio(applyChanges = true) {
   if (!applyChanges && studioEntryBackup) {
     cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
     cutoutCtx.drawImage(studioEntryBackup.cut, 0, 0);
@@ -3317,6 +3719,35 @@ function closePhotoEditorStudio(applyChanges = true) {
   studioEntryBackup = null;
   transformBaseCutCanvas = null;
   transformBaseOrigCanvas = null;
+
+  // 格ゲー技ポーズの詳細編集モードから戻る場合は、編集結果を該当スロットへ直接保存してデッキ画面へ復帰！
+  if (actionPoseEditContext) {
+    const ctxInfo = actionPoseEditContext;
+    actionPoseEditContext = null;
+    if (applyChanges) {
+      const target = deck[ctxInfo.fighterIdx];
+      if (target) {
+        const hasFaceCensor = faceCensorState.mode && faceCensorState.mode !== 'none';
+        const finalSrc = hasFaceCensor
+          ? bakeFaceCensorToNewCanvas(cutoutCanvas, faceCensorState)
+          : cutoutCanvas;
+        const sticker = await buildActionPoseSticker(finalSrc, currentEditorBorderOpts());
+        if (finalSrc !== cutoutCanvas) {
+          finalSrc.width = 0; finalSrc.height = 0;
+        }
+        if (!target.actionDataUrls) target.actionDataUrls = {};
+        if (!target.actionImgs) target.actionImgs = {};
+        target.actionDataUrls[ctxInfo.actKey] = sticker.dataUrl;
+        target.actionImgs[ctxInfo.actKey] = sticker.img;
+        await saveDeck(deck);
+        showShareToast(`「${target.title}」の【${ACTION_POSE_LABELS[ctxInfo.actKey] || ctxInfo.actKey}】技ポーズを保存しました！`);
+      }
+    }
+    renderFullDeckScreen();
+    showScreen('screen-deck');
+    return;
+  }
+
   refreshLiveBorderAndStats();
   showScreen('screen-cutout');
   requestAnimationFrame(() => fitPoseGachaOneLine());
@@ -5169,14 +5600,17 @@ function launchSingleStage(stageMode) {
     const pct = Math.max(0, Math.min(100, Math.round(st.mySp || 0)));
     const ready = Boolean(st.ready);
     const prof = st.spProfile || getRagdollSpProfile(myFighter);
-    fill.style.width = `${pct}%`;
+    fill.style.height = `${pct}%`;
     btn.style.setProperty('--rag-sp-accent', prof.color || '#ffe047');
     btn.disabled = !ready;
     btn.classList.toggle('is-ready', ready);
-    lbl.textContent = ready ? `${prof.short}!!` : `SP ${pct}%`;
-    if (sub) sub.textContent = ready ? 'タップで無敵発動!' : `${prof.statLabel}：${prof.short}`;
+    lbl.textContent = ready ? '必殺SP!!' : `SP ${pct}%`;
+    if (sub) sub.textContent = prof.short;
   };
   syncRagdollSpBtnUI({ mySp: 0, ready: false, spProfile: getRagdollSpProfile(myFighter) });
+  if (stageMode === 'ragdoll') {
+    applyRagdollLayoutToDom(loadRagdollLayout());
+  }
 
   // スマホ横画面ロック（対応ブラウザのみ任意実行・非対応やiOSはCSS90度仮想横画面が自動発動）
   if (stageMode === 'ragdoll' && window.innerWidth <= 920) {
@@ -5786,6 +6220,7 @@ window.addEventListener('keyup', (e) => {
   attachSpringButtons();
   updateLobbyCounts();
   syncProfileAvatarUI();
+  applyRagdollLayoutToDom(loadRagdollLayout());
   syncOnlineShareLabels();
   syncSettingsModalUI();
   syncUsernameInputsUI();

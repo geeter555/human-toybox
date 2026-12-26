@@ -61,6 +61,29 @@ export function clearProfileAvatar() {
   } catch (_) {}
 }
 
+export async function saveProfileAvatarDataUrl(dataUrl) {
+  if (!dataUrl || !String(dataUrl).startsWith('data:image/')) {
+    throw new Error('無効な画像データです');
+  }
+  initialized = true;
+  cachedDataUrl = dataUrl;
+  const readyImg = await new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(im);
+    im.src = dataUrl;
+  });
+  cachedImg = readyImg;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(PROFILE_AVATAR_KEY, dataUrl);
+    }
+  } catch (err) {
+    console.warn('[ProfileAvatar] localStorage save failed:', err);
+  }
+  return { dataUrl, img: readyImg };
+}
+
 export async function saveProfileAvatarFromFile(file) {
   if (!file) throw new Error('ファイルが選択されていません');
   const rawUrl = await new Promise((resolve, reject) => {

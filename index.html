@@ -559,8 +559,8 @@
           <div id="prep-matchup-stage" class="mp-matchup-stage">
             <div id="matchup-box-p1" class="matchup-fighter active-slot">
               <div class="matchup-top-tags">
-                <img id="prep-p1-avatar-img" class="mini-profile-avatar" alt="プロフィール画像" draggable="false" />
-                <input type="text" id="prep-p1-username" class="card-uname-input p1-uname" maxlength="6" placeholder="プレイヤー1" title="あなたのネーム（最大6文字）" />
+                <img id="prep-p1-avatar-img" class="mini-profile-avatar" alt="プレイヤー画像" draggable="false" />
+                <span id="prep-p1-tag" class="player-tag p1-tag">プレイヤー1</span>
               </div>
               <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img" alt="1Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p1-name" class="matchup-name-chip">手足バタバタ風車</strong>
@@ -691,6 +691,7 @@
                     <input type="file" id="deck-act-file-punch" accept="image/*" hidden />
                     <span>写真登録</span>
                   </label>
+                  <button id="btn-deck-act-edit-punch" class="mini-pill active-tool deck-act-edit-btn" type="button">編集</button>
                   <button id="btn-deck-act-clear-punch" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
                 </div>
               </div>
@@ -705,6 +706,7 @@
                     <input type="file" id="deck-act-file-kick" accept="image/*" hidden />
                     <span>写真登録</span>
                   </label>
+                  <button id="btn-deck-act-edit-kick" class="mini-pill active-tool deck-act-edit-btn" type="button">編集</button>
                   <button id="btn-deck-act-clear-kick" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
                 </div>
               </div>
@@ -719,6 +721,7 @@
                     <input type="file" id="deck-act-file-guard" accept="image/*" hidden />
                     <span>写真登録</span>
                   </label>
+                  <button id="btn-deck-act-edit-guard" class="mini-pill active-tool deck-act-edit-btn" type="button">編集</button>
                   <button id="btn-deck-act-clear-guard" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
                 </div>
               </div>
@@ -755,6 +758,77 @@
             <div class="detail-action-grid">
               <button id="btn-detail-reedit" class="mini-pill active-tool">キャラを再編集</button>
               <button id="btn-detail-delete" class="mini-pill danger-pill">キャラ削除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         プレイヤー設定画面 (#screen-player-profile) ※プレイヤー名＆丸型自由トリミング対応プレイヤー画像
+         ================================================================= -->
+    <section id="screen-player-profile" class="screen">
+      <header class="top-bar stamps-top-bar">
+        <button id="btn-player-profile-back" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
+        <div class="lobby-heading screen-sub-heading">プレイヤー設定</div>
+        <div class="top-right-pills">
+          <button id="btn-player-profile-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
+        </div>
+      </header>
+
+      <div class="player-profile-layout">
+        <!-- 1. プレイヤー名設定 -->
+        <div class="card-panel player-profile-card">
+          <div class="player-sec-head">
+            <span class="customize-link-badge badge-profile">NAME</span>
+            <strong>プレイヤー名（最大6文字）</strong>
+          </div>
+          <p class="player-sec-desc">試合中の上部HUD・コイントス・勝敗カードに表示されるあなたの名前です。</p>
+          <div class="player-name-edit-row">
+            <input type="text" id="profile-p1-username" class="uname-input player-name-input" maxlength="6" placeholder="プレイヤー1" />
+            <button id="btn-profile-save-username" type="button" class="img-btn btn-orange player-name-save-btn"><span>決定</span></button>
+          </div>
+        </div>
+
+        <!-- 2. プレイヤー画像設定（丸型自由トリミング対応） -->
+        <div class="card-panel player-profile-card">
+          <div class="player-sec-head">
+            <span class="customize-link-badge badge-profile">AVATAR</span>
+            <strong>プレイヤー画像</strong>
+          </div>
+          <p class="player-sec-desc">選んだ写真をドラッグ＆拡大縮小で好きな位置に合わせて丸く切り取れます。未登録時は各試合の使用キャラ画像が表示されます。</p>
+
+          <div class="player-avatar-summary">
+            <img id="player-avatar-preview-img" class="profile-avatar-preview is-large" alt="プレイヤー画像プレビュー" draggable="false" />
+            <div class="player-avatar-summary-info">
+              <strong id="player-avatar-status-title">現在のプレイヤー画像</strong>
+              <small id="player-avatar-status-text">未登録（各試合の使用キャラ画像を自動表示）</small>
+              <div class="customize-profile-actions">
+                <label class="mini-pill active-tool profile-upload-btn">
+                  <input type="file" id="player-avatar-file-input" accept="image/*" hidden />
+                  <span>写真を選ぶ</span>
+                </label>
+                <button id="btn-clear-player-avatar" type="button" class="mini-pill danger-pill" disabled>キャラ表示に戻す</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- インタラクティブ丸型切り抜きエディタ（写真選択時に展開） -->
+          <div id="player-crop-stage-wrap" class="player-crop-stage-wrap hidden">
+            <div class="player-crop-head">
+              <strong>切り取る位置を調整（ドラッグで移動・スライダーで拡大縮小）</strong>
+            </div>
+            <div class="player-crop-canvas-frame">
+              <canvas id="player-crop-canvas" width="280" height="280"></canvas>
+            </div>
+            <div class="player-crop-zoom-row">
+              <span>縮小</span>
+              <input type="range" id="player-crop-zoom" min="100" max="350" value="120" />
+              <b id="player-crop-zoom-val">120%</b>
+            </div>
+            <div class="player-crop-actions">
+              <button id="btn-player-crop-cancel" type="button" class="mini-pill">キャンセル</button>
+              <button id="btn-player-crop-save" type="button" class="img-btn btn-orange player-crop-save-btn"><span>この位置で丸く切り取って保存！</span></button>
             </div>
           </div>
         </div>
@@ -1334,27 +1408,25 @@
           </div>
         </div>
 
-        <!-- GAME 3: タイマンボコスカ乱闘 横画面3ボタン＋タイプ別SP必殺バー（殴る＞蹴る＞ガードの3すくみ！） -->
-        <div id="ragdoll-controls" class="ragdoll-controls-dock hidden">
-          <div class="ragdoll-fight-bar">
-            <button id="btn-rag-punch" class="img-btn btn-pink rag-cmd-btn rag-cmd-punch" type="button">
-              <span class="rag-cmd-main">殴る</span>
-              <small class="rag-cmd-sub">最速・蹴り潰し</small>
-            </button>
-            <button id="btn-rag-kick" class="img-btn btn-orange rag-cmd-btn rag-cmd-kick" type="button">
-              <span class="rag-cmd-main">蹴る</span>
-              <small class="rag-cmd-sub">ガード破壊</small>
-            </button>
-            <button id="btn-rag-guard" class="img-btn btn-blue rag-cmd-btn rag-cmd-guard" type="button">
-              <span class="rag-cmd-main">ガード</span>
-              <small class="rag-cmd-sub">殴り反射</small>
-            </button>
-            <button id="btn-rag-sp" class="img-btn btn-gold rag-cmd-btn rag-cmd-sp" type="button" disabled>
-              <i id="rag-sp-fill" class="rag-sp-fill" style="width:0%"></i>
-              <span id="rag-sp-label" class="rag-cmd-main">必殺SP 0%</span>
-              <small id="rag-sp-sub" class="rag-cmd-sub">タイプ別必殺技</small>
-            </button>
-          </div>
+        <!-- GAME 3: タイマンボコスカ乱闘 スマホ格ゲー風 透過丸ボタンオーバーレイ（設定から位置・サイズ・透過度を自由変更！） -->
+        <div id="ragdoll-controls" class="ragdoll-controls-dock ragdoll-overlay-controls hidden">
+          <button id="btn-rag-guard" class="rag-orb-btn rag-orb-guard" type="button" data-rag-btn="guard">
+            <span class="rag-orb-main">ガード</span>
+            <small class="rag-orb-sub">殴り反射</small>
+          </button>
+          <button id="btn-rag-punch" class="rag-orb-btn rag-orb-punch" type="button" data-rag-btn="punch">
+            <span class="rag-orb-main">殴る</span>
+            <small class="rag-orb-sub">最速</small>
+          </button>
+          <button id="btn-rag-kick" class="rag-orb-btn rag-orb-kick" type="button" data-rag-btn="kick">
+            <span class="rag-orb-main">蹴る</span>
+            <small class="rag-orb-sub">ガード破壊</small>
+          </button>
+          <button id="btn-rag-sp" class="rag-orb-btn rag-orb-sp" type="button" data-rag-btn="sp" disabled>
+            <i id="rag-sp-fill" class="rag-sp-fill" style="height:0%"></i>
+            <span id="rag-sp-label" class="rag-orb-main">SP 0%</span>
+            <small id="rag-sp-sub" class="rag-orb-sub">必殺技</small>
+          </button>
         </div>
 
         <!-- GAME 4: カベ穴シルエット抜け 2段エルゴノミクス操作ドック（ドラッグ操作＋回転・上下ボタン！） -->
@@ -1605,19 +1677,6 @@
           <button id="btn-settings-battle-help" type="button" class="mini-pill active-tool sbt-help-btn">操作ガイド</button>
         </div>
 
-        <!-- プレイヤー名設定（サウンド設定の上・決定ボタン付き） -->
-        <div class="settings-group settings-uname-group">
-          <div class="settings-group-head">
-            <label for="lobby-p1-username">プレイヤー名（最大6文字）</label>
-            <small class="settings-uname-note">対戦画面に反映</small>
-          </div>
-          <div class="settings-uname-row">
-            <img id="settings-profile-avatar-img" class="mini-profile-avatar" alt="プロフィール画像" draggable="false" />
-            <input type="text" id="lobby-p1-username" class="uname-input settings-uname-input" maxlength="6" placeholder="プレイヤー1" />
-            <button id="btn-settings-save-username" type="button" class="mini-pill active-tool settings-uname-save-btn">決定</button>
-          </div>
-        </div>
-
         <!-- ① サウンド音量設定（個別スライダー） -->
         <div class="settings-group">
           <div class="settings-group-head">
@@ -1646,6 +1705,13 @@
         <div class="settings-group settings-toggle-list">
           <div class="settings-group-head">
             <span>表示・サポート・安全設定</span>
+          </div>
+          <div class="settings-inline-toggle">
+            <div class="settings-toggle-copy">
+              <strong>タイマン乱闘 ボタン配置</strong>
+              <small>透過丸ボタンの位置・大きさ・透過度を自由変更</small>
+            </div>
+            <button id="btn-open-ragdoll-layout" type="button" class="mini-pill active-tool settings-toggle-btn">配置編集</button>
           </div>
           <div class="settings-inline-toggle">
             <div class="settings-toggle-copy">
@@ -1710,6 +1776,50 @@
       </div>
     </div>
 
+    <!-- GAME 03 タイマンボコスカ乱闘：透過丸ボタン配置自由エディタモーダル (#ragdoll-layout-editor-modal) -->
+    <div id="ragdoll-layout-editor-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ragdoll-layout-title">
+      <div class="share-modal-card ragdoll-layout-modal-card">
+        <div class="share-modal-head">
+          <strong id="ragdoll-layout-title">タイマン乱闘 ボタン配置カスタム</strong>
+          <button id="btn-close-ragdoll-layout" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <p class="ragdoll-layout-lead">4つの丸ボタンをドラッグして好きな位置へ配置できます（自動保存）</p>
+
+        <div id="ragdoll-layout-preview" class="ragdoll-layout-preview">
+          <div class="rlp-hud-mock"><span>1P HUD</span><span>ROUND</span><span>2P HUD</span></div>
+          <div class="rlp-ring-mock"></div>
+          <div class="rlp-drag-btn rag-orb-guard" data-drag-key="guard"><span>ガード</span></div>
+          <div class="rlp-drag-btn rag-orb-punch" data-drag-key="punch"><span>殴る</span></div>
+          <div class="rlp-drag-btn rag-orb-kick" data-drag-key="kick"><span>蹴る</span></div>
+          <div class="rlp-drag-btn rag-orb-sp" data-drag-key="sp"><span>必殺SP</span></div>
+        </div>
+
+        <div class="ragdoll-layout-presets">
+          <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="standard">標準（左ガード＋右3技）</button>
+          <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="right_cluster">右下4ボタン集中</button>
+          <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="left_handed">左利き反転</button>
+        </div>
+
+        <div class="ragdoll-layout-sliders">
+          <div class="vol-slider-row">
+            <span class="vol-label">大きさ</span>
+            <input type="range" id="slider-rag-btn-scale" min="70" max="135" value="100" />
+            <b id="val-rag-btn-scale">100%</b>
+          </div>
+          <div class="vol-slider-row">
+            <span class="vol-label">透過濃さ</span>
+            <input type="range" id="slider-rag-btn-opacity" min="35" max="95" value="78" />
+            <b id="val-rag-btn-opacity">78%</b>
+          </div>
+        </div>
+
+        <div class="settings-footer-btns">
+          <button id="btn-rag-layout-reset" type="button" class="mini-pill">初期配置に戻す</button>
+          <button id="btn-rag-layout-save" type="button" class="img-btn btn-orange settings-done-btn"><span>この配置で保存</span></button>
+        </div>
+      </div>
+    </div>
+
     <!-- 試合中止の最終確認ポップアップ（はい / いいえ） -->
     <div id="quit-match-confirm-modal" class="share-modal-backdrop quit-confirm-backdrop hidden" role="dialog" aria-modal="true">
       <div class="share-modal-card quit-confirm-card">
@@ -1756,34 +1866,17 @@
           <strong id="customize-modal-title">カスタマイズメニュー</strong>
           <button id="btn-close-customize-modal" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
-        <p class="customize-modal-lead">プロフィール画像・デッキ・スタンプを自由にカスタマイズ！</p>
-
-        <!-- 新規：プレイヤープロフィール画像設定（未登録時は出場キャラ画像を自動採用） -->
-        <div id="customize-profile-box" class="customize-profile-box">
-          <div class="customize-profile-left">
-            <img id="custom-profile-avatar-img" class="profile-avatar-preview" alt="プロフィール画像プレビュー" draggable="false" />
-          </div>
-          <div class="customize-profile-right">
-            <div class="customize-profile-head">
-              <span class="customize-link-badge badge-profile">PROFILE</span>
-              <strong>プロフィール画像</strong>
-            </div>
-            <small id="custom-profile-avatar-status">未登録（各試合の使用キャラを表示）</small>
-            <div class="customize-profile-actions">
-              <label class="mini-pill active-tool profile-upload-btn">
-                <input type="file" id="profile-avatar-file-input" accept="image/*" hidden />
-                <span>画像を選ぶ</span>
-              </label>
-              <button id="btn-clear-profile-avatar" type="button" class="mini-pill danger-pill" disabled>キャラ表示に戻す</button>
-            </div>
-          </div>
-        </div>
-
+        <p class="customize-modal-lead">編集したい項目をえらんでください</p>
         <div class="customize-link-grid">
+          <button id="btn-custom-open-player" type="button" class="customize-link-card">
+            <span class="customize-link-badge badge-profile">PLAYER</span>
+            <strong>プレイヤー設定（名前・プレイヤー画像）</strong>
+            <small>プレイヤー名の変更と丸型トリミング対応のプレイヤー画像登録</small>
+          </button>
           <button id="btn-custom-open-deck" type="button" class="customize-link-card">
             <span class="customize-link-badge badge-deck">DECK</span>
             <strong>マイキャラデッキ一覧（<b id="lobby-deck-count">3</b>体）</strong>
-            <small>登録キャラの確認・一言セリフ・パック共有</small>
+            <small>登録キャラの確認・技ポーズ編集・一言セリフ・パック共有</small>
           </button>
           <button id="btn-custom-open-stamps" type="button" class="customize-link-card">
             <span class="customize-link-badge badge-stamp">STAMP</span>

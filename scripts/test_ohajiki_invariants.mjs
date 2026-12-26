@@ -663,6 +663,39 @@ test('氷床での長時間ドリフト膠着防止：7.5秒超で自動減衰�
   assert(Matter.Body.getSpeed(g.p1) < 0.28, `氷床7.5秒超なのに減衰せず停止しない (spd=${Matter.Body.getSpeed(g.p1).toFixed(2)})`);
 });
 
+// --- TEST 15: フィニッシュズーム取りこぼしゼロ検証（開いた穴・ヒビ壁・氷ステージ横断の確定KO） ---
+test('フィニッシュズーム網羅性：開いた穴・ヒビ壁・氷横断の確定KOで漏れなく発動＆詐欺ズーム0件', () => {
+  const scenarios = [
+    { name: 'open_gap_normal', stage: 'standard', dmg: 65, openRight: true, pull: 150, p2x: CENTER + 260, p1x: CENTER + 140 },
+    { name: 'open_gap_gentle', stage: 'standard', dmg: 80, openRight: true, pull: 95, p2x: CENTER + 310, p1x: CENTER + 195 },
+    { name: 'cracked_wall_smash', stage: 'standard', dmg: 100, crackAll: true, pull: 185, p2x: CENTER + 240, p1x: CENTER + 115 },
+    { name: 'ice_cross_ring', stage: 'ice', dmg: 90, openRight: true, pull: 165, p2x: CENTER - 160, p1x: CENTER - 270 }
+  ];
+  for (const sc of scenarios) {
+    virtualNowMs += 2500;
+    const g = createTestGame(F_POWER, F_SPEED, { stageType: sc.stage, clearObstacles: true });
+    if (sc.openRight) {
+      g.walls.forEach((w) => {
+        if (w.position.x > CENTER + 240) {
+          w.hp = 0;
+          Matter.Composite.remove(g.engine.world, w);
+        }
+      });
+    }
+    if (sc.crackAll) {
+      g.walls.forEach((w) => { w.hp = 1; });
+    }
+    Matter.Body.setPosition(g.p2, { x: sc.p2x, y: ARENA_Y });
+    Matter.Body.setPosition(g.p1, { x: sc.p1x, y: ARENA_Y });
+    g.p2.damage = sc.dmg;
+    const shot = g.computeVelocityForShot(g.p1, sc.pull, 0, sc.pull, false);
+    g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+    const res = runUntilSettledOrOut(g, 200);
+    assert(res.p2Out, `${sc.name}: 想定通りKOしなかった`);
+    assert(res.zoomTriggered, `${sc.name}: 確定KOなのにフィニッシュズームが未発生！`);
+  }
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);

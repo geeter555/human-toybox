@@ -91,8 +91,8 @@ export function getRagdollSpProfile(fighter) {
 const WORLD_W = 1000;
 const WORLD_H = 480;
 const CENTER_X = WORLD_W * 0.5; // 500
-const FLOOR_Y = 392;
-const FLOOR_H = 38;
+const FLOOR_Y = 356;
+const FLOOR_H = 36;
 const FIGHTER_DRAW_SIZE = 152;
 const FIXED_DT = 1000 / 60;
 
