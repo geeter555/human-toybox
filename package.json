@@ -8,8 +8,9 @@
     "voices": "node scripts/prepare_voices.mjs",
     "voices:voicevox": "node scripts/prepare_voices.mjs --voicevox",
     "dev": "node scripts/fix_env.mjs && node scripts/prepare_voices.mjs && vite --open",
-    "build": "node scripts/fix_env.mjs && node scripts/prepare_voices.mjs && node scripts/test_ohajiki_invariants.mjs && vite build",
+    "build": "node scripts/fix_env.mjs && node scripts/prepare_voices.mjs && node scripts/test_ohajiki_invariants.mjs && node scripts/test_tower_invariants.mjs && vite build",
     "test:ohajiki": "node scripts/test_ohajiki_invariants.mjs",
+    "test:tower": "node scripts/test_tower_invariants.mjs",
     "preview": "vite preview",
     "backup": "node scripts/backup.mjs",
     "mobile:sync": "npm run build && npx cap sync"

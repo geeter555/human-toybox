@@ -3771,6 +3771,7 @@ export class OhajikiGame {
 
   scheduleCpuSimulLock() {
     if (this.cpuSimulTimer) clearTimeout(this.cpuSimulTimer);
+    if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
     this.cpuSimulTimer = setTimeout(() => {
       if (this.finished || !this.running || this.koSequence || this.turn !== 'simul_aim') return;
       if (this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) >= 100) this.p2.spArmed = true;
@@ -3873,13 +3874,13 @@ export class OhajikiGame {
     const now = performance.now();
     this.turnCutin = {
       born: now,
-      dur: 1080,
+      dur: 960,
       label: turnLabel,
       name: this.getPlayerDisplayTag(turnLabel)
     };
     playComicFoley('turn_switch', 0.76);
-    // 「〇〇 のターン！」を見せてから実際に操作できるまで約0.78秒の猶予を設ける
-    this.turnInputUnlockAt = now + 780;
+    // 「〇〇 のターン！」が完全に消滅してから操作解禁（演出非重複の徹底！）
+    this.turnInputUnlockAt = now + 980;
     this.phaseMachine.transition(MATCH_PHASES.TURN_CUTIN, { turn: turnLabel });
   }
 
@@ -3950,7 +3951,8 @@ export class OhajikiGame {
 
       if (starter === 'p2' && !this.isOnline && !this.isLocal2P) {
         this.turn = 'cpu_thinking';
-        setTimeout(() => {
+        if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
+        this.cpuTurnTimer = setTimeout(() => {
           if (this.finished || !this.running || this.koSequence || this.coinToss) return;
           this.computeSmartCpuShot();
         }, 1260);
@@ -4854,7 +4856,8 @@ export class OhajikiGame {
 
       if (nextTurn === 'p2' && !this.isOnline && !this.isLocal2P) {
         this.turn = 'cpu_thinking';
-        setTimeout(() => {
+        if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
+        this.cpuTurnTimer = setTimeout(() => {
           if (this.finished || !this.running || this.koSequence) return;
           this.computeSmartCpuShot();
         }, 1260);
@@ -8057,6 +8060,7 @@ export class OhajikiGame {
     this.events?.clear();
     this.wallShardPool?.clear();
     if (this.cpuSimulTimer) clearTimeout(this.cpuSimulTimer);
+    if (this.cpuTurnTimer) clearTimeout(this.cpuTurnTimer);
     this.canvas.removeEventListener('mousedown', this.onDown);
     window.removeEventListener('mousemove', this.onMove);
     window.removeEventListener('mouseup', this.onUp);

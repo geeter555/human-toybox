@@ -60,7 +60,6 @@ export class KumitaisoBridgeGame {
     this.phaseMachine = new MatchPhaseMachine(MATCH_PHASES.INTRO_READY);
     this.commandLog = new CommandLog('tower', Number(opts.matchSeed) || 0);
     this.events = new GameEventQueue();
-    this.charPoolMode = opts.bridgeCharPool === 'fixed' ? 'fixed' : 'random';
     const sz = opts.bridgeSizeMode;
     this.sizeMode = (sz === 'mini' || sz === 'big') ? sz : 'normal';
     this.sizeScale = this.sizeMode === 'mini' ? 0.78 : (this.sizeMode === 'big' ? 1.28 : 1.0);
@@ -828,7 +827,7 @@ export class KumitaisoBridgeGame {
 
     const whoName = this.turnOwner === 'p1' ? this.p1Name : this.p2Name;
     const cutinDur = 820;
-    const unlockDelay = 700;
+    const unlockDelay = cutinDur + 40; // ターンカットイン完全消滅後に操作解禁＆カウント開始（非重複徹底！）
     this.turnCutin = {
       text: `${whoName} のターン！`,
       color: this.turnOwner === 'p1' ? '#00b4ff' : '#ff477e',
@@ -1678,7 +1677,7 @@ export class KumitaisoBridgeGame {
 
     if (hasWind) {
       const pillW = isCompact ? 104 : 124;
-      const wx = hasTimer ? (cssW / 2 + (isCompact ? 46 : 64)) : ((cssW - pillW) / 2);
+      const wx = hasTimer ? Math.min(cssW - pillW - 8, cssW / 2 + (isCompact ? 54 : 74)) : ((cssW - pillW) / 2);
       const wy = subY + (hasTimer ? (isCompact ? 11 : 14) : 2);
       ctx.save();
       ctx.fillStyle = 'rgba(14, 116, 180, 0.92)';

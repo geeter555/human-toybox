@@ -1,0 +1,234 @@
+/**
+ * ぐらぐらタワーバトル（GAME 02）物理・袋シャッフル・シーソー・直列演出 自動回帰テスト
+ *
+ * 実コード（src/game_bridge.js の KumitaisoBridgeGame 本番クラス＋Planck.js Box2D）を
+ * Node.js 上で直接実行し、改修時のデグレードを自動検出します。
+ */
+
+function makeStubCtx() {
+  return new Proxy(
+    {
+      save() {}, restore() {}, clearRect() {}, fillRect() {}, strokeRect() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {},
+      ellipse() {}, roundRect() {}, rect() {}, clip() {}, fill() {}, stroke() {},
+      translate() {}, rotate() {}, scale() {}, setTransform() {}, setLineDash() {},
+      drawImage() {}, fillText() {}, strokeText() {},
+      measureText(txt) { return { width: String(txt || '').length * 10 }; },
+      createRadialGradient() { return { addColorStop() {} }; },
+      createLinearGradient() { return { addColorStop() {} }; },
+      getImageData(_x, _y, w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; },
+      putImageData() {}
+    },
+    { get(t, p) { return p in t ? t[p] : () => {}; } }
+  );
+}
+
+function makeStubCanvas(w = 720, h = 720) {
+  return {
+    width: w, height: h, style: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {}, removeEventListener() {},
+    getBoundingClientRect() { return { left: 0, top: 0, width: w, height: h }; },
+    getContext() { return makeStubCtx(); }
+  };
+}
+
+globalThis.window = globalThis.window || {
+  devicePixelRatio: 1, innerWidth: 1280, innerHeight: 840,
+  addEventListener() {}, removeEventListener() {},
+  localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+  matchMedia() { return { matches: false, addEventListener() {} }; }
+};
+globalThis.localStorage = globalThis.window.localStorage;
+if (typeof globalThis.navigator === 'undefined') {
+  globalThis.navigator = { userAgent: 'node-test' };
+}
+globalThis.document = globalThis.document || {
+  createElement(tag) {
+    if (tag === 'canvas') return makeStubCanvas();
+    return {
+      style: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+      addEventListener() {}, removeEventListener() {}, appendChild() {}, remove() {}
+    };
+  },
+  getElementById() { return null; },
+  querySelector() { return null; },
+  querySelectorAll() { return []; },
+  body: { appendChild() {}, classList: { contains() { return false; } } }
+};
+globalThis.Image = globalThis.Image || class StubImage {
+  constructor() { this.width = 0; this.height = 0; this.complete = false; }
+};
+globalThis.requestAnimationFrame = () => 0;
+globalThis.cancelAnimationFrame = () => {};
+
+let virtualNowMs = 20000;
+const origPerf = globalThis.performance;
+Object.defineProperty(globalThis, 'performance', {
+  configurable: true,
+  value: {
+    now: () => virtualNowMs,
+    timeOrigin: origPerf?.timeOrigin || Date.now()
+  }
+});
+
+const { KumitaisoBridgeGame } = await import('../src/game_bridge.js');
+
+function makeFighter(id, title) {
+  return {
+    id,
+    title,
+    stats: { weight: 68, power: 68, speed: 67, spin: 67 },
+    hull: [
+      { x: 0, y: -0.9 },
+      { x: 0.65, y: -0.25 },
+      { x: 0.6, y: 0.85 },
+      { x: -0.6, y: 0.85 },
+      { x: -0.65, y: -0.25 }
+    ]
+  };
+}
+
+const ROSTER_5 = [
+  makeFighter('f1', 'キャラ1'),
+  makeFighter('f2', 'キャラ2'),
+  makeFighter('f3', 'キャラ3'),
+  makeFighter('f4', 'キャラ4'),
+  makeFighter('f5', 'キャラ5')
+];
+
+function createTowerGame(opts = {}) {
+  const roster = opts.rosterPool || ROSTER_5;
+  const g = new KumitaisoBridgeGame(
+    makeStubCanvas(720, 720),
+    roster[0],
+    roster[1] || roster[0],
+    opts.callbacks || {},
+    {
+      bridgeStage: opts.bridgeStage || 'standard',
+      bridgeSizeMode: opts.bridgeSizeMode || 'normal',
+      bridgeWindMode: opts.bridgeWindMode || 'off',
+      bridgeTurnSec: opts.bridgeTurnSec ?? 20,
+      rosterPool: roster,
+      matchSeed: opts.matchSeed || 246810
+    }
+  );
+  g.running = true;
+  g.readyLocked = false;
+  g.coinToss = null;
+  g.turnOwner = 'p1';
+  g.turnInputUnlockAt = virtualNowMs - 10;
+  g.turnStartAt = virtualNowMs;
+  return g;
+}
+
+function stepTowerFrames(game, frames = 220) {
+  const dt = 1 / 60;
+  const subDt = dt / 3;
+  for (let i = 0; i < frames; i++) {
+    virtualNowMs += 1000 / 60;
+    for (let s = 0; s < 3; s++) {
+      if (game.stageMode === 'seesaw' && game.pedestalBody) {
+        const ang = game.pedestalBody.getAngle();
+        const angVel = game.pedestalBody.getAngularVelocity();
+        const restoringTorque = -(ang * 52.0 + ang * ang * ang * 210.0) - angVel * 20.0;
+        game.pedestalBody.applyTorque(restoringTorque, true);
+      }
+      game.world.step(subDt, 12, 8);
+    }
+    game.syncBodiesToPixelState();
+    if (!game.finished) {
+      game.checkCollapseOrNextTurn(virtualNowMs);
+    }
+    if (game.finished || !game.waitingSettle) break;
+  }
+}
+
+let passed = 0;
+let failed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  [PASS] ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`  [FAIL] ${name}\n         -> ${err.message}`);
+  }
+}
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+console.log('=== ぐらぐらタワーバトル 物理・袋シャッフル・直列演出 自動回帰テスト ===');
+
+test('1体ピック時：選択した1体のみが全ターン確実に降ってくる', () => {
+  const onlyF3 = [ROSTER_5[2]];
+  const g = createTowerGame({ rosterPool: onlyF3 });
+  for (let i = 0; i < 6; i++) {
+    const picked = g.pickNextDropFighter(i % 2 === 0 ? 'p1' : 'p2');
+    assert(picked.id === 'f3', `1体ピックなのに別キャラが出た (${picked?.id})`);
+  }
+  g.destroy();
+});
+
+test('最大5体ピック：袋シャッフルで5ターン以内に全5体が偏りなく登場＆袋跨ぎ連続重複なし', () => {
+  const g = createTowerGame({ rosterPool: ROSTER_5 });
+  g.deckBag = [];
+  g.lastPickedId = null;
+  const bag1 = [];
+  for (let i = 0; i < 5; i++) bag1.push(g.pickNextDropFighter('p1').id);
+  const uniq1 = new Set(bag1);
+  assert(uniq1.size === 5, `1袋目で5体全員が出なかった (${bag1.join(',')})`);
+  const nextFirst = g.pickNextDropFighter('p2').id;
+  assert(nextFirst !== bag1[4], `袋の継ぎ目で同一キャラが連続した (${bag1[4]} -> ${nextFirst})`);
+  g.destroy();
+});
+
+test('開始直列＆15°回転：ターンカットイン中は操作ロック、終了後に15°刻みで回転可能', () => {
+  const g = createTowerGame({ rosterPool: ROSTER_5 });
+  g.updateTurnPrompt();
+  assert(!g.canIControlNow(), 'ターンカットイン表示中に操作が通ってしまった！');
+  // カットイン完全消滅後まで進める
+  virtualNowMs = g.turnInputUnlockAt + 10;
+  assert(g.canIControlNow(), 'ターンカットイン終了後も操作解禁されない！');
+  const before = g.cursorAngle;
+  g.rotateRight();
+  const diffDeg = Math.round(((g.cursorAngle - before) * 180) / Math.PI);
+  assert(diffDeg === 15, `回転角が15°ではない (${diffDeg}°)`);
+  g.destroy();
+});
+
+test('全3台座（標準・極細・シーソー）：中央投下が変に跳ねず完全静止し、シーソー角も25°以内', () => {
+  for (const st of ['standard', 'narrow', 'seesaw']) {
+    const g = createTowerGame({ bridgeStage: st, rosterPool: ROSTER_5 });
+    g.cursorX = 360;
+    g.cursorAngle = 0;
+    g.dropCurrentHuman();
+    assert(g.waitingSettle, `[${st}] 投下後に waitingSettle にならなかった`);
+    stepTowerFrames(g, 320);
+    assert(!g.finished, `[${st}] 中央投下なのに落下敗北してしまった`);
+    assert(!g.waitingSettle, `[${st}] 着地後に完全静止判定へ移行できなかった`);
+    if (st === 'seesaw' && g.pedestalBody) {
+      const deg = Math.abs((g.pedestalBody.getAngle() * 180) / Math.PI);
+      assert(deg <= 26.5, `シーソー角度が上限25°を大きく超えた (${deg.toFixed(1)}°)`);
+    }
+    g.destroy();
+  }
+});
+
+test('落下敗北判定：台座外へ投下すると即座にFINISH演出＆勝者判定が正しく発火する', () => {
+  const g = createTowerGame({ bridgeStage: 'standard', rosterPool: ROSTER_5 });
+  g.turnOwner = 'p1';
+  g.cursorX = 650; // 台座の大きく外側
+  g.dropCurrentHuman();
+  stepTowerFrames(g, 260);
+  assert(g.finished, '台座外へ落としたのに決着判定(finished)にならなかった');
+  assert(Boolean(g.finishAnim), '決着時のFINISHアニメーションが生成されていない');
+  assert(g.winnerLabel === 'p2', `1Pが落としたのに勝者が2Pではない (${g.winnerLabel})`);
+  g.destroy();
+});
+
+console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
+if (failed > 0) process.exit(1);
