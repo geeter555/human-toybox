@@ -787,6 +787,31 @@ test('フィニッシュズーム1ショット1回制限：氷床ロングスラ
   assert(res2.p2Out && zoomCallCount === 1, `次ショットでのフィニッシュズーム再発動が異常 (out=${res2.p2Out}, count=${zoomCallCount})`);
 });
 
+// --- TEST 18: まだ落ちてないのに負け判定にならない（サドンデス縮小時の即死防止＆リム上生存保証） ---
+test('早期負け判定防止：サドンデス縮小で土俵上の静止キャラが即死しない＆リム上(d=466)で誤敗北しない', () => {
+  virtualNowMs += 3000;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  // 1) 土俵のフチ(d=418)に静止している状態で12ターン目サドンデス＆14ターン目縮小が起きても即負けしない！
+  Matter.Body.setPosition(g.p1, { x: CENTER + 418, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER - 120, y: ARENA_Y });
+  g.roundTurnCount = 12;
+  g.advanceSuddenDeathState();
+  g.checkLogic(virtualNowMs);
+  assert(!g.koSequence && g.p2Wins === 0, '12ターン目サドンデス突入で土俵上のキャラが即死した');
+
+  g.roundTurnCount = 18;
+  g.advanceSuddenDeathState();
+  g.checkLogic(virtualNowMs);
+  assert(!g.koSequence && g.p2Wins === 0, 'サドンデス縮小で静止キャラが即死した');
+
+  // 2) 通常リングで見た目リム外縁付近(d=466)に留まっている間は敗北判定にならない！
+  const g2 = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(g2.p1, { x: CENTER + 466, y: ARENA_Y });
+  Matter.Body.setPosition(g2.p2, { x: CENTER - 100, y: ARENA_Y });
+  g2.checkLogic(virtualNowMs);
+  assert(!g2.koSequence && g2.p2Wins === 0, 'リム外縁付近(d=466)でまだ落ちていないのに敗北判定になった');
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);

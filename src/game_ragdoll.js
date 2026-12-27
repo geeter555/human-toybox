@@ -2332,96 +2332,92 @@ export class RagdollBrawlGame {
     ctx.save();
     ctx.translate(f.x, f.y);
 
-    // 3すくみ予備動作テレグラフ（弱＝ピンク鋭角スピード矢印＋拳/アッパーバッジ、強＝特大オレンジ炎ギザギザリング＋蹴り/投げバッジで0.1秒判別！）
+    // 3すくみ予備動作テレグラフ（案1：コミック爆裂ポップ — 黒縁付きギザギザ爆裂スター＋4芒星スパークで0.1秒判別！）
     if (act && ph.phase === 'startup' && (act.kind === 'kick' || act.kind === 'throw' || act.kind === 'punch' || act.kind === 'upper')) {
       const isStrong = act.kind === 'kick' || act.kind === 'throw';
       const isUpperMove = act.kind === 'upper';
       const isThrowMove = act.kind === 'throw';
-      const pulse = 0.86 + 0.14 * Math.sin(ph.progress * Math.PI * 6);
+      const pop = Math.min(1, ph.progress * 1.65);
+      const pulse = 0.88 + 0.14 * Math.sin(ph.progress * Math.PI * 5);
 
       ctx.save();
+      ctx.scale(f.facing, 1);
+      const cx = isStrong ? 12 : (isUpperMove ? 26 : 44);
+      const cy = isUpperMove ? 8 - ph.progress * 26 : -14;
+      const spikes = isStrong ? 14 : 10;
+      const outerR = (isStrong ? 116 : 68) * (0.72 + pop * 0.36) * pulse;
+      const innerR = outerR * (isStrong ? 0.50 : 0.44);
+      const rot = ph.progress * (isStrong ? 0.85 : 0.45);
+
+      // 爆裂コミック・スターバースト本体（黒縁＋鮮烈グラデ＋ハーフトーン粒感）
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      const grad = ctx.createRadialGradient(0, 0, innerR * 0.15, 0, 0, outerR);
       if (isStrong) {
-        // 【強攻撃：特大オレンジ×赤の重撃炎チャージリング＋ギザギザ衝撃スパーク＋地面砂煙リング！】
-        const chargeR = FIGHTER_DRAW_SIZE * 0.54 * (1.20 - ph.progress * 0.34);
-        const auraGrad = ctx.createRadialGradient(0, -10, chargeR * 0.25, 0, -10, chargeR * 1.15);
-        auraGrad.addColorStop(0, 'rgba(255, 224, 71, 0.28)');
-        auraGrad.addColorStop(0.65, 'rgba(255, 106, 0, 0.24)');
-        auraGrad.addColorStop(1, 'rgba(255, 36, 0, 0)');
-        ctx.fillStyle = auraGrad;
-        ctx.beginPath();
-        ctx.arc(0, -10, chargeR * 1.15, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 極太オレンジ＋深紅の二重ギザギザ衝撃輪
-        ctx.strokeStyle = '#ff5500';
-        ctx.lineWidth = 11;
-        ctx.beginPath();
-        ctx.arc(0, -10, chargeR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#ffe047';
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.arc(0, -10, chargeR * 0.88, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // 8方向へ激しく燃え上がる炎スパイク
-        const spikes = 8;
-        ctx.fillStyle = isThrowMove ? '#ff9f1c' : '#ff6a00';
-        ctx.strokeStyle = '#ffe047';
-        ctx.lineWidth = 2.5;
-        for (let i = 0; i < spikes; i++) {
-          const a = (i * Math.PI * 2) / spikes + ph.progress * 1.6;
-          const rIn = chargeR * 0.86;
-          const rOut = chargeR * (1.22 + 0.12 * Math.sin(ph.progress * 14 + i));
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(a - 0.14) * rIn, -10 + Math.sin(a - 0.14) * rIn);
-          ctx.lineTo(Math.cos(a) * rOut, -10 + Math.sin(a) * rOut);
-          ctx.lineTo(Math.cos(a + 0.14) * rIn, -10 + Math.sin(a + 0.14) * rIn);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
+        grad.addColorStop(0, '#fff9c4');
+        grad.addColorStop(0.45, isThrowMove ? '#ff9f1c' : '#ff6a00');
+        grad.addColorStop(1, isThrowMove ? '#9333ea' : '#ff2442');
       } else {
-        // 【弱攻撃：ボタン同色ピンクの鋭い直線スピード矢印（>>> / ^^^）＋前方シャープ閃光！】
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.42, '#ffb3d1');
+        grad.addColorStop(1, '#ff2d78');
+      }
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i * Math.PI) / spikes;
+        const r = i % 2 === 0 ? outerR * (i % 4 === 0 ? 1.08 : 0.90) : innerR;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = isStrong ? 5.2 : 4.2;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // 内側の白熱コアスター（コミックの抜け感）
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i * Math.PI) / spikes + 0.12;
+        const r = (i % 2 === 0 ? outerR * 0.52 : innerR * 0.48);
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = isStrong ? 'rgba(255, 245, 157, 0.88)' : 'rgba(255, 255, 255, 0.88)';
+      ctx.fill();
+
+      // 周囲に弾けるコミック4芒星スパーク（4個）
+      const sparkCol = isStrong ? '#ffe047' : '#ff85b3';
+      for (let s = 0; s < 4; s++) {
+        const sa = s * (Math.PI / 2) + 0.45 - rot * 0.5;
+        const sr = outerR * 1.12;
+        const sx = Math.cos(sa) * sr;
+        const sy = Math.sin(sa) * sr;
+        const ss = isStrong ? 12 : 8.5;
         ctx.save();
-        ctx.scale(f.facing, 1);
-        ctx.globalAlpha = 0.88 * pulse;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        if (isUpperMove) {
-          // 弱長押しアッパー：下から上へ突き抜けるピンク×白の3連上昇シェブロン矢印（^^^）
-          for (let i = 0; i < 3; i++) {
-            const cy = 22 - i * 30 - ph.progress * 26;
-            ctx.strokeStyle = '#1c103b';
-            ctx.lineWidth = 11;
-            ctx.beginPath();
-            ctx.moveTo(16, cy + 16);
-            ctx.lineTo(48, cy - 10);
-            ctx.lineTo(80, cy + 16);
-            ctx.stroke();
-            ctx.strokeStyle = i === 2 ? '#ffe047' : '#ff2d78';
-            ctx.lineWidth = 6.5;
-            ctx.stroke();
-          }
-        } else {
-          // 弱単押しパンチ：前方へ走るピンク×白の鋭利3連スピード矢印（>>>）
-          for (let i = 0; i < 3; i++) {
-            const cx = 36 + i * 24 + ph.progress * 28;
-            ctx.strokeStyle = '#1c103b';
-            ctx.lineWidth = 10;
-            ctx.beginPath();
-            ctx.moveTo(cx - 16, -42);
-            ctx.lineTo(cx + 12, -16);
-            ctx.lineTo(cx - 16, 10);
-            ctx.stroke();
-            ctx.strokeStyle = i === 2 ? '#ffffff' : '#ff2d78';
-            ctx.lineWidth = 6;
-            ctx.stroke();
-          }
-        }
+        ctx.translate(sx, sy);
+        ctx.fillStyle = sparkCol;
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -ss); ctx.lineTo(ss * 0.32, -ss * 0.32);
+        ctx.lineTo(ss, 0); ctx.lineTo(ss * 0.32, ss * 0.32);
+        ctx.lineTo(0, ss); ctx.lineTo(-ss * 0.32, ss * 0.32);
+        ctx.lineTo(-ss, 0); ctx.lineTo(-ss * 0.32, -ss * 0.32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
       }
+      ctx.restore();
       ctx.restore();
     }
 
@@ -2483,17 +2479,148 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // WEIGHT 金剛スーパーアーマーオーラ
+    // WEIGHT 必殺後 防御アップ — 案A「黄金ハニカム要塞」（足元衝撃リング＋六角ハニカム結晶ドーム＋浮遊結晶！）
     if (now < (f.armorUntil || 0)) {
-      const pulse = 1 + 0.05 * Math.sin(now * 0.024);
+      const pulse = 1 + 0.035 * Math.sin(now * 0.014);
+      const domeR = FIGHTER_DRAW_SIZE * 0.50 * pulse;
+      const domeCy = -6;
+      const footDy = Math.max(46, (FLOOR_Y - 6) - f.y);
+
       ctx.save();
-      ctx.strokeStyle = '#4ade80';
-      ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
-      ctx.lineWidth = 6;
+      // 1) 足元の黄金衝撃リング＆放射トゲ（鉄壁の踏ん張り表現）
+      ctx.save();
+      ctx.translate(0, footDy);
+      const floorRingGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, domeR * 1.15);
+      floorRingGrad.addColorStop(0, 'rgba(255, 224, 71, 0.34)');
+      floorRingGrad.addColorStop(0.65, 'rgba(74, 222, 128, 0.24)');
+      floorRingGrad.addColorStop(1, 'rgba(255, 224, 71, 0)');
+      ctx.fillStyle = floorRingGrad;
       ctx.beginPath();
-      ctx.arc(0, -6, FIGHTER_DRAW_SIZE * 0.46 * pulse, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, domeR * 1.15, domeR * 0.28, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, domeR * 0.92, domeR * 0.21, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, domeR * 0.72, domeR * 0.15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // 足元から放射する黄金スパイク
+      ctx.fillStyle = '#ffe047';
+      for (let k = 0; k < 8; k++) {
+        const ka = (k * Math.PI * 2) / 8 + now * 0.0014;
+        const rx = Math.cos(ka) * domeR * 0.96;
+        const ry = Math.sin(ka) * domeR * 0.22;
+        const ox = Math.cos(ka) * domeR * 1.16;
+        const oy = Math.sin(ka) * domeR * 0.27;
+        ctx.beginPath();
+        ctx.moveTo(rx - Math.sin(ka) * 5, ry + Math.cos(ka) * 2);
+        ctx.lineTo(ox, oy);
+        ctx.lineTo(rx + Math.sin(ka) * 5, ry - Math.cos(ka) * 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 2) 半透明エメラルド×ゴールドの六角ハニカム結晶ドーム本体
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, domeCy, domeR, 0, Math.PI * 2);
+      ctx.clip();
+
+      const domeGrad = ctx.createRadialGradient(-domeR * 0.25, domeCy - domeR * 0.3, domeR * 0.12, 0, domeCy, domeR);
+      domeGrad.addColorStop(0, 'rgba(255, 250, 200, 0.08)');
+      domeGrad.addColorStop(0.58, 'rgba(74, 222, 128, 0.14)');
+      domeGrad.addColorStop(0.86, 'rgba(250, 204, 21, 0.34)');
+      domeGrad.addColorStop(1, 'rgba(255, 240, 120, 0.62)');
+      ctx.fillStyle = domeGrad;
+      ctx.fillRect(-domeR, domeCy - domeR, domeR * 2, domeR * 2);
+
+      // ハニカム六角格子（球面縁に近いセルほど鮮やかに光る！）
+      const hexR = 23;
+      const hexW = hexR * 1.5;
+      const hexH = hexR * Math.sqrt(3);
+      const driftY = (now * 0.015) % hexH;
+      ctx.lineWidth = 2.0;
+      for (let col = -6; col <= 6; col++) {
+        for (let row = -6; row <= 6; row++) {
+          const hx = col * hexW;
+          const hy = domeCy + row * hexH + (col % 2 !== 0 ? hexH * 0.5 : 0) - driftY;
+          const distRatio = Math.hypot(hx, hy - domeCy) / domeR;
+          if (distRatio > 1.15) continue;
+          const cellAlpha = 0.16 + Math.min(0.65, distRatio * distRatio * 0.72);
+          ctx.beginPath();
+          for (let v = 0; v < 6; v++) {
+            const va = (v * Math.PI) / 3;
+            const vx = hx + Math.cos(va) * (hexR - 1.5);
+            const vy = hy + Math.sin(va) * (hexR - 1.5);
+            if (v === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          if (distRatio > 0.62 && ((col + row) & 1) === 0) {
+            ctx.fillStyle = `rgba(255, 224, 71, ${cellAlpha * 0.24})`;
+            ctx.fill();
+          }
+          ctx.strokeStyle = distRatio > 0.68
+            ? `rgba(255, 234, 112, ${cellAlpha})`
+            : `rgba(74, 222, 128, ${cellAlpha * 0.85})`;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // 3) 黄金外周リム＆左上ガラス光沢アーク
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.arc(0, domeCy, domeR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const rimGrad = ctx.createLinearGradient(-domeR, domeCy - domeR, domeR, domeCy + domeR);
+      rimGrad.addColorStop(0, '#fff9c4');
+      rimGrad.addColorStop(0.5, '#4ade80');
+      rimGrad.addColorStop(1, '#facc15');
+      ctx.strokeStyle = rimGrad;
+      ctx.lineWidth = 4.6;
+      ctx.beginPath();
+      ctx.arc(0, domeCy, domeR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, domeCy, domeR - 7, -Math.PI * 0.82, -Math.PI * 0.42);
+      ctx.stroke();
+
+      // 4) 周囲をゆっくり浮遊するエメラルド×ゴールド結晶破片（4個）
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + now * 0.0018 + 0.4;
+        const r = domeR + 12 + Math.sin(now * 0.006 + i * 2) * 5;
+        const sx = Math.cos(a) * r;
+        const sy = domeCy + Math.sin(a) * r * 0.86;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(a + Math.PI / 4);
+        ctx.fillStyle = i % 2 === 0 ? '#4ade80' : '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -11); ctx.lineTo(7, 0); ctx.lineTo(0, 11); ctx.lineTo(-7, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.beginPath();
+        ctx.moveTo(0, -8); ctx.lineTo(3.5, -1); ctx.lineTo(0, 2); ctx.lineTo(-3.5, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
@@ -2529,124 +2656,255 @@ export class RagdollBrawlGame {
     });
     ctx.restore();
 
-    // 王道格ゲー技エフェクト（弱＝ピンク鋭利ソニックパンチ／アッパー、強＝特大オレンジ炎の豪脚ウェーブ／投げ掴み爪で100%直感判別！）
+    // 攻撃エフェクト4種 — 案1「コミック爆裂ポップ」（黒縁＋鮮烈グラデ＋鋭利テーパー形状で100%直感判別＆超リッチ演出！）
     if (act && ph.phase === 'active') {
       ctx.save();
       ctx.scale(f.facing, 1);
       if (act.kind === 'punch') {
-        // 弱単押しパンチ：ボタン同色ピンクの高速直線ソニックコーン＆拳リング（1P/2P共通で青ガードと絶対混同しない！）
+        // ④ ソニックパンチ＆ソニックリング（案1：極太ピンク集中レーザー槍＋黒縁二重ショックウェーブリング＋稲妻スパーク！）
         const p = Math.sin(ph.progress * Math.PI);
-        const stepBoost = (act.comboStep || 0) * 18;
-        const reach = 74 + p * 120 + stepBoost;
-        // 直線スピード衝撃コーン
-        ctx.fillStyle = `rgba(255, 45, 120, ${0.32 * Math.max(0.25, p)})`;
+        const stepBoost = (act.comboStep || 0) * 20;
+        const tipX = 112 + p * 124 + stepBoost;
+        const tailX = 18;
+        const cy = -18;
+        const halfW = (20 + (act.comboStep || 0) * 5) * Math.max(0.45, p);
+
+        // 奥側ソニックリング（小・斜め3D楕円）
+        const drawComicRing = (rx, ry, radX, radY, lw) => {
+          ctx.save();
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = lw + 5;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, radX, radY, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ff6aa2';
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, radX, radY, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(2, lw * 0.36);
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, radX, radY, 0, -Math.PI * 0.72, -Math.PI * 0.12);
+          ctx.stroke();
+          ctx.restore();
+        };
+        drawComicRing(tailX + (tipX - tailX) * 0.24, cy, 11, 28 * Math.max(0.55, p), 5);
+        drawComicRing(tailX + (tipX - tailX) * 0.44, cy, 15, 44 * Math.max(0.55, p), 6.5);
+
+        // 鋭利なピンク・ソニックレーザー槍本体（黒縁付き）
+        const beamGrad = ctx.createLinearGradient(tailX, cy, tipX, cy);
+        beamGrad.addColorStop(0, 'rgba(255, 45, 120, 0.35)');
+        beamGrad.addColorStop(0.55, '#ff2d78');
+        beamGrad.addColorStop(0.88, '#ff9ec4');
+        beamGrad.addColorStop(1, '#ffffff');
         ctx.beginPath();
-        ctx.moveTo(32, -38);
-        ctx.lineTo(reach + 44, -18);
-        ctx.lineTo(32, 2);
+        ctx.moveTo(tailX, cy - 4);
+        ctx.lineTo(tipX - 42, cy - halfW * 0.55);
+        ctx.lineTo(tipX - 50, cy - halfW * 1.12);
+        ctx.lineTo(tipX, cy);
+        ctx.lineTo(tipX - 50, cy + halfW * 1.12);
+        ctx.lineTo(tipX - 42, cy + halfW * 0.55);
+        ctx.lineTo(tailX, cy + 4);
         ctx.closePath();
+        ctx.fillStyle = beamGrad;
         ctx.fill();
-        // 外側ピンク鋭利アーク
-        ctx.strokeStyle = '#ff2d78';
-        ctx.lineWidth = (14 + (act.comboStep || 0) * 4) * Math.max(0.35, p);
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4.2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // 中央の白熱スピードコアライン
+        ctx.beginPath();
+        ctx.moveTo(tailX + 12, cy);
+        ctx.lineTo(tipX - 18, cy - halfW * 0.28);
+        ctx.lineTo(tipX - 4, cy);
+        ctx.lineTo(tipX - 18, cy + halfW * 0.28);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        // リング周囲にパチッと走るコミック稲妻スパーク
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4.2;
         ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(reach * 0.72, -18, 56 + p * 22 + stepBoost * 0.5, -0.78, 0.78);
-        ctx.stroke();
-        // 内側ホワイトスピードコア
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 6 * Math.max(0.35, p);
-        ctx.beginPath();
-        ctx.arc(reach * 0.78, -18, 46 + p * 18 + stepBoost * 0.4, -0.66, 0.66);
-        ctx.stroke();
-        // 直線ソニックリング（3連パンチのキレを表現）
-        ctx.strokeStyle = 'rgba(255, 180, 212, 0.85)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.ellipse(reach * 0.55, -18, 12, 34 * Math.max(0.4, p), 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.lineJoin = 'round';
+        const sparkX = tailX + (tipX - tailX) * 0.56;
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(sparkX - 12, cy + sgn * 34);
+          ctx.lineTo(sparkX + 2, cy + sgn * 48);
+          ctx.lineTo(sparkX + 16, cy + sgn * 36);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffe047';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4.2;
+        }
       } else if (act.kind === 'upper') {
-        // 弱長押しアッパー：下から真上へ突き上げるピンク×金の昇龍アーク！
+        // 弱長押しアッパー：コミック黒縁付きの昇龍クレセント・アッパー斬撃！
         const p = Math.sin(ph.progress * Math.PI);
-        ctx.strokeStyle = '#ff2d78';
-        ctx.lineWidth = 22 * Math.max(0.35, p);
-        ctx.lineCap = 'round';
+        const rOut = 108 + p * 34;
+        const rIn = rOut - (34 * Math.max(0.45, p));
+        const aStart = 0.42;
+        const aEnd = -1.68;
         ctx.beginPath();
-        ctx.arc(46, -28, 96 + p * 30, -1.65, 0.35);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffe047';
-        ctx.lineWidth = 9 * Math.max(0.35, p);
-        ctx.beginPath();
-        ctx.arc(52, -32, 80 + p * 24, -1.55, 0.25);
+        ctx.arc(44, -24, rOut, aStart, aEnd, true);
+        ctx.arc(38, -20, rIn, aEnd, aStart, false);
+        ctx.closePath();
+        const uGrad = ctx.createLinearGradient(44, 60, 44, -145);
+        uGrad.addColorStop(0, '#ff2d78');
+        uGrad.addColorStop(0.65, '#ff85b3');
+        uGrad.addColorStop(1, '#fff59d');
+        ctx.fillStyle = uGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4.8;
+        ctx.lineJoin = 'round';
         ctx.stroke();
       } else if (act.kind === 'throw') {
-        // 強長押し投げ：特大オレンジ×紫の強烈な掴みダブルクロー！
+        // ③ ダブル掴みクロー（案1：オレンジ×パープルがX字に交差する極太3連獣爪スラッシュ＋交点コミック火花！）
         const p = Math.sin(ph.progress * Math.PI);
-        ctx.strokeStyle = '#ff6a00';
-        ctx.lineWidth = 22 * Math.max(0.35, p);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(92, -14, 72 + p * 32, -1.25, 1.25);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffe047';
-        ctx.lineWidth = 10 * Math.max(0.35, p);
-        ctx.beginPath();
-        ctx.arc(92, -14, 56 + p * 24, -1.05, 1.05);
-        ctx.stroke();
-        ctx.strokeStyle = '#c084fc';
-        ctx.lineWidth = 6 * Math.max(0.35, p);
-        ctx.beginPath();
-        ctx.arc(92, -14, 42 + p * 18, -0.85, 0.85);
-        ctx.stroke();
+        const cx = 104;
+        const cy = -14;
+        const clawScale = 0.72 + p * 0.46;
+
+        const drawClawSet = (flipX, mainCol, midCol, tipCol) => {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(flipX * clawScale, clawScale);
+          const offsets = [
+            { ox: -16, oy: -20, len: 108, w: 13 },
+            { ox: 0, oy: 0, len: 122, w: 16 },
+            { ox: 16, oy: 20, len: 108, w: 13 }
+          ];
+          for (const cl of offsets) {
+            ctx.save();
+            ctx.translate(cl.ox, cl.oy);
+            ctx.rotate(-0.74);
+            const cGrad = ctx.createLinearGradient(-cl.len * 0.55, 0, cl.len * 0.55, 0);
+            cGrad.addColorStop(0, mainCol);
+            cGrad.addColorStop(0.6, midCol);
+            cGrad.addColorStop(1, tipCol);
+            ctx.beginPath();
+            ctx.moveTo(-cl.len * 0.54, 0);
+            ctx.quadraticCurveTo(0, -cl.w * 1.15, cl.len * 0.56, -cl.w * 0.12);
+            ctx.quadraticCurveTo(0, cl.w * 0.35, -cl.len * 0.54, 0);
+            ctx.closePath();
+            ctx.fillStyle = cGrad;
+            ctx.fill();
+            ctx.strokeStyle = '#1c103b';
+            ctx.lineWidth = 4.2;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.restore();
+        };
+
+        // オレンジ3連爪 ＆ パープル3連爪が豪快にX交差！
+        drawClawSet(1, '#ff5500', '#ff9f1c', '#fff59d');
+        drawClawSet(-1, '#7c3aed', '#c084fc', '#f5d0fe');
+
+        // 交差ポイントのコミック小爆発スパーク（上下左右）
+        for (const [sx, sy, col] of [[cx, cy - 52, '#ffe047'], [cx, cy + 52, '#ff9f1c'], [cx - 52, cy, '#ffe047'], [cx + 52, cy, '#e879f9']]) {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const ka = (k * Math.PI) / 4;
+            const kr = k % 2 === 0 ? 14 * Math.max(0.5, p) : 5;
+            if (k === 0) ctx.moveTo(Math.cos(ka) * kr, Math.sin(ka) * kr);
+            else ctx.lineTo(Math.cos(ka) * kr, Math.sin(ka) * kr);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
       } else if (act.kind === 'sp') {
         const p = Math.sin(ph.progress * Math.PI);
         const spCol = f.typeProfile?.color || '#ff2d55';
         const reach = 96 + p * 180;
-        ctx.strokeStyle = spCol;
-        ctx.lineWidth = 26 * Math.max(0.35, p);
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 34 * Math.max(0.4, p);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(reach * 0.65, -18, 118 + p * 34, -1.05, 1.05);
         ctx.stroke();
+        ctx.strokeStyle = spCol;
+        ctx.lineWidth = 24 * Math.max(0.35, p);
+        ctx.beginPath();
+        ctx.arc(reach * 0.65, -18, 118 + p * 34, -1.05, 1.05);
+        ctx.stroke();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 10 * Math.max(0.35, p);
+        ctx.lineWidth = 9 * Math.max(0.35, p);
         ctx.beginPath();
         ctx.arc(reach * 0.72, -18, 96 + p * 26, -0.88, 0.88);
         ctx.stroke();
       } else if (act.kind === 'kick') {
-        // 強単押しキック：極太の燃えるオレンジ×深紅の豪脚クレセントウェーブ＆炎の斬撃！（弱パンチと段違いの迫力！）
+        // ② クレセントウェーブ（案1：黒縁＋鋭利な炎の三日月ブレード＋白熱チップ＋飛び散る火の粉＆スピード線！）
         const p = Math.sin(ph.progress * Math.PI);
-        const reach = 74 + p * 145;
-        // 炎の扇状トレイル塗り
-        const kickGrad = ctx.createRadialGradient(54, 4, 24, 54, 4, reach + 42);
-        kickGrad.addColorStop(0, 'rgba(255, 224, 71, 0.10)');
-        kickGrad.addColorStop(0.55, `rgba(255, 106, 0, ${0.42 * Math.max(0.3, p)})`);
-        kickGrad.addColorStop(1, `rgba(255, 36, 0, ${0.55 * Math.max(0.3, p)})`);
-        ctx.fillStyle = kickGrad;
+        const cx = 42;
+        const cy = -8;
+        const rOut = 108 + p * 106;
+        const thickness = 48 * Math.max(0.45, p);
+        const aTail = -1.32;
+        const aTip = 0.44;
+
+        // 外側：鋭く尖った三日月ブレード（黒縁＋深紅→オレンジ→白熱イエローの炎グラデ）
+        const kGrad = ctx.createLinearGradient(cx, cy - rOut, cx + rOut, cy + rOut * 0.45);
+        kGrad.addColorStop(0, '#ff2400');
+        kGrad.addColorStop(0.55, '#ff7b00');
+        kGrad.addColorStop(0.86, '#ffe047');
+        kGrad.addColorStop(1, '#ffffff');
+
         ctx.beginPath();
-        ctx.moveTo(32, 16);
-        ctx.arc(52, 2, reach + 34, -1.05, 0.55);
+        ctx.arc(cx, cy, rOut, aTail, aTip, false);
+        // 先端を鋭利な炎の矢じりに尖らせて内側円弧へ戻す！
+        const tipX = cx + Math.cos(aTip + 0.08) * (rOut + 14);
+        const tipY = cy + Math.sin(aTip + 0.08) * (rOut + 14);
+        ctx.lineTo(tipX, tipY);
+        ctx.arc(cx - 10, cy - 4, Math.max(24, rOut - thickness), aTip, aTail, true);
         ctx.closePath();
+        ctx.fillStyle = kGrad;
         ctx.fill();
-        // 外側：極太深紅オレンジ炎ウェーブ
-        ctx.strokeStyle = '#ff3b00';
-        ctx.lineWidth = 30 * Math.max(0.4, p);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(54, 2, reach + 24, -0.98, 0.48);
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 5.2;
+        ctx.lineJoin = 'round';
         ctx.stroke();
-        // 中間：鮮烈オレンジ
-        ctx.strokeStyle = '#ff9f1c';
-        ctx.lineWidth = 18 * Math.max(0.4, p);
+
+        // 内側の白熱コア三日月（斬撃のキレ！）
         ctx.beginPath();
-        ctx.arc(56, 2, reach + 18, -0.90, 0.42);
-        ctx.stroke();
-        // 内側：白熱イエローコア
-        ctx.strokeStyle = '#fff59d';
-        ctx.lineWidth = 7.5 * Math.max(0.4, p);
-        ctx.beginPath();
-        ctx.arc(58, 2, reach + 12, -0.82, 0.34);
-        ctx.stroke();
+        ctx.arc(cx + 2, cy, rOut - 10, aTail + 0.38, aTip, false);
+        ctx.arc(cx - 6, cy - 2, Math.max(20, rOut - thickness * 0.56), aTip, aTail + 0.38, true);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 252, 196, 0.92)';
+        ctx.fill();
+
+        // 飛び散るコミック火の粉＆スピード線（5粒）
+        for (let i = 0; i < 5; i++) {
+          const ea = aTail + 0.25 + i * 0.32;
+          const er = rOut + 14 + (i % 2) * 16;
+          const ex = cx + Math.cos(ea) * er;
+          const ey = cy + Math.sin(ea) * er;
+          ctx.save();
+          ctx.translate(ex, ey);
+          ctx.rotate(ea + Math.PI / 2);
+          ctx.fillStyle = i % 2 === 0 ? '#ffe047' : '#ff5500';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-10, 0); ctx.lineTo(0, -4.5); ctx.lineTo(12, 0); ctx.lineTo(0, 4.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
       } else if (act.kind === 'guard') {
         const pulse = 1 + 0.03 * Math.sin(now * 0.025);
         const isCracked = (f.guardHp ?? 2) <= 1;

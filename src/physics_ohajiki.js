@@ -24,7 +24,7 @@ const STAGE_SIZE = 1000;
 const CENTER = 500;
 const ARENA_Y = 544;
 const WALL_RADIUS = 426;
-const RING_OUT_RADIUS = 468;
+const RING_OUT_RADIUS = 478;
 const P1_SPAWN_Y = ARENA_Y + 200;
 const P2_SPAWN_Y = ARENA_Y - 200;
 const WALL_BASE_COLOR = '#3ec6ff';
@@ -5045,9 +5045,28 @@ export class OhajikiGame {
         setBgmIntensity('climax');
         playJingle('sudden_death', 0.62);
       }
-      // 12ターン以降は少しずつ落下境界リングが内側へ縮小し、膠着を完全防止！
-      const overSteps = Math.max(1, Math.floor((this.roundTurnCount - SUDDEN_DEATH_TURNS) / 2) + 1);
-      this.currentRingOutRadius = Math.max(245, WALL_RADIUS + 10 - overSteps * 20);
+      // 12ターン目はまず全壁崩壊のみ（リング急縮小による理不尽な即死を防止！）
+      // 14ターン目以降、2ターンごとに穏やかに -16px ずつ縮小する
+      const overSteps = Math.max(0, Math.floor((this.roundTurnCount - SUDDEN_DEATH_TURNS) / 2));
+      const nextR = Math.max(255, RING_OUT_RADIUS - overSteps * 16);
+      this.currentRingOutRadius = nextR;
+
+      // 縮小セーフティ：ターン切替時点で土俵上に無事残っていた静止キャラが、リング縮小だけで
+      // 「まだ落ちてないのに即負け」にならないよう安全圏へそっと内側退避させる！
+      const safeInR = Math.max(120, nextR - 26);
+      for (const f of [this.p1, this.p2]) {
+        if (!f) continue;
+        const d = Math.hypot(f.position.x - CENTER, f.position.y - ARENA_Y);
+        if (d > safeInR) {
+          const ang = Math.atan2(f.position.y - ARENA_Y, f.position.x - CENTER);
+          Matter.Body.setPosition(f, {
+            x: CENTER + Math.cos(ang) * safeInR,
+            y: ARENA_Y + Math.sin(ang) * safeInR
+          });
+          Matter.Body.setVelocity(f, { x: 0, y: 0 });
+          this.spawnBurst(f.position.x, f.position.y, '#ffe047', 10);
+        }
+      }
     }
   }
 
