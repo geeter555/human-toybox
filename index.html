@@ -1457,8 +1457,17 @@
             </svg>
             <img class="rag-orb-icon-img rag-icon-base" src="/assets/icons/ragdoll/guard.png" alt="" draggable="false" />
             <svg class="rag-guard-crack-overlay" viewBox="0 0 100 100" aria-hidden="true">
-              <path class="rag-crack-stroke-dark" d="M68 12 L54 34 L63 45 L44 65 L52 75 L34 90 M54 34 L36 42 M63 45 L82 54 M44 65 L24 62" />
-              <path class="rag-crack-stroke-light" d="M68 12 L54 34 L63 45 L44 65 L52 75 L34 90 M54 34 L36 42 M63 45 L82 54 M44 65 L24 62" />
+              <!-- 青いクリスタルガラス面が割れた質感（破片の屈折面＋鋭い亀裂・黄色線ゼロ！） -->
+              <polygon class="rag-crack-shard-light" points="32,36 56,14 68,26 49,47" />
+              <polygon class="rag-crack-shard-dark" points="49,47 78,40 88,64 56,66" />
+              <polygon class="rag-crack-shard-light" points="14,56 36,52 46,72 24,82" />
+              <polygon class="rag-crack-shard-dark" points="49,47 56,66 36,92 28,74" />
+              <!-- 主亀裂（ボタン表面の深いヒビ） -->
+              <path class="rag-crack-crevice" d="M62,6 L53,27 L49,47 L58,64 L51,82 L56,96 M49,47 L28,39 L12,26 M49,47 L72,41 L92,48 M58,64 L79,72 L90,82 M49,47 L34,63 L14,68 M53,27 L73,20 L84,14 M34,63 L27,86" />
+              <!-- ガラス切断面ハイライト（青白反射エッジ） -->
+              <path class="rag-crack-glint" d="M63,7 L54,28 L50,48 L59,65 L52,83 M50,48 L29,40 L13,27 M50,48 L73,42 L91,49 M59,65 L80,73 M50,48 L35,64 L15,69 M54,28 L74,21" />
+              <!-- 衝撃の中心ヒット点 -->
+              <circle class="rag-crack-impact-dot" cx="49" cy="47" r="3.4" />
             </svg>
           </button>
 

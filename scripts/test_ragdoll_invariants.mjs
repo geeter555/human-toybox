@@ -763,23 +763,23 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   );
 }
 
-// Test 18: v12.5 ガードボタンひび割れ＆周囲回復ゲージ連動 ＆ 高跳躍アッパー→余裕ある空中キック追撃
+// Test 18: v12.5/12.6 ガードひび割れ完全一定速の自然回復（ガード継続・硬直に一切阻害されない！）＆高跳躍アッパー→空中キック追撃
 {
-  // 1) キック1発でguardCracked=true→ガード解除後600msでguardRegenPct約50%→1300msで完全回復(guardCracked=false)
+  // 1) キック1発でguardCracked=true → ガード継続＆被弾硬直中でも一切止まらず一定スピードで回復し1200msで完全回復！
   const { g: gg, events } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
   gg.actionGuardHold(true);
-  advanceMs(gg, 60);
+  advanceMs(gg, 40);
   gg.triggerAction('p2', 'kick');
-  advanceMs(gg, 620);
+  advanceMs(gg, 480); // キック命中直後(guardHp=1)
   gg.notifySpUI(virtualNowMs);
-  const lastWhileHold = events.spUpdates[events.spUpdates.length - 1];
-  const crackedFlagOk = Boolean(lastWhileHold?.guardCracked) && lastWhileHold?.guardRegenPct === 0;
-  gg.actionGuardHold(false);
-  advanceMs(gg, 640);
+  const crackedAfterKick = gg.p1.guardHp === 1 && Boolean(events.spUpdates[events.spUpdates.length - 1]?.guardCracked);
+  // ガード押しっぱなし＋強制スタンを付与しても回復が止まらず一定速度で進むことを検証！
+  gg.p1.stunUntil = virtualNowMs + 500;
+  advanceMs(gg, 520);
   gg.notifySpUI(virtualNowMs);
   const midRegen = events.spUpdates[events.spUpdates.length - 1];
-  const midRegenOk = Boolean(midRegen?.guardCracked) && midRegen.guardRegenPct >= 40 && midRegen.guardRegenPct <= 70;
-  advanceMs(gg, 720);
+  const midRegenOk = Boolean(midRegen?.guardCracked) && midRegen.guardRegenPct >= 35 && midRegen.guardRegenPct <= 75;
+  advanceMs(gg, 760);
   gg.notifySpUI(virtualNowMs);
   const afterRegen = events.spUpdates[events.spUpdates.length - 1];
   const recoveredOk = !afterRegen?.guardCracked && gg.p1.guardHp === 2;
@@ -802,10 +802,10 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   gu.destroy();
 
   check(
-    'v12.5 ガードひび割れ回復ゲージ連動＆高跳躍アッパーゆったり空中キック追撃',
-    crackedFlagOk && midRegenOk && recoveredOk &&
+    'v12.5/12.6 ガードひび割れ完全一定速回復＆高跳躍アッパー空中キック追撃',
+    crackedAfterKick && midRegenOk && recoveredOk &&
     minY <= 185 && stillAirborneAt630 && kickHintInAir && airKickFired && airComboConnected,
-    `guard=[crk:${crackedFlagOk},mid:${midRegen?.guardRegenPct}%,rec:${recoveredOk}], upper=[minY:${minY.toFixed(0)},air:${stillAirborneAt630},hint:${kickHintInAir},fired:${airKickFired},hit:${airComboConnected},hp:${hpAfterUp}->${gu.p2.hp},cb:${JSON.stringify(gu.comboBanner.p1)},dist:${Math.abs(gu.p2.x - gu.p1.x).toFixed(0)}]`
+    `guard=[crk:${crackedAfterKick},mid:${midRegen?.guardRegenPct}%,rec:${recoveredOk}], upper=[minY:${minY.toFixed(0)},air:${stillAirborneAt630},hint:${kickHintInAir},fired:${airKickFired},hit:${airComboConnected},hp:${hpAfterUp}->${gu.p2.hp},cb:${JSON.stringify(gu.comboBanner.p1)},dist:${Math.abs(gu.p2.x - gu.p1.x).toFixed(0)}]`
   );
 }
 

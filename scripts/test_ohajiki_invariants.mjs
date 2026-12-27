@@ -218,12 +218,14 @@ function stepGameFrame(game, nowMs) {
     }
     if (performance.now() <= (game.hitStopUntil || 0)) break;
   }
+  game.flushPendingFinishZoom(nowMs);
   if (performance.now() <= (game.hitStopUntil || 0)) return;
   game.applyQuickBrakingIfSlow(nowMs);
   game.checkMochiPads(nowMs);
   game.checkRoulettePads(nowMs);
   game.updateRouletteHolds(nowMs);
   game.checkHarisens(nowMs);
+  game.checkFinalEdgeFinishZoom(nowMs);
 }
 
 function runUntilSettledOrOut(game, maxFrames = 140) {
@@ -694,6 +696,37 @@ test('フィニッシュズーム網羅性：開いた穴・ヒビ壁・氷横�
     assert(res.p2Out, `${sc.name}: 想定通りKOしなかった`);
     assert(res.zoomTriggered, `${sc.name}: 確定KOなのにフィニッシュズームが未発生！`);
   }
+});
+
+// --- TEST 16: 攻撃側の自分からぶつかった時は%が増えない（ギミック被弾時は通常通り増加！） ---
+test('攻撃側%非増加＆ギミック通常ダメージ：敵キャラ激突で攻撃側+0%、ハリセン被弾時は通常増加', () => {
+  virtualNowMs += 2500;
+  // 1) 敵キャラ激突：攻撃側(p1)は0%のまま、防御側(p2)のみダメージ増加！
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(g.p1, { x: CENTER - 110, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER + 20, y: ARENA_Y });
+  g.p1.damage = 25;
+  g.p2.damage = 10;
+  const shot = g.computeVelocityForShot(g.p1, 165, 0, 165, false);
+  g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+  runUntilSettledOrOut(g, 90);
+  assert(g.p1.damage === 25, `敵キャラへぶつけたのに攻撃側の%が増えた (${g.p1.damage} != 25)`);
+  assert(g.p2.damage > 10, `防御側の%が増えていない (${g.p2.damage})`);
+
+  // 2) ギミック（ハリセン）被弾：攻撃側でもギミックダメージは通常通り増加！
+  virtualNowMs += 2500;
+  const gh = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  gh.harisens = [{ x: CENTER, y: ARENA_Y, r: 34, angle: 0, swingAt: -9999 }];
+  Matter.Body.setPosition(gh.p1, { x: CENTER - 90, y: ARENA_Y });
+  Matter.Body.setPosition(gh.p2, { x: CENTER + 250, y: ARENA_Y });
+  gh.p1.damage = 20;
+  const hShot = gh.computeVelocityForShot(gh.p1, 120, 0, 120, false);
+  gh.applyShotToActor(gh.p1, { ...hShot, spUsed: false });
+  for (let f = 0; f < 30; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(gh, virtualNowMs);
+  }
+  assert(gh.p1.damage > 20, `ハリセン被弾時に攻撃側の%が増えなかった (${gh.p1.damage})`);
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);

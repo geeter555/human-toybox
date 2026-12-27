@@ -1303,6 +1303,16 @@ export class OhajikiGame {
         Matter.Body.setVelocity(fighterBody, pVel);
         fighterBody._pendingPostStepVel = pVel;
       }
+      // 壁破壊でそのままリング外へ飛び出す場合（初回激突時は反射込みで保留していたケース含む）も確実にズーム発火！
+      if (fighterBody && (fighterBody.label === 'p1' || fighterBody.label === 'p2') && this.fighterTouchedDuringTurn) {
+        const otherF = fighterBody === this.p1 ? this.p2 : this.p1;
+        this._pendingSecondaryZoomBody = {
+          victim: fighterBody,
+          other: otherF,
+          accentCol: (isSp || isSpVictim) ? '#ff0044' : '#ff2442',
+          now
+        };
+      }
     } else {
       playSE('bumper', 0.7);
       this.shake = 6;
@@ -1428,6 +1438,16 @@ export class OhajikiGame {
           const my = (rootA.position.y + rootB.position.y) / 2;
           this.shockRings.push({ x: mx, y: my, maxR: 68, color: labels.includes('bumper') ? '#ffe047' : '#2ec4ff', born: now, dur: 260 });
           this.spawnBurst(mx, my, labels.includes('bumper') ? '#ffe047' : '#2ec4ff', 9);
+          // バンパー・柱・角ポールで跳ね返った結果、一直線に場外KOが確定したケースも漏れなく二次ズーム判定！
+          if (actor && (actor.label === 'p1' || actor.label === 'p2') && this.fighterTouchedDuringTurn) {
+            const otherF = actor === this.p1 ? this.p2 : this.p1;
+            this._pendingSecondaryZoomBody = {
+              victim: actor,
+              other: otherF,
+              accentCol: '#ff2442',
+              now
+            };
+          }
           return;
         }
 
@@ -1499,6 +1519,10 @@ export class OhajikiGame {
           const p2IsSp = Boolean(this.p2.spActiveShot);
 
           let attacker = spd1 >= spd2 ? this.p1 : this.p2;
+          // ターン制では現在ショット中のプレイヤーが常に攻撃側（2回目接触や跳ね返りで攻撃側の%が増えない！）
+          if (this.turnMode === 'turn' && (this.activeShotTurnShooter === 'p1' || this.activeShotTurnShooter === 'p2')) {
+            attacker = this.activeShotTurnShooter === 'p1' ? this.p1 : this.p2;
+          }
           if (p1IsSp && !p2IsSp) attacker = this.p1;
           else if (p2IsSp && !p1IsSp) attacker = this.p2;
           const defender = attacker === this.p1 ? this.p2 : this.p1;
@@ -1568,8 +1592,7 @@ export class OhajikiGame {
           const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * armorMult));
           defender.damage = Math.min(300, defender.damage + dmgGain);
           defender.dmgPopAt = now;
-          attacker.damage = Math.min(300, attacker.damage + 4);
-          attacker.dmgPopAt = now;
+          // 仕様：自分から敵キャラへぶつかった攻撃側は%が増えない（ギミック被弾時は通常通り増加）
           playComboChime(this.comboHits, 0.42);
           if (hasArmor) {
             this.shockRings.push({ x: defender.position.x, y: defender.position.y, maxR: 118, color: '#ffe047', born: now, dur: 380 });
@@ -1721,9 +1744,9 @@ export class OhajikiGame {
           const midY = (this.p1.position.y + this.p2.position.y) / 2;
 
           const isHeavySmash = isSpHit || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
-          // スマブラ式「撃墜確定フィニッシュズーム」は Matter.js 速度ソルバー確定直後（同サブステップ内）に
-          // 真の吹っ飛び速度で厳密判定する（ソルバー前の仮速度による取りこぼし＆詐欺ズームを両方ゼロにする！）
-          if (!hasArmor && (!this.finishZoom || now - this.finishZoom.startAt > 1800)) {
+          // スマブラ式「撃墜確定フィニッシュズーム」は Matter.js 速度ソルバー確定＆削除反映直後に
+          // 真の吹っ飛び速度で厳密判定する（アーマー中の崖際押し出しKOも含め取りこぼし＆詐欺ズームをゼロにする！）
+          if (!this.finishZoom || now - this.finishZoom.startAt > 1800) {
             this._pendingFinishZoomCheck = {
               attacker,
               defender,
@@ -1732,6 +1755,8 @@ export class OhajikiGame {
               midX,
               midY,
               impactAng: Math.atan2(ny, nx),
+              // 通常激突は1フレーム(16ms)待ってMatter.jsのcollisionActive重なり解消が完全終了した真の確定速度で判定！
+              waitFrames: isSpHit ? 0 : 1,
               now
             };
           } else {
@@ -1814,61 +1839,123 @@ export class OhajikiGame {
     this.spawnBurst(x, y, '#ff6a00', 20);
   }
 
+  triggerFinishZoomFX(x, y, impactAng, now, accentCol = '#ff2442', isSpHit = false) {
+    const zoomInMs = 110;
+    const freezeMs = 700;
+    const releaseMs = 370;
+    this.finishZoom = {
+      x,
+      y,
+      impactAng,
+      startAt: now,
+      zoomInMs,
+      freezeMs,
+      releaseMs,
+      dur: zoomInMs + freezeMs + releaseMs,
+      accentCol
+    };
+    this.hitStopUntil = now + zoomInMs + freezeMs;
+    // 演出フリーズ(810ms)中に物理クールダウンやSP貫通タイマーが消化されて「解凍直後に同じハリセン/ルーレットが二重発動する詐欺ズーム」を根絶！
+    const freezeShift = zoomInMs + freezeMs;
+    if (this.shotMovedAt > 0) this.shotMovedAt += freezeShift;
+    for (const f of [this.p1, this.p2]) {
+      if (!f) continue;
+      if (f.lastHarisenAt > 0) f.lastHarisenAt += freezeShift;
+      if (f.lastRouletteAt > 0) f.lastRouletteAt += freezeShift;
+      if (f.lastMochiAt > 0) f.lastMochiAt += freezeShift;
+      if (f.lastDashAt > 0) f.lastDashAt += freezeShift;
+      if (f.spVictim && f.spVictim.until > now) f.spVictim.until += freezeShift;
+    }
+    if (this.walls?.length) {
+      for (const w of this.walls) {
+        if (w && w.lastHitAt > 0) w.lastHitAt += freezeShift;
+      }
+    }
+    if (this.harisens?.length) {
+      for (const hr of this.harisens) {
+        if (hr && hr.swingAt > 0) hr.swingAt += freezeShift;
+      }
+    }
+    this.shake = 22;
+    playComicFoley('finish_zoom', 1.0);
+    battleShaderFX.triggerShockwave({
+      normX: Math.max(0.08, Math.min(0.92, x / STAGE_SIZE)),
+      normY: Math.max(0.08, Math.min(0.92, y / STAGE_SIZE)),
+      strength: 1.2,
+      chroma: 1.3,
+      rainbow: isSpHit ? 1.0 : 0.72,
+      durationMs: 480
+    });
+    announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
+  }
+
+  tryTriggerSecondaryFinishZoom(victim, otherFighter, now, accentCol = '#ff2442') {
+    if (!victim || (victim.label !== 'p1' && victim.label !== 'p2')) return false;
+    if (this.finished || this.koSequence || !this.fighterTouchedDuringTurn) return false;
+    if (this._pendingFinishZoomCheck) return false;
+    // ターン制では「撃った本人の跳ね返り自爆」ではフィニッシュズームを出さず、相手撃墜確定時のみド派手に発動！
+    if (this.turnMode === 'turn' && victim.label === this.activeShotTurnShooter) return false;
+    if (this.finishZoom && now - this.finishZoom.startAt <= 1800) return false;
+    const vx = victim.velocity.x;
+    const vy = victim.velocity.y;
+    if (!this.predictDefenderRingOut(victim, vx, vy, otherFighter)) return false;
+    playSE('hit_heavy', 0.42);
+    this.triggerFinishZoomFX(victim.position.x, victim.position.y, Math.atan2(vy, vx), now, accentCol, false);
+    return true;
+  }
+
   flushPendingFinishZoom(now) {
     const chk = this._pendingFinishZoomCheck;
-    if (!chk) return;
-    this._pendingFinishZoomCheck = null;
-    const { attacker, defender, isSpHit, isHeavySmash, midX, midY, impactAng } = chk;
-    const hasArmor = (defender.armorTurns || 0) > 0;
-    const realVx = defender.velocity.x;
-    const realVy = defender.velocity.y;
-    const isLethalKO = !hasArmor && this.predictDefenderRingOut(defender, realVx, realVy, attacker);
-    const isMatchPointBlow =
-      isLethalKO &&
-      (!this.finishZoom || now - this.finishZoom.startAt > 1800);
+    if (chk) {
+      if ((chk.waitFrames || 0) > 0) {
+        const dDef = Math.hypot(chk.defender.position.x - CENTER, chk.defender.position.y - ARENA_Y);
+        const radV = dDef > 0.1
+          ? ((chk.defender.position.x - CENTER) * chk.defender.velocity.x + (chk.defender.position.y - ARENA_Y) * chk.defender.velocity.y) / dDef
+          : 0;
+        // すでにリング外周ギリギリ（次フレームで場外到達確定）の場合は待たずに即座に判定！
+        if (dDef + Math.max(0, radV) < this.currentRingOutRadius - 14) {
+          chk.waitFrames--;
+          return;
+        }
+      }
+      this._pendingFinishZoomCheck = null;
+      this._pendingSecondaryZoomBody = null;
+      const { attacker, defender, isSpHit, isHeavySmash, midX, midY, impactAng } = chk;
+      const realVx = defender.velocity.x;
+      const realVy = defender.velocity.y;
+      const isLethalKO = this.predictDefenderRingOut(defender, realVx, realVy, attacker);
+      const isMatchPointBlow =
+        isLethalKO &&
+        (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
-    playSE((isHeavySmash || isMatchPointBlow) ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : 1.0);
+      playSE((isHeavySmash || isMatchPointBlow) ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : 1.0);
 
-    if (isMatchPointBlow) {
-      const zoomInMs = 110;
-      const freezeMs = 700;
-      const releaseMs = 370;
-      this.finishZoom = {
-        x: midX,
-        y: midY,
-        impactAng,
-        startAt: now,
-        zoomInMs,
-        freezeMs,
-        releaseMs,
-        dur: zoomInMs + freezeMs + releaseMs,
-        accentCol: isSpHit ? '#ff0044' : '#ff2442'
-      };
-      this.hitStopUntil = now + zoomInMs + freezeMs;
-      this.shake = 22;
-      playComicFoley('finish_zoom', 1.0);
-      battleShaderFX.triggerShockwave({
-        normX: midX / STAGE_SIZE,
-        normY: midY / STAGE_SIZE,
-        strength: 1.2,
-        chroma: 1.3,
-        rainbow: isSpHit ? 1.0 : 0.72,
-        durationMs: 480
-      });
-      announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
-    } else if (isSpHit) {
-      this.hitStopUntil = now + 115;
-      this.shake = 23;
-      announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
-    } else {
-      this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
-      this.shake = isHeavySmash ? 20 : 15;
+      if (isMatchPointBlow) {
+        this.triggerFinishZoomFX(midX, midY, impactAng, now, isSpHit ? '#ff0044' : '#ff2442', isSpHit);
+      } else if (isSpHit) {
+        this.hitStopUntil = now + 115;
+        this.shake = 23;
+        announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
+      } else {
+        this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
+        this.shake = isHeavySmash ? 20 : 15;
+      }
+      return;
+    }
+
+    const sec = this._pendingSecondaryZoomBody;
+    if (sec) {
+      if ((sec.waitFrames || 0) > 0) {
+        sec.waitFrames--;
+        return;
+      }
+      this._pendingSecondaryZoomBody = null;
+      this.tryTriggerSecondaryFinishZoom(sec.victim, sec.other, now, sec.accentCol);
     }
   }
 
   // 必殺ショット中（およびPOWER必殺・ROLLジャイアントスイングで吹っ飛んだ相手）：設置物と物理干渉せず画面外へ粉砕！
   checkSpGimmickSmash(now) {
-    this.flushPendingFinishZoom(now);
     for (const actor of [this.p1, this.p2]) {
       const isPowerOrSpinVictim = Boolean(
         actor?.spVictim && now <= actor.spVictim.until &&
@@ -2023,6 +2110,8 @@ export class OhajikiGame {
       if (spd < 1.0) continue;
       for (let i = this.roulettePads.length - 1; i >= 0; i--) {
         const pad = this.roulettePads[i];
+        // サドンデスでリング縮小して外に出たルーレットには吸着しない（瞬間場外バグ防止）
+        if (Math.hypot(pad.x - CENTER, pad.y - ARENA_Y) > this.currentRingOutRadius - 24) continue;
         if (Math.hypot(b.position.x - pad.x, b.position.y - pad.y) < pad.r + 20) {
           const isCrushVictim = Boolean(b.spVictim && now <= b.spVictim.until && (b.spVictim.spType === 'power' || b.spVictim.spType === 'spin'));
           if (b.spActiveShot || isCrushVictim) {
@@ -2105,6 +2194,8 @@ export class OhajikiGame {
         this.spawnBurst(h.pad.x, h.pad.y, '#ffe047', 16);
         this.shockRings.push({ x: h.pad.x, y: h.pad.y, maxR: 88, color: '#ff477e', born: now, dur: 300 });
         this.speedBursts.push({ x: h.pad.x, y: h.pad.y, angle: h.targetAng, born: now, dur: 320 });
+        const otherB = b === this.p1 ? this.p2 : this.p1;
+        this.tryTriggerSecondaryFinishZoom(b, otherB, now, '#ff2442');
       }
     }
   }
@@ -2192,6 +2283,10 @@ export class OhajikiGame {
             playSE('harisen', 1.0);
             this.spawnHitFlash(b.position.x, b.position.y, 158, '#ffe047');
             this.addPopup(hasHarisenArmor ? `ヨロイ +${hDmg}%` : `+${hDmg}%`, hr.x, hr.y - 16, hasHarisenArmor ? '#ffe047' : '#ff2a5f');
+            if (b.label === 'p1' || b.label === 'p2') {
+              const otherB = b === this.p1 ? this.p2 : this.p1;
+              this.tryTriggerSecondaryFinishZoom(b, otherB, now, '#ff2442');
+            }
             break;
           }
         }
@@ -2627,19 +2722,23 @@ export class OhajikiGame {
 
   /**
    * スマブラ式「撃墜確定フィニッシュズーム」軌道予測：
-   * 激突直後の相手速度でシャドウ物理シミュレーションを走らせ、
-   * 現在の壁・バンパー・もち床を踏まえて本当にリング外へ落ちる時だけ true を返す！
+  /**
+   * 高忠実シャドウ物理ロールアウト（Matter.js実機と完全同一のボディ・壁HP/180msクールダウン・
+   * バンパー回転トルク・動的サブステップ・氷床長距離・もち床・急ブレーキを最大460ステップ再現し、
+   * 「詐欺ズーム（誤発動）」も「撃墜時の未発動」も根本からゼロにする！）
    */
-  predictDefenderRingOut(defender, postVx, postVy, attacker = null) {
-    const startSpd = Math.hypot(postVx, postVy);
-    if (startSpd < 5.0) return false;
-    // W-3 金剛アーマー中は撃墜確定の詐欺ズームを絶対に発生させない
-    if ((defender.armorTurns || 0) > 0) return false;
+  runRingOutShadowRollout(defender, postVx, postVy, attacker = null, speedScale = 1.0) {
+    const vx0 = postVx * speedScale;
+    const vy0 = postVy * speedScale;
+    const startSpd = Math.hypot(vx0, vy0);
+    if (startSpd < 1.2) return { ko: false, bounces: 0, exitSpd: 0, margin: 0 };
 
     const nowTs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const shotAgeAtStart = this.shotMovedAt ? Math.max(0, nowTs - this.shotMovedAt) : 500;
     let simSpVictim = (defender.spVictim && nowTs <= defender.spVictim.until)
       ? { ...defender.spVictim }
       : null;
+    let simSpVictimUntilMs = simSpVictim ? Math.max(0, simSpVictim.until - nowTs) : -1;
     const skipGimmicksForSpVictim = Boolean(
       simSpVictim && (simSpVictim.spType === 'power' || simSpVictim.spType === 'spin')
     );
@@ -2647,7 +2746,7 @@ export class OhajikiGame {
     const simEngine = Matter.Engine.create({ gravity: { x: 0, y: 0 } });
     const simWalls = [];
     this.walls.forEach((w) => {
-      if (w.hp <= 0) return;
+      if (!w || w.hp <= 0 || w._removed) return;
       const wBody = Matter.Bodies.rectangle(w.position.x, w.position.y, w.segLen || 230, w.segThick || 28, {
         isStatic: true,
         angle: w.angle,
@@ -2657,12 +2756,16 @@ export class OhajikiGame {
       });
       wBody.simHp = w.hp;
       wBody.theta = w.theta;
+      // 既存の壁ヒットクールダウン（180ms）を正確に引き継ぐ
+      const hitAgo = w.lastHitAt ? (nowTs - w.lastHitAt) : 9999;
+      wBody.simLastHitMs = hitAgo < 180 ? -hitAgo : -9999;
       simWalls.push(wBody);
     });
 
     const statics = [...simWalls];
     if (!skipGimmicksForSpVictim) {
       this.cornerPosts.forEach((cp) => {
+        if (!cp || cp._smashed) return;
         statics.push(Matter.Bodies.circle(cp.position.x, cp.position.y, 14, {
           isStatic: true,
           restitution: cp.restitution,
@@ -2670,6 +2773,7 @@ export class OhajikiGame {
         }));
       });
       this.bumpers.forEach((b) => {
+        if (!b || b._smashed) return;
         statics.push(Matter.Bodies.circle(b.position.x, b.position.y, 31, {
           isStatic: true,
           restitution: b.restitution,
@@ -2677,6 +2781,7 @@ export class OhajikiGame {
         }));
       });
       this.miniPillars.forEach((p) => {
+        if (!p || p._smashed) return;
         statics.push(Matter.Bodies.circle(p.position.x, p.position.y, 17, {
           isStatic: true,
           restitution: p.restitution,
@@ -2694,52 +2799,76 @@ export class OhajikiGame {
       false,
       Boolean(defender.isFatRound)
     );
-    simDef.damage = defender.damage;
+    simDef.damage = defender.damage || 0;
     simDef.frictionAir = defender.frictionAir;
     simDef.restitution = defender.restitution;
     Matter.Body.setAngle(simDef, defender.angle);
-    Matter.Body.setVelocity(simDef, { x: postVx, y: postVy });
+    Matter.Body.setVelocity(simDef, { x: vx0, y: vy0 });
     Matter.Body.setAngularVelocity(simDef, defender.angularVelocity || 0);
 
-    // 攻撃者本体（跳ね返って攻撃者に再接触するケースの誤判定を完全防止！）
+    // 攻撃者本体も実機と同一の動的複合ボディで再現（静的ボディ化による接触重なり爆発を完全防止！）
+    let simAtk = null;
+    const dynamicBodies = [simDef];
     const extraBodies = [];
     if (attacker && attacker !== defender) {
-      const atkIsStopped = Boolean(attacker._spStopAtImpact || Matter.Body.getSpeed(attacker) < 0.2);
-      const simAtk = Matter.Bodies.circle(
-        attacker.position.x,
-        attacker.position.y,
-        38 * (attacker.scaleMult || 1.0),
-        {
-          isStatic: atkIsStopped,
-          restitution: attacker.restitution || 0.92,
-          frictionAir: attacker.frictionAir || 0.015,
-          label: 'pred_atk'
+      const atkSpd = Matter.Body.getSpeed(attacker);
+      const atkIsStopped = Boolean(attacker._spStopAtImpact || atkSpd < 0.25);
+      // 接触直後に防御側が攻撃側から離れる向きに飛んでいて攻撃側が静止中なら、初期重なり干渉を防ぐため距離が十分ある時のみ配置
+      const distAD = Math.hypot(defender.position.x - attacker.position.x, defender.position.y - attacker.position.y);
+      const dotAway = (defender.position.x - attacker.position.x) * vx0 + (defender.position.y - attacker.position.y) * vy0;
+      const skipOverlapStaticAtk = atkIsStopped && distAD < 125 && dotAway > 0;
+      if (!skipOverlapStaticAtk) {
+        simAtk = this.createBody(
+          attacker.position.x,
+          attacker.position.y,
+          attacker.fighter,
+          'pred_atk',
+          attacker.scaleMult || 1.0,
+          false,
+          Boolean(attacker.isFatRound)
+        );
+        simAtk.frictionAir = attacker.frictionAir;
+        simAtk.restitution = attacker.restitution;
+        Matter.Body.setAngle(simAtk, attacker.angle);
+        if (!atkIsStopped) {
+          Matter.Body.setVelocity(simAtk, { x: attacker.velocity.x, y: attacker.velocity.y });
+          Matter.Body.setAngularVelocity(simAtk, attacker.angularVelocity || 0);
         }
-      );
-      if (!atkIsStopped) {
-        Matter.Body.setVelocity(simAtk, { x: attacker.velocity.x, y: attacker.velocity.y });
+        // 実機と同じ動的ボディとして配置（静的ボディ化しない！）
+        dynamicBodies.push(simAtk);
+        extraBodies.push(simAtk);
       }
-      extraBodies.push(simAtk);
     }
 
-    // 分身ダミーも進路上の障害物として考慮（POWER・ROLL被弾相手は貫通）
+    // 分身ダミー・レイド護衛も進路上の実体として考慮
     if (!skipGimmicksForSpVictim && this.clones?.length) {
       this.clones.forEach((cl) => {
-        extraBodies.push(Matter.Bodies.circle(cl.position.x, cl.position.y, 34 * (cl.scaleMult || 1.0), {
-          restitution: 0.9,
-          frictionAir: cl.frictionAir || 0.015,
-          label: 'pred_clone'
-        }));
+        const sc = this.createBody(
+          cl.position.x,
+          cl.position.y,
+          cl.fighter,
+          'pred_clone',
+          cl.scaleMult || 1.0,
+          false,
+          Boolean(cl.isFatRound)
+        );
+        sc.frictionAir = cl.frictionAir || 0.015;
+        sc.restitution = cl.restitution || 0.9;
+        Matter.Body.setAngle(sc, cl.angle || 0);
+        Matter.Body.setVelocity(sc, { x: cl.velocity?.x || 0, y: cl.velocity?.y || 0 });
+        extraBodies.push(sc);
+        dynamicBodies.push(sc);
       });
     }
     Matter.Composite.add(simEngine.world, [...statics, ...extraBodies, simDef]);
 
     const pendingRem = [];
     let pendingSimDefVel = null;
-    let simSpVictimExpireStep = simSpVictim ? 90 : -1;
+    let simTimeMs = 0;
     let simStepIdx = 0;
-    let nonBrokenBounceCount = 0;
+    let bounceCount = 0;
     let hitAtkAfterStart = false;
+
     Matter.Events.on(simEngine, 'collisionStart', (ev) => {
       for (const pair of ev.pairs) {
         const a = pair.bodyA.parent || pair.bodyA;
@@ -2747,38 +2876,51 @@ export class OhajikiGame {
         const other = a === simDef ? b : (b === simDef ? a : null);
         if (!other) continue;
         if (other.label === 'pred_atk') {
-          if (simStepIdx >= 2) {
+          if (simStepIdx >= 1) {
             hitAtkAfterStart = true;
-            nonBrokenBounceCount++;
+            bounceCount++;
           }
           continue;
         }
         if (other.label === 'pred_post' || other.label === 'pred_bumper' || other.label === 'pred_pillar' || other.label === 'pred_clone') {
-          // 複合ボディの複数パーツが同一障害物へ同ステップで触れた際の二重カウントを防止！
           if (simStepIdx - (other._lastPredBounceStep ?? -10) >= 3) {
             other._lastPredBounceStep = simStepIdx;
-            nonBrokenBounceCount++;
+            bounceCount++;
+            // 実機と同一のオフセンター接触回転トルクを再現！
+            if (other.label !== 'pred_clone') {
+              const rx = other.position.x - simDef.position.x;
+              const ry = other.position.y - simDef.position.y;
+              const cross = rx * simDef.velocity.y - ry * simDef.velocity.x;
+              const spinStat = (defender.fighter?.stats?.spin || 60) / 100;
+              if (Math.abs(cross) > 40) {
+                const glanceSpin = Math.sign(cross) * Math.min(0.32, (Math.abs(cross) / 2400) * (0.24 + spinStat * 0.28));
+                Matter.Body.setAngularVelocity(simDef, Math.max(-0.62, Math.min(0.62, simDef.angularVelocity + glanceSpin)));
+              }
+            }
           }
           continue;
         }
         if (other.label === 'pred_wall') {
           const w = other;
           if (w.simHp <= 0 || w._predRemoved) continue;
+          if (simTimeMs - (w.simLastHitMs ?? -9999) < 180) {
+            bounceCount++;
+            continue;
+          }
           const spd = Matter.Body.getSpeed(simDef);
-          if (simSpVictim && simStepIdx <= simSpVictimExpireStep) {
+
+          if (simSpVictim && simTimeMs <= simSpVictimUntilMs) {
+            w.simLastHitMs = simTimeMs;
             const wasIntactWall = w.simHp >= 2;
             const canPierce = Boolean(simSpVictim.canPierceIntactWall) || !wasIntactWall;
             w.simHp = 0;
             w.isSensor = true;
-            if (!w._predRemoved) {
-              w._predRemoved = true;
-              pendingRem.push(w);
-            }
+            w._predRemoved = true;
+            pendingRem.push(w);
             const outX = Math.cos(w.theta);
             const outY = Math.sin(w.theta);
             if (canPierce) {
-              // 実機と同じ260ms（約15ステップ）貫通継続猶予
-              simSpVictimExpireStep = Math.min(simSpVictimExpireStep, simStepIdx + 15);
+              simSpVictimUntilMs = Math.min(simSpVictimUntilMs, simTimeMs + 260);
               simSpVictim.canPierceIntactWall = true;
               const pierceSpd = Math.max(22.0, spd * 0.96);
               const pv = { x: outX * pierceSpd, y: outY * pierceSpd };
@@ -2795,38 +2937,55 @@ export class OhajikiGame {
               const sv = { x: -outX * 2.8, y: -outY * 2.8 };
               Matter.Body.setVelocity(simDef, sv);
               pendingSimDefVel = sv;
+              Matter.Body.setAngularVelocity(simDef, simDef.angularVelocity * 0.35);
             }
             continue;
           }
-          const heavyBreak = this.chaosMode === 'one_hit' || (simDef.damage >= 90 && spd >= 14.0);
-          if (heavyBreak || (w.simHp <= 1 && (spd >= 5.5 || simDef.damage >= 65))) {
-            w.simHp -= heavyBreak ? 2 : 1;
-            if (w.simHp <= 0 && !w._predRemoved) {
-              w._predRemoved = true;
-              w.isSensor = true;
-              pendingRem.push(w);
-              if (heavyBreak) {
-                const outX = Math.cos(w.theta);
-                const outY = Math.sin(w.theta);
-                const pv = { x: outX * Math.max(15, spd * 0.88), y: outY * Math.max(15, spd * 0.88) };
-                Matter.Body.setVelocity(simDef, pv);
-                pendingSimDefVel = pv;
-              }
+
+          if (this.chaosMode !== 'one_hit' && spd < 5.5 && simDef.damage < 65) {
+            bounceCount++;
+            continue;
+          }
+
+          // 実機 damageWall と100%一致：通常ヒットでも無傷壁(2->1)へしっかりヒビを入れる！
+          // 保守チェック（speedScale < 1.0）では heavyBreak 境界(14.0)にも安全マージンを設け、13.9 vs 14.1 の詐欺ズームを根絶！
+          w.simLastHitMs = simTimeMs;
+          const heavyThreshold = speedScale < 0.99 ? 15.2 : 14.0;
+          const heavyBreak = this.chaosMode === 'one_hit' || (simDef.damage >= 90 && spd >= heavyThreshold);
+          w.simHp -= heavyBreak ? 2 : 1;
+          if (w.simHp <= 0) {
+            w.simHp = 0;
+            w.isSensor = true;
+            w._predRemoved = true;
+            pendingRem.push(w);
+            if (heavyBreak) {
+              const outX = Math.cos(w.theta);
+              const outY = Math.sin(w.theta);
+              const pv = { x: outX * Math.max(15, spd * 0.88), y: outY * Math.max(15, spd * 0.88) };
+              Matter.Body.setVelocity(simDef, pv);
+              pendingSimDefVel = pv;
             } else {
-              nonBrokenBounceCount++;
+              // 通常ヒビ壁破壊はMatter.jsソルバーの跳ね返りを伴うため、壁破壊後の二次判定へ委ねる
+              bounceCount++;
             }
           } else {
-            nonBrokenBounceCount++;
+            bounceCount++;
           }
         }
       }
     });
 
-    for (let step = 0; step < 145; step++) {
+    // 氷床のロングスライド（最大7.6秒＝460ステップ）まで完全追跡！
+    const maxSteps = 460;
+    for (let step = 0; step < maxSteps; step++) {
       simStepIdx = step;
-      const stepSpd = Matter.Body.getSpeed(simDef);
-      // 実機と同じ動的サブステップ（1ステップ移動量10px以下）で完全一致させる！
-      const subDiv = Math.max(2, Math.min(10, Math.ceil(stepSpd / 10)));
+      simTimeMs = step * FIXED_DT;
+      let maxDynSpd = 0;
+      for (const db of dynamicBodies) {
+        const s = Matter.Body.getSpeed(db);
+        if (s > maxDynSpd) maxDynSpd = s;
+      }
+      const subDiv = Math.max(2, Math.min(10, Math.ceil(maxDynSpd / 10)));
       const subDt = FIXED_DT / subDiv;
       for (let sd = 0; sd < subDiv; sd++) {
         Matter.Engine.update(simEngine, subDt);
@@ -2840,52 +2999,128 @@ export class OhajikiGame {
           });
         }
       }
-      // 複数回の壁・バンパー反射や攻撃者への再接触を経る不安定軌道は、微小角度差で生還し得るため詐欺ズームを完全除外！
-      if (nonBrokenBounceCount >= 2 || hitAtkAfterStart) {
-        return false;
+
+      // 実機 applyQuickBrakingIfSlow と100%同一（260ms猶予・7500ms長時間減衰・0.72未満急減速）！
+      const shotAgeMs = shotAgeAtStart + simTimeMs;
+      if (shotAgeMs >= 260) {
+        const longShotDamp = shotAgeMs > 7500;
+        for (const db of dynamicBodies) {
+          const s = Matter.Body.getSpeed(db);
+          if (longShotDamp && s >= 0.72) {
+            Matter.Body.setVelocity(db, { x: db.velocity.x * 0.88, y: db.velocity.y * 0.88 });
+            Matter.Body.setAngularVelocity(db, db.angularVelocity * 0.88);
+          } else if (s > 0 && s < 0.72) {
+            Matter.Body.setVelocity(db, { x: db.velocity.x * 0.80, y: db.velocity.y * 0.80 });
+            Matter.Body.setAngularVelocity(db, db.angularVelocity * 0.80);
+            if (s < 0.26) {
+              Matter.Body.setVelocity(db, { x: 0, y: 0 });
+              Matter.Body.setAngularVelocity(db, 0);
+            }
+          }
+        }
       }
-      // 実機と同一の低速急ブレーキ（applyQuickBrakingIfSlow）を反映し、崖際生還を正確に予測！
+
       const curSpd = Matter.Body.getSpeed(simDef);
-      if (curSpd > 0 && curSpd < 0.72) {
-        Matter.Body.setVelocity(simDef, { x: simDef.velocity.x * 0.80, y: simDef.velocity.y * 0.80 });
-        Matter.Body.setAngularVelocity(simDef, simDef.angularVelocity * 0.80);
-        if (curSpd < 0.26) return false;
-      }
       if (!skipGimmicksForSpVictim) {
-        // 進路上にルーレットマスやハリセンがある場合は軌道が変わって生還し得るため、撃墜確定とみなさない！
-        if (this.roulettePads?.length && curSpd >= 1.0 && (nowTs - (defender.lastRouletteAt || -9999) + step * FIXED_DT) >= 1200) {
+        // ルーレット（ランダム方向発射）に吸われる場合は事前予測不可のためスキップ（発射直後に二次判定！）
+        if (this.roulettePads?.length && curSpd >= 1.0 && (nowTs - (defender.lastRouletteAt || -9999) + simTimeMs) >= 1200) {
           for (const pad of this.roulettePads) {
+            if (Math.hypot(pad.x - CENTER, pad.y - ARENA_Y) > this.currentRingOutRadius - 24) continue;
             if (Math.hypot(simDef.position.x - pad.x, simDef.position.y - pad.y) < pad.r + 22) {
-              return false;
+              return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
             }
           }
         }
-        if (this.harisens?.length && curSpd > 0.6) {
+        // ハリセン（実機と同一の680ms/550msクールダウンを考慮し、ハリセン発動直後のStep 0誤除外を解消！）
+        if (this.harisens?.length && curSpd > 0.6 && (nowTs - (defender.lastHarisenAt || -9999) + simTimeMs) > 680) {
           for (const hr of this.harisens) {
-            if (Math.hypot(simDef.position.x - hr.x, simDef.position.y - hr.y) < hr.r + 28) {
-              return false;
+            if ((nowTs - (hr.swingAt || -9999) + simTimeMs) < 550) continue;
+            if (Math.hypot(simDef.position.x - hr.x, simDef.position.y - hr.y) < hr.r + 26) {
+              return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
             }
           }
         }
+        // もち床の速度＆回転減衰を実機と完全一致させる！
         if (this.mochiPads?.length && curSpd >= 0.5) {
           for (const pad of this.mochiPads) {
             if (Math.hypot(simDef.position.x - pad.x, simDef.position.y - pad.y) < pad.r + 22) {
               Matter.Body.setVelocity(simDef, { x: simDef.velocity.x * 0.80, y: simDef.velocity.y * 0.80 });
+              Matter.Body.setAngularVelocity(simDef, simDef.angularVelocity * 0.82);
               break;
             }
           }
         }
       }
-      const d = Math.hypot(simDef.position.x - CENTER, simDef.position.y - ARENA_Y);
-      // 境界ギリギリや超低速転がり落ちによる詐欺ズームを完全排除しつつ、
-      // 勢いよくリング外へ抜け切るショットを漏れなく確定！
-      if (d > this.currentRingOutRadius + 18) {
-        if (curSpd < 1.8) return false;
-        if (nonBrokenBounceCount >= 1 && curSpd < 14.0) return false;
-        return true;
+
+      // 攻撃側が防御側より先に場外へ落ちる（自爆先決着）ケースは防御側KOのズームを出さない！
+      const dDef = Math.hypot(simDef.position.x - CENTER, simDef.position.y - ARENA_Y);
+      const dAtk = simAtk ? Math.hypot(simAtk.position.x - CENTER, simAtk.position.y - ARENA_Y) : 0;
+      if (dAtk > this.currentRingOutRadius && dDef <= this.currentRingOutRadius) {
+        return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
       }
-      if (curSpd < 0.35) {
-        return false;
+      if (dDef > this.currentRingOutRadius) {
+        if (dAtk > this.currentRingOutRadius && dAtk > dDef) {
+          return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
+        }
+        return {
+          ko: true,
+          bounces: bounceCount,
+          hitAtk: hitAtkAfterStart,
+          exitSpd: curSpd,
+          margin: dDef - this.currentRingOutRadius
+        };
+      }
+      if (curSpd < 0.26 && shotAgeMs >= 260) {
+        return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
+      }
+    }
+    return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
+  }
+
+  predictDefenderRingOut(defender, postVx, postVy, attacker = null, opts = null) {
+    const maxBounces = opts?.allowEdgeGlance ? 1 : 0;
+    const minSlowExitSpd = opts?.allowEdgeGlance ? 1.4 : 0.5;
+    const base = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 1.0);
+    if (!base.ko) return false;
+    // 中央衝突・二次判定は厳格0反射、外周出口カスり(Tier3)は全4光線とも「1カスり以内・確実高速退出」を満たす場合のみ許可！
+    if (base.hitAtk || base.bounces > maxBounces) return false;
+    // 速度-5%＆角度±1.8°の微小摂動すべてで「再接触なし・確実場外」を満たす時だけ確定（角カスり詐欺ズームを根絶！）
+    const safeSlow = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 0.95);
+    if (!safeSlow.ko || safeSlow.hitAtk || safeSlow.bounces > maxBounces || safeSlow.exitSpd < minSlowExitSpd) return false;
+    const ang = Math.atan2(postVy, postVx);
+    const spd = Math.hypot(postVx, postVy);
+    for (const da of [-0.032, 0.032]) {
+      const chk = this.runRingOutShadowRollout(defender, Math.cos(ang + da) * spd, Math.sin(ang + da) * spd, attacker, 0.97);
+      if (!chk.ko || chk.hitAtk || chk.bounces > maxBounces) return false;
+    }
+    return true;
+  }
+
+  /**
+   * 第3層セーフティネット：複雑な多段反射・サドンデス・氷床ロングスライド等で初回衝突時は保留されたが、
+   * リング外周手前（残り108px以内）で障害物ゼロ＆外向き進行が確定した瞬間に確実にフィニッシュズームを発火！
+   */
+  checkFinalEdgeFinishZoom(now) {
+    if (this.finished || this.koSequence || !this.fighterTouchedDuringTurn) return false;
+    if (this.finishZoom && now - this.finishZoom.startAt <= 1800) return false;
+    const edgeStartR = Math.max(120, this.currentRingOutRadius - 108);
+    // ターン制では相手撃墜確定時のみ発動（自爆跳ね返りは除外）
+    const targets = (this.turnMode === 'turn' && (this.activeShotTurnShooter === 'p1' || this.activeShotTurnShooter === 'p2'))
+      ? [this.activeShotTurnShooter === 'p1' ? this.p2 : this.p1]
+      : [this.p2, this.p1];
+    for (const b of targets) {
+      if (!b || b.rouletteHold) continue;
+      const dx = b.position.x - CENTER;
+      const dy = b.position.y - ARENA_Y;
+      const d = Math.hypot(dx, dy);
+      if (d < edgeStartR || d > this.currentRingOutRadius) continue;
+      const radialVel = (dx * b.velocity.x + dy * b.velocity.y) / Math.max(1, d);
+      if (radialVel < 0.8) continue;
+      const other = b === this.p1 ? this.p2 : this.p1;
+      if (this.predictDefenderRingOut(b, b.velocity.x, b.velocity.y, other, { allowEdgeGlance: true })) {
+        playSE('hit_heavy', 0.42);
+        this.triggerFinishZoomFX(b.position.x, b.position.y, Math.atan2(b.velocity.y, b.velocity.x), now, '#ff2442', false);
+        return true;
       }
     }
     return false;
@@ -3135,6 +3370,9 @@ export class OhajikiGame {
   applyShotToActor(actor, shot) {
     const now = performance.now();
     this.shotMovedAt = now;
+    if (this.turnMode === 'turn' && (actor.label === 'p1' || actor.label === 'p2')) {
+      this.activeShotTurnShooter = actor.label;
+    }
     const useSp = Boolean(shot.spUsed && this.getSpRemainingUses(actor) > 0 && (actor.spGauge || 0) >= 100);
     const profile = getFighterSpProfile(actor.fighter);
     actor.turboReady = false;
@@ -3394,7 +3632,6 @@ export class OhajikiGame {
     this.setSpPassThrough(attacker, false);
 
     const isSwingLethalKO =
-      !hasArmor &&
       this.predictDefenderRingOut(defender, throwVx, throwVy, attacker) &&
       (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
@@ -4320,7 +4557,9 @@ export class OhajikiGame {
               }
               if (this.finished || this.koSequence || performance.now() <= this.hitStopUntil) break;
             }
-            // フィニッシュズーム等の静止演出がサブステップ内で発動した場合は、
+            // 全サブステップ完了後（衝突重なり解消・壁削除・速度確定後）に厳密フィニッシュズーム判定！
+            this.flushPendingFinishZoom(realNow);
+            // フィニッシュズーム等の静止演出が発動した場合は、
             // もち床減速やハリセン等が静止前フレームに1回だけ暴発しないよう即座にwhileを抜ける！
             if (this.finished || this.koSequence || performance.now() <= this.hitStopUntil) {
               if (performance.now() <= this.hitStopUntil) this.physicsAccum = 0;
@@ -4863,6 +5102,9 @@ export class OhajikiGame {
       this.triggerRoundDecision(fallenLabel, now);
       return;
     }
+
+    // 第3層：多段反射・氷床・サドンデス等でリング際まで到達し場外確定した瞬間の取りこぼし防止ズーム！
+    this.checkFinalEdgeFinishZoom(now);
 
     if ((this.turn === 'wait_p2' || this.turn === 'wait_p1' || this.turn === 'wait_simul') && this.isSettled()) {
       // 追加要素②：崖際ギリギリ生存ボーナス（通常状態で外周から42px以内でピタッと生還！）

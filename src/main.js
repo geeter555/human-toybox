@@ -6581,8 +6581,9 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
     }, holdMs);
   });
 
-  const handleEnd = (isCancel = false) => {
+  const handleEnd = (e, isCancel = false) => {
     if (activePointerId === null) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
     activePointerId = null;
     if (isCancel || isBattleBlockingModalOpen()) {
       if (isCharged) onChargeCancel?.();
@@ -6600,9 +6601,9 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
     }
   };
 
-  el.addEventListener('pointerup', () => handleEnd(false));
-  el.addEventListener('pointercancel', () => handleEnd(true));
-  el.addEventListener('lostpointercapture', () => handleEnd(false));
+  el.addEventListener('pointerup', (e) => handleEnd(e, false));
+  el.addEventListener('pointercancel', (e) => handleEnd(e, false));
+  el.addEventListener('lostpointercapture', (e) => handleEnd(e, false));
 }
 
 bindTapOrHoldActionButton(
@@ -6611,7 +6612,7 @@ bindTapOrHoldActionButton(
   () => activeGame?.actionChargeStart?.('upper'),
   () => activeGame?.actionChargeRelease?.('upper'),
   () => activeGame?.actionChargeCancel?.(),
-  210
+  260
 );
 bindTapOrHoldActionButton(
   'btn-rag-kick',
@@ -6619,7 +6620,7 @@ bindTapOrHoldActionButton(
   () => activeGame?.actionChargeStart?.('throw'),
   () => activeGame?.actionChargeRelease?.('throw'),
   () => activeGame?.actionChargeCancel?.(),
-  215
+  260
 );
 (() => {
   const gBtn = document.getElementById('btn-rag-guard');

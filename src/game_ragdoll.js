@@ -222,6 +222,7 @@ export class RagdollBrawlGame {
       spGauge: 0,
       guardHp: 2,
       maxGuardHp: 2,
+      guardRegenProgress: 0,
       guardReleasedAt: 0,
       guardCrackedAt: 0,
       guardResetAt: 0,
@@ -318,19 +319,9 @@ export class RagdollBrawlGame {
     const maxGuardHp = my?.maxGuardHp || 2;
     const curGuardHp = my?.guardHp ?? maxGuardHp;
     const guardCracked = curGuardHp < maxGuardHp;
-    let guardRegenPct = 0;
-    if (guardCracked && my) {
-      if (curGuardHp <= 0 && my.guardResetAt > 0) {
-        const rem = Math.max(0, my.guardResetAt - now);
-        guardRegenPct = Math.max(0, Math.min(100, Math.round((1 - rem / 450) * 50) * 2));
-      } else if (!guardHolding && now >= (my.stunUntil || 0)) {
-        const regenStart = Math.max(my.guardReleasedAt || 0, my.guardCrackedAt || 0, my.stunUntil || 0);
-        if (regenStart > 0) {
-          const el = Math.max(0, now - regenStart);
-          guardRegenPct = Math.max(0, Math.min(100, Math.round((el / 1200) * 50) * 2));
-        }
-      }
-    }
+    const guardRegenPct = (guardCracked && my)
+      ? Math.max(0, Math.min(100, Math.round((my.guardRegenProgress || 0) * 50) * 2))
+      : 0;
     const key = `${p1Sp}_${p2Sp}_${ready ? 1 : 0}_${my?.typeKey || ''}_${hintAction || ''}_${comboStep}_${guardHolding ? 1 : 0}_${guardCracked ? 1 : 0}_${guardRegenPct}`;
     if (key === this._lastSpNotifyKey) return;
     this._lastSpNotifyKey = key;
@@ -377,45 +368,45 @@ export class RagdollBrawlGame {
     const typeStartupBonus = isSpeedType ? 22 : 0;
     const typeRecoveryBonus = isSpeedType ? 25 : 0;
     if (kind === 'punch') {
-      // 弱単押し：3連自動パンチ（見てからガードが間に合うゆったりテンポ＆コンボ繋がりやすい設計！）
-      const stepStartup = comboStep === 1 ? 190 : (comboStep === 2 ? 220 : 220);
-      const stepRec = comboStep < 2 ? Math.max(85, 118 - typeRecoveryBonus) : Math.max(155, 215 - typeRecoveryBonus);
+      // 弱単押し：3連自動パンチ（強攻撃を確実に潰せるキレのある発生165ms＆軽快テンポ！）
+      const stepStartup = comboStep === 1 ? 145 : (comboStep === 2 ? 170 : 165);
+      const stepRec = comboStep < 2 ? Math.max(70, 95 - typeRecoveryBonus) : Math.max(130, 175 - typeRecoveryBonus);
       return {
-        startupMs: Math.round(Math.max(155, Math.min(265, stepStartup - spdFast - typeStartupBonus))),
-        activeMs: comboStep === 2 ? 195 : 135,
+        startupMs: Math.round(Math.max(115, Math.min(205, stepStartup - spdFast - typeStartupBonus))),
+        activeMs: comboStep === 2 ? 185 : 145,
         recoveryMs: stepRec
       };
     }
     if (kind === 'upper') {
-      // 弱長押し離し：跳びアッパー（昇龍のように跳び上がり、投げ回避＋空中キック追撃可／外すと着地まで無防備！）
+      // 弱長押し離し：跳びアッパー（昇龍のように高く跳び上がり、投げ回避＋空中キック追撃可！）
       return {
-        startupMs: Math.round(Math.max(170, Math.min(270, 220 - spdFast - typeStartupBonus))),
-        activeMs: 235,
-        recoveryMs: Math.max(245, 305 - typeRecoveryBonus)
+        startupMs: Math.round(Math.max(135, Math.min(215, 175 - spdFast - typeStartupBonus))),
+        activeMs: 225,
+        recoveryMs: Math.max(215, 265 - typeRecoveryBonus)
       };
     }
     if (kind === 'kick') {
-      // 跳びアッパー命中後の空中追撃キックは超高速発生（175ms）で余裕をもってコンボが繋がる！
+      // 跳びアッパー命中後の空中追撃キックは超高速発生（165ms）で余裕をもってコンボが繋がる！
       if (!actor.grounded) {
         return {
-          startupMs: Math.round(Math.max(135, Math.min(205, 175 - spdFast * 0.5 - (isSpeedType ? 15 : 0)))),
+          startupMs: Math.round(Math.max(125, Math.min(195, 165 - spdFast * 0.5 - (isSpeedType ? 15 : 0)))),
           activeMs: 220,
-          recoveryMs: Math.max(145, 185 - typeRecoveryBonus)
+          recoveryMs: Math.max(140, 175 - typeRecoveryBonus)
         };
       }
-      // 強単押し：大振りキック（オレンジ炎の溜めをしっかり見て弱で潰せる読み合いテンポ！）
+      // 強単押し：大振りキック（テンポ良く振れて、かつ弱パンチでしっかり割り込み潰しできる395ms！）
       return {
-        startupMs: Math.round(Math.max(375, Math.min(520, 470 - spdFast - typeStartupBonus))),
-        activeMs: 210,
-        recoveryMs: Math.max(195, 255 - typeRecoveryBonus)
+        startupMs: Math.round(Math.max(320, Math.min(445, 395 - spdFast - typeStartupBonus))),
+        activeMs: 205,
+        recoveryMs: Math.max(165, 215 - typeRecoveryBonus)
       };
     }
     if (kind === 'throw') {
       // 強長押し離し：投げ（ガード完全一撃貫通・掴み叩きつけ！）
       return {
-        startupMs: Math.round(Math.max(255, Math.min(375, 325 - spdFast - typeStartupBonus))),
-        activeMs: 210,
-        recoveryMs: Math.max(195, 255 - typeRecoveryBonus)
+        startupMs: Math.round(Math.max(210, Math.min(315, 270 - spdFast - typeStartupBonus))),
+        activeMs: 200,
+        recoveryMs: Math.max(165, 220 - typeRecoveryBonus)
       };
     }
     if (kind === 'guard') {
@@ -460,10 +451,10 @@ export class RagdollBrawlGame {
     if (!actor.grounded) {
       return false;
     }
-    // 瞬時カウンター操作性：ガード中に相手が蹴ってきた/隙を見せた時は、ガード硬直前でも即座に技へ切り替え可能！
+    // 瞬時カウンター操作性：ガード中に相手が強攻撃を構えた時は20ms経過後から即座に弱攻撃等で割り込み切替可能！
     if (actor.action && actor.action.kind === 'guard') {
       const ph = this.getActionPhase(actor, now);
-      if (ph.phase === 'active' && kind !== 'guard' && (now - actor.action.startAt) >= 85) {
+      if (ph.phase === 'active' && kind !== 'guard' && (now - actor.action.startAt) >= 20) {
         return true;
       }
       return false;
@@ -576,8 +567,9 @@ export class RagdollBrawlGame {
     }
 
     const timings = this.getActionTimings(actor, kind, comboStep);
+    const isAirKickAction = kind === 'kick' && !actor.grounded;
     // 空中キック追撃発動時は双方を一瞬フワッと浮かせつつ相手へ飛び込み、確実に空中で叩き込める！
-    if (kind === 'kick' && !actor.grounded) {
+    if (isAirKickAction) {
       const dirToFoe = foe.x >= actor.x ? 1 : -1;
       actor.vx = dirToFoe * 4.5;
       actor.vy = Math.min(actor.vy, -3.6);
@@ -590,6 +582,7 @@ export class RagdollBrawlGame {
     actor.action = {
       kind,
       comboStep,
+      isAirKick: isAirKickAction,
       startAt: now,
       ...timings,
       // ガードは長押し中ずっと完全持続（時間切れなし！）
@@ -841,7 +834,7 @@ export class RagdollBrawlGame {
         if (ph.phase === 'done') {
           const endedKind = f.action.kind;
           f.action = null;
-          f.cooldownUntil = now + 95;
+          f.cooldownUntil = now + 65;
           if (endedKind === 'guard') f.guardReleasedAt = now;
         }
       }
@@ -1024,6 +1017,7 @@ export class RagdollBrawlGame {
         const my = (atk.y + def.y) * 0.5 - 24;
         if ((def.guardHp || 2) > 1) {
           def.guardHp = 1;
+          def.guardRegenProgress = 0;
           def.guardCrackedAt = now;
           def.vx = dir * 10.2;
           atk.vx = -dir * 4.4;
@@ -1041,8 +1035,9 @@ export class RagdollBrawlGame {
         }
         // 2発目命中：シールド完全粉砕 BREAK!!
         def.guardHp = 0;
-        def.guardResetAt = now + 450;
-        def.guardReleasedAt = now + 450;
+        def.guardRegenProgress = 0;
+        def.guardResetAt = now + 550;
+        def.guardReleasedAt = now + 550;
         this.statsCounters[atk.owner].guardBreaks++;
         this.applyDirectHit(atk, def, 'guard_break', now);
         continue;
@@ -1154,6 +1149,7 @@ export class RagdollBrawlGame {
     }
     if ((defender.guardHp || 2) > 1) {
       defender.guardHp = 1;
+      defender.guardRegenProgress = 0;
       defender.guardCrackedAt = now;
     }
 
@@ -1383,6 +1379,7 @@ export class RagdollBrawlGame {
     const defHasArmor = now < (victim.armorUntil || 0);
     // アッパーで打ち上げた相手を空中で追撃するとエリアルボーナス+20%!!
     const isAirJuggle = !isUpper && !isThrow && (
+      Boolean(attacker.action?.isAirKick) ||
       (!victim.grounded && (FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - victim.y) >= 24) ||
       (!attacker.grounded && now <= (victim.upperJuggledUntil || 0))
     );
@@ -1640,6 +1637,17 @@ export class RagdollBrawlGame {
       } else {
         f.displayHp = f.hp;
       }
+      // ガード自然回復：被弾・硬直・ガード継続・ヒットストップ等のあらゆる影響を受けず常に一定スピードで回復！
+      if (!this.readyLocked && !this.finished && now >= (this.roundPauseUntil || 0) && f.hp > 0 && f.guardHp < f.maxGuardHp) {
+        const regenDurMs = f.guardHp <= 0 ? 550 : 1200;
+        f.guardRegenProgress = Math.min(1, (f.guardRegenProgress || 0) + dt / regenDurMs);
+        if (f.guardRegenProgress >= 1) {
+          f.guardHp = f.maxGuardHp;
+          f.guardRegenProgress = 0;
+          f.guardResetAt = 0;
+          this.shockRings.push({ x: f.x, y: f.y - 16, maxR: 112, color: '#7dd3fc', born: now, dur: 260 });
+        }
+      }
     }
 
     const ks = this.koSequence;
@@ -1811,23 +1819,12 @@ export class RagdollBrawlGame {
   }
 
   stepPhysics(now) {
-    // 遅延ダメージ赤バー追従 ＋ ガード耐久の自然回復（ガードを解いて1.2秒で満タン回復！）
+    // 遅延ダメージ赤バー追従（ガード自然回復は stepDisplayHpAndKo で一切阻害されず一定速度進行！）
     for (const f of [this.p1, this.p2]) {
       if (f.displayHp > f.hp) {
         f.displayHp = Math.max(f.hp, f.displayHp - Math.max(0.45, (f.displayHp - f.hp) * 0.09));
       } else {
         f.displayHp = f.hp;
-      }
-      const isGuarding = Boolean(f.action && f.action.kind === 'guard');
-      if (f.guardHp <= 0 && f.guardResetAt > 0 && now >= f.guardResetAt && now >= f.stunUntil) {
-        f.guardHp = f.maxGuardHp;
-        f.guardResetAt = 0;
-      } else if (!isGuarding && f.guardHp > 0 && f.guardHp < f.maxGuardHp && now >= f.stunUntil) {
-        const regenRef = Math.max(f.guardReleasedAt || 0, f.guardCrackedAt || 0, f.stunUntil || 0);
-        if (regenRef > 0 && (now - regenRef) >= 1200) {
-          f.guardHp = f.maxGuardHp;
-          this.shockRings.push({ x: f.x, y: f.y - 16, maxR: 112, color: '#7dd3fc', born: now, dur: 260 });
-        }
       }
     }
 
@@ -1989,6 +1986,7 @@ export class RagdollBrawlGame {
       f.hp = f.maxHp;
       f.displayHp = f.maxHp;
       f.guardHp = f.maxGuardHp;
+      f.guardRegenProgress = 0;
       f.guardReleasedAt = 0;
       f.guardCrackedAt = 0;
       f.guardResetAt = 0;
