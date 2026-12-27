@@ -5929,33 +5929,26 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     const spFill = document.getElementById('sp-gauge-fill');
     const spLbl = document.getElementById('sp-btn-label');
     if (!spBtn || !spFill || !spLbl) return;
-    const maxUses = Number.isFinite(spState.maxUses) ? spState.maxUses : 1;
-    const remUses = Number.isFinite(spState.remainingUses) ? spState.remainingUses : maxUses;
-    const exhausted = Boolean(spState.exhausted) || remUses <= 0;
-    const pct = exhausted ? 0 : Math.max(0, Math.min(100, Math.round(spState.gauge || 0)));
+    const pct = Math.max(0, Math.min(100, Math.round(spState.gauge || 0)));
     spFill.style.width = `${pct}%`;
-    spBtn.disabled = exhausted || !spState.ready;
-    spBtn.classList.toggle('is-ready', Boolean(!exhausted && spState.ready && !spState.armed));
-    spBtn.classList.toggle('is-armed', Boolean(!exhausted && spState.armed));
-    const useTag = maxUses < 50 ? `（残${remUses}/${maxUses}）` : '';
+    spBtn.disabled = !spState.ready;
+    spBtn.classList.toggle('is-ready', Boolean(spState.ready && !spState.armed));
+    spBtn.classList.toggle('is-armed', Boolean(spState.armed));
     const spShort = spState.spProfile?.short || 'SP';
-    if (exhausted) {
-      spLbl.textContent = `必殺SP 使用済み（0/${maxUses}）`;
-    } else if (spState.armed) {
+    if (spState.armed) {
       spLbl.textContent = `必殺ON：${spShort}!!`;
     } else if (spState.ready) {
-      spLbl.textContent = `必殺：${spShort} 発動!!${useTag}`;
+      spLbl.textContent = `必殺：${spShort} 発動!!`;
     } else {
-      spLbl.textContent = `必殺[${spShort}] ${pct}%${useTag}`;
+      spLbl.textContent = `必殺[${spShort}] ${pct}%`;
     }
   };
-  const initMaxSpUses = ohajikiChaosMode === 'hundred_slash' ? 99 : (ohajikiTargetWins >= 4 ? 2 : 1);
   syncSpBtnUI({
     gauge: 0,
     ready: false,
     armed: false,
-    remainingUses: initMaxSpUses,
-    maxUses: initMaxSpUses,
+    remainingUses: Infinity,
+    maxUses: Infinity,
     exhausted: false,
     spProfile: getFighterSpProfile(myFighter)
   });

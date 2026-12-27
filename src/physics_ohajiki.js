@@ -189,11 +189,11 @@ export const GIMMICK_PRESETS = {
 const TRAP_TYPE_POOL = ['bumper', 'mini_pillar', 'mochi_pad', 'roulette_pad', 'harisen'];
 
 const ITEM_TYPES = [
-  { id: 'big', tag: 'どすこい太り!', color: '#ff5429', rim: '#ffe047', badgeBg: '#fff3e0' },
-  { id: 'bunshin', tag: '分身の術!', color: '#9b5de5', rim: '#ffe047', badgeBg: '#f5ebff' },
-  { id: 'turbo', tag: '超スピード!', color: '#00b4ff', rim: '#ffe047', badgeBg: '#e6f9ff' },
-  { id: 'heal', tag: '回復 -35%', color: '#1fd173', rim: '#ffffff', badgeBg: '#e9fff2' },
-  { id: 'sp_max', tag: 'SP MAX!', color: '#ff9500', rim: '#ffe047', badgeBg: '#fff8d6' }
+  { id: 'big', tag: 'どすこい太り!', color: '#ff5429', rim: '#ffe047', badgeBg: '#fff3e0', weight: 23 },
+  { id: 'bunshin', tag: '分身の術!', color: '#9b5de5', rim: '#ffe047', badgeBg: '#f5ebff', weight: 23 },
+  { id: 'turbo', tag: '超スピード!', color: '#00b4ff', rim: '#ffe047', badgeBg: '#e6f9ff', weight: 23 },
+  { id: 'heal', tag: '回復 -35%', color: '#1fd173', rim: '#ffffff', badgeBg: '#e9fff2', weight: 23 },
+  { id: 'sp_max', tag: 'SP MAX!', color: '#ff9500', rim: '#ffe047', badgeBg: '#fff8d6', weight: 8 }
 ];
 
 const HAPPENING_EVENTS = [
@@ -259,10 +259,8 @@ export class OhajikiGame {
     this.targetWins = this.chaosMode === 'hundred_slash'
       ? 100
       : Math.max(1, Math.min(5, Number(opts.targetWins ?? opts.maxStocks) || 3));
-    // 必殺SPの試合内使用回数制限（1〜3勝：1試合1回／4〜5勝：1試合2回）
-    this.spMaxUses = this.chaosMode === 'hundred_slash'
-      ? 99
-      : (this.targetWins >= 4 ? 2 : 1);
+    // 必殺SPの使用回数は完全無制限！（ゲージ100%で何度でも発動可能）
+    this.spMaxUses = Infinity;
     this.turnMode = opts.turnMode === 'simul' ? 'simul' : 'turn';
     this.p1Wins = 0;
     this.p2Wins = 0;
@@ -735,7 +733,7 @@ export class OhajikiGame {
 
   getSpRemainingUses(body) {
     if (!body) return 0;
-    return Math.max(0, this.spMaxUses - (body.spUsedCount || 0));
+    return Infinity;
   }
 
   setSpPassThrough(body, mode) {
@@ -2516,11 +2514,19 @@ export class OhajikiGame {
 
     // ギミック・キャラとの間に最低18px以上の明確な隙間がある位置のみ出現させる
     if (bestSpot && bestClearance >= 18) {
-      // SP MAXアイテムは試合中1回取得されるまで候補に含める（取られずにラウンド跨ぎ等で消えた場合は再出現！）
-      const canUseSpAny =
-        this.getSpRemainingUses(this.p1) > 0 || this.getSpRemainingUses(this.p2) > 0;
-      const pool = ITEM_TYPES.filter((it) => it.id !== 'sp_max' || (!this.spMaxItemPicked && canUseSpAny));
-      const typeObj = pool[Math.floor(Math.random() * pool.length)];
+      // SP MAXはレア枠（出現率8%・他4種は各23%）。両者すでにSP100%満タン時は候補から外す
+      const bothSpFull = (this.p1?.spGauge || 0) >= 100 && (this.p2?.spGauge || 0) >= 100;
+      const pool = ITEM_TYPES.filter((it) => it.id !== 'sp_max' || !bothSpFull);
+      const totalWeight = pool.reduce((sum, it) => sum + (it.weight || 20), 0);
+      let roll = Math.random() * totalWeight;
+      let typeObj = pool[0];
+      for (const it of pool) {
+        roll -= (it.weight || 20);
+        if (roll <= 0) {
+          typeObj = it;
+          break;
+        }
+      }
       this.activeItem = { x: bestSpot.x, y: bestSpot.y, r: itemR, typeId: typeObj.id };
       const popNow = performance.now();
       this.shockRings.push({ x: bestSpot.x, y: bestSpot.y, maxR: 64, color: '#ffe047', born: popNow, dur: 300 });
@@ -2568,19 +2574,12 @@ export class OhajikiGame {
           this.addPopup('全回復 0%!', px, py, '#1fd173');
         } else if (pickedId === 'sp_max') {
           this.spMaxItemPicked = true;
-          const rem = this.getSpRemainingUses(b);
-          if (rem > 0) {
-            this.addSpGauge(b, 100);
-            playSE('confirm_big', 0.96);
-            announceAction('item_sp_max', `${actorName}が\n必殺ゲージ満タンだぜェェ！`, { minGapMs: 350 });
-            this.addPopup('SP MAX!!', px, py, '#ffe047');
-            this.shockRings.push({ x: px, y: py, maxR: 122, color: '#ffe047', born: performance.now(), dur: 400 });
-            this.spawnBurst(px, py, '#ffe047', 22);
-          } else {
-            playSE('confirm_big', 0.8);
-            this.addPopup('SP奪取!', px, py, '#ff9500');
-            this.shockRings.push({ x: px, y: py, maxR: 88, color: '#ff9500', born: performance.now(), dur: 320 });
-          }
+          this.addSpGauge(b, 100);
+          playSE('confirm_big', 0.96);
+          announceAction('item_sp_max', `${actorName}が\n必殺ゲージ満タンだぜェェ！`, { minGapMs: 350 });
+          this.addPopup('SP MAX!!', px, py, '#ffe047');
+          this.shockRings.push({ x: px, y: py, maxR: 122, color: '#ffe047', born: performance.now(), dur: 400 });
+          this.spawnBurst(px, py, '#ffe047', 22);
         }
         this.spawnBurst(px, py, '#ffffff', 14);
         break;

@@ -927,6 +927,38 @@ test('SP蓄積＆吹っ飛び率テンポ：通常フルヒットで16〜30%ダ�
   assert(g.p2.spGauge >= 8, `防御側のSP蓄積が遅すぎる (${g.p2.spGauge}%)`);
 });
 
+// --- TEST 23: 必殺SP完全無制限＆SP MAXアイテム低出現率（8%前後） ---
+test('必殺SP完全無制限＆SP MAX低出現率：同一試合で3回以上SP発動でき、SP MAX出現率が通常アイテムより大幅に低い', () => {
+  virtualNowMs += 2500;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  for (let k = 1; k <= 3; k++) {
+    g.addSpGauge(g.p1, 100);
+    assert(g.p1.spGauge === 100 && g.getSpRemainingUses(g.p1) > 0, `${k}回目のSPチャージが制限された`);
+    const s = g.computeVelocityForShot(g.p1, 124, 0, 124, true);
+    g.applyShotToActor(g.p1, { ...s, spUsed: true });
+    assert(g.p1.spActiveShot === true && g.p1.spUsedCount === k, `${k}回目の必殺SPが発動しなかった`);
+    g.p1.spActiveShot = false;
+  }
+
+  // SP MAX出現率の統計確認（500回試行で通常アイテム各~23%に対しSP MAXは~8%＝14%未満）
+  let spMaxCnt = 0;
+  let totalSpawned = 0;
+  g.p1.spGauge = 0;
+  g.p2.spGauge = 0;
+  for (let i = 0; i < 600; i++) {
+    g.activeItem = null;
+    g.roundTurnCount = 2;
+    g.maybeSpawnStageItem();
+    if (g.activeItem) {
+      totalSpawned++;
+      if (g.activeItem.typeId === 'sp_max') spMaxCnt++;
+    }
+  }
+  const rate = totalSpawned > 0 ? spMaxCnt / totalSpawned : 0;
+  assert(totalSpawned >= 100, `アイテム出現数が少なすぎる (${totalSpawned})`);
+  assert(rate < 0.14, `SP MAXの出現率が高すぎる (${(rate * 100).toFixed(1)}%)`);
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);
