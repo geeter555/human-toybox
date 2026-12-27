@@ -783,8 +783,14 @@ export function drawComicParticle(ctx, pt, now) {
       ctx.stroke();
     }
   } else if (pt.kind === 'star') {
-    const r = (pt.size || 8) * (1 - p * 0.45);
-    drawComicStar4(ctx, pt.x, pt.y, r, pt.color || '#ffe047', INK_DARK, 1.5);
+    // 縁なし自然発光4芒星スパーク（PixiJSソフトVFXと質感統一）
+    const r = (pt.size || 8) * (1 - p * 0.42);
+    ctx.save();
+    ctx.shadowColor = pt.color || '#ffe047';
+    ctx.shadowBlur = 7;
+    drawComicStar4(ctx, pt.x, pt.y, r, pt.color || '#ffe047', null, 0);
+    drawComicStar4(ctx, pt.x, pt.y, r * 0.52, '#ffffff', null, 0);
+    ctx.restore();
   } else if (pt.kind === 'streak') {
     const spd = Math.hypot(pt.vx, pt.vy);
     const tailMult = Math.max(2.2, Math.min(4.8, spd * 0.85));
@@ -796,24 +802,29 @@ export function drawComicParticle(ctx, pt, now) {
       pt.y + pt.vy * 0.8,
       Math.max(1.8, (pt.size || 3.4) * (1 - p * 0.5)),
       pt.color || '#ffe047',
-      INK_DARK,
-      1.2
+      null,
+      0
     );
   } else {
-    const r = Math.max(2, (pt.size || 4.8) * (1 - p * 0.45));
+    const r = Math.max(2, (pt.size || 4.8) * (1 - p * 0.42));
+    ctx.save();
+    ctx.shadowColor = pt.color || '#ffe047';
+    ctx.shadowBlur = 6;
     ctx.fillStyle = pt.color || '#ffe047';
-    ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, r * 0.46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   ctx.restore();
 }
 
 // =========================================================================
-// Tier A-⑦：SPEED 照準ロック＆反射閃光（細縁4隅ブラケット＋V字リコシェ星）
+// Tier A-⑦：SPEED 照準ロック（縁なし発光ホログラム4隅ブラケット）
 // =========================================================================
 export function drawComicSpeedLock(ctx, target, startedAt, now) {
   if (!target) return;
@@ -821,21 +832,22 @@ export function drawComicSpeedLock(ctx, target, startedAt, now) {
   const lockP = Math.min(1, elapsed / 180);
   const half = 68 - easeOutBack(lockP) * 14 + Math.sin(now * 0.024) * 3;
   const arm = 22;
-  const thick = 6.5;
+  const thick = 6.0;
 
   ctx.save();
   ctx.translate(target.position.x, target.position.y);
 
-  // 4隅のコミック細縁シャープブラケット（左列シアン／右列マゼンタ）
   const corners = [
-    [-1, -1, '#00d2ff', '#7ce8ff'],
-    [1, -1, '#ff47b8', '#ff9ee0'],
-    [-1, 1, '#00b4ff', '#7ce8ff'],
-    [1, 1, '#e0115f', '#ff80c4']
+    [-1, -1, '#00d2ff', '#a5f3fc'],
+    [1, -1, '#ff47b8', '#fbcfe8'],
+    [-1, 1, '#00b4ff', '#a5f3fc'],
+    [1, 1, '#f43f8e', '#fbcfe8']
   ];
   for (const [sx, sy, c1, c2] of corners) {
     ctx.save();
     ctx.scale(sx, sy);
+    ctx.shadowColor = c1;
+    ctx.shadowBlur = 9;
     const g = ctx.createLinearGradient(half - arm, half - arm, half, half);
     g.addColorStop(0, c2);
     g.addColorStop(1, c1);
@@ -849,18 +861,17 @@ export function drawComicSpeedLock(ctx, target, startedAt, now) {
     ctx.closePath();
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 1.4;
     ctx.lineJoin = 'round';
     ctx.stroke();
     ctx.restore();
   }
 
-  // 4辺のシャープ十字ティック
-  ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 3.0;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
-  const tickIn = half - 6;
+  const tickIn = half - 5;
   const tickOut = half + 8;
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
@@ -997,12 +1008,15 @@ export function drawComicSpeedBurst(ctx, sb, now) {
   const c1 = sb.color || '#00d2ff';
   const c2 = sb.subColor || '#ffe047';
 
-  // 先細り針状スピードストリーク（3本）
-  drawTaperedStreak(ctx, shift - 48, -24, shift + 22, -24, 3.6, c1, INK_DARK, 1.5);
-  drawTaperedStreak(ctx, shift - 56, 0, shift + 34, 0, 5.2, c2, INK_DARK, 1.7);
-  drawTaperedStreak(ctx, shift - 48, 24, shift + 22, 24, 3.6, c1, INK_DARK, 1.5);
+  // 先細り針状スピードストリーク（縁なし自然発光・3本）
+  ctx.save();
+  ctx.shadowColor = c1;
+  ctx.shadowBlur = 8;
+  drawTaperedStreak(ctx, shift - 48, -24, shift + 22, -24, 3.6, c1, null, 0);
+  drawTaperedStreak(ctx, shift - 56, 0, shift + 34, 0, 5.2, c2, null, 0);
+  drawTaperedStreak(ctx, shift - 48, 24, shift + 22, 24, 3.6, c1, null, 0);
 
-  // 時間差で駆け抜けるコミック細縁シェブロン（>>>）
+  // 時間差で駆け抜けるソフト発光シェブロン（>>>）
   const chevCount = sb.mini ? 2 : 3;
   for (let i = 0; i < chevCount; i++) {
     const cx = shift + 22 + i * 20;
@@ -1016,19 +1030,20 @@ export function drawComicSpeedBurst(ctx, sb, now) {
     ctx.lineTo(cx - cw, ch);
     ctx.lineTo(cx, 0);
     ctx.closePath();
-    ctx.fillStyle = i === chevCount - 1 ? c2 : (i === 0 ? c1 : '#7ce8ff');
+    ctx.fillStyle = i === chevCount - 1 ? c2 : (i === 0 ? c1 : '#9beeff');
     ctx.fill();
-    ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 1.4;
     ctx.lineJoin = 'round';
     ctx.stroke();
   }
+  ctx.restore();
 
   ctx.restore();
 }
 
 // =========================================================================
-// Tier A-⑩：奇跡の生還ビーム（柔らかな黄金光柱＋細縁2重波紋リング＋舞い上がる4芒星）
+// Tier A-⑩：奇跡の生還ビーム（縁なし黄金光柱＋透過2重波紋リング＋舞い上がる発光星）
 // =========================================================================
 export function drawComicMiracleBeam(ctx, mb, now) {
   const dur = mb.dur || 680;
@@ -1041,7 +1056,7 @@ export function drawComicMiracleBeam(ctx, mb, now) {
   ctx.save();
   ctx.translate(mb.x, mb.y);
 
-  // 足元の2重細縁波紋リング
+  // 足元の縁なし発光2重波紋リング
   for (let r = 0; r < 2; r++) {
     const rp = Math.min(1, Math.max(0, (p - r * 0.14) / 0.86));
     if (rp > 0) {
@@ -1049,13 +1064,10 @@ export function drawComicMiracleBeam(ctx, mb, now) {
       const ry = rx * 0.42;
       ctx.save();
       ctx.globalAlpha = Math.max(0, (1 - rp) * 0.88);
-      ctx.strokeStyle = INK_WARM;
-      ctx.lineWidth = 4.6;
-      ctx.beginPath();
-      ctx.ellipse(0, 12, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.shadowColor = '#ffe047';
+      ctx.shadowBlur = 10;
       ctx.strokeStyle = r === 0 ? '#ffe047' : '#ffffff';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.ellipse(0, 12, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -1079,18 +1091,19 @@ export function drawComicMiracleBeam(ctx, mb, now) {
   ctx.closePath();
   ctx.fill();
 
-  // 内側の白光筋
   ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.fillRect(-colW * 0.12, -190, colW * 0.24, 204);
   ctx.restore();
 
-  // くるくる舞い上がる4芒星キラキラ（5個）
+  // くるくる舞い上がる縁なし発光4芒星キラキラ（5個）
   ctx.save();
   ctx.globalAlpha = alpha;
+  ctx.shadowColor = '#ffe047';
+  ctx.shadowBlur = 8;
   for (let i = 0; i < 5; i++) {
     const sy = 6 - p * (110 + i * 24) - i * 18;
     const sx = Math.sin(p * 7 + i * 1.9) * (24 + i * 5);
-    drawComicStar4(ctx, sx, sy, (8.5 - i * 0.8) * (1 - p * 0.3), i % 2 === 0 ? '#ffe047' : '#ffffff', INK_WARM, 1.5);
+    drawComicStar4(ctx, sx, sy, (8.5 - i * 0.8) * (1 - p * 0.3), i % 2 === 0 ? '#ffe047' : '#ffffff', null, 0);
   }
   ctx.restore();
 
@@ -1098,45 +1111,38 @@ export function drawComicMiracleBeam(ctx, mb, now) {
 }
 
 // =========================================================================
-// Tier A-⑪：サドンデス危険リング（コミック質感統一・境界集中オーラ＋回転警告シェブロン）
+// Tier A-⑪：サドンデス危険リング（縁なし発光クリムゾン帯＋滑らか回転警告シェブロン）
 // =========================================================================
 export function drawComicSuddenDeathRing(ctx, center, arenaY, safeR, stageSize, now) {
   const pulse = 0.78 + 0.22 * Math.sin(now * 0.008);
-  const bandW = 24;
+  const bandW = 22;
   const rInner = Math.max(100, safeR);
   const rOuter = rInner + bandW;
 
   ctx.save();
-  // 外側をうっすら暗赤にしてリング内の明るさを完全維持！
   ctx.beginPath();
   ctx.rect(0, 0, stageSize, stageSize);
   ctx.arc(center, arenaY, rOuter, 0, Math.PI * 2, true);
-  ctx.fillStyle = `rgba(215, 20, 54, ${0.18 + 0.07 * pulse})`;
+  ctx.fillStyle = `rgba(215, 20, 54, ${0.15 + 0.06 * pulse})`;
   ctx.fill();
 
-  // 境界縁のコミック危険オーラ帯（深紅→鮮烈オレンジグラデ＋濃暗縁）
   ctx.beginPath();
   ctx.arc(center, arenaY, rOuter, 0, Math.PI * 2, false);
   ctx.arc(center, arenaY, rInner, 0, Math.PI * 2, true);
   ctx.closePath();
   const rg = ctx.createRadialGradient(center, arenaY, rInner, center, arenaY, rOuter);
-  rg.addColorStop(0, 'rgba(255, 36, 66, 0.90)');
-  rg.addColorStop(0.55, 'rgba(255, 110, 24, 0.82)');
-  rg.addColorStop(1, 'rgba(255, 36, 66, 0.72)');
+  rg.addColorStop(0, 'rgba(255, 42, 95, 0.86)');
+  rg.addColorStop(0.55, 'rgba(255, 118, 36, 0.76)');
+  rg.addColorStop(1, 'rgba(255, 42, 95, 0.40)');
   ctx.fillStyle = rg;
   ctx.fill();
 
-  ctx.strokeStyle = INK_WARM;
-  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = `rgba(255, 240, 160, ${0.72 * pulse})`;
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.arc(center, arenaY, rInner, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.arc(center, arenaY, rOuter, 0, Math.PI * 2);
-  ctx.stroke();
 
-  // 帯上を一定速で回転する黄色コミック警告シェブロン矢印（24個）
   const chevCount = 24;
   const spin = now * 0.00055;
   const rMid = rInner + bandW * 0.5;
@@ -1145,23 +1151,19 @@ export function drawComicSuddenDeathRing(ctx, center, arenaY, safeR, stageSize, 
     ctx.save();
     ctx.translate(center + Math.cos(a) * rMid, arenaY + Math.sin(a) * rMid);
     ctx.rotate(a + Math.PI / 2);
-    ctx.fillStyle = '#ffe047';
-    ctx.strokeStyle = INK_WARM;
-    ctx.lineWidth = 1.8;
+    ctx.fillStyle = 'rgba(255, 232, 102, 0.92)';
     ctx.beginPath();
-    ctx.moveTo(-6, -6);
-    ctx.lineTo(1, -6);
-    ctx.lineTo(7, 0);
-    ctx.lineTo(1, 6);
-    ctx.lineTo(-6, 6);
+    ctx.moveTo(-5.5, -5.5);
+    ctx.lineTo(1, -5.5);
+    ctx.lineTo(6.5, 0);
+    ctx.lineTo(1, 5.5);
+    ctx.lineTo(-5.5, 5.5);
     ctx.lineTo(0, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
     ctx.restore();
   }
 
-  // 境界周囲に時々パチッと走る小さなコミック電撃ティック（6箇所）
   for (let k = 0; k < 6; k++) {
     const ka = (k * Math.PI * 2) / 6 - spin * 1.6;
     const flick = Math.sin(now * 0.022 + k * 2.1);
@@ -1169,13 +1171,12 @@ export function drawComicSuddenDeathRing(ctx, center, arenaY, safeR, stageSize, 
     ctx.save();
     ctx.translate(center + Math.cos(ka) * (rOuter + 5), arenaY + Math.sin(ka) * (rOuter + 5));
     ctx.rotate(ka);
-    ctx.strokeStyle = INK_WARM;
-    ctx.lineWidth = 4.0;
+    ctx.shadowColor = '#ffe047';
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = '#fff394';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(0, -8); ctx.lineTo(9, -2); ctx.lineTo(4, 4); ctx.lineTo(12, 9);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffe047';
-    ctx.lineWidth = 2.0;
     ctx.stroke();
     ctx.restore();
   }

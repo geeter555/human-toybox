@@ -73,13 +73,15 @@ export function renderOhajikiPixiVfx(pixiHost, game, now) {
   };
 
   // =========================================================================
-  // 0. 全4タイプ共通：必殺発動中＆構え中（spArmed / spActiveShot）の縁なし自然GPUオーラ
+  // 0. 全4タイプ共通：必殺発動中＆構え中＆SP満タン待機＆ターボ待機の縁なし自然GPUオーラ
   // =========================================================================
   for (const b of [game.p1, game.p2]) {
     if (!b || b._isFallenOut) continue;
     const label = b === game.p1 ? 'p1' : 'p2';
     if (game.koSequence && !game.koSequence.respawnInitialized && game.koSequence.fallenLabel === label) continue;
-    if (!b.spArmed && !b.spActiveShot) continue;
+    const isSpFull = (b.spGauge || 0) >= 100;
+    const isTurbo = Boolean(b.turboReady);
+    if (!b.spArmed && !b.spActiveShot && !isSpFull && !isTurbo) continue;
 
     let dropOffsetY = 0;
     let respawnScale = 1.0;
@@ -94,6 +96,37 @@ export function renderOhajikiPixiVfx(pixiHost, game, now) {
     const drawHalf = 54 * sc;
     const cx = b.position.x;
     const cy = b.position.y + dropOffsetY;
+
+    // 0-a) SP満タン待機（未構え時）またはターボ待機時の柔らかな縁なし足元リング（旧黒縁円弧を完全撤廃！）
+    if (!b.spArmed && !b.spActiveShot) {
+      if (isSpFull) {
+        const spPulse = 1 + 0.045 * Math.sin(now * 0.009);
+        const diam = drawHalf * 2.18 * spPulse;
+        const sp = vfxPool.acquire(texShockRing);
+        if (sp) {
+          sp.position.set(cx, cy);
+          const s = diam / Math.max(1, texShockRing.width);
+          sp.scale.set(s, s);
+          sp.rotation = now * 0.0020;
+          sp.tint = 0xffe46b;
+          sp.alpha = 0.48 + 0.14 * Math.sin(now * 0.008);
+        }
+      } else if (isTurbo) {
+        const tPulse = 1 + 0.04 * Math.sin(now * 0.013);
+        const diam = drawHalf * 2.16 * tPulse;
+        const sp = vfxPool.acquire(texShockRing);
+        if (sp) {
+          sp.position.set(cx, cy);
+          const s = diam / Math.max(1, texShockRing.width);
+          sp.scale.set(s, s);
+          sp.rotation = now * 0.0052;
+          sp.tint = 0x38e8ff;
+          sp.alpha = 0.56;
+        }
+      }
+      continue;
+    }
+
     const spType = getBodySpType(b);
     const isFlying = Boolean(b.spActiveShot);
     const pulse = 1 + (isFlying ? 0.05 : 0.035) * Math.sin(now * (isFlying ? 0.018 : 0.011));

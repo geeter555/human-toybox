@@ -49,10 +49,12 @@ const P2_SPAWN_Y = ARENA_Y - 200;
 const WALL_BASE_COLOR = '#3ec6ff';
 const WALL_CRACKED_COLOR = '#ff7b29';
 const WALL_REPAIRED_COLOR = '#ff9f1c';
-const MAX_PULL_DIST = 124;
+const MAX_PULL_DIST = 124; // 100%発射基準レンジ（物理API＆既存テスト完全互換）
+const DRAG_MAX_DIST = 172; // 指・マウスの実引っ張り半径（+39%広域化でミリ単位の微調整を快適に！）
 const BASE_PULL_SCALE = 90; // 100%引っ張り時の基準出力レンジ（既存バランス完全互換）
-const MIN_PULL_DIST = 16;
-const CANCEL_PULL_DIST = 18;
+const MIN_PULL_DIST = 15;
+const CANCEL_PULL_DIST = 15;
+const MAX_STAGE_ITEMS = 4; // フィールド同時出現アイテム上限（出現中でも追加出現！）
 const FIXED_DT = 1000 / 60;
 const CAT_FIGHTER = 0x0001;
 const CAT_GIMMICK = 0x0002;
@@ -372,7 +374,7 @@ export class OhajikiGame {
     this.proBalloons = [];
     this.clones = [];
     this.raidAllies = [];
-    this.activeItem = null;
+    this.activeItems = [];
 
     this.walls = [];
     this.cornerPosts = [];
@@ -775,6 +777,19 @@ export class OhajikiGame {
 
     if (label === 'p1') this.p1 = rebuilt;
     else this.p2 = rebuilt;
+    if (this.activeShotTurnShooter === oldBody) this.activeShotTurnShooter = rebuilt;
+    if (this.activeDragBody === oldBody) this.activeDragBody = rebuilt;
+  }
+
+  // 単一参照互換（既存テスト・外部スクリプトとの100%互換を維持しつつ複数同時出現をサポート）
+  get activeItem() {
+    return this.activeItems && this.activeItems.length > 0 ? this.activeItems[0] : null;
+  }
+
+  set activeItem(val) {
+    if (!val) this.activeItems = [];
+    else if (Array.isArray(val)) this.activeItems = val.filter(Boolean);
+    else this.activeItems = [val];
   }
 
   getSpRemainingUses(body) {
@@ -2523,18 +2538,20 @@ export class OhajikiGame {
   }
 
   maybeSpawnStageItem(forcedItem = null) {
+    if (!Array.isArray(this.activeItems)) this.activeItems = [];
     if (forcedItem) {
-      this.activeItem = forcedItem;
+      this.activeItems.push(forcedItem);
       return;
     }
     const spawnEveryTurn = this.chaosMode === 'gimmick_hell';
-    if (this.activeItem) return;
+    if (this.activeItems.length >= MAX_STAGE_ITEMS) return;
     if (!spawnEveryTurn && (this.roundTurnCount < 2 || this.roundTurnCount % 2 !== 0)) return;
 
-    // 全ステージギミック（バンパー・柱・もちもち床・ルーレット・ハリセン）＆キャラ＆分身と絶対に重ならない安全位置を厳選！
+    // 全ステージギミック＆既存アイテム＆キャラ＆分身と絶対に重ならない安全位置を厳選！
     const itemR = 30;
     const safeRingR = Math.max(150, (this.currentRingOutRadius || RING_OUT_RADIUS) - 108);
     const blockers = [];
+    this.activeItems.forEach((it) => blockers.push({ x: it.x, y: it.y, r: (it.r || itemR) + 22 }));
     this.bumpers.forEach((b) => blockers.push({ x: b.position.x, y: b.position.y, r: 34 }));
     this.miniPillars.forEach((p) => blockers.push({ x: p.position.x, y: p.position.y, r: 20 }));
     this.mochiPads.forEach((m) => blockers.push({ x: m.x, y: m.y, r: m.r || 42 }));
@@ -2564,7 +2581,7 @@ export class OhajikiGame {
       }
     }
 
-    // ギミック・キャラとの間に最低18px以上の明確な隙間がある位置のみ出現させる
+    // ギミック・既存アイテム・キャラとの間に最低18px以上の明確な隙間がある位置のみ追加出現させる
     if (bestSpot && bestClearance >= 18) {
       // SP MAXはレア枠（出現率8%・他4種は各23%）。両者すでにSP100%満タン時は候補から外す
       const bothSpFull = (this.p1?.spGauge || 0) >= 100 && (this.p2?.spGauge || 0) >= 100;
@@ -2579,7 +2596,7 @@ export class OhajikiGame {
           break;
         }
       }
-      this.activeItem = { x: bestSpot.x, y: bestSpot.y, r: itemR, typeId: typeObj.id };
+      this.activeItems.push({ x: bestSpot.x, y: bestSpot.y, r: itemR, typeId: typeObj.id });
       const popNow = performance.now();
       this.shockRings.push({ x: bestSpot.x, y: bestSpot.y, maxR: 64, color: '#ffe047', born: popNow, dur: 300 });
       this.spawnBurst(bestSpot.x, bestSpot.y, '#ffe047', 10);
@@ -2587,55 +2604,75 @@ export class OhajikiGame {
   }
 
   checkItemPickup() {
-    if (!this.activeItem) return;
-    for (const label of ['p1', 'p2']) {
-      const b = label === 'p1' ? this.p1 : this.p2;
-      const dist = Math.hypot(b.position.x - this.activeItem.x, b.position.y - this.activeItem.y);
-      if (dist < Math.max(52, 62 * (b.scaleMult || 1))) {
-        const pickedId = this.activeItem.typeId;
-        const px = this.activeItem.x, py = this.activeItem.y;
-        this.activeItem = null;
-        playSE('glue', 0.9);
+    if (!this.activeItems || this.activeItems.length === 0) return;
 
-        const actorName = this.getPlayerDisplayTag(label);
-        if (pickedId === 'big') {
-          b.bigTurns = 3;
-          playComicFoley('balloon_inflate', 0.72);
-          const bigScale = this.getFatScale(label);
-          this.applyFighterScale(label, bigScale);
-          const refreshed = label === 'p1' ? this.p1 : this.p2;
-          this.refreshBodyPhysicsForHappening(refreshed);
-          announceAction('item_big', `${actorName}でかすぎィ！`, { minGapMs: 550 });
-          this.addPopup('どすこい!!', px, py, '#ff5429');
-          this.shockRings.push({ x: px, y: py, maxR: 98, color: '#ff6a00', born: performance.now(), dur: 340 });
-          this.spawnSmokePuff(px, py, 132);
-        } else if (pickedId === 'turbo') {
-          b.turboReady = true;
-          announceAction('item_speed', `${actorName}、\n次の発射が爆速ゥ！`, { minGapMs: 550 });
-          this.shockRings.push({ x: px, y: py, maxR: 85, color: '#00b4ff', born: performance.now(), dur: 320 });
-          this.speedBursts.push({ x: px, y: py, angle: -Math.PI / 2, born: performance.now(), dur: 360 });
-        } else if (pickedId === 'bunshin') {
-          playSE('clone_poof', 0.95);
-          this.spawnBunshinClones(label);
-          announceAction('bunshin_cast', `${actorName}が分身だァ！`, { minGapMs: 550 });
-          this.addPopup('分身!!', px, py, '#9b5de5');
-        } else if (pickedId === 'heal') {
-          b.damage = 0;
-          announceAction('item_heal', `${actorName}、完全回復\n元気ハツラツゥ！`, { minGapMs: 550 });
-          this.shockRings.push({ x: px, y: py, maxR: 88, color: '#1fd173', born: performance.now(), dur: 340 });
-          this.addPopup('全回復 0%!', px, py, '#1fd173');
-        } else if (pickedId === 'sp_max') {
-          this.spMaxItemPicked = true;
-          this.addSpGauge(b, 100);
-          playSE('confirm_big', 0.96);
-          announceAction('item_sp_max', `${actorName}が\n必殺ゲージ満タンだぜェェ！`, { minGapMs: 350 });
-          this.addPopup('SP MAX!!', px, py, '#ffe047');
-          this.shockRings.push({ x: px, y: py, maxR: 122, color: '#ffe047', born: performance.now(), dur: 400 });
-          this.spawnBurst(px, py, '#ffe047', 22);
+    const pointToSegDist = (px, py, x1, y1, x2, y2) => {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len2 = dx * dx + dy * dy;
+      if (len2 <= 1e-6) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    };
+
+    for (const label of ['p1', 'p2']) {
+      let b = label === 'p1' ? this.p1 : this.p2;
+      if (!b || b._isFallenOut) continue;
+      const curX = b.position.x;
+      const curY = b.position.y;
+      const prev = b._lastItemCheckPos || { x: curX, y: curY };
+      const pickupR = Math.max(54, 62 * (b.scaleMult || 1));
+
+      // 高速必殺通過（SPEED 3.45倍等）でも絶対にすり抜けない連続線分判定＋複数同時回収対応！
+      for (let idx = this.activeItems.length - 1; idx >= 0; idx--) {
+        const it = this.activeItems[idx];
+        const dist = pointToSegDist(it.x, it.y, prev.x, prev.y, curX, curY);
+        if (dist < pickupR) {
+          const pickedId = it.typeId;
+          const px = it.x, py = it.y;
+          this.activeItems.splice(idx, 1);
+          playSE('glue', 0.9);
+
+          const actorName = this.getPlayerDisplayTag(label);
+          if (pickedId === 'big') {
+            b.bigTurns = 3;
+            playComicFoley('balloon_inflate', 0.72);
+            const bigScale = this.getFatScale(label);
+            this.applyFighterScale(label, bigScale);
+            b = label === 'p1' ? this.p1 : this.p2;
+            this.refreshBodyPhysicsForHappening(b);
+            announceAction('item_big', `${actorName}でかすぎィ！`, { minGapMs: 550 });
+            this.addPopup('どすこい!!', px, py, '#ff5429');
+            this.shockRings.push({ x: px, y: py, maxR: 98, color: '#ff6a00', born: performance.now(), dur: 340 });
+            this.spawnSmokePuff(px, py, 132);
+          } else if (pickedId === 'turbo') {
+            b.turboReady = true;
+            announceAction('item_speed', `${actorName}、\n次の発射が爆速ゥ！`, { minGapMs: 550 });
+            this.shockRings.push({ x: px, y: py, maxR: 85, color: '#00b4ff', born: performance.now(), dur: 320 });
+            this.speedBursts.push({ x: px, y: py, angle: -Math.PI / 2, born: performance.now(), dur: 360 });
+          } else if (pickedId === 'bunshin') {
+            playSE('clone_poof', 0.95);
+            this.spawnBunshinClones(label);
+            announceAction('bunshin_cast', `${actorName}が分身だァ！`, { minGapMs: 550 });
+            this.addPopup('分身!!', px, py, '#9b5de5');
+          } else if (pickedId === 'heal') {
+            b.damage = 0;
+            announceAction('item_heal', `${actorName}、完全回復\n元気ハツラツゥ！`, { minGapMs: 550 });
+            this.shockRings.push({ x: px, y: py, maxR: 88, color: '#1fd173', born: performance.now(), dur: 340 });
+            this.addPopup('全回復 0%!', px, py, '#1fd173');
+          } else if (pickedId === 'sp_max') {
+            this.spMaxItemPicked = true;
+            this.addSpGauge(b, 100);
+            playSE('confirm_big', 0.96);
+            announceAction('item_sp_max', `${actorName}が\n必殺ゲージ満タンだぜェェ！`, { minGapMs: 350 });
+            this.addPopup('SP MAX!!', px, py, '#ffe047');
+            this.shockRings.push({ x: px, y: py, maxR: 122, color: '#ffe047', born: performance.now(), dur: 400 });
+            this.spawnBurst(px, py, '#ffe047', 22);
+          }
+          this.spawnBurst(px, py, '#ffffff', 14);
         }
-        this.spawnBurst(px, py, '#ffffff', 14);
-        break;
       }
+      b._lastItemCheckPos = { x: b.position.x, y: b.position.y };
     }
   }
 
@@ -2660,7 +2697,8 @@ export class OhajikiGame {
       p2Sp: this.p2.spGauge || 0,
       p2SpUsed: this.p2.spUsedCount || 0,
       wallStates: this.walls.map((w) => ({ hp: w.hp, repairTurns: w.repairTurns || 0, isRepaired: Boolean(w.isRepaired) })),
-      activeItem: this.activeItem,
+      activeItem: this.activeItems[0] || null,
+      activeItems: this.activeItems.map((it) => ({ ...it })),
       spMaxItemPicked: this.spMaxItemPicked,
       happeningId: this.activeHappening?.id || 'normal',
       climaxTriggered: this.climaxTriggered,
@@ -2741,7 +2779,11 @@ export class OhajikiGame {
         }
       });
     }
-    this.activeItem = snap.activeItem || null;
+    if (Array.isArray(snap.activeItems)) {
+      this.activeItems = snap.activeItems.filter(Boolean).map((it) => ({ ...it }));
+    } else {
+      this.activeItems = snap.activeItem ? [{ ...snap.activeItem }] : [];
+    }
     if (typeof snap.turnCount === 'number') this.turnCount = snap.turnCount;
     if (typeof snap.roundTurnCount === 'number') this.roundTurnCount = snap.roundTurnCount;
 
@@ -2826,10 +2868,18 @@ export class OhajikiGame {
     return null;
   }
 
+  mapDragDistToShotPull(rawDist) {
+    if (rawDist < CANCEL_PULL_DIST) return 0;
+    const u = Math.max(0, Math.min(1, (rawDist - CANCEL_PULL_DIST) / Math.max(1, DRAG_MAX_DIST - CANCEL_PULL_DIST)));
+    return Math.max(0.5, u * MAX_PULL_DIST);
+  }
+
   computeEffectivePull(clampedDist) {
     const ratio = Math.max(0, Math.min(1, clampedDist / MAX_PULL_DIST));
-    // 非線形カーブ：弱〜中引っ張りは精密コントロールしやすく、引き切ると既存と同じフルパワー(90相当)へ！
-    return Math.pow(ratio, 1.24) * BASE_PULL_SCALE;
+    if (ratio <= 0) return 0;
+    // 微調整〜フルパワーまで完全連続な2乗カーブ：
+    // わずかな引っ張り→数mmの精密移動、中引き→自在な距離コントロール、100%引き切り→既存と完全同一フルパワー(90)！
+    return 0.95 + Math.pow(ratio, 2.05) * (BASE_PULL_SCALE - 0.95);
   }
 
   computeVelocityForShot(actor, dx, dy, clampedDist, useSp = false) {
@@ -4080,16 +4130,15 @@ export class OhajikiGame {
       this.dragPos = getPt(e);
       const d = Math.hypot(this.dragAnchor.x - this.dragPos.x, this.dragAnchor.y - this.dragPos.y);
       if (d > this.dragPeakDist) this.dragPeakDist = d;
-      const pullRatio = Math.min(1, d / MAX_PULL_DIST);
-      if (pullRatio >= 0.94 && !this.dragHitMax) {
+      const pullRatio = Math.max(0, Math.min(1, (d - CANCEL_PULL_DIST) / Math.max(1, DRAG_MAX_DIST - CANCEL_PULL_DIST)));
+      if (pullRatio >= 0.96 && !this.dragHitMax) {
         this.dragHitMax = true;
         playSE('cursor', 0.34);
         Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
-        // 追加B：最大引っ張りMAX到達時の黄金星キラッ！スナップ
         const mNow = performance.now();
         this.shockRings.push({ x: this.activeDragBody.position.x, y: this.activeDragBody.position.y, maxR: 54, color: '#ffe047', born: mNow, dur: 210 });
         this.spawnBurst(this.activeDragBody.position.x, this.activeDragBody.position.y, '#ffe047', 6);
-      } else if (pullRatio < 0.84) {
+      } else if (pullRatio < 0.86) {
         this.dragHitMax = false;
       }
     };
@@ -4111,9 +4160,9 @@ export class OhajikiGame {
         return;
       }
 
-      const clampedDist = Math.min(MAX_PULL_DIST, rawDist);
-      if (clampedDist >= MIN_PULL_DIST) {
-        this.fireFighter(actor, dx, dy, clampedDist);
+      const shotPull = this.mapDragDistToShotPull(rawDist);
+      if (shotPull > 0) {
+        this.fireFighter(actor, dx, dy, shotPull);
       }
     };
 
@@ -4137,9 +4186,9 @@ export class OhajikiGame {
         Matter.Body.setVelocity(b, { x: b.velocity.x * 0.88, y: b.velocity.y * 0.88 });
         Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.88);
       } else if (spd > 0 && spd < 0.72) {
-        Matter.Body.setVelocity(b, { x: b.velocity.x * 0.80, y: b.velocity.y * 0.80 });
-        Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.80);
-        if (spd < 0.26) {
+        Matter.Body.setVelocity(b, { x: b.velocity.x * 0.82, y: b.velocity.y * 0.82 });
+        Matter.Body.setAngularVelocity(b, b.angularVelocity * 0.82);
+        if (spd < 0.18) {
           Matter.Body.setVelocity(b, { x: 0, y: 0 });
           Matter.Body.setAngularVelocity(b, 0);
         }
@@ -4150,9 +4199,9 @@ export class OhajikiGame {
   isSettled() {
     if (this.spCutin || this.activeSwing) return false;
     if (this.p1?.rouletteHold || this.p2?.rouletteHold) return false;
-    const clonesStopped = this.clones.every((c) => Matter.Body.getSpeed(c) < 0.35);
-    const alliesStopped = this.raidAllies.every((a) => Matter.Body.getSpeed(a) < 0.35);
-    return Matter.Body.getSpeed(this.p1) < 0.28 && Matter.Body.getSpeed(this.p2) < 0.28 && clonesStopped && alliesStopped && performance.now() >= this.quickWavePauseUntil;
+    const clonesStopped = this.clones.every((c) => Matter.Body.getSpeed(c) < 0.30);
+    const alliesStopped = this.raidAllies.every((a) => Matter.Body.getSpeed(a) < 0.30);
+    return Matter.Body.getSpeed(this.p1) < 0.20 && Matter.Body.getSpeed(this.p2) < 0.20 && clonesStopped && alliesStopped && performance.now() >= this.quickWavePauseUntil;
   }
 
   getPlayerDisplayTag(label) {
@@ -4691,6 +4740,8 @@ export class OhajikiGame {
                 }
               }
               this.checkSpGimmickSmash(realNow);
+              // 必殺通過中でも高速すり抜けゼロでアイテム効果を即座に取得！
+              this.checkItemPickup();
               if (this.pendingBodyRemovals.length > 0) {
                 const toRem = this.pendingBodyRemovals.splice(0);
                 toRem.forEach((rmBody) => {
@@ -4995,7 +5046,9 @@ export class OhajikiGame {
       this.roundTurnCount = 0;
       this.climaxTriggered = false;
       this.currentRingOutRadius = RING_OUT_RADIUS;
-      this.activeItem = null;
+      this.activeItems = [];
+      if (this.p1) this.p1._lastItemCheckPos = null;
+      if (this.p2) this.p2._lastItemCheckPos = null;
       this.clearAllClones(false);
       this.pendingShots = { p1: null, p2: null };
       this.simulLocalStep = 'p1';
@@ -5135,12 +5188,20 @@ export class OhajikiGame {
     candidates.push({ ang: baseOppAng + 0.14, power: 0.88, kind: 'opp_side' });
     candidates.push({ ang: baseOppAng - 0.14, power: 0.88, kind: 'opp_side' });
 
-    // 2. アイテム回収ルート（SP MAXアイテムが出現中でSP残数があれば最優先級で狙いに行く！）
-    if (this.activeItem) {
-      const itAng = Math.atan2(this.activeItem.y - this.p2.position.y, this.activeItem.x - this.p2.position.x);
-      const itDist = Math.hypot(this.activeItem.x - this.p2.position.x, this.activeItem.y - this.p2.position.y);
-      const itPower = Math.max(0.52, Math.min(0.88, itDist / 360));
-      candidates.push({ ang: itAng, power: itPower, kind: this.activeItem.typeId === 'sp_max' ? 'item_sp_max' : 'item' });
+    // 2. アイテム回収ルート（複数同時出現アイテムからSP MAX最優先 or 最寄りを狙いに行く！）
+    if (this.activeItems && this.activeItems.length > 0) {
+      const sortedItems = [...this.activeItems].sort((a, b2) => {
+        if (a.typeId === 'sp_max' && b2.typeId !== 'sp_max') return -1;
+        if (b2.typeId === 'sp_max' && a.typeId !== 'sp_max') return 1;
+        const da = Math.hypot(a.x - this.p2.position.x, a.y - this.p2.position.y);
+        const db = Math.hypot(b2.x - this.p2.position.x, b2.y - this.p2.position.y);
+        return da - db;
+      });
+      const targetIt = sortedItems[0];
+      const itAng = Math.atan2(targetIt.y - this.p2.position.y, targetIt.x - this.p2.position.x);
+      const itDist = Math.hypot(targetIt.x - this.p2.position.x, targetIt.y - this.p2.position.y);
+      const itPower = Math.max(0.42, Math.min(0.88, Math.sqrt(Math.max(0.05, itDist / 420))));
+      candidates.push({ ang: itAng, power: itPower, kind: targetIt.typeId === 'sp_max' ? 'item_sp_max' : 'item' });
     }
 
     // 3. 崖際セーフティ回避ルート（自分が壊れた穴に近い時は中央方向への復帰案も候補に）
@@ -6112,200 +6173,193 @@ export class OhajikiGame {
   }
 
   drawStageItem(ctx, now) {
-    if (!this.activeItem) return;
-    const it = this.activeItem;
-    const meta = ITEM_TYPES.find((t) => t.id === it.typeId) || ITEM_TYPES[0];
-    const bobNorm = Math.sin(now * 0.006);
-    const bob = bobNorm * 5.2;
-    const boxR = it.r;
-    const itemKey = `item_${it.typeId}`;
-    const itemImg = this.getReadyPropImg(itemKey);
+    if (!this.activeItems || this.activeItems.length === 0) return;
+    this.activeItems.forEach((it, itemIdx) => {
+      if (!it) return;
+      const meta = ITEM_TYPES.find((t) => t.id === it.typeId) || ITEM_TYPES[0];
+      const phase = itemIdx * 1.55;
+      const bobNorm = Math.sin(now * 0.006 + phase);
+      const bob = bobNorm * 5.2;
+      const boxR = it.r;
+      const itemKey = `item_${it.typeId}`;
+      const itemImg = this.getReadyPropImg(itemKey);
 
-    if (itemImg) {
-      // 足元の浮遊グラウンドシャドウ＆ほのかな発光リング（浮き感と発見しやすさを両立！）
-      ctx.save();
-      ctx.translate(it.x, it.y);
-      const shScale = 1.0 - bobNorm * 0.11;
-      const haloPulse = 0.24 + 0.14 * Math.sin(now * 0.009);
-      ctx.fillStyle = meta.color;
-      ctx.globalAlpha = haloPulse;
-      ctx.beginPath();
-      ctx.ellipse(0, boxR * 0.88, boxR * 1.15 * shScale, boxR * 0.42 * shScale, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (itemImg) {
+        ctx.save();
+        ctx.translate(it.x, it.y);
+        const shScale = 1.0 - bobNorm * 0.11;
+        const haloPulse = 0.24 + 0.14 * Math.sin(now * 0.009 + phase);
+        ctx.fillStyle = meta.color;
+        ctx.globalAlpha = haloPulse;
+        ctx.beginPath();
+        ctx.ellipse(0, boxR * 0.88, boxR * 1.15 * shScale, boxR * 0.42 * shScale, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.globalAlpha = 0.28;
-      ctx.fillStyle = '#180d38';
-      ctx.beginPath();
-      ctx.ellipse(0, boxR * 0.90, boxR * 0.86 * shScale, boxR * 0.30 * shScale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = '#180d38';
+        ctx.beginPath();
+        ctx.ellipse(0, boxR * 0.90, boxR * 0.86 * shScale, boxR * 0.30 * shScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
-      // 高精細3Dトイアイテムバッジ本体（軽やか浮遊ボブ＋ゆらぎ傾き）
+        ctx.save();
+        ctx.translate(it.x, it.y + bob);
+        const sway = Math.sin(now * 0.0045 + phase) * 0.06;
+        const spPulse = it.typeId === 'sp_max' ? (1 + 0.06 * Math.sin(now * 0.013 + phase)) : 1.0;
+        ctx.rotate(sway);
+        ctx.scale(spPulse, spPulse);
+        if (it.typeId === 'turbo') {
+          const tw = boxR * 3.24;
+          const th = boxR * 2.43;
+          ctx.drawImage(itemImg, -tw / 2, -th / 2, tw, th);
+        } else {
+          const sz = boxR * 2.34;
+          ctx.drawImage(itemImg, -sz / 2, -sz / 2, sz, sz);
+        }
+        ctx.restore();
+        return;
+      }
+
       ctx.save();
       ctx.translate(it.x, it.y + bob);
-      const sway = Math.sin(now * 0.0045) * 0.06;
-      const spPulse = it.typeId === 'sp_max' ? (1 + 0.06 * Math.sin(now * 0.013)) : 1.0;
-      ctx.rotate(sway);
-      ctx.scale(spPulse, spPulse);
+
       if (it.typeId === 'turbo') {
-        const tw = boxR * 3.24;
-        const th = boxR * 2.43;
-        ctx.drawImage(itemImg, -tw / 2, -th / 2, tw, th);
-      } else {
-        const sz = boxR * 2.34;
-        ctx.drawImage(itemImg, -sz / 2, -sz / 2, sz, sz);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
+        for (const dir of [-1, 1]) {
+          ctx.save();
+          ctx.scale(dir, 1);
+          ctx.beginPath();
+          ctx.moveTo(22, -4);
+          ctx.quadraticCurveTo(44, -20, 46, -6);
+          ctx.quadraticCurveTo(38, 2, 42, 6);
+          ctx.quadraticCurveTo(32, 12, 22, 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
       }
-      ctx.restore();
-      return;
-    }
 
-    ctx.save();
-    ctx.translate(it.x, it.y + bob);
+      ctx.fillStyle = '#1c103b';
+      ctx.beginPath(); ctx.roundRect(-boxR - 3, -boxR - 1, (boxR + 3) * 2, (boxR + 3) * 2, 18); ctx.fill();
 
-    if (it.typeId === 'turbo') {
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#1c103b';
+      ctx.fillStyle = meta.color;
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 3;
-      for (const dir of [-1, 1]) {
-        ctx.save();
-        ctx.scale(dir, 1);
+      ctx.beginPath(); ctx.roundRect(-boxR, -boxR, boxR * 2, boxR * 2, 15); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.beginPath(); ctx.roundRect(-boxR + 5, -boxR + 4, (boxR - 5) * 2, 14, 8); ctx.fill();
+
+      if (it.typeId === 'bunshin') {
+        for (const [ox, col] of [[-11, '#ffffff'], [10, '#ffe047']]) {
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(ox, -9, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.roundRect(ox - 7.5, -1, 15, 13, 5); ctx.fill(); ctx.stroke();
+        }
+        ctx.font = '900 13px Lilita One, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3.8;
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeText('×2', 0, 17);
+        ctx.fillText('×2', 0, 17);
+      } else if (it.typeId === 'big') {
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.moveTo(22, -4);
-        ctx.quadraticCurveTo(44, -20, 46, -6);
-        ctx.quadraticCurveTo(38, 2, 42, 6);
-        ctx.quadraticCurveTo(32, 12, 22, 8);
+        ctx.ellipse(0, 6, 17, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -11, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        for (const sx of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(sx * 14, 6);
+          ctx.lineTo(sx * 23, 6);
+          ctx.moveTo(sx * 19, 1);
+          ctx.lineTo(sx * 23, 6);
+          ctx.lineTo(sx * 19, 11);
+          ctx.stroke();
+        }
+      } else if (it.typeId === 'sp_max') {
+        const spPulse = 1 + 0.08 * Math.sin(now * 0.015);
+        ctx.save();
+        ctx.scale(spPulse, spPulse);
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let k = 0; k < 16; k++) {
+          const sr = k % 2 === 0 ? 22 : 11;
+          const sa = (k * Math.PI) / 8 + now * 0.0025;
+          if (k === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+          else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+        }
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.restore();
-      }
-    }
 
-    ctx.fillStyle = '#1c103b';
-    ctx.beginPath(); ctx.roundRect(-boxR - 3, -boxR - 1, (boxR + 3) * 2, (boxR + 3) * 2, 18); ctx.fill();
-
-    ctx.fillStyle = meta.color;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect(-boxR, -boxR, boxR * 2, boxR * 2, 15); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
-    ctx.beginPath(); ctx.roundRect(-boxR + 5, -boxR + 4, (boxR - 5) * 2, 14, 8); ctx.fill();
-
-    if (it.typeId === 'bunshin') {
-      // 分身の術：同じ人型が2人に増えるシルエット＋煙雲＆「×2」で直感的に表現！
-      for (const [ox, col] of [[-11, '#ffffff'], [10, '#ffe047']]) {
-        ctx.fillStyle = col;
+        ctx.font = '900 15px Lilita One, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4;
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.arc(ox, -9, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.roundRect(ox - 7.5, -1, 15, 13, 5); ctx.fill(); ctx.stroke();
-      }
-      ctx.font = '900 13px Lilita One, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3.8;
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeText('×2', 0, 17);
-      ctx.fillText('×2', 0, 17);
-    } else if (it.typeId === 'big') {
-      // どすこい太り：まん丸ぷっくりお相撲さん風フォルム＋外向き膨張矢印で直感的に表現！
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.6;
-      // ぷっくり丸いお腹ボディ
-      ctx.beginPath();
-      ctx.ellipse(0, 6, 17, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // ちょこんと可愛い頭
-      ctx.beginPath();
-      ctx.arc(0, -11, 7.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // 左右への膨張矢印（太る表現！）
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      for (const sx of [-1, 1]) {
+        ctx.fillStyle = '#ff2442';
+        ctx.strokeText('SP', 0, 1);
+        ctx.fillText('SP', 0, 1);
+        ctx.restore();
+      } else if (it.typeId === 'turbo') {
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(sx * 14, 6);
-        ctx.lineTo(sx * 23, 6);
-        ctx.moveTo(sx * 19, 1);
-        ctx.lineTo(sx * 23, 6);
-        ctx.lineTo(sx * 19, 11);
+        ctx.moveTo(5, -21);
+        ctx.lineTo(-13, 3);
+        ctx.lineTo(-1, 3);
+        ctx.lineTo(-6, 21);
+        ctx.lineTo(14, -4);
+        ctx.lineTo(2, -4);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
-      }
-    } else if (it.typeId === 'sp_max') {
-      // SP MAXアイテム：虹金オーラ＆8芒星スパーク＋「SP」エンブレム！
-      const spPulse = 1 + 0.08 * Math.sin(now * 0.015);
-      ctx.save();
-      ctx.scale(spPulse, spPulse);
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      for (let k = 0; k < 16; k++) {
-        const sr = k % 2 === 0 ? 22 : 11;
-        const sa = (k * Math.PI) / 8 + now * 0.0025;
-        if (k === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
-        else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      } else {
+        ctx.fillStyle = '#ff477e';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 18);
+        ctx.bezierCurveTo(-24, 3, -24, -15, -10, -15);
+        ctx.bezierCurveTo(-3, -15, 0, -8, 0, -8);
+        ctx.bezierCurveTo(0, -8, 3, -15, 10, -15);
+        ctx.bezierCurveTo(24, -15, 24, 3, 0, 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
 
-      ctx.font = '900 15px Lilita One, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#1c103b';
-      ctx.fillStyle = '#ff2442';
-      ctx.strokeText('SP', 0, 1);
-      ctx.fillText('SP', 0, 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(-3.5, -8, 7, 16, 2);
+        ctx.roundRect(-8, -3.5, 16, 7, 2);
+        ctx.fill();
+      }
       ctx.restore();
-    } else if (it.typeId === 'turbo') {
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(5, -21);
-      ctx.lineTo(-13, 3);
-      ctx.lineTo(-1, 3);
-      ctx.lineTo(-6, 21);
-      ctx.lineTo(14, -4);
-      ctx.lineTo(2, -4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = '#ff477e';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(0, 18);
-      ctx.bezierCurveTo(-24, 3, -24, -15, -10, -15);
-      ctx.bezierCurveTo(-3, -15, 0, -8, 0, -8);
-      ctx.bezierCurveTo(0, -8, 3, -15, 10, -15);
-      ctx.bezierCurveTo(24, -15, 24, 3, 0, 18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.roundRect(-3.5, -8, 7, 16, 2);
-      ctx.roundRect(-8, -3.5, 16, 7, 2);
-      ctx.fill();
-    }
-
-    // 全アイテム名称ラベルは非表示（アイコン絵柄のみでスッキリ直感判断！）
-    ctx.restore();
+    });
   }
 
   /**
-   * どこでも引っ張りスリングUI ＋ 中心戻し「✕ キャンセル」 ＋ 短い反射予測ガイド線
+   * どこでも引っ張りスリングUI（広域微調整対応・立体光沢モダンガイド＋中心戻しキャンセル）
    */
   drawClampedSlingshotUI(ctx, now) {
     if (!this.dragging || !this.activeDragBody) return;
@@ -6313,123 +6367,141 @@ export class OhajikiGame {
     const rawDx = this.dragAnchor.x - this.dragPos.x;
     const rawDy = this.dragAnchor.y - this.dragPos.y;
     const rawDist = Math.hypot(rawDx, rawDy);
-    const clampedDist = Math.min(MAX_PULL_DIST, rawDist);
-    const ratio = clampedDist / MAX_PULL_DIST;
     const isCancelZone = rawDist < CANCEL_PULL_DIST;
+    const visualPullDist = Math.min(DRAG_MAX_DIST, rawDist);
+    const clampedDist = this.mapDragDistToShotPull(rawDist);
+    const ratio = isCancelZone ? 0 : Math.max(0, Math.min(1, clampedDist / MAX_PULL_DIST));
 
-    // どこから引っ張り始めたか＆引っ張り線を目でハッキリ視認できるアンカー＆ゴムガイドUI！
     ctx.save();
-    const anchorPulse = 1 + 0.08 * Math.sin(now * 0.012);
+    const anchorPulse = 1 + 0.06 * Math.sin(now * 0.012);
+    const isSpArmedReady = Boolean(me.spArmed && this.getSpRemainingUses(me) > 0 && (me.spGauge || 0) >= 100);
     const pullLineCol = isCancelZone
       ? '#94a3b8'
-      : (Boolean(me.spArmed && this.getSpRemainingUses(me) > 0 && (me.spGauge || 0) >= 100)
-        ? '#ff0055'
-        : (ratio >= 0.94 ? '#ff2442' : ratio >= 0.45 ? '#ff9f1c' : '#00b4ff'));
+      : (isSpArmedReady
+        ? '#ff2a78'
+        : (ratio >= 0.94 ? '#ff2442' : ratio >= 0.45 ? '#ff9f1c' : '#0ea5e9'));
 
-    // 0) 引っ張り可能範囲（MAX_PULL_DIST）を丸く示す透過フィールド円（背景に溶けず視認性抜群！）
     const fieldRgb = isCancelZone
       ? '148, 163, 184'
-      : (Boolean(me.spArmed && this.getSpRemainingUses(me) > 0 && (me.spGauge || 0) >= 100)
-        ? '255, 0, 85'
-        : (ratio >= 0.94 ? '255, 36, 66' : ratio >= 0.45 ? '255, 159, 28' : '0, 180, 255'));
+      : (isSpArmedReady
+        ? '255, 42, 120'
+        : (ratio >= 0.94 ? '255, 36, 66' : ratio >= 0.45 ? '255, 159, 28' : '14, 165, 233'));
+
+    // 0) 広域微調整対応（DRAG_MAX_DIST）の柔らかな透過フィールド円＆25%/50%/75%微調整メモリリング
     const fieldGrad = ctx.createRadialGradient(
       this.dragAnchor.x, this.dragAnchor.y, CANCEL_PULL_DIST * 0.5,
-      this.dragAnchor.x, this.dragAnchor.y, MAX_PULL_DIST
+      this.dragAnchor.x, this.dragAnchor.y, DRAG_MAX_DIST
     );
-    fieldGrad.addColorStop(0, `rgba(28, 16, 59, 0.14)`);
-    fieldGrad.addColorStop(0.72, `rgba(${fieldRgb}, 0.15)`);
-    fieldGrad.addColorStop(1, `rgba(${fieldRgb}, 0.26)`);
+    fieldGrad.addColorStop(0, 'rgba(28, 16, 59, 0.12)');
+    fieldGrad.addColorStop(0.70, `rgba(${fieldRgb}, 0.12)`);
+    fieldGrad.addColorStop(1, `rgba(${fieldRgb}, 0.22)`);
     ctx.fillStyle = fieldGrad;
     ctx.beginPath();
-    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, MAX_PULL_DIST, 0, Math.PI * 2);
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, DRAG_MAX_DIST, 0, Math.PI * 2);
     ctx.fill();
 
-    // 50%パワー目安の内側点線円
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([4, 6]);
-    ctx.beginPath();
-    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, MAX_PULL_DIST * 0.5, 0, Math.PI * 2);
-    ctx.stroke();
+    // 25%・50%・75% の繊細な同心メモリ点線（数mmの弱ショット距離が直感的に分かる！）
+    for (const frac of [0.25, 0.50, 0.75]) {
+      const mr = CANCEL_PULL_DIST + (DRAG_MAX_DIST - CANCEL_PULL_DIST) * frac;
+      ctx.strokeStyle = frac === 0.50 ? 'rgba(255, 255, 255, 0.44)' : 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = frac === 0.50 ? 1.8 : 1.2;
+      ctx.setLineDash(frac === 0.50 ? [5, 6] : [3, 7]);
+      ctx.beginPath();
+      ctx.arc(this.dragAnchor.x, this.dragAnchor.y, mr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
 
-    // 外周MAX範囲リング（濃紺の極細縁＋カラー透過ラインでどんな床色の上でもクッキリ！）
-    ctx.strokeStyle = 'rgba(28, 16, 59, 0.36)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, MAX_PULL_DIST, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(${fieldRgb}, 0.78)`;
+    // 外周MAX範囲リング（ソフト光彩＋繊細リム）
+    ctx.save();
+    ctx.shadowColor = `rgba(${fieldRgb}, 0.55)`;
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = `rgba(${fieldRgb}, 0.82)`;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, MAX_PULL_DIST, 0, Math.PI * 2);
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, DRAG_MAX_DIST, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
 
-    // 1) 引っ張り開始地点（dragAnchor）のキャンセル目安リング ＆ くっきり起点アンカー
-    ctx.strokeStyle = isCancelZone ? 'rgba(255, 71, 126, 0.92)' : 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = isCancelZone ? 3.5 : 2.5;
-    ctx.setLineDash([6, 5]);
+    // 1) 起点キャンセルリング＆立体ターゲットアンカー
+    ctx.strokeStyle = isCancelZone ? 'rgba(255, 71, 126, 0.92)' : 'rgba(255, 255, 255, 0.80)';
+    ctx.lineWidth = isCancelZone ? 3.0 : 2.0;
+    ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.arc(this.dragAnchor.x, this.dragAnchor.y, CANCEL_PULL_DIST * anchorPulse, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 開始地点のくっきり二重ターゲット丸（どこから引き始めたか一目瞭然！）
-    ctx.fillStyle = '#1c103b';
-    ctx.beginPath();
-    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 12, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.save();
+    ctx.shadowColor = 'rgba(20, 12, 48, 0.35)';
+    ctx.shadowBlur = 6;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 8.5, 0, Math.PI * 2);
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 9.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = pullLineCol;
     ctx.beginPath();
-    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 4.8, 0, Math.PI * 2);
+    ctx.arc(this.dragAnchor.x, this.dragAnchor.y, 5.2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
-    // 2) 開始地点 → 現在の引っ張り先端までの極太視認ライン＋パワーノブ＆％バッジ
+    // 2) 起点 → 引っ張り先端の立体光沢ガイドライン＋3Dオーブノブ＆ロイヤルインディゴ％ピル
     if (!isCancelZone) {
       const aAng = Math.atan2(rawDy, rawDx);
-      const fx = this.dragAnchor.x - Math.cos(aAng) * clampedDist;
-      const fy = this.dragAnchor.y - Math.sin(aAng) * clampedDist;
+      const fx = this.dragAnchor.x - Math.cos(aAng) * visualPullDist;
+      const fy = this.dragAnchor.y - Math.sin(aAng) * visualPullDist;
 
+      ctx.save();
       ctx.lineCap = 'round';
-      // 外枠（濃紺）
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 12;
-      ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
-      // 中枠（白）
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 7.5;
-      ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
-      // 芯線（パワー色）
-      ctx.strokeStyle = pullLineCol;
-      ctx.lineWidth = 4;
+      ctx.shadowColor = 'rgba(20, 12, 48, 0.36)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = 8.5;
       ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
 
-      // 引っ張り先端ハンドルノブ
-      ctx.fillStyle = pullLineCol;
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(fx, fy, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(fx - 3.5, fy - 3.5, 4.2, 0, Math.PI * 2); ctx.fill();
+      const lineGrad = ctx.createLinearGradient(this.dragAnchor.x, this.dragAnchor.y, fx, fy);
+      lineGrad.addColorStop(0, '#ffffff');
+      lineGrad.addColorStop(0.35, pullLineCol);
+      lineGrad.addColorStop(1, pullLineCol);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = lineGrad;
+      ctx.lineWidth = 4.6;
+      ctx.beginPath(); ctx.moveTo(this.dragAnchor.x, this.dragAnchor.y); ctx.lineTo(fx, fy); ctx.stroke();
 
-      // 起点近くにパワー％ピルを表示（画面端ではみ出さないようクランプ）
-      const pctLabel = ratio >= 0.96 ? 'MAX!!' : `${Math.round(ratio * 100)}%`;
+      // 立体3Dオーブハンドルノブ
+      const knobGrad = ctx.createRadialGradient(fx - 4, fy - 4, 2, fx, fy, 14);
+      knobGrad.addColorStop(0, '#ffffff');
+      knobGrad.addColorStop(0.35, pullLineCol);
+      knobGrad.addColorStop(1, '#1c103b');
+      ctx.shadowColor = 'rgba(16, 8, 40, 0.42)';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = knobGrad;
+      ctx.beginPath(); ctx.arc(fx, fy, 13.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+
+      // ロイヤルインディゴ×光沢枠のパワー％ピル（1%刻みの微調整がハッキリ読める！）
+      const dispPct = Math.max(1, Math.min(100, Math.round(ratio * 100)));
+      const pctLabel = ratio >= 0.96 ? 'MAX!!' : `${dispPct}%`;
       const pillX = Math.max(54, Math.min(STAGE_SIZE - 54, this.dragAnchor.x));
       const pillY = Math.max(36, this.dragAnchor.y - 30);
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath(); ctx.roundRect(pillX - 34, pillY - 13, 68, 26, 13); ctx.fill();
-      ctx.strokeStyle = pullLineCol;
-      ctx.lineWidth = 2.8;
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 6, 36, 0.42)';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = 'rgba(30, 20, 68, 0.92)';
+      ctx.beginPath(); ctx.roundRect(pillX - 36, pillY - 14, 72, 28, 14); ctx.fill();
+      ctx.strokeStyle = ratio >= 0.96 ? '#ffe047' : pullLineCol;
+      ctx.lineWidth = 2.4;
       ctx.stroke();
       ctx.font = '900 13px "Lilita One", "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = ratio >= 0.96 ? '#ffe047' : '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(pctLabel, pillX, pillY + 0.5);
+      ctx.restore();
     }
     ctx.restore();
 
@@ -7108,20 +7180,29 @@ export class OhajikiGame {
       ctx.scale(sc, sc);
 
       const boxW = 256;
-      const boxH = 58;
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath(); ctx.roundRect(-boxW / 2 + 3, -boxH / 2 + 4, boxW, boxH, 29); ctx.fill();
-
+      const boxH = 56;
+      ctx.save();
+      ctx.shadowColor = 'rgba(14, 8, 38, 0.36)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
       ctx.fillStyle = bgCol;
       ctx.strokeStyle = borderCol;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath(); ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 29); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 28); ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      // 吹き出し上部の繊細ガラス艶ハイライト
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(-boxW / 2 + 2, -boxH / 2 + 2, boxW - 4, boxH * 0.44, 24); ctx.clip();
+      ctx.fillStyle = isFall ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.62)';
+      ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH * 0.44);
+      ctx.restore();
 
       ctx.fillStyle = borderCol;
       ctx.beginPath();
-      ctx.moveTo(-10, boxH / 2);
-      ctx.lineTo(10, boxH / 2);
-      ctx.lineTo(0, boxH / 2 + 12);
+      ctx.moveTo(-9, boxH / 2 - 1);
+      ctx.lineTo(9, boxH / 2 - 1);
+      ctx.lineTo(0, boxH / 2 + 11);
       ctx.closePath();
       ctx.fill();
 
@@ -7221,10 +7302,18 @@ export class OhajikiGame {
       ctx.translate(bx, by);
       ctx.scale(sc, sc);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = em.label === 'p1' ? '#0077ff' : '#e0115f';
-      ctx.lineWidth = 4;
+      ctx.save();
+      ctx.shadowColor = 'rgba(14, 8, 38, 0.34)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      const emGrad = ctx.createLinearGradient(0, -24, 0, 20);
+      emGrad.addColorStop(0, '#ffffff');
+      emGrad.addColorStop(1, '#eef2ff');
+      ctx.fillStyle = emGrad;
+      ctx.strokeStyle = em.label === 'p1' ? '#0ea5e9' : '#f43f8e';
+      ctx.lineWidth = 3.2;
       ctx.beginPath(); ctx.roundRect(-72, -24, 144, 44, 22); ctx.fill(); ctx.stroke();
+      ctx.restore();
 
       ctx.font = '400 17px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#1c103b';
@@ -7387,8 +7476,15 @@ export class OhajikiGame {
     ctx.globalAlpha = alpha;
     ctx.translate(CENTER, ARENA_Y);
 
-    ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
-    ctx.fillRect(-2000, -56, 4000, 112);
+    const bandG = ctx.createLinearGradient(0, -56, 0, 56);
+    bandG.addColorStop(0, 'rgba(22, 14, 56, 0.56)');
+    bandG.addColorStop(0.5, 'rgba(34, 20, 82, 0.72)');
+    bandG.addColorStop(1, 'rgba(22, 14, 56, 0.56)');
+    ctx.fillStyle = bandG;
+    ctx.fillRect(-2000, -54, 4000, 108);
+    ctx.fillStyle = playerCol;
+    ctx.fillRect(-2000, -54, 4000, 4);
+    ctx.fillRect(-2000, 50, 4000, 4);
 
     ctx.font = '400 66px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
     ctx.textAlign = 'center';
@@ -8209,16 +8305,16 @@ export class OhajikiGame {
           drawComicWeightHexArmor(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, b.armorHitRippleAt, now);
         }
 
-        // 必殺SP待機・ターボ待機（spArmed/spActiveShot時はPixiJS GPUのタイプ別・縁なし自然オーラへ委譲！）
+        // 必殺SP待機・満タン・ターボ待機（PixiJS有効時はすべて縁なし自然発光GPUオーラへ完全統一！）
         const isSpFull = this.getSpRemainingUses(b) > 0 && (b.spGauge || 0) >= 100;
-        if (b.spArmed || b.spActiveShot) {
-          if (!usePixiVfx) {
+        if (!usePixiVfx) {
+          if (b.spArmed || b.spActiveShot) {
             drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'sp_armed', now);
+          } else if (isSpFull) {
+            drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'sp_full', now);
+          } else if (b.turboReady) {
+            drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'turbo', now);
           }
-        } else if (isSpFull) {
-          drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'sp_full', now);
-        } else if (b.turboReady) {
-          drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'turbo', now);
         }
 
         if (Math.abs(dropOffsetY) > 3) {

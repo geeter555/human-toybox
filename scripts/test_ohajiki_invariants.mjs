@@ -211,6 +211,7 @@ function stepGameFrame(game, nowMs) {
       }
     }
     game.checkSpGimmickSmash(nowMs);
+    game.checkItemPickup();
     if (game.pendingBodyRemovals.length > 0) {
       game.pendingBodyRemovals.splice(0).forEach((rm) => {
         try { Matter.Composite.remove(game.engine.world, rm); } catch (_) {}
@@ -957,6 +958,90 @@ test('必殺SP完全無制限＆SP MAX低出現率：同一試合で3回以上SP
   const rate = totalSpawned > 0 ? spMaxCnt / totalSpawned : 0;
   assert(totalSpawned >= 100, `アイテム出現数が少なすぎる (${totalSpawned})`);
   assert(rate < 0.14, `SP MAXの出現率が高すぎる (${(rate * 100).toFixed(1)}%)`);
+});
+
+// --- TEST 24: 必殺通過中のアイテム取得保証（高速SPEED/POWER必殺でもすり抜けゼロ＆効果即発動） ---
+test('必殺通過中アイテム取得：超高速SPEED必殺・POWER必殺の通過中に回復・どすこい・ターボ・SP MAXを確実に取得できる', () => {
+  virtualNowMs += 2500;
+  const g = createTestGame(F_SPEED, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(g.p1, { x: CENTER - 200, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER, y: ARENA_Y + 220 });
+  g.p1.damage = 60;
+  g.p1.spGauge = 100;
+  g.p1._lastItemCheckPos = { x: g.p1.position.x, y: g.p1.position.y };
+  // 直線上に2個配置（回復＋ターボ）→ 3.45倍速SPEED必殺で通過して両方とも取得！
+  g.activeItems = [
+    { x: CENTER - 40, y: ARENA_Y, r: 30, typeId: 'heal' },
+    { x: CENTER + 90, y: ARENA_Y, r: 30, typeId: 'turbo' }
+  ];
+  const s = g.computeVelocityForShot(g.p1, 124, 0, 124, true);
+  g.applyShotToActor(g.p1, { ...s, spUsed: true });
+  for (let f = 0; f < 18; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(g, virtualNowMs);
+  }
+  assert(g.p1.damage === 0, `SPEED必殺通過中に回復アイテムが適用されなかった (dmg=${g.p1.damage})`);
+  assert(g.p1.turboReady === true, 'SPEED必殺通過中にターボアイテムが適用されなかった');
+  assert(g.activeItems.length === 0, `必殺通過後にアイテムが未回収で残った (${g.activeItems.length})`);
+
+  // POWER必殺中にどすこい取得しても必殺飛行が途切れず巨大化する！
+  virtualNowMs += 2500;
+  const gp = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(gp.p1, { x: CENTER - 180, y: ARENA_Y });
+  Matter.Body.setPosition(gp.p2, { x: CENTER, y: ARENA_Y + 230 });
+  gp.p1.spGauge = 100;
+  gp.p1._lastItemCheckPos = { x: gp.p1.position.x, y: gp.p1.position.y };
+  gp.activeItems = [{ x: CENTER - 20, y: ARENA_Y, r: 30, typeId: 'big' }];
+  const sp2 = gp.computeVelocityForShot(gp.p1, 124, 0, 124, true);
+  gp.applyShotToActor(gp.p1, { ...sp2, spUsed: true });
+  for (let f = 0; f < 12; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(gp, virtualNowMs);
+  }
+  assert(gp.p1.bigTurns > 0 && gp.activeItems.length === 0, 'POWER必殺通過中にどすこいアイテムが適用されなかった');
+});
+
+// --- TEST 25: 複数アイテム同時存在＆既存アイテムあり時の追加出現＆非重複 ---
+test('複数アイテム同時存在：既存アイテム出現中でも追加出現し、最大4個まで互いに重ならず同時存在できる', () => {
+  virtualNowMs += 2500;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  g.activeItems = [];
+  for (let t = 2; t <= 12; t += 2) {
+    g.roundTurnCount = t;
+    g.maybeSpawnStageItem();
+  }
+  assert(g.activeItems.length >= 3 && g.activeItems.length <= 4, `複数同時出現数が想定外 (${g.activeItems.length})`);
+  for (let i = 0; i < g.activeItems.length; i++) {
+    for (let j = i + 1; j < g.activeItems.length; j++) {
+      const d = Math.hypot(g.activeItems[i].x - g.activeItems[j].x, g.activeItems[i].y - g.activeItems[j].y);
+      assert(d >= 60, `複数アイテム同士が重なって出現した (dist=${d.toFixed(1)})`);
+    }
+  }
+});
+
+// --- TEST 26: 引っ張り微調整カーブ（数mm移動〜100%フルパワー互換） ---
+test('引っ張り微調整カーブ：最小引っ張りで数mm〜数十pxの極小移動ができ、100%で既存と完全同一フルパワー', () => {
+  virtualNowMs += 2500;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  const startX = CENTER - 100;
+  Matter.Body.setPosition(g.p1, { x: startX, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER, y: ARENA_Y + 230 });
+
+  // 最小引っ張り（キャンセル直後: rawDist=18px → 極小移動！）
+  const microPull = g.mapDragDistToShotPull(18);
+  const microShot = g.computeVelocityForShot(g.p1, 18, 0, microPull, false);
+  g.applyShotToActor(g.p1, { ...microShot, spUsed: false });
+  for (let f = 0; f < 90; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(g, virtualNowMs);
+  }
+  const microDist = g.p1.position.x - startX;
+  assert(microDist >= 4 && microDist <= 38, `最小引っ張り移動距離が微調整範囲外 (${microDist.toFixed(1)}px)`);
+
+  // フル引っ張り（rawDist=172px → clampedDist=124 → effectivePull=90.0 完全一致！）
+  const fullPull = g.mapDragDistToShotPull(172);
+  assert(Math.abs(fullPull - 124) < 0.01, `フル引っ張り変換値が124と一致しない (${fullPull})`);
+  assert(Math.abs(g.computeEffectivePull(fullPull) - 90) < 0.01, '100%フルパワー値が90と一致しない');
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
