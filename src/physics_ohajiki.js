@@ -5494,50 +5494,30 @@ export class OhajikiGame {
     fctx.fill();
     fctx.restore();
 
-    // 2. 光沢3Dおもちゃ箱ベベル外枠（極太黒枠を廃止し、上質な艶ベベル＆すっきり濃紺エッジへ刷新）
+    // 2. 壁・ポール下の土台リムを単色（落ち着いたロイヤルインディゴ）で統一し、壁・ポール・穴の視認性を最大化！
     fctx.save();
-    fctx.fillStyle = '#241848';
+    fctx.fillStyle = '#1b133d';
     fctx.beginPath();
     fctx.arc(CENTER, ARENA_Y, outerR + 3, 0, Math.PI * 2);
     fctx.fill();
 
-    // 20分割カラフルおもちゃ箱リム（明るさと立体艶を保ちつつ仕切り線は繊細に）
-    const rimColors = ['#ff5588', '#ffd942', '#20c4ff', '#8b5cf6'];
-    const rimSegs = 20;
-    for (let s = 0; s < rimSegs; s++) {
-      const a0 = (s * Math.PI * 2) / rimSegs;
-      const a1 = ((s + 1) * Math.PI * 2) / rimSegs;
-      fctx.fillStyle = rimColors[s % rimColors.length];
-      fctx.beginPath();
-      fctx.moveTo(CENTER, ARENA_Y);
-      fctx.arc(CENTER, ARENA_Y, outerR, a0, a1);
-      fctx.closePath();
-      fctx.fill();
-      fctx.strokeStyle = 'rgba(28, 16, 59, 0.28)';
-      fctx.lineWidth = 1.6;
-      fctx.stroke();
-    }
-
-    // リム表面の3Dプラスチック艶ハイライト＆外周ソフトシェード
-    const bevelGrad = fctx.createRadialGradient(CENTER, ARENA_Y - 12, rimInnerR - 4, CENTER, ARENA_Y, outerR);
-    bevelGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-    bevelGrad.addColorStop(0.38, 'rgba(255, 255, 255, 0.28)');
-    bevelGrad.addColorStop(0.76, 'rgba(255, 255, 255, 0.04)');
-    bevelGrad.addColorStop(1, 'rgba(20, 12, 48, 0.28)');
-    fctx.fillStyle = bevelGrad;
+    // 単色ベースリング（自然な立体ベベル感だけを残し、20色縞による視覚ノイズを完全撤廃）
+    const rimBaseGrad = fctx.createRadialGradient(CENTER, ARENA_Y - 14, floorR, CENTER, ARENA_Y, outerR);
+    rimBaseGrad.addColorStop(0, '#231a4a');
+    rimBaseGrad.addColorStop(0.55, '#2d225c');
+    rimBaseGrad.addColorStop(0.88, '#261c50');
+    rimBaseGrad.addColorStop(1, '#1d1542');
+    fctx.fillStyle = rimBaseGrad;
     fctx.beginPath();
     fctx.arc(CENTER, ARENA_Y, outerR, 0, Math.PI * 2);
     fctx.fill();
 
-    // クッション壁が収まる一段低い濃紺リング溝
-    const grooveGrad = fctx.createRadialGradient(CENTER, ARENA_Y, floorR - 2, CENTER, ARENA_Y, rimInnerR);
-    grooveGrad.addColorStop(0, '#181034');
-    grooveGrad.addColorStop(0.55, '#251a4c');
-    grooveGrad.addColorStop(1, '#140c2c');
-    fctx.fillStyle = grooveGrad;
+    // 外周縁の繊細な1px光沢ハイライト（スタジオ背景から盤面シルエットをすっきり浮き上がらせる）
+    fctx.strokeStyle = 'rgba(196, 181, 253, 0.28)';
+    fctx.lineWidth = 2.0;
     fctx.beginPath();
-    fctx.arc(CENTER, ARENA_Y, rimInnerR, 0, Math.PI * 2);
-    fctx.fill();
+    fctx.arc(CENTER, ARENA_Y, outerR - 1, 0, Math.PI * 2);
+    fctx.stroke();
     fctx.restore();
 
     // 3. 高精細ステージ床テクスチャ（木目／氷／石畳）を丸クリップで描画
