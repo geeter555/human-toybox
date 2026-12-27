@@ -7,11 +7,11 @@
  */
 
 export const OHAJIKI_PIXI_VFX_ASSETS = {
-  burst_outer: '/assets/vfx/ohajiki/burst_outer.png',
-  burst_core: '/assets/vfx/ohajiki/burst_core.png',
-  shock_ring: '/assets/vfx/ohajiki/shock_ring.png',
-  weight_hex_dome: '/assets/vfx/ohajiki/weight_hex_dome.png',
-  weight_crystal: '/assets/vfx/ohajiki/weight_crystal.png'
+  burst_outer: '/assets/vfx/ohajiki/burst_outer_soft.png',
+  burst_core: '/assets/vfx/ohajiki/burst_core_soft.png',
+  shock_ring: '/assets/vfx/ohajiki/shock_ring_soft.png',
+  weight_hex_dome: '/assets/vfx/ohajiki/weight_hex_dome_soft.png',
+  weight_crystal: '/assets/vfx/ohajiki/weight_crystal_soft.png'
 };
 
 function easeOutCubic(t) {
@@ -75,52 +75,52 @@ export function renderOhajikiPixiVfx(pixiHost, game, now) {
     const cx = b.position.x;
     const cy = b.position.y + dropOffsetY;
 
-    // 1a) 高精細エメラルド×金ハニカムドーム（ゆるやか回転）
+    // 1a) 高精細エメラルド×金ハニカムドーム（縁なし自然透過・キャラ視認性最優先）
     const domeSp = vfxPool.acquire(texHexDome);
     if (domeSp) {
       domeSp.position.set(cx, cy);
       const s = domeDiameter / Math.max(1, texHexDome.width);
       domeSp.scale.set(s, s);
       domeSp.rotation = now * 0.00075;
-      domeSp.alpha = 0.90;
+      domeSp.alpha = 0.78;
     }
 
-    // 1b) 外周を優雅に周回する4個のエメラルド×金結晶菱形（高精細実画像パーツ！）
-    const orbitR = domeDiameter * 0.52;
+    // 1b) 外周を優雅に周回する4個のエメラルド×金結晶菱形（縁なし・控えめサイズ）
+    const orbitR = domeDiameter * 0.51;
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2 + now * 0.0022 + 0.4;
-      const rr = orbitR + Math.sin(now * 0.006 + i * 2) * 3.5;
+      const rr = orbitR + Math.sin(now * 0.006 + i * 2) * 3.0;
       const crSp = vfxPool.acquire(texCrystal);
       if (crSp) {
         crSp.position.set(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-        const cSz = Math.max(20, drawHalf * 0.46);
+        const cSz = Math.max(18, drawHalf * 0.38);
         const cs = cSz / Math.max(1, texCrystal.width);
-        const shimmer = 0.92 + 0.12 * Math.sin(now * 0.01 + i * 1.7);
+        const shimmer = 0.94 + 0.08 * Math.sin(now * 0.01 + i * 1.7);
         crSp.scale.set(cs * shimmer, cs * shimmer);
         crSp.rotation = a + Math.PI / 2;
-        crSp.alpha = 0.96;
+        crSp.alpha = 0.86;
       }
     }
 
-    // 1c) 被弾時リアクション：カキン！と広がる高精細黄金ショックリング波紋
+    // 1c) 被弾時リアクション：ふわりと広がる縁なし黄金ショックリング波紋
     const ripAge = b.armorHitRippleAt ? (now - b.armorHitRippleAt) : 9999;
-    if (ripAge >= 0 && ripAge < 380) {
-      const rp = ripAge / 380;
+    if (ripAge >= 0 && ripAge < 360) {
+      const rp = ripAge / 360;
       const ripSp = vfxPool.acquire(texShockRing);
       if (ripSp) {
         ripSp.position.set(cx, cy);
-        const ripDiam = domeDiameter * (0.95 + easeOutCubic(rp) * 0.82);
+        const ripDiam = domeDiameter * (0.94 + easeOutCubic(rp) * 0.72);
         const rs = ripDiam / Math.max(1, texShockRing.width);
         ripSp.scale.set(rs, rs);
-        ripSp.rotation = rp * 1.4;
+        ripSp.rotation = rp * 1.3;
         ripSp.tint = 0xffe866;
-        ripSp.alpha = Math.max(0, 1 - Math.pow(rp, 1.3));
+        ripSp.alpha = Math.max(0, 1 - Math.pow(rp, 1.3)) * 0.82;
       }
     }
   }
 
   // =========================================================================
-  // 2. コミック2重クレセント衝撃波リング（Nano Banana実画像 60fps回転膨張！）
+  // 2. 縁なし2重クレセント衝撃波リング（視界を塞がない軽やかな回転膨張）
   // =========================================================================
   if (game.shockRings?.length) {
     game.shockRings = game.shockRings.filter((sr) => now >= sr.born - 5 && now - sr.born < sr.dur);
@@ -130,70 +130,66 @@ export function renderOhajikiPixiVfx(pixiHost, game, now) {
       if (elapsed < 0 || elapsed >= dur) continue;
       const p = elapsed / dur;
       const eased = easeOutCubic(p);
-      const curDiam = Math.max(28, (32 + ((sr.maxR || 80) * 2.15 - 32) * eased));
+      const curDiam = Math.max(24, (28 + ((sr.maxR || 80) * 1.92 - 28) * eased));
       const sp = vfxPool.acquire(texShockRing);
       if (!sp) continue;
       sp.position.set(sr.x, sr.y);
       const s = curDiam / Math.max(1, texShockRing.width);
       sp.scale.set(s, s);
-      sp.rotation = (sr.rot || 0) + p * 1.15;
-      // デフォルト黄金オレンジ画像は白ティントで原色維持、シアン／紫／ピンク等は色調乗算で鮮やかに変化！
+      sp.rotation = (sr.rot || 0) + p * 1.1;
       const col = (sr.color || '').toLowerCase();
       if (!col || col === '#ffe047' || col === '#ff9f1c' || col === '#ffd034' || col === '#ff6a00') {
         sp.tint = 0xffffff;
       } else {
         sp.tint = hexStringToTint(col, 0xffffff);
       }
-      sp.alpha = Math.max(0, 1 - Math.pow(p, 1.38));
+      sp.alpha = Math.max(0, 1 - Math.pow(p, 1.38)) * 0.80;
     }
   }
 
   // =========================================================================
-  // 3. 新・コミック爆裂インパクト（Nano Banana 2パーツ分解 × 3ビート60fps合成アニメ！）
-  //    Beat 1 (0-16%): 瞬間白熱コア閃光ポップ
-  //    Beat 2 (6-75%): 外側ギザギザ爆裂がバネ拡大＆正回転 ＋ 内側コア閃光が逆回転
-  //    Beat 3 (55-100%): 外側＆星スパークが勢いよく膨張しながらキレよく消滅！
+  // 3. 縁なし自然コミック爆裂インパクト（控えめサイズ＆透明感で重なり時の視認性100%！）
   // =========================================================================
   if (game.hitFlashes?.length) {
     game.hitFlashes = game.hitFlashes.filter((hf) => now >= hf.born - 5 && now - hf.born < hf.dur);
     for (const hf of game.hitFlashes) {
-      const dur = hf.dur || 340;
+      const dur = hf.dur || 320;
       const elapsed = now - hf.born;
       if (elapsed < 0 || elapsed >= dur) continue;
       const p = elapsed / dur;
-      const baseSize = Math.max(76, (hf.size || 155) * 1.24);
+      const baseSize = Math.max(66, (hf.size || 155) * 0.96);
       const baseRot = hf.rot || 0;
 
-      // 3a) 外側ギザギザ爆裂リング（burst_outer.png）
-      if (p < 0.90) {
-        const bp = Math.min(1, p / 0.36);
-        const fadeOut = p > 0.54 ? Math.max(0, 1 - (p - 0.54) / 0.36) : 1.0;
-        const scMult = (0.34 + easeOutBack(bp) * 0.72) * (p > 0.54 ? (1 + (p - 0.54) * 0.28) : 1.0);
+      // 3a) 外側ソフト発光バースト（burst_outer_soft.png）
+      if (p < 0.88) {
+        const bp = Math.min(1, p / 0.34);
+        const fadeOut = p > 0.50 ? Math.max(0, 1 - (p - 0.50) / 0.38) : 1.0;
+        const scMult = (0.36 + easeOutBack(bp) * 0.68) * (p > 0.50 ? (1 + (p - 0.50) * 0.24) : 1.0);
         const outerSp = vfxPool.acquire(texBurstOuter);
         if (outerSp) {
           outerSp.position.set(hf.x, hf.y);
           const s = (baseSize * scMult) / Math.max(1, texBurstOuter.width);
           outerSp.scale.set(s, s);
-          outerSp.rotation = baseRot + p * 0.42;
-          outerSp.alpha = fadeOut;
+          outerSp.rotation = baseRot + p * 0.38;
+          outerSp.alpha = fadeOut * 0.84;
         }
       }
 
-      // 3b) 内側白熱8芒星＋雷閃光＋6星スパーク（burst_core.png：逆回転＆瞬間ポップ！）
+      // 3b) 内側白熱コア＆繊細星スパーク（burst_core_soft.png：逆回転＆キレあるフェード）
       {
-        const cp = Math.min(1, p / 0.24);
-        const coreScale = p < 0.24
-          ? (0.48 + easeOutCubic(cp) * 0.68)
-          : (1.16 + easeOutCubic((p - 0.24) / 0.76) * 0.46);
-        const coreAlpha = p < 0.18
-          ? 1.0
-          : Math.max(0, 1 - Math.pow((p - 0.18) / 0.82, 1.35));
+        const cp = Math.min(1, p / 0.22);
+        const coreScale = p < 0.22
+          ? (0.48 + easeOutCubic(cp) * 0.64)
+          : (1.12 + easeOutCubic((p - 0.22) / 0.78) * 0.38);
+        const coreAlpha = p < 0.16
+          ? 0.90
+          : Math.max(0, 1 - Math.pow((p - 0.16) / 0.84, 1.35)) * 0.88;
         const coreSp = vfxPool.acquire(texBurstCore);
         if (coreSp) {
           coreSp.position.set(hf.x, hf.y);
-          const s = (baseSize * 0.96 * coreScale) / Math.max(1, texBurstCore.width);
+          const s = (baseSize * 0.94 * coreScale) / Math.max(1, texBurstCore.width);
           coreSp.scale.set(s, s);
-          coreSp.rotation = baseRot * 0.6 - p * 0.65;
+          coreSp.rotation = baseRot * 0.6 - p * 0.58;
           coreSp.alpha = coreAlpha;
         }
       }

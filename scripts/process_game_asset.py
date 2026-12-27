@@ -56,10 +56,27 @@ def extract_chroma_alpha(arr_rgb: np.ndarray, key: str, inner_translucent: bool 
             yy, xx = np.mgrid[0:h, 0:w]
             cy, cx = h * 0.5, w * 0.5
             rad = np.hypot(xx - cx, yy - cy) / (min(h, w) * 0.48)
-            # 中心部(rad < 0.72)かつ極端に暗くない線以外をやや軽やか透過に保つ
             lum = (r_clean * 0.299 + g_clean * 0.587 + b_clean * 0.114)
             soft_inner = (rad < 0.72) & (lum > 70.0) & (alpha < 0.92)
             alpha = np.where(soft_inner, alpha * 0.78, alpha)
+
+    elif key == 'black_luma':
+        # 縁なし自然発光VFX専用：純黒(#000000)背景からの数学的アンプリマルチプライ（黒縁・緑汚れ完全ゼロ！）
+        # alpha = max(R,G,B)/255、純色復元 C_pure = C / alpha で、明るい盤面上でも透明感ある自然発光を再現！
+        max_c = np.maximum(np.maximum(r, g), b)
+        # 暗部ノイズ(<=10)を綺麗に落とし、滑らかな発光透過カーブを作る
+        raw_a = np.clip((max_c - 10.0) / 245.0, 0.0, 1.0)
+        # 少しメリハリを残しつつ軽やかな透過度へ
+        alpha = np.power(raw_a, 0.92)
+        safe_div = np.maximum(raw_a, 0.04)
+        r_clean = np.clip(r / safe_div, 0.0, 255.0)
+        g_clean = np.clip(g / safe_div, 0.0, 255.0)
+        b_clean = np.clip(b / safe_div, 0.0, 255.0)
+        if inner_translucent:
+            h, w = alpha.shape
+            yy, xx = np.mgrid[0:h, 0:w]
+            rad = np.hypot(xx - w * 0.5, yy - h * 0.5) / (min(h, w) * 0.48)
+            alpha = np.where(rad < 0.76, alpha * 0.72, alpha)
     else:
         raise ValueError(f'Unsupported chroma key: {key}')
 
@@ -102,7 +119,7 @@ def main():
     parser = argparse.ArgumentParser(description='HUMAN TOYBOX Sprite Asset Preprocessor')
     parser.add_argument('input', help='Input image path')
     parser.add_argument('output', help='Output transparent PNG path')
-    parser.add_argument('--key', choices=['green', 'magenta'], default='green')
+    parser.add_argument('--key', choices=['green', 'magenta', 'black_luma'], default='green')
     parser.add_argument('--size', type=int, default=512)
     parser.add_argument('--pad', type=float, default=0.06)
     parser.add_argument('--inner-translucent', action='store_true')
