@@ -235,97 +235,79 @@ export function drawComicBurstImpact(ctx, hf, now) {
 }
 
 // =========================================================================
-// Tier S-②：SP極太コメット＆3重残像トレイル（軌道中心追従＋炎ハーフトーン尾＋4芒星）
+// Tier S-②：SPソフト彗星＆薄残像トレイル（案3：旧版進化・縁なし角追従2色ソフト彗星＋ほのかな色光彩＆キャラ薄残像）
 // =========================================================================
 export function drawComicSpCometAndTrail(ctx, b, sprite, spSkillTypes, now) {
   if (!b?.trail || !b.trail.length || !sprite) return;
   const hasSpTrail = b.trail.some((tr) => tr.isSp);
   const scaleMult = b.scaleMult || 1.0;
+  const prof = spSkillTypes[b.trail[b.trail.length - 1].spType || b.spType] || spSkillTypes.power;
 
+  // 1) SP時：縁なし2色ソフト彗星帯（軌道ポリライン追従なので壁反射の角でも自然に曲がる！）
   if (hasSpTrail && b.trail.length >= 2) {
-    const prof = spSkillTypes[b.trail[b.trail.length - 1].spType || b.spType] || spSkillTypes.power;
-    const tail = b.trail[0];
-    const head = { x: b.position.x, y: b.position.y };
-    const dx = head.x - tail.x;
-    const dy = head.y - tail.y;
-    const len = Math.hypot(dx, dy);
-    if (len > 6) {
-      const ang = Math.atan2(dy, dx);
-      const headW = 46 * scaleMult;
-      const midW = 28 * scaleMult;
+    const pts = [...b.trail.map((t) => ({ x: t.x, y: t.y })), { x: b.position.x, y: b.position.y }];
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 1; i < pts.length; i++) {
+      const t = i / (pts.length - 1);
+      const p0 = pts[i - 1];
+      const p1 = pts[i];
+      const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      if (segLen < 1 || segLen > 240) continue;
 
-      ctx.save();
-      ctx.translate(head.x, head.y);
-      ctx.rotate(ang);
-
-      // 外側：濃暗縁付き先細り炎コメット本体
-      const cGrad = ctx.createLinearGradient(-len * 1.15, 0, 12, 0);
-      cGrad.addColorStop(0, 'rgba(255, 42, 95, 0)');
-      cGrad.addColorStop(0.28, prof.color + 'cc');
-      cGrad.addColorStop(0.72, prof.subColor + 'f0');
-      cGrad.addColorStop(1, '#ffffff');
-
+      // 外層：必殺メイン色のソフトグラデ帯
+      ctx.globalAlpha = t * t * 0.42;
+      ctx.strokeStyle = prof.color;
+      ctx.lineWidth = (10 + t * 56) * scaleMult;
       ctx.beginPath();
-      ctx.moveTo(-len * 1.12, 0);
-      ctx.quadraticCurveTo(-len * 0.45, -midW * 1.18, 8, -headW * 0.85);
-      ctx.quadraticCurveTo(22, 0, 8, headW * 0.85);
-      ctx.quadraticCurveTo(-len * 0.45, midW * 1.18, -len * 1.12, 0);
-      ctx.closePath();
-      ctx.fillStyle = cGrad;
-      ctx.fill();
-      ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 3.2;
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
       ctx.stroke();
 
-      // 内側：白熱コア彗星ストリーク
+      // 中層：サブ色の鮮やかな中心帯
+      ctx.globalAlpha = t * t * 0.48;
+      ctx.strokeStyle = prof.subColor;
+      ctx.lineWidth = (5 + t * 30) * scaleMult;
       ctx.beginPath();
-      ctx.moveTo(-len * 0.72, 0);
-      ctx.quadraticCurveTo(-len * 0.25, -headW * 0.42, 10, 0);
-      ctx.quadraticCurveTo(-len * 0.25, headW * 0.42, -len * 0.72, 0);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(255, 255, 224, 0.88)';
-      ctx.fill();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
 
-      // コメット尾内のハーフトーン粒＆周囲を舞う4芒星スパーク
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-      for (let i = 1; i <= 5; i++) {
-        const tx = -len * (i * 0.16);
-        const ty = (i % 2 === 0 ? 1 : -1) * headW * (0.34 - i * 0.04);
-        ctx.beginPath();
-        ctx.arc(tx, ty, Math.max(2, 5 - i * 0.6), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (let s = 0; s < 3; s++) {
-        const sx = -len * (0.22 + s * 0.26);
-        const sy = (s % 2 === 0 ? -1 : 1) * (headW * 0.92 + Math.sin(now * 0.02 + s * 2) * 8);
-        drawComicStar4(ctx, sx, sy, 8.5 - s * 1.6, s === 1 ? '#ffffff' : '#ffe047', INK_DARK, 1.8);
-      }
-      ctx.restore();
+      // コア：白熱ホワイト気流スジ
+      ctx.globalAlpha = t * t * 0.45;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = (2 + t * 12) * scaleMult;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
     }
+    ctx.restore();
   }
 
-  // 軌道中心に沿う3重残像トレイル（SP時はコミック縁リング付き、通常時は軽やかな透明残像）
-  const stepSkip = hasSpTrail ? Math.max(1, Math.floor(b.trail.length / 4)) : 1;
+  // 2) キャラ薄残像トレイル（丸枠なし・ほのかなソフト色光彩＋軽やかな実写キャラ残像）
+  const stepSkip = hasSpTrail ? Math.max(1, Math.floor(b.trail.length / 5)) : 1;
   b.trail.forEach((tr, ti) => {
     if (hasSpTrail && ti % stepSkip !== 0 && ti !== b.trail.length - 1) return;
-    const life = tr.isSp ? 280 : 190;
+    const life = tr.isSp ? 260 : 190;
     const age = Math.max(0, now - tr.born) / life;
     if (age >= 1) return;
-    const th = Math.max(4, 54 * (tr.scaleMult || 1.0) * (1 - age * 0.24));
+    const fade = Math.pow(1 - age, 1.3);
+    const th = Math.max(4, 54 * (tr.scaleMult || 1.0) * (1 - age * 0.18));
     ctx.save();
     if (tr.isSp) {
-      const prof = spSkillTypes[tr.spType] || spSkillTypes.power;
-      const ringCol = ti % 3 === 0 ? '#00e5ff' : (ti % 3 === 1 ? '#ffe047' : prof.color);
-      ctx.globalAlpha = (1 - age) * 0.48;
+      const trProf = spSkillTypes[tr.spType] || prof;
+      const rg = ctx.createRadialGradient(tr.x, tr.y, 4, tr.x, tr.y, th * 0.9);
+      rg.addColorStop(0, trProf.subColor + '55');
+      rg.addColorStop(1, trProf.color + '00');
+      ctx.globalAlpha = fade * 0.60;
+      ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.arc(tr.x, tr.y, th * 0.76, 0, Math.PI * 2);
-      ctx.fillStyle = ringCol;
+      ctx.arc(tr.x, tr.y, th * 0.9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
     }
-    ctx.globalAlpha = (1 - age) * (tr.isSp ? 0.64 : 0.28);
+    ctx.globalAlpha = fade * (tr.isSp ? 0.44 : 0.24);
     ctx.translate(tr.x, tr.y);
     ctx.rotate(tr.angle);
     ctx.drawImage(sprite, -th, -th, th * 2, th * 2);
@@ -958,35 +940,34 @@ export function drawComicRollVortex(ctx, sw, now) {
     ctx.stroke();
   }
 
-  // ターゲット方向（穴／壁）へのスタイリッシュな細縁ロックオン赤矢印
-  const arrowLen = 195 + p * 55;
-  const ax = Math.cos(sw.targetAngle) * arrowLen;
-  const ay = Math.sin(sw.targetAngle) * arrowLen;
-  drawTaperedStreak(
-    ctx,
-    Math.cos(sw.targetAngle) * 58,
-    Math.sin(sw.targetAngle) * 58,
-    ax - Math.cos(sw.targetAngle) * 14,
-    ay - Math.sin(sw.targetAngle) * 14,
-    6.5,
-    '#ff477e',
-    INK_DARK,
-    2.2
-  );
+  // ターゲット方向（穴／壁）への案B：加速バースト流用の流れるシェブロン矢印（>>>）
   ctx.save();
-  ctx.translate(ax, ay);
   ctx.rotate(sw.targetAngle);
-  ctx.fillStyle = '#ffe047';
-  ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(24, 0);
-  ctx.lineTo(-14, -16);
-  ctx.lineTo(-6, 0);
-  ctx.lineTo(-14, 16);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  const cycle = (now * 0.0045) % 1;
+  for (let i = 0; i < 4; i++) {
+    const phase = (i / 4 + cycle) % 1;
+    const cx = 92 + phase * 155;
+    const alpha = phase < 0.18 ? phase / 0.18 : (phase > 0.78 ? (1 - phase) / 0.22 : 1);
+    const ch = 22 + phase * 6;
+    const cw = 16;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.beginPath();
+    ctx.moveTo(cx - cw, -ch);
+    ctx.lineTo(cx, -ch);
+    ctx.lineTo(cx + cw, 0);
+    ctx.lineTo(cx, ch);
+    ctx.lineTo(cx - cw, ch);
+    ctx.lineTo(cx, 0);
+    ctx.closePath();
+    ctx.fillStyle = phase > 0.6 ? '#ffe047' : (phase > 0.3 ? '#ff477e' : '#38bdf8');
+    ctx.fill();
+    ctx.strokeStyle = INK_DARK;
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.restore();
 
   ctx.restore();
