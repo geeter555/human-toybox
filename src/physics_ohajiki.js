@@ -418,6 +418,22 @@ export class OhajikiGame {
     this.wallCrackedImg = mkImg('/assets/stage/ohajiki/wall_cracked.png');
     this.cornerPostImg = mkImg('/assets/stage/ohajiki/corner_post.png');
 
+    // Phase 3 高精細3Dトイ罠5種＆アイテム5種（薄め黒縁・透過PNG）
+    this._legacyPropsRender = false;
+    this.propImgs = {
+      trap_star_bumper: mkImg('/assets/props/ohajiki/trap_star_bumper.png'),
+      trap_mini_pillar: mkImg('/assets/props/ohajiki/trap_mini_pillar.png'),
+      trap_mochi_pad: mkImg('/assets/props/ohajiki/trap_mochi_pad.png'),
+      trap_roulette_base: mkImg('/assets/props/ohajiki/trap_roulette_base.png'),
+      trap_roulette_arrow: mkImg('/assets/props/ohajiki/trap_roulette_arrow.png'),
+      trap_harisen: mkImg('/assets/props/ohajiki/trap_harisen.png'),
+      item_big: mkImg('/assets/props/ohajiki/item_big.png'),
+      item_bunshin: mkImg('/assets/props/ohajiki/item_bunshin.png'),
+      item_turbo: mkImg('/assets/props/ohajiki/item_turbo.png'),
+      item_heal: mkImg('/assets/props/ohajiki/item_heal.png'),
+      item_sp_max: mkImg('/assets/props/ohajiki/item_sp_max.png')
+    };
+
     // PixiJS v8 共通GPU描画ステージ（Nano Banana実画像パーツ60fps VFX＆単一WebGL統合）
     this.pixiHost = new PixiStageHost(canvas, { preloadAssets: OHAJIKI_PIXI_VFX_ASSETS });
     this.overlayCanvas = (typeof document !== 'undefined' && typeof document.createElement === 'function')
@@ -5783,231 +5799,293 @@ export class OhajikiGame {
     return 1 + 0.30 * Math.exp(-t * 10) * Math.cos(t * 34);
   }
 
+  getReadyPropImg(key) {
+    if (this._legacyStageRender || this._legacyPropsRender) return null;
+    const im = this.propImgs?.[key];
+    return (im && im.complete && im.naturalWidth > 0) ? im : null;
+  }
+
   drawRandomGimmicks(ctx, now) {
     // 1a. ネバネバもちもち床（ピンククリームのもちもち粘着マット・踏むとムニュッと反応）
+    const mochiImg = this.getReadyPropImg('trap_mochi_pad');
     (this.mochiPads || []).forEach((pad) => {
       const sq = pad.squishAt && now >= pad.squishAt && now - pad.squishAt < 260
-        ? 1 + 0.13 * Math.sin(((now - pad.squishAt) / 260) * Math.PI)
-        : 1.0;
+        ? 1 + 0.14 * Math.sin(((now - pad.squishAt) / 260) * Math.PI)
+        : 1.0 + 0.02 * Math.sin(now * 0.0042 + (pad.x || 0) * 0.02);
       const r = pad.r;
       ctx.save();
       ctx.translate(pad.x, pad.y);
       ctx.scale(sq, 2 - sq);
 
-      // もちもち波型シルエット（外フチ #1c103b ＋ ピンククリーム本体）
-      const drawBlob = (rad) => {
-        ctx.beginPath();
-        const pts = 16;
-        for (let i = 0; i <= pts; i++) {
-          const a = (i / pts) * Math.PI * 2;
-          const wave = 1 + 0.085 * Math.sin(a * 6);
-          const bx = Math.cos(a) * rad * wave;
-          const by = Math.sin(a) * rad * wave;
-          if (i === 0) ctx.moveTo(bx, by);
-          else ctx.lineTo(bx, by);
+      if (mochiImg) {
+        const d = r * 2.34;
+        ctx.fillStyle = 'rgba(20, 12, 46, 0.20)';
+        ctx.beginPath(); ctx.ellipse(0, 4, r * 1.04, r * 0.98, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(mochiImg, -d / 2, -d / 2, d, d);
+      } else {
+        const drawBlob = (rad) => {
+          ctx.beginPath();
+          const pts = 16;
+          for (let i = 0; i <= pts; i++) {
+            const a = (i / pts) * Math.PI * 2;
+            const wave = 1 + 0.085 * Math.sin(a * 6);
+            const bx = Math.cos(a) * rad * wave;
+            const by = Math.sin(a) * rad * wave;
+            if (i === 0) ctx.moveTo(bx, by);
+            else ctx.lineTo(bx, by);
+          }
+          ctx.closePath();
+        };
+
+        ctx.fillStyle = '#1c103b';
+        drawBlob(r + 3.5);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff85c0';
+        drawBlob(r);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffc8e3';
+        drawBlob(r - 7);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff0f7';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff66b2';
+        for (const [dx, dy, dr] of [[-14, 12, 4.5], [16, -9, 3.8], [11, 14, 3.2]]) {
+          ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.closePath();
-      };
 
-      ctx.fillStyle = '#1c103b';
-      drawBlob(r + 3.5);
-      ctx.fill();
-
-      ctx.fillStyle = '#ff85c0';
-      drawBlob(r);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffc8e3';
-      drawBlob(r - 7);
-      ctx.fill();
-
-      // 中央のもちもちドーム＆ネバネバ気泡
-      ctx.fillStyle = '#fff0f7';
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff66b2';
-      for (const [dx, dy, dr] of [[-14, 12, 4.5], [16, -9, 3.8], [11, 14, 3.2]]) {
-        ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.beginPath();
+        ctx.ellipse(-9, -r * 0.42, 10, 4.8, -0.38, 0, Math.PI * 2);
+        ctx.fill();
       }
-
-      // ポップなツヤハイライト
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-      ctx.beginPath();
-      ctx.ellipse(-9, -r * 0.42, 10, 4.8, -0.38, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     });
 
-    // 1b. ルーレットマス（ポップな8分割ルーレット盤＋回転矢印！）
+    // 1b. ルーレットマス（高精細3Dパーティルーレット盤＋60fps回転矢印！）
+    const rouBaseImg = this.getReadyPropImg('trap_roulette_base');
+    const rouArrowImg = this.getReadyPropImg('trap_roulette_arrow');
     (this.roulettePads || []).forEach((pad) => {
-      const flashBump = pad.launchFlashAt && now - pad.launchFlashAt < 260 ? 1.18 : 1.0;
+      const flashAge = pad.launchFlashAt ? (now - pad.launchFlashAt) : 9999;
+      const flashBump = (flashAge >= 0 && flashAge < 260)
+        ? 1 + 0.20 * Math.sin((flashAge / 260) * Math.PI)
+        : 1.0;
       const r = pad.r;
       ctx.save();
       ctx.translate(pad.x, pad.y);
       if (flashBump !== 1.0) ctx.scale(flashBump, flashBump);
 
-      // 極太アウトライン
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.fill();
+      if (rouBaseImg && rouArrowImg) {
+        const d = r * 2.28;
+        ctx.fillStyle = 'rgba(20, 12, 46, 0.24)';
+        ctx.beginPath(); ctx.arc(0, 3.5, r * 1.04, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(rouBaseImg, -d / 2, -d / 2, d, d);
 
-      // 8分割カラーウェッジ
-      const wedgeCols = ['#ff477e', '#ffe047', '#00c8ff', '#2ee6b8'];
-      for (let w = 0; w < 8; w++) {
-        const a0 = (w * Math.PI) / 4;
-        const a1 = ((w + 1) * Math.PI) / 4;
-        ctx.fillStyle = wedgeCols[w % wedgeCols.length];
+        ctx.save();
+        ctx.rotate(pad.displayAngle || 0);
+        const aw = r * 1.62;
+        const ah = aw * 0.5;
+        // 回転矢印の立体シャドウ（赤いウェッジ上でも針の向きが100%際立つ！）
+        ctx.save();
+        ctx.globalAlpha = 0.34;
+        ctx.translate(0, 3);
+        ctx.drawImage(rouArrowImg, -aw * 0.22, -ah * 0.5, aw, ah);
+        ctx.restore();
+        ctx.drawImage(rouArrowImg, -aw * 0.22, -ah * 0.5, aw, ah);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#1c103b';
+        ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.fill();
+
+        const wedgeCols = ['#ff477e', '#ffe047', '#00c8ff', '#2ee6b8'];
+        for (let w = 0; w < 8; w++) {
+          const a0 = (w * Math.PI) / 4;
+          const a1 = ((w + 1) * Math.PI) / 4;
+          ctx.fillStyle = wedgeCols[w % wedgeCols.length];
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, r, a0, a1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(pad.displayAngle || 0);
+        ctx.fillStyle = '#ff2442';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, r, a0, a1);
+        ctx.moveTo(r - 4, 0);
+        ctx.lineTo(4, -10);
+        ctx.lineTo(4, -4);
+        ctx.lineTo(-15, -4);
+        ctx.lineTo(-15, 4);
+        ctx.lineTo(4, 4);
+        ctx.lineTo(4, 10);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2;
         ctx.stroke();
+
+        ctx.fillStyle = '#ffe047';
+        ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
       }
-
-      // 内側の白ベースリング
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-      // 回転する赤いルーレット矢印
-      ctx.save();
-      ctx.rotate(pad.displayAngle || 0);
-      ctx.fillStyle = '#ff2442';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(r - 4, 0);
-      ctx.lineTo(4, -10);
-      ctx.lineTo(4, -4);
-      ctx.lineTo(-15, -4);
-      ctx.lineTo(-15, 4);
-      ctx.lineTo(4, 4);
-      ctx.lineTo(4, 10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffe047';
-      ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.restore();
       ctx.restore();
     });
 
-    // 2. ミニ柱（黄色で統一・極太 #1c103b 輪郭＋フラットポップ2D）
+    // 2. ミニ柱（3Dピンボールペグ＋衝突バウンス弾力アニメ！）
+    const miniImg = this.getReadyPropImg('trap_mini_pillar');
     this.miniPillars.forEach((p) => {
       const bScale = this.getSpringScale(p.bounceAt, now);
       ctx.save();
       ctx.translate(p.position.x, p.position.y);
       ctx.scale(bScale, bScale);
 
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill();
+      if (miniImg) {
+        const d = 46;
+        ctx.fillStyle = 'rgba(20, 12, 46, 0.25)';
+        ctx.beginPath(); ctx.arc(0, 3, 20.5, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(miniImg, -d / 2, -d / 2, d, d);
+      } else {
+        ctx.fillStyle = '#1c103b';
+        ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#ffb703';
-      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffb703';
+        ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#ffe047';
-      ctx.beginPath(); ctx.arc(0, 0, 13.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe047';
+        ctx.beginPath(); ctx.arc(0, 0, 13.5, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#fffdf0';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fffdf0';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      ctx.fillStyle = '#ffb703';
-      ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffb703';
+        ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.beginPath();
-      ctx.ellipse(-6, -11, 5.2, 2.8, -0.5, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(-6, -11, 5.2, 2.8, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     });
 
-    // 3. 星柱・星バンパー（黄色で統一・極太 #1c103b 輪郭＋フラットポップ2D）
+    // 3. 星柱・星バンパー（3Dピンボールスターバンパー＋衝突スプリング発光アニメ！）
+    const starImg = this.getReadyPropImg('trap_star_bumper');
     this.bumpers.forEach((b) => {
       const bScale = this.getSpringScale(b.bounceAt, now);
+      const bounceAge = b.bounceAt ? (now - b.bounceAt) : 9999;
       ctx.save();
       ctx.translate(b.position.x, b.position.y);
       ctx.scale(bScale, bScale);
 
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI * 2); ctx.fill();
+      if (starImg) {
+        const d = 76;
+        ctx.fillStyle = 'rgba(20, 12, 46, 0.26)';
+        ctx.beginPath(); ctx.arc(0, 4, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(starImg, -d / 2, -d / 2, d, d);
+        if (bounceAge >= 0 && bounceAge < 220) {
+          const fp = bounceAge / 220;
+          ctx.strokeStyle = `rgba(255, 245, 160, ${(1 - fp) * 0.85})`;
+          ctx.lineWidth = 5 * (1 - fp * 0.5);
+          ctx.beginPath(); ctx.arc(0, 0, 34 + fp * 16, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = '#1c103b';
+        ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#ffb703';
-      ctx.beginPath(); ctx.arc(0, 0, 31, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffb703';
+        ctx.beginPath(); ctx.arc(0, 0, 31, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#ffe047';
-      ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe047';
+        ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#fffdf0';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fffdf0';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      // 中央の5角スター
-      ctx.fillStyle = '#ffd034';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const sr = i % 2 === 0 ? 15.5 : 6.8;
-        const sa = -Math.PI / 2 + (i * Math.PI) / 5;
-        if (i === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
-        else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+        ctx.fillStyle = '#ffd034';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const sr = i % 2 === 0 ? 15.5 : 6.8;
+          const sa = -Math.PI / 2 + (i * Math.PI) / 5;
+          if (i === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+          else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(-12, -21, 8.5, 4.2, -0.45, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // 左上の白ツヤハイライト
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(-12, -21, 8.5, 4.2, -0.45, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     });
 
-    // 4. 巨大ハリセン（待機時は完全静止・ヒット時のみスパーンと振る！）
+    // 4. 巨大ハリセン（3D蛇腹紙ハリセン・待機時は完全静止・ヒット時のみスパーンと高速回転！）
+    const harisenImg = this.getReadyPropImg('trap_harisen');
     this.harisens.forEach((hr) => {
       const swingAge = hr.swingAt ? (now - hr.swingAt) : 9999;
-      const swingRot = (swingAge >= 0 && swingAge < 440)
-        ? Math.sin((swingAge / 440) * Math.PI) * 3.8
-        : 0;
+      const isSwinging = swingAge >= 0 && swingAge < 440;
+      const swingRot = isSwinging ? Math.sin((swingAge / 440) * Math.PI) * 3.8 : 0;
+      const swingPop = isSwinging ? 1 + 0.14 * Math.sin((swingAge / 440) * Math.PI) : 1.0;
       ctx.save();
       ctx.translate(hr.x, hr.y);
       ctx.rotate(hr.restAngle + swingRot);
+      if (swingPop !== 1.0) ctx.scale(swingPop, swingPop);
 
-      // 持ち手グリップ
-      ctx.fillStyle = '#ff2a5f';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.roundRect(-14, -5, 16, 10, 4); ctx.fill(); ctx.stroke();
+      if (harisenImg) {
+        const hw = 88;
+        const hh = 66;
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        ctx.translate(0, 4);
+        ctx.drawImage(harisenImg, -hw * 0.30, -hh * 0.5, hw, hh);
+        ctx.restore();
+        ctx.drawImage(harisenImg, -hw * 0.30, -hh * 0.5, hw, hh);
+      } else {
+        ctx.fillStyle = '#ff2a5f';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.roundRect(-14, -5, 16, 10, 4); ctx.fill(); ctx.stroke();
 
-      // 蛇腹の白い巨大ハリセン本体
-      ctx.fillStyle = '#fffdf5';
-      ctx.beginPath();
-      ctx.moveTo(0, -7);
-      ctx.lineTo(46, -21);
-      ctx.lineTo(46, 21);
-      ctx.lineTo(0, 7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+        ctx.fillStyle = '#fffdf5';
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(46, -21);
+        ctx.lineTo(46, 21);
+        ctx.lineTo(0, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
 
-      // 蛇腹の折り目ライン
-      ctx.strokeStyle = '#d4a373';
-      ctx.lineWidth = 2;
-      for (const fy of [-11, 0, 11]) {
-        ctx.beginPath(); ctx.moveTo(3, fy * 0.35); ctx.lineTo(43, fy); ctx.stroke();
+        ctx.strokeStyle = '#d4a373';
+        ctx.lineWidth = 2;
+        for (const fy of [-11, 0, 11]) {
+          ctx.beginPath(); ctx.moveTo(3, fy * 0.35); ctx.lineTo(43, fy); ctx.stroke();
+        }
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
-      // 中心ピボット鋲
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
     });
   }
@@ -6016,7 +6094,49 @@ export class OhajikiGame {
     if (!this.activeItem) return;
     const it = this.activeItem;
     const meta = ITEM_TYPES.find((t) => t.id === it.typeId) || ITEM_TYPES[0];
-    const bob = Math.sin(now * 0.006) * 5;
+    const bobNorm = Math.sin(now * 0.006);
+    const bob = bobNorm * 5.2;
+    const boxR = it.r;
+    const itemKey = `item_${it.typeId}`;
+    const itemImg = this.getReadyPropImg(itemKey);
+
+    if (itemImg) {
+      // 足元の浮遊グラウンドシャドウ＆ほのかな発光リング（浮き感と発見しやすさを両立！）
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      const shScale = 1.0 - bobNorm * 0.11;
+      const haloPulse = 0.24 + 0.14 * Math.sin(now * 0.009);
+      ctx.fillStyle = meta.color;
+      ctx.globalAlpha = haloPulse;
+      ctx.beginPath();
+      ctx.ellipse(0, boxR * 0.88, boxR * 1.15 * shScale, boxR * 0.42 * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = '#180d38';
+      ctx.beginPath();
+      ctx.ellipse(0, boxR * 0.90, boxR * 0.86 * shScale, boxR * 0.30 * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 高精細3Dトイアイテムバッジ本体（軽やか浮遊ボブ＋ゆらぎ傾き）
+      ctx.save();
+      ctx.translate(it.x, it.y + bob);
+      const sway = Math.sin(now * 0.0045) * 0.06;
+      const spPulse = it.typeId === 'sp_max' ? (1 + 0.06 * Math.sin(now * 0.013)) : 1.0;
+      ctx.rotate(sway);
+      ctx.scale(spPulse, spPulse);
+      if (it.typeId === 'turbo') {
+        const tw = boxR * 3.24;
+        const th = boxR * 2.43;
+        ctx.drawImage(itemImg, -tw / 2, -th / 2, tw, th);
+      } else {
+        const sz = boxR * 2.34;
+        ctx.drawImage(itemImg, -sz / 2, -sz / 2, sz, sz);
+      }
+      ctx.restore();
+      return;
+    }
 
     ctx.save();
     ctx.translate(it.x, it.y + bob);
@@ -6040,7 +6160,6 @@ export class OhajikiGame {
       }
     }
 
-    const boxR = it.r;
     ctx.fillStyle = '#1c103b';
     ctx.beginPath(); ctx.roundRect(-boxR - 3, -boxR - 1, (boxR + 3) * 2, (boxR + 3) * 2, 18); ctx.fill();
 
@@ -7076,40 +7195,62 @@ export class OhajikiGame {
       ctx.rotate(fp.angle);
       ctx.scale(sc, sc);
       if (fp.kind === 'bumper') {
-        ctx.fillStyle = '#ffd034';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        for (let k = 0; k < 10; k++) {
-          const rad = k % 2 === 0 ? 32 : 15;
-          const a = (k * Math.PI) / 5 - Math.PI / 2;
-          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        const im = this.getReadyPropImg('trap_star_bumper');
+        if (im) {
+          ctx.drawImage(im, -38, -38, 76, 76);
+        } else {
+          ctx.fillStyle = '#ffd034';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const rad = k % 2 === 0 ? 32 : 15;
+            const a = (k * Math.PI) / 5 - Math.PI / 2;
+            if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
         }
-        ctx.closePath(); ctx.fill(); ctx.stroke();
       } else if (fp.kind === 'mini_pillar') {
-        ctx.fillStyle = '#ffd034';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff59d';
-        ctx.beginPath(); ctx.arc(-4, -4, 7, 0, Math.PI * 2); ctx.fill();
+        const im = this.getReadyPropImg('trap_mini_pillar');
+        if (im) {
+          ctx.drawImage(im, -23, -23, 46, 46);
+        } else {
+          ctx.fillStyle = '#ffd034';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff59d';
+          ctx.beginPath(); ctx.arc(-4, -4, 7, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (fp.kind === 'mochi_pad') {
-        ctx.fillStyle = '#ff85c0';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff0f7';
-        ctx.beginPath(); ctx.arc(-4, -4, 12, 0, Math.PI * 2); ctx.fill();
+        const im = this.getReadyPropImg('trap_mochi_pad');
+        if (im) {
+          ctx.drawImage(im, -36, -36, 72, 72);
+        } else {
+          ctx.fillStyle = '#ff85c0';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff0f7';
+          ctx.beginPath(); ctx.arc(-4, -4, 12, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (fp.kind === 'roulette_pad') {
-        ctx.fillStyle = '#ffe047';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ff2442';
-        ctx.beginPath();
-        ctx.moveTo(22, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
+        const imB = this.getReadyPropImg('trap_roulette_base');
+        const imA = this.getReadyPropImg('trap_roulette_arrow');
+        if (imB) {
+          ctx.drawImage(imB, -36, -36, 72, 72);
+          if (imA) ctx.drawImage(imA, -11, -12, 48, 24);
+        } else {
+          ctx.fillStyle = '#ffe047';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ff2442';
+          ctx.beginPath();
+          ctx.moveTo(22, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
       } else if (fp.kind === 'corner_post') {
         if (!this._legacyStageRender && this.cornerPostImg && this.cornerPostImg.complete && this.cornerPostImg.naturalWidth > 0) {
           ctx.drawImage(this.cornerPostImg, -17, -17, 34, 34);
@@ -7138,12 +7279,17 @@ export class OhajikiGame {
           ctx.beginPath(); ctx.roundRect(-64, -14, 128, 28, 12); ctx.fill(); ctx.stroke();
         }
       } else {
-        ctx.fillStyle = '#fffdf5';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(-24, -10); ctx.lineTo(34, -26); ctx.lineTo(34, 26); ctx.lineTo(-24, 10);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
+        const imH = this.getReadyPropImg('trap_harisen');
+        if (imH) {
+          ctx.drawImage(imH, -22, -28, 74, 56);
+        } else {
+          ctx.fillStyle = '#fffdf5';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-24, -10); ctx.lineTo(34, -26); ctx.lineTo(34, 26); ctx.lineTo(-24, 10);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
       }
       ctx.restore();
     });

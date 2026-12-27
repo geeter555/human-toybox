@@ -60,6 +60,16 @@ def extract_chroma_alpha(arr_rgb: np.ndarray, key: str, inner_translucent: bool 
             soft_inner = (rad < 0.72) & (lum > 70.0) & (alpha < 0.92)
             alpha = np.where(soft_inner, alpha * 0.78, alpha)
 
+    elif key == 'blue':
+        # 純青クロマキー(#0000FF): エメラルド緑＋コーラル赤（回復ハート等）と0%干渉！
+        rg_max = np.maximum(r, g)
+        key_excess = b - rg_max
+        t = np.clip((key_excess - 10.0) / 36.0, 0.0, 1.0)
+        alpha = 1.0 - t
+        defringe_mask = (key_excess > 4.0) & (alpha > 0.01)
+        b_clean = np.where(defringe_mask, np.minimum(b, rg_max + 4.0), b)
+        r_clean, g_clean = r, g
+
     elif key == 'black_luma':
         # 縁なし自然発光VFX専用：純黒(#000000)背景からの数学的アンプリマルチプライ（黒縁・緑汚れ完全ゼロ！）
         # alpha = max(R,G,B)/255、純色復元 C_pure = C / alpha で、明るい盤面上でも透明感ある自然発光を再現！
@@ -123,7 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description='HUMAN TOYBOX Sprite Asset Preprocessor')
     parser.add_argument('input', help='Input image path')
     parser.add_argument('output', help='Output transparent PNG path')
-    parser.add_argument('--key', choices=['green', 'magenta', 'black_luma'], default='green')
+    parser.add_argument('--key', choices=['green', 'magenta', 'blue', 'black_luma'], default='green')
     parser.add_argument('--size', type=int, default=512)
     parser.add_argument('--width', type=int, default=0)
     parser.add_argument('--height', type=int, default=0)
