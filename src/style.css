@@ -7370,6 +7370,14 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
     animation: none !important;
     touch-action: auto !important;
   }
+  body.ragdoll-battle-active #settings-modal .vol-slider-row,
+  body.ragdoll-battle-active #settings-modal input[type="range"],
+  body.ragdoll-battle-active #ragdoll-layout-editor-modal .vol-slider-row,
+  body.ragdoll-battle-active #ragdoll-layout-editor-modal input[type="range"] {
+    touch-action: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
   body.ragdoll-battle-active .settings-modal-card > .share-modal-head {
     top: -10px;
     margin: -10px -14px 4px;
@@ -8246,6 +8254,11 @@ body.findclone-battle-active .battle-stamp-dock {
    ========================================================================= */
 
 /* 1. サウンド設定：伸びた部分が鮮やかな黄色で塗られる進捗スライダー */
+.vol-slider-row {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 .vol-slider-row input[type="range"] {
   -webkit-appearance: none !important;
   appearance: none !important;
@@ -8262,6 +8275,7 @@ body.findclone-battle-active .battle-stamp-dock {
   ) !important;
   cursor: pointer;
   outline: none;
+  touch-action: none !important;
 }
 .vol-slider-row input[type="range"]::-webkit-slider-runnable-track {
   height: 100%;

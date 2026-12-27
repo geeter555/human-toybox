@@ -134,6 +134,7 @@ function advanceMs(g, ms, stepMs = 1000 / 60) {
     if (g.finishZoom && virtualNowMs - g.finishZoom.startAt >= g.finishZoom.dur) {
       g.finishZoom = null;
     }
+    g.stepDisplayHpAndKo?.(virtualNowMs, stepMs);
     if (!g.readyLocked && !g.finished && virtualNowMs >= g.hitStopUntil && virtualNowMs >= g.roundPauseUntil) {
       g.updateCpuAI(virtualNowMs);
       g.stepPhysics(virtualNowMs);
@@ -662,6 +663,28 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
     'v11.5 コンボ表示・ピンチ逆転RAGE(SP1.35倍)・アッパー着地狩りPUNISH!!',
     airComboBannerOk && inRageOk && spRage > spHealthy * 1.30 && vulnFlagOk && punishPopOk,
     `airCombo=${airComboBannerOk}, rage=${inRageOk}, sp=${spHealthy.toFixed(1)}->${spRage.toFixed(1)}, vuln=${vulnFlagOk}, punish=${punishPopOk}`
+  );
+}
+
+// Test 16: v12.1 ストリートファイター風スローKO吹っ飛び ＆ 敗者HP・赤ゲージ完全0到達！
+{
+  const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED(), targetWins: 1 });
+  g.p2.hp = 6;
+  g.p2.displayHp = 48; // ダメージ残りの赤いバーがまだ残っている状態からKO！
+  const startLoserX = g.p2.x;
+  g.triggerAction('p1', 'punch');
+  advanceMs(g, 320); // KO発動＋ヒットストップ(185ms)通過＋スロー吹っ飛び開始
+  const koSeqActive = Boolean(g.koSequence && g.koSequence.loser === g.p2 && g.koSequence.winner === g.p1);
+  const koBannerNamesOk = Boolean(g.koBanner && g.koBanner.winnerName && g.koBanner.loserName);
+  advanceMs(g, 780); // スローモーション吹っ飛び進行＋赤ゲージ完全0到達を確認
+  const hpZeroExact = g.p2.hp === 0 && g.p2.displayHp === 0;
+  const loserFlewBack = Math.abs(g.p2.x - startLoserX) >= 20 || Math.abs(g.p2.angle) >= 0.35;
+  g.destroy();
+
+  check(
+    'v12.1 スローモーションKO演出＆敗者識別＆HP赤バー完全0到達',
+    koSeqActive && koBannerNamesOk && hpZeroExact && loserFlewBack,
+    `koSeq=${koSeqActive}, banner=${koBannerNamesOk}, hp=${g.p2.hp}, displayHp=${g.p2.displayHp}, dx=${Math.abs(g.p2.x - startLoserX).toFixed(1)}, ang=${g.p2.angle.toFixed(2)}`
   );
 }
 

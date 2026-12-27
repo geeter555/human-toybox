@@ -184,6 +184,7 @@ export class RagdollBrawlGame {
       sp: loadVfx('/assets/vfx/vfx_sp_burst.png')
     };
     this.slowMoActive = false;
+    this.koSequence = null;
 
     this.p1 = this.createFighterState('p1', p1Fighter, CENTER_X - 106, 1);
     this.p2 = this.createFighterState('p2', p2Fighter, CENTER_X + 106, -1);
@@ -1299,30 +1300,68 @@ export class RagdollBrawlGame {
     if (this.finished || now < this.roundPauseUntil) return;
     loser.hp = 0;
     loser.action = null;
+    loser.chargingMove = null;
+    loser.bufferedInput = null;
+    loser.hurtUntil = now + 2400;
+    loser.stunUntil = now + 2400;
     winner.action = null;
+    winner.chargingMove = null;
+    winner.bufferedInput = null;
 
     if (winner.owner === 'p1') this.p1Wins++;
     else this.p2Wins++;
 
-    // ドラマチックKOスロー＆ズーム
+    const blowDir = loser.x >= winner.x ? 1 : -1;
+    const winnerName = winner.owner === 'p1' ? this.p1Name : this.p2Name;
+    const loserName = loser.owner === 'p1' ? this.p1Name : this.p2Name;
+
+    // ストリートファイター風スローモーションKO吹っ飛びシーケンス（誰がKOされたか一目でわかる！）
+    this.koSequence = {
+      winner,
+      loser,
+      winnerName,
+      loserName,
+      dir: blowDir,
+      impactX: fx,
+      impactY: fy,
+      accentCol: accentCol || '#ff2442',
+      startAt: now,
+      freezeMs: 185,
+      slowMoMs: 1180,
+      launched: false,
+      bouncedFloor: false,
+      lastTrailAt: 0
+    };
+
+    // ドラマチックKOスロー＆敗者ロックオンズーム
     this.finishZoom = {
-      x: fx,
-      y: fy,
+      x: loser.x,
+      y: loser.y - 18,
+      trackLoser: true,
       impactAng,
       startAt: now,
       zoomInMs: 95,
-      freezeMs: 560,
-      releaseMs: 320,
-      dur: 975,
+      freezeMs: 920,
+      releaseMs: 340,
+      dur: 1355,
       accentCol: accentCol || '#ff2442'
     };
-    this.koBanner = { text: 'K.O.!!', born: now, dur: 1200 };
-    this.hitStopUntil = now + 655;
+    this.koBanner = {
+      text: 'K.O.!!',
+      winnerName,
+      loserName,
+      winnerOwner: winner.owner,
+      loserOwner: loser.owner,
+      born: now,
+      dur: 1580
+    };
+    this.hitStopUntil = now + 185;
     this.camShake?.add(0.95, Math.cos(impactAng), Math.sin(impactAng), 16);
     playComicFoley('finish_zoom', 1.0);
     playSE('hit_heavy', 0.55);
-    this.spawnBurst(fx, fy, '#ffe047', 30);
-    this.spawnBurst(fx, fy, accentCol || '#ff2442', 20);
+    this.spawnBurst(fx, fy, '#ffe047', 34);
+    this.spawnBurst(fx, fy, accentCol || '#ff2442', 24);
+    this.shockRings.push({ x: loser.x, y: loser.y - 16, maxR: 260, color: '#ff2442', born: now, dur: 540 });
     // K.O.!! 巨大ロゴに被る実況バナーは出さず、視覚演出に集中させる！
 
     if (this.p1Wins >= this.targetWins || this.p2Wins >= this.targetWins) {
@@ -1333,19 +1372,147 @@ export class RagdollBrawlGame {
       const p1Won = this.p1Wins >= this.targetWins;
       const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
       this.callbacks.onHighlight?.('climax', '③ タイマンボコスカ乱闘で豪快K.O.決着!!', 500);
-      // フィニッシュズームを堪能させてから統一FINISH演出＆リザルトへ
+      // スローモーションKO吹っ飛び＆HP0完全到達をたっぷり見せてから統一FINISH演出＆リザルトへ
       this.roundTimer = this.timers.setTimeout(() => {
         if (this.running) {
           this.callbacks.onFinish?.(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
         }
-      }, 920);
+      }, 1380);
     } else {
       playSE('cheer_round', 0.86);
-      this.roundPauseUntil = now + 1500;
+      this.roundPauseUntil = now + 1820;
       this.notifySpUI();
       this.roundTimer = this.timers.setTimeout(() => {
         if (!this.finished && this.running) this.resetPositionsForNextRound();
-      }, 1420);
+      }, 1740);
+    }
+  }
+
+  /**
+   * 毎フレーム実行（KOスロー・決着後・ヒットストップ中も止めない）：
+   * ① 遅延赤ダメージバー(displayHp)を確実にHP実値（KO時は完全0）まで滑らか減少
+   * ② ストリートファイター風スローモーションKO吹っ飛び物理を進行
+   */
+  stepDisplayHpAndKo(now, dt = FIXED_DT) {
+    const dtScale = Math.max(0.25, Math.min(2.5, dt / FIXED_DT));
+    for (const f of [this.p1, this.p2]) {
+      if (!f) continue;
+      if (f.displayHp > f.hp) {
+        if (f.hp <= 0) {
+          // KO時は赤ダメージバーが引っかからずスッキリ完全に0まで落ち切る！
+          const koDrain = Math.max(3.2, (f.displayHp - f.hp) * 0.24) * dtScale;
+          f.displayHp = Math.max(0, f.displayHp - koDrain);
+          if (f.displayHp <= 0.4) f.displayHp = 0;
+        } else if (now - (f.hpPopAt || 0) > 220) {
+          f.displayHp = Math.max(f.hp, f.displayHp - 1.35 * dtScale);
+        }
+      } else {
+        f.displayHp = f.hp;
+      }
+    }
+
+    const ks = this.koSequence;
+    if (!ks) return;
+    const el = now - ks.startAt;
+    if (el < ks.freezeMs) return;
+
+    const restY = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45;
+    const loser = ks.loser;
+    const winner = ks.winner;
+
+    if (!ks.launched) {
+      ks.launched = true;
+      loser.vx = ks.dir * 16.5;
+      loser.vy = -10.8;
+      loser.angVel = ks.dir * 0.23;
+      loser.grounded = false;
+      winner.vx = -ks.dir * 2.2;
+      this.shockRings.push({ x: loser.x, y: loser.y - 10, maxR: 220, color: '#ffe047', born: now, dur: 460 });
+    }
+
+    // 0.24倍スローモーション物理（敗者が豪快に回転しながら吹っ飛んで床バウンド！）
+    const s = 0.24 * dtScale;
+
+    // 勝者はその場で堂々と立ち止まる
+    winner.vx *= Math.pow(0.78, s);
+    winner.x = Math.max(this.arena.left, Math.min(this.arena.right, winner.x + winner.vx * s));
+    if (winner.y < restY) {
+      winner.vy += 0.68 * s;
+      winner.y = Math.min(restY, winner.y + winner.vy * s);
+      if (winner.y >= restY) {
+        winner.vy = 0;
+        winner.grounded = true;
+      }
+    }
+    winner.angle *= Math.pow(0.66, s);
+
+    // 敗者のスローモーション吹っ飛び
+    loser.vy += 0.68 * s;
+    loser.x += loser.vx * s;
+    loser.y += loser.vy * s;
+
+    // 壁バウンド
+    if (loser.x < this.arena.left) {
+      loser.x = this.arena.left;
+      if (loser.vx < -4.0) {
+        loser.vx = Math.abs(loser.vx) * 0.50;
+        loser.vy = Math.min(loser.vy, -4.5);
+        this.wallImpacts.push({ side: 'left', x: this.arena.left - 18, y: loser.y, born: now, dur: 360 });
+        this.spawnBurst(this.arena.left, loser.y, '#ffe047', 16);
+      } else {
+        loser.vx = 0;
+      }
+    } else if (loser.x > this.arena.right) {
+      loser.x = this.arena.right;
+      if (loser.vx > 4.0) {
+        loser.vx = -Math.abs(loser.vx) * 0.50;
+        loser.vy = Math.min(loser.vy, -4.5);
+        this.wallImpacts.push({ side: 'right', x: this.arena.right + 18, y: loser.y, born: now, dur: 360 });
+        this.spawnBurst(this.arena.right, loser.y, '#ffe047', 16);
+      } else {
+        loser.vx = 0;
+      }
+    }
+
+    // 床バウンド → ダウン静止
+    if (loser.y >= restY) {
+      loser.y = restY;
+      if (!ks.bouncedFloor && Math.abs(loser.vy) > 3.2) {
+        ks.bouncedFloor = true;
+        loser.vy = -Math.max(4.4, Math.abs(loser.vy) * 0.42);
+        loser.vx *= 0.68;
+        loser.grounded = false;
+        this.spawnBurst(loser.x, FLOOR_Y - 12, '#ffe047', 14);
+        playSE('hit', 0.52);
+      } else {
+        loser.vy = 0;
+        loser.grounded = true;
+        loser.vx *= Math.pow(0.84, s);
+      }
+    } else {
+      loser.grounded = false;
+      loser.vx *= Math.pow(0.985, s);
+    }
+
+    const targetDownAng = ks.dir * 1.38;
+    if (!loser.grounded) {
+      loser.angle = Math.max(-1.48, Math.min(1.48, loser.angle + loser.angVel * s));
+    } else {
+      loser.angle += (targetDownAng - loser.angle) * Math.min(1, 0.22 * dtScale);
+    }
+
+    // スローモーション残像トレイル（吹っ飛ぶ軌跡を鮮明に！）
+    if (now - (ks.lastTrailAt || 0) >= 65 && Math.hypot(loser.vx, loser.vy) >= 2.6) {
+      ks.lastTrailAt = now;
+      this.trails.push({
+        fighter: loser.fighter,
+        x: loser.x,
+        y: loser.y,
+        angle: loser.angle,
+        facing: loser.facing,
+        born: now,
+        dur: 340
+      });
     }
   }
 
@@ -1600,6 +1767,7 @@ export class RagdollBrawlGame {
     this.activeRush = null;
     this.finishZoom = null;
     this.koBanner = null;
+    this.koSequence = null;
     this.comboBanner = { p1: null, p2: null };
     const isFinal = this.p1Wins === this.targetWins - 1 && this.p2Wins === this.targetWins - 1 && this.targetWins > 1;
     this.roundCutin = { text: isFinal ? 'FINAL ROUND' : `ROUND ${this.currentRound}`, born: now, dur: 940 };
@@ -1661,6 +1829,10 @@ export class RagdollBrawlGame {
     if (this.roundCutin?.born) this.roundCutin.born += delta;
     if (this.spCutin?.startAt) this.spCutin.startAt += delta;
     if (this.koBanner?.born) this.koBanner.born += delta;
+    if (this.koSequence) {
+      if (this.koSequence.startAt) this.koSequence.startAt += delta;
+      if (this.koSequence.lastTrailAt) this.koSequence.lastTrailAt += delta;
+    }
     if (this.finishZoom?.startAt) this.finishZoom.startAt += delta;
     if (this.activeThrow) {
       if (this.activeThrow.startAt) this.activeThrow.startAt += delta;
@@ -1715,6 +1887,9 @@ export class RagdollBrawlGame {
       if (this.finishZoom && now - this.finishZoom.startAt >= this.finishZoom.dur) {
         this.finishZoom = null;
       }
+
+      // KOスロー＆遅延HP0減少は決着後・ヒットストップ中も止めず確実に進行！
+      this.stepDisplayHpAndKo(now, dt);
 
       if (!this.readyLocked && !this.finished && now >= this.hitStopUntil) {
         if (now >= this.roundPauseUntil) {
@@ -2098,29 +2273,67 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // 頭上ミニ識別マーカー
+    // 頭上ミニ識別マーカー（KO時は敗者へ赤「K.O.!」＆ピヨ星、勝者へ金色「WIN!」を表示して一目瞭然に！）
     const appSt = getAppSettings();
     const tagCol = f.owner === 'p1' ? '#00b4ff' : '#ff2d78';
     const tagY = -FIGHTER_DRAW_SIZE * 0.52;
-    ctx.fillStyle = tagCol;
-    ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-10, tagY - 12);
-    ctx.lineTo(10, tagY - 12);
-    ctx.lineTo(0, tagY + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    if (appSt.colorblindAssist) {
-      ctx.font = '900 13px "M PLUS Rounded 1c", sans-serif';
+    if (this.koSequence && f.hp <= 0) {
+      // 敗者頭上のピヨ星＆赤「K.O.!」バッジ
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const ang = now * 0.008 + (i * Math.PI * 2) / 3;
+        const sx = Math.cos(ang) * 44;
+        const sy = tagY - 8 + Math.sin(ang) * 12;
+        ctx.fillStyle = i % 2 === 0 ? '#ffe047' : '#ff2442';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.font = '900 22px "Luckiest Guy", "RocknRoll One", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffffff';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 6;
+      ctx.fillStyle = '#ff2442';
+      ctx.strokeText('K.O.!', 0, tagY - 26);
+      ctx.fillText('K.O.!', 0, tagY - 26);
+      ctx.restore();
+    } else if (this.koSequence && this.koSequence.winner === f) {
+      // 勝者頭上の金色クラウン光輪＆「WIN!」マーカー
+      ctx.save();
+      ctx.font = '900 22px "Luckiest Guy", "RocknRoll One", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 6;
+      ctx.fillStyle = '#ffe047';
+      ctx.strokeText('WIN!', 0, tagY - 18);
+      ctx.fillText('WIN!', 0, tagY - 18);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = tagCol;
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 3;
-      const sym = f.owner === 'p1' ? '★' : '◆';
-      ctx.strokeText(sym, 0, tagY - 16);
-      ctx.fillText(sym, 0, tagY - 16);
+      ctx.beginPath();
+      ctx.moveTo(-10, tagY - 12);
+      ctx.lineTo(10, tagY - 12);
+      ctx.lineTo(0, tagY + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      if (appSt.colorblindAssist) {
+        ctx.font = '900 13px "M PLUS Rounded 1c", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3;
+        const sym = f.owner === 'p1' ? '★' : '◆';
+        ctx.strokeText(sym, 0, tagY - 16);
+        ctx.fillText(sym, 0, tagY - 16);
+      }
     }
 
     ctx.restore();
@@ -2163,10 +2376,29 @@ export class RagdollBrawlGame {
       const avInfo = resolvePlayerAvatar(
         isP1 ? this.p1AvatarImg : this.p2AvatarImg,
         f.fighter,
-        now < f.hurtUntil
+        now < f.hurtUntil || f.hp <= 0
       );
       if (avInfo.img) {
         drawAvatarInsideRect(ctx, avInfo, avX + 2, avY + 2, avSz - 4, avSz - 4, 8);
+      }
+      // KOされた側のアバターには暗幕＋赤い「K.O.」スタンプを即表示！
+      if (f.hp <= 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(20, 8, 32, 0.56)';
+        ctx.beginPath();
+        ctx.roundRect(avX + 2, avY + 2, avSz - 4, avSz - 4, 8);
+        ctx.fill();
+        ctx.translate(avX + avSz * 0.5, avY + avSz * 0.44);
+        ctx.rotate(-0.18);
+        ctx.font = `900 ${isCompact ? 13 : 16}px "Luckiest Guy", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.fillStyle = '#ff3b5c';
+        ctx.strokeText('K.O.', 0, 0);
+        ctx.fillText('K.O.', 0, 0);
+        ctx.restore();
       }
 
       const tp = f.typeProfile || RAGDOLL_SP_TYPES.power;
@@ -2274,14 +2506,15 @@ export class RagdollBrawlGame {
       }
       ctx.restore();
 
-      // HP数値表示（見やすくくっきり）
+      // HP数値表示（見やすくくっきり・0到達時は赤字で明確化！）
       ctx.font = `900 ${isCompact ? 11.5 : 13.5}px "Lilita One", sans-serif`;
       ctx.textAlign = isP1 ? 'left' : 'right';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 3.2;
-      ctx.fillStyle = '#ffffff';
-      const hpTxt = `${Math.ceil(f.hp)}/${f.maxHp}`;
+      ctx.fillStyle = f.hp <= 0 ? '#ff6b8b' : '#ffffff';
+      const hpNum = f.hp <= 0 ? 0 : Math.ceil(f.hp);
+      const hpTxt = `${hpNum}/${f.maxHp}`;
       const hpTxtX = isP1 ? (barAreaX + 8) : (barAreaX + barAreaW - 8);
       ctx.strokeText(hpTxt, hpTxtX, hpBarY + hpBarH * 0.5 + 0.5);
       ctx.fillText(hpTxt, hpTxtX, hpBarY + hpBarH * 0.5 + 0.5);
@@ -2308,9 +2541,9 @@ export class RagdollBrawlGame {
         ctx.fill();
       }
 
-      // 格ゲー風コンボ数カウンター（2 HITS! / 3 HITS!! / AIR COMBO! をHPバー直下へドカンとポップ表示！）
+      // 格ゲー風コンボ数カウンター（2 HITS! / 3 HITS!! / AIR COMBO! をHPバー直下へドカンとポップ表示！KO演出中はWIN!表示と干渉しないよう非表示）
       const cb = this.comboBanner?.[f.owner];
-      if (cb && now - cb.born < cb.dur) {
+      if (cb && !this.koSequence && now - cb.born < cb.dur) {
         const cp = (now - cb.born) / cb.dur;
         const popSc = cp < 0.14 ? (0.72 + 0.42 * EASINGS.easeOutBack(cp / 0.14)) : (cp < 0.24 ? (1.14 - 0.14 * ((cp - 0.14) / 0.10)) : 1.0);
         const alpha = cp > 0.78 ? Math.max(0, (1 - cp) / 0.22) : 1;
@@ -2455,15 +2688,18 @@ export class RagdollBrawlGame {
       const fz = this.finishZoom;
       const el = now - fz.startAt;
       if (el < fz.zoomInMs) {
-        zoomFactor = 1 + 0.34 * EASINGS.easeOutCubic(el / fz.zoomInMs);
+        zoomFactor = 1 + 0.30 * EASINGS.easeOutCubic(el / fz.zoomInMs);
       } else if (el < fz.zoomInMs + fz.freezeMs) {
-        zoomFactor = 1.34;
+        zoomFactor = 1.30;
       } else {
         const relP = Math.min(1, (el - fz.zoomInMs - fz.freezeMs) / fz.releaseMs);
-        zoomFactor = 1.34 - 0.34 * EASINGS.easeOutCubic(relP);
+        zoomFactor = 1.30 - 0.30 * EASINGS.easeOutCubic(relP);
       }
-      zoomFocusX = view.originX + fz.x * view.scale;
-      zoomFocusY = view.originY + fz.y * view.scale;
+      // KOスロー中は吹っ飛ぶ敗者をリアルタイムにカメラ追尾して「誰がやられたか」を鮮烈に映す！
+      const trackX = (fz.trackLoser && this.koSequence?.loser) ? this.koSequence.loser.x : fz.x;
+      const trackY = (fz.trackLoser && this.koSequence?.loser) ? (this.koSequence.loser.y - 16) : fz.y;
+      zoomFocusX = view.originX + trackX * view.scale;
+      zoomFocusY = view.originY + trackY * view.scale;
     }
 
     const camSample = this.camShake ? this.camShake.sample(now, getAppSettings()) : { x: 0, y: 0, rot: 0, active: false };
@@ -2536,8 +2772,60 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // 2体のビッグキャラ描画（攻撃中・前進側を手前に！）
-    const p1Front = Boolean(this.p1.action && !this.p2.action);
+    // ストリートファイター風KOサンバースト集中線＆敗者スポットライト暗転演出！
+    if (this.koSequence) {
+      const ks = this.koSequence;
+      const el = Math.max(0, now - ks.startAt);
+      const fadeOut = el > 1250 ? Math.max(0, 1 - (el - 1250) / 450) : 1;
+      const lx = ks.loser.x;
+      const ly = ks.loser.y - 14;
+      ctx.save();
+      // 1) KO瞬間（0〜185ms）の鮮烈ホワイト＆レッドインパクトフラッシュ
+      if (el < ks.freezeMs && !getAppSettings().reduceFlash) {
+        const fp = 1 - el / ks.freezeMs;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.42 * fp})`;
+        ctx.fillRect(-400, -300, WORLD_W + 800, WORLD_H + 600);
+      }
+      // 2) 敗者中心のドラマチック暗幕スポットライト（敗者がくっきり浮き上がる！）
+      const spotGrad = ctx.createRadialGradient(lx, ly, 120, lx, ly, 560);
+      spotGrad.addColorStop(0, 'rgba(255, 42, 85, 0.08)');
+      spotGrad.addColorStop(0.42, `rgba(18, 8, 38, ${0.34 * fadeOut})`);
+      spotGrad.addColorStop(1, `rgba(14, 6, 32, ${0.62 * fadeOut})`);
+      ctx.fillStyle = spotGrad;
+      ctx.fillRect(-400, -300, WORLD_W + 800, WORLD_H + 600);
+
+      // 3) 放射状KOスピード集中線（スト2/6のKO背景演出！）
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(el * 0.0005);
+      const rayCount = 20;
+      for (let i = 0; i < rayCount; i++) {
+        const a = (i * Math.PI * 2) / rayCount;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(255, 224, 71, ${0.22 * fadeOut})`
+          : `rgba(255, 42, 85, ${0.18 * fadeOut})`;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a - 0.04) * 145, Math.sin(a - 0.04) * 145);
+        ctx.lineTo(Math.cos(a - 0.075) * 900, Math.sin(a - 0.075) * 900);
+        ctx.lineTo(Math.cos(a + 0.075) * 900, Math.sin(a + 0.075) * 900);
+        ctx.lineTo(Math.cos(a + 0.04) * 145, Math.sin(a + 0.04) * 145);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 敗者を囲む赤い脈動KOリング
+      ctx.strokeStyle = `rgba(255, 42, 85, ${0.88 * fadeOut})`;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 126 + Math.sin(now * 0.025) * 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // 2体のビッグキャラ描画（KO時は吹っ飛ぶ敗者を前面に！通常時は攻撃側を前面に！）
+    const p1Front = this.koSequence
+      ? (this.koSequence.loser === this.p1)
+      : Boolean(this.p1.action && !this.p2.action);
     const drawOrder = p1Front ? [this.p2, this.p1] : [this.p1, this.p2];
     for (const f of drawOrder) {
       this.drawFighter(ctx, f, now);
@@ -2740,21 +3028,55 @@ export class RagdollBrawlGame {
       const el = now - this.koBanner.born;
       if (el < this.koBanner.dur) {
         const p = el / this.koBanner.dur;
-        const sc = p < 0.16 ? EASINGS.easeOutBack(p / 0.16) : 1;
-        const alpha = p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
+        const sc = p < 0.14 ? EASINGS.easeOutBack(p / 0.14) : 1;
+        const alpha = p > 0.84 ? Math.max(0, (1 - p) / 0.16) : 1;
+        const centerY = Math.round(view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.36);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(view.cssW * 0.5, view.cssH * 0.48);
+        ctx.translate(view.cssW * 0.5, centerY);
         ctx.scale(sc, sc);
-        ctx.font = `900 ${view.isCompact ? 64 : 96}px "Luckiest Guy", "RocknRoll One", sans-serif`;
+        ctx.font = `900 ${view.isCompact ? 62 : 94}px "Luckiest Guy", "RocknRoll One", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 14;
+        ctx.lineWidth = view.isCompact ? 12 : 16;
         ctx.fillStyle = '#ffe047';
         ctx.strokeText(this.koBanner.text, 0, 0);
         ctx.fillText(this.koBanner.text, 0, 0);
+
+        // 誰が勝って誰がKOされたかを即座に明示するチームカラープレート！
+        if (this.koBanner.winnerName) {
+          const isP1Win = this.koBanner.winnerOwner === 'p1';
+          const plateCol = isP1Win ? '#0088ff' : '#ff2d78';
+          const winTxt = `${this.koBanner.winnerName} WIN!!`;
+          const downTxt = `${this.koBanner.loserName} K.O.!`;
+          const fontSz = view.isCompact ? 17 : 23;
+          const plateY = view.isCompact ? 46 : 66;
+          ctx.font = `400 ${fontSz}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
+          const tw = Math.min(view.cssW - 40, Math.max(170, ctx.measureText(winTxt).width + 44));
+          const ph = view.isCompact ? 34 : 44;
+          ctx.fillStyle = plateCol;
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(-tw * 0.5, plateY - ph * 0.5, tw, ph, ph * 0.5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.strokeText(winTxt, 0, plateY + 1, tw - 20);
+          ctx.fillText(winTxt, 0, plateY + 1, tw - 20);
+
+          ctx.font = `900 ${view.isCompact ? 12.5 : 15}px "M PLUS Rounded 1c", sans-serif`;
+          ctx.fillStyle = '#ffccd5';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.strokeText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
+          ctx.fillText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
+        }
         ctx.restore();
       } else {
         this.koBanner = null;

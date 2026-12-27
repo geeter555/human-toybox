@@ -2521,7 +2521,7 @@ function closeRagdollLayoutEditor(commit = false) {
     card.addEventListener('touchstart', (e) => {
       if (!isVirtRotatedModal() || e.touches.length !== 1) return;
       const tEl = e.target;
-      if (tEl && (tEl.closest?.('#ragdoll-layout-preview') || tEl.tagName === 'INPUT')) return;
+      if (tEl && (tEl.closest?.('#ragdoll-layout-preview') || tEl.closest?.('.vol-slider-row') || tEl.tagName === 'INPUT')) return;
       scrollTouchId = e.touches[0].identifier;
       lastPhysX = e.touches[0].clientX;
     }, { passive: true });
@@ -2540,11 +2540,14 @@ function closeRagdollLayoutEditor(commit = false) {
     card.addEventListener('touchend', endScroll, { passive: true });
     card.addEventListener('touchcancel', endScroll, { passive: true });
 
-    // 2) 90°回転内の <input type="range"> を物理Y座標（視覚的左右）で確実に操作可能にする
+    // 2) 全モード（90°仮想横画面＋通常横画面＋PC）の <input type="range"> を指・マウスドラッグで確実に滑らか操作！
     card.querySelectorAll('input[type="range"]').forEach((slider) => {
-      const applyFromClientY = (clientY) => {
+      const applyFromClient = (clientX, clientY) => {
         const rect = slider.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+        const rotated = isVirtRotatedModal();
+        const ratio = rotated
+          ? Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)))
+          : Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
         const min = Number(slider.min || 0);
         const max = Number(slider.max || 100);
         const step = Number(slider.step || 1);
@@ -2556,22 +2559,85 @@ function closeRagdollLayoutEditor(commit = false) {
           slider.dispatchEvent(new Event('input', { bubbles: true }));
         }
       };
-      let draggingSlider = false;
-      slider.addEventListener('pointerdown', (e) => {
-        if (!isVirtRotatedModal()) return;
+
+      let activePointerId = null;
+      let activeTouchId = null;
+      const rowHitTarget = slider.closest('.vol-slider-row') || slider;
+
+      const isInsideSliderArea = (e) => {
+        if (e.target === slider) return true;
+        // 12pxの細いトラックを少し外しても掴みやすいよう、スライダー周辺の帯域もドラッグ受付
+        const rect = slider.getBoundingClientRect();
+        const pad = 16;
+        return (
+          e.clientX >= rect.left - pad &&
+          e.clientX <= rect.right + pad &&
+          e.clientY >= rect.top - pad &&
+          e.clientY <= rect.bottom + pad
+        );
+      };
+
+      const onWindowPointerMove = (e) => {
+        if (activePointerId === null || e.pointerId !== activePointerId) return;
         e.preventDefault();
-        draggingSlider = true;
-        slider.setPointerCapture?.(e.pointerId);
-        applyFromClientY(e.clientY);
-      });
-      slider.addEventListener('pointermove', (e) => {
-        if (!draggingSlider || !isVirtRotatedModal()) return;
+        applyFromClient(e.clientX, e.clientY);
+      };
+      const stopPointerDrag = (e) => {
+        if (activePointerId === null) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+        activePointerId = null;
+        window.removeEventListener('pointermove', onWindowPointerMove);
+        window.removeEventListener('pointerup', stopPointerDrag);
+        window.removeEventListener('pointercancel', stopPointerDrag);
+        slider.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      rowHitTarget.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return; // タッチは下の専用 non-passive touch ハンドラでスクロール干渉を100%遮断
+        if (e.button !== 0 && e.button !== undefined) return;
+        if (!isInsideSliderArea(e)) return;
         e.preventDefault();
-        applyFromClientY(e.clientY);
+        e.stopPropagation();
+        activePointerId = e.pointerId;
+        applyFromClient(e.clientX, e.clientY);
+        window.addEventListener('pointermove', onWindowPointerMove, { passive: false });
+        window.addEventListener('pointerup', stopPointerDrag);
+        window.addEventListener('pointercancel', stopPointerDrag);
       });
-      const stopSl = () => { draggingSlider = false; };
-      slider.addEventListener('pointerup', stopSl);
-      slider.addEventListener('pointercancel', stopSl);
+
+      const onWindowTouchMove = (e) => {
+        if (activeTouchId === null) return;
+        const t = Array.from(e.touches).find((item) => item.identifier === activeTouchId);
+        if (!t) return;
+        e.preventDefault();
+        e.stopPropagation();
+        applyFromClient(t.clientX, t.clientY);
+      };
+      const stopTouchDrag = (e) => {
+        if (activeTouchId === null) return;
+        if (e && e.changedTouches) {
+          const matched = Array.from(e.changedTouches).some((item) => item.identifier === activeTouchId);
+          if (!matched) return;
+        }
+        activeTouchId = null;
+        window.removeEventListener('touchmove', onWindowTouchMove);
+        window.removeEventListener('touchend', stopTouchDrag);
+        window.removeEventListener('touchcancel', stopTouchDrag);
+        slider.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      rowHitTarget.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        if (!isInsideSliderArea({ target: e.target, clientX: t.clientX, clientY: t.clientY })) return;
+        e.preventDefault();
+        e.stopPropagation();
+        activeTouchId = t.identifier;
+        applyFromClient(t.clientX, t.clientY);
+        window.addEventListener('touchmove', onWindowTouchMove, { passive: false });
+        window.addEventListener('touchend', stopTouchDrag, { passive: true });
+        window.addEventListener('touchcancel', stopTouchDrag, { passive: true });
+      }, { passive: false });
     });
   });
 })();
