@@ -227,6 +227,7 @@ export class RagdollBrawlGame {
       airKickReadyUntil: 0,
       upperWhiffVulnerable: false,
       upperLandingPunishUntil: 0,
+      spBlockedPunishUntil: 0,
       chargingMove: null,
       bufferedInput: null,
       armorUntil: 0,
@@ -241,14 +242,37 @@ export class RagdollBrawlGame {
     };
   }
 
+  isSpInvulnerable(f, now = performance.now()) {
+    if (!f || f.hp <= 0) return false;
+    if (this.activeRush?.attacker === f) return true;
+    if (this.activeThrow?.attacker === f && !this.activeThrow.isNormalThrow) return true;
+    if (f.action && f.action.kind === 'sp') {
+      if (f.action.spBlocked) return false;
+      const ph = this.getActionPhase(f, now);
+      return ph.phase === 'startup' || ph.phase === 'active';
+    }
+    return false;
+  }
+
   getCounterHintAction(now = performance.now()) {
-    if (this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.activeThrow || this.activeRush) return null;
+    if (this.readyLocked || this.finished || this.finishZoom || this.activeThrow || this.activeRush) return null;
     if (now < (this.roundPauseUntil || 0)) return null;
     const my = this.myKey === 'p1' ? this.p1 : this.p2;
     const foe = this.myKey === 'p1' ? this.p2 : this.p1;
     if (!my || !foe || my.hp <= 0 || foe.hp <= 0) return null;
+
+    // 案A：相手のSP暗転中は「暗転返し（SP100%）」または「ガードで防ぐ」ボタンを金色に光らせて直感ガイド！
+    if (this.spCutin) {
+      if (this.spCutin.actorKey !== this.myKey && !this.spCutin.counterSp) {
+        return (my.spGauge || 0) >= 100 ? 'sp' : 'guard';
+      }
+      return null;
+    }
+
     const dist = Math.abs(foe.x - my.x);
     if (dist > 375) return null;
+    // 相手のSPをガードした直後の大スキ（確定反撃チャンス！）
+    if (now <= (foe.spBlockedPunishUntil || 0)) return 'punch';
     if (foe.chargingMove) return 'punch';
     const foeAct = foe.action;
     if (!foeAct) return null;
@@ -263,10 +287,19 @@ export class RagdollBrawlGame {
     const my = this.myKey === 'p1' ? this.p1 : this.p2;
     const p1Sp = Math.round(this.p1?.spGauge || 0);
     const p2Sp = Math.round(this.p2?.spGauge || 0);
+    // 案A：相手SP暗転中でも自分SP100%なら「暗転返し」用にボタン活性化！
+    const canCounterSp = Boolean(
+      this.spCutin &&
+      this.spCutin.actorKey !== this.myKey &&
+      !this.spCutin.counterSp &&
+      my &&
+      my.hp > 0 &&
+      now >= (my.stunUntil || 0)
+    );
     const ready = Boolean(
       !this.readyLocked &&
       !this.finished &&
-      !this.spCutin &&
+      (!this.spCutin || canCounterSp) &&
       !this.activeThrow &&
       !this.activeRush &&
       now >= (this.roundPauseUntil || 0) &&
@@ -418,6 +451,45 @@ export class RagdollBrawlGame {
     const actor = targetKey === 'p1' ? this.p1 : this.p2;
     const foe = targetKey === 'p1' ? this.p2 : this.p1;
     if (!actor) return false;
+
+    // 案A：相手のSP暗転中（Super Freeze）の特別応答：① 暗転返しSP CLASH!! ② 先行ガード入力！
+    if (this.spCutin && !this.paused && !this.readyLocked && !this.finished && actor.hp > 0) {
+      const ci = this.spCutin;
+      if (ci.actorKey !== targetKey && !ci.counterSp) {
+        if (kind === 'sp' && (actor.spGauge || 0) >= 100 && now >= (actor.stunUntil || 0)) {
+          actor.spGauge = 0;
+          actor.action = null;
+          actor.chargingMove = null;
+          actor.bufferedInput = null;
+          actor.punchComboStep = 0;
+          actor.punchComboUntil = 0;
+          ci.counterSp = {
+            actor,
+            actorKey: targetKey,
+            triggeredAt: now,
+            isCritical: this.isInRage(actor)
+          };
+          // 暗転返しスプリットカットインを見せるため演出時間を延長
+          ci.dur = Math.max(ci.dur, (now - ci.startAt) + 430);
+          playComicFoley('sp_cutin', 1.0);
+          playSE('confirm_big', 1.0);
+          this.commandLog.record('SP_COUNTER', targetKey, {});
+          this.notifySpUI(now);
+          return true;
+        }
+        if (kind === 'guard' && !opts.fromBuffer && actor.grounded) {
+          // 暗転を見てからガードを押せば暗転明け1フレーム目で確実にガード成立（スト6式先行ガード！）
+          actor.bufferedInput = {
+            kind: 'guard',
+            opts: { hold: Boolean(opts.hold), fromBuffer: true },
+            expiresAt: ci.startAt + ci.dur + 260
+          };
+          return true;
+        }
+      }
+      return false;
+    }
+
     if (!this.canStartAction(actor, now, kind)) {
       // 格ゲー標準の先行入力バッファ（180ms）：硬直終了直前のタップをこぼさず最速発動！
       if (!opts.fromBuffer && !this.paused && !this.readyLocked && !this.finished && actor.hp > 0 && now >= this.roundPauseUntil) {
@@ -438,19 +510,23 @@ export class RagdollBrawlGame {
     }
 
     if (kind === 'sp') {
+      const isCritical = this.isInRage(actor);
       actor.spGauge = 0;
       actor.action = null;
       actor.punchComboStep = 0;
       actor.punchComboUntil = 0;
-      this.notifySpUI(now);
       this.spCutin = {
         actor,
         actorKey: targetKey,
         startAt: now,
-        dur: 480
+        dur: 480,
+        isCritical,
+        counterSp: null,
+        cpuReacted: false
       };
+      this.notifySpUI(now);
       playComicFoley('sp_cutin', 0.96);
-      this.commandLog.record('SP', targetKey, {});
+      this.commandLog.record('SP', targetKey, { isCritical });
       return true;
     }
 
@@ -529,9 +605,19 @@ export class RagdollBrawlGame {
 
   releaseGuard(targetKey, now = performance.now()) {
     const actor = targetKey === 'p1' ? this.p1 : this.p2;
-    if (!actor?.action || actor.action.kind !== 'guard') return;
+    if (!actor) return;
+    if (actor.bufferedInput?.kind === 'guard' && actor.bufferedInput.opts?.hold) {
+      actor.bufferedInput.opts.hold = false;
+    }
+    if (!actor.action || actor.action.kind !== 'guard') return;
     actor.action.held = false;
     actor.guardReleasedAt = now;
+    if (actor.action.spGuardCancelReady) {
+      // SPガード成功直後はガード硬直ゼロで即確定反撃へ移行可能！
+      actor.action = null;
+      actor.cooldownUntil = 0;
+      return;
+    }
     const elapsed = Math.max(0, now - actor.action.startAt);
     const minActive = actor.action.minActiveMs || 180;
     actor.action.activeMs = Math.max(minActive, elapsed);
@@ -774,6 +860,14 @@ export class RagdollBrawlGame {
 
     for (const [atk, def, atkAct, defPh] of order) {
       if (atkAct.hitResolved || this.finished || def.hp <= 0) continue;
+
+      // 案A：スト6式SP完全無敵（発生〜判定終了まで通常技・投げで絶対に潰されない！）
+      if (atkAct.kind !== 'sp' && this.isSpInvulnerable(def, now)) {
+        atkAct.hitResolved = true;
+        this.shockRings.push({ x: def.x, y: def.y - 16, maxR: 118, color: '#ffe047', born: now, dur: 220 });
+        continue;
+      }
+
       const curDist = Math.abs(def.x - atk.x);
       const spReach = atk.typeKey === 'weight' ? 540 : (atk.typeKey === 'speed' ? 520 : 480);
       const reach =
@@ -911,11 +1005,13 @@ export class RagdollBrawlGame {
         continue;
       }
 
-      // --- パターンC：無防備タメ中の潰し ＆ 跳びアッパー空振り着地狩りPUNISH!! ＆ 強攻撃タメ中への割り込みカウンター!! ---
-      const isUpperPunish = Boolean(def.upperWhiffVulnerable || now <= (def.upperLandingPunishUntil || 0));
+      // --- パターンC：無防備タメ中の潰し ＆ アッパー着地狩り／SPガード後大スキへの確定反撃PUNISH!! ＆ 強攻撃タメ中への割り込みカウンター!! ---
+      const isSpGuardPunish = Boolean(now <= (def.spBlockedPunishUntil || 0));
+      const isUpperPunish = Boolean(def.upperWhiffVulnerable || now <= (def.upperLandingPunishUntil || 0) || isSpGuardPunish);
       if (isUpperPunish && atkAct.kind !== 'sp') {
         def.upperWhiffVulnerable = false;
         def.upperLandingPunishUntil = 0;
+        def.spBlockedPunishUntil = 0;
         this.statsCounters[atk.owner].counters++;
         if (atkAct.kind === 'upper') {
           atkAct.upperHitConfirm = true;
@@ -947,10 +1043,14 @@ export class RagdollBrawlGame {
         continue;
       }
 
-      // --- パターンD：タイプ別SP必殺技（無敵＆ガード貫通！） ---
+      // --- パターンD：案A スト6式タイプ別SP必殺技（完全無敵＆ガードで防げる読み合い＋確反PUNISH!!） ---
       if (atkAct.kind === 'sp') {
+        if (defGuarding) {
+          this.resolveSpBlocked(atk, def, atkAct, now);
+          continue;
+        }
         this.statsCounters[atk.owner].spHits++;
-        this.executeTypeSpHit(atk, def, now);
+        this.executeTypeSpHit(atk, def, now, Boolean(atkAct.isCriticalSp));
         continue;
       }
 
@@ -994,11 +1094,89 @@ export class RagdollBrawlGame {
     this.spawnBurst(actor.x, FLOOR_Y - 18, '#4ade80', 26);
   }
 
-  executeTypeSpHit(attacker, victim, now) {
+  resolveSpBlocked(attacker, defender, atkAct, now) {
+    // 案A：スト6式SPガード読み合い（非致死削り最大6HP＋シールドにヒビ＋攻撃側に大スキ確反PUNISH!!）
+    const dir = defender.x >= attacker.x ? 1 : -1;
+    const mx = (attacker.x + defender.x) * 0.5;
+    const my = (attacker.y + defender.y) * 0.5 - 24;
+
+    const chipDmg = defender.hp > 1 ? Math.min(defender.hp - 1, 6) : 0;
+    if (chipDmg > 0) {
+      defender.hp = Math.max(1, defender.hp - chipDmg);
+      defender.hpPopAt = now;
+    }
+    if ((defender.guardHp || 2) > 1) {
+      defender.guardHp = 1;
+      defender.guardCrackedAt = now;
+    }
+
+    // ガード側がすぐ確定反撃できる間合いに押し留める
+    defender.vx = dir * 7.6;
+    attacker.vx = -dir * 4.2;
+    this.addSpGauge(defender, 14);
+
+    // SP側へ明確な確定反撃ウィンドウ（ガードされた瞬間に無敵終了→約0.62秒の大硬直！）
+    atkAct.spBlocked = true;
+    atkAct.activeMs = Math.max(1, (now - atkAct.startAt) - atkAct.startupMs);
+    atkAct.recoveryMs = Math.max(atkAct.recoveryMs || 220, 620);
+    attacker.spBlockedPunishUntil = now + 680;
+    if (defender.action && defender.action.kind === 'guard') {
+      defender.action.spGuardCancelReady = true;
+    }
+
+    this.flashes.push({ x: defender.x + defender.facing * 42, y: my, born: now, size: 250, style: 'parry', facing: defender.facing });
+    this.shockRings.push({ x: defender.x + defender.facing * 42, y: my, maxR: 185, color: '#38bdf8', born: now, dur: 340 });
+    this.shockRings.push({ x: defender.x + defender.facing * 42, y: my, maxR: 120, color: '#ffe047', born: now, dur: 260 });
+    this.spawnShatterShards(defender.x + defender.facing * 36, my, '#7dd3fc', 8);
+    this.spawnBurst(mx, my, '#38bdf8', 22);
+    this.addPopup('SP GUARD!', mx, my - 46, '#38bdf8');
+    this.hitStopUntil = now + 135;
+    this.camShake?.add(0.68, dir, -0.25, 11);
+    playSE('bumper', 0.98);
+    playSE('wall_break', 0.65);
+  }
+
+  executeSpClash(actorA, actorB, now) {
+    // 案A：スト6式「暗転返し」ダブルSP相殺クラッシュ!!（双方0ダメ＋豪快吹っ飛び＋SP22%還元！）
+    const mx = (actorA.x + actorB.x) * 0.5;
+    const my = (actorA.y + actorB.y) * 0.5 - 24;
+    const pushDir = actorB.x >= actorA.x ? 1 : -1;
+    actorA.action = null;
+    actorB.action = null;
+    actorA.vx = -pushDir * 16.0;
+    actorB.vx = pushDir * 16.0;
+    actorA.vy = -4.6;
+    actorB.vy = -4.6;
+    actorA.grounded = false;
+    actorB.grounded = false;
+    this.addSpGauge(actorA, 22);
+    this.addSpGauge(actorB, 22);
+    this.hitStopUntil = now + 185;
+    this.camShake?.add(0.95, 0, -1, 16);
+    playSE('hit_heavy', 1.0);
+    playComicFoley('finish_zoom', 0.78);
+    this.flashes.push({ x: mx, y: my, born: now, size: 360, style: 'sp' });
+    this.shockRings.push({ x: mx, y: my, maxR: 265, color: '#ffe047', born: now, dur: 440 });
+    this.shockRings.push({ x: mx, y: my, maxR: 185, color: '#38bdf8', born: now, dur: 360 });
+    this.spawnBurst(mx, my, '#ffe047', 30);
+    this.spawnBurst(mx, my, '#38bdf8', 20);
+    this.addPopup('SP CLASH!!', mx, my - 48, '#ffe047');
+    battleShaderFX.triggerShockwave({
+      normX: Math.max(0.1, Math.min(0.9, mx / WORLD_W)),
+      normY: Math.max(0.1, Math.min(0.9, my / WORLD_H)),
+      strength: 1.32,
+      chroma: 1.35,
+      rainbow: 1.0,
+      durationMs: 460
+    });
+  }
+
+  executeTypeSpHit(attacker, victim, now, isCriticalSp = false) {
     const tk = attacker.typeKey;
+    const spExtra = { isCriticalSp: Boolean(isCriticalSp) };
     if (tk === 'weight') {
       this.activateWeightArmor(attacker, now);
-      this.applyDirectHit(attacker, victim, 'sp_weight', now);
+      this.applyDirectHit(attacker, victim, 'sp_weight', now, null, spExtra);
       return;
     }
     if (tk === 'speed') {
@@ -1017,7 +1195,8 @@ export class RagdollBrawlGame {
         startAt: now,
         hitsDone: 0,
         totalHits: 3,
-        nextHitAt: now
+        nextHitAt: now,
+        isCriticalSp: Boolean(isCriticalSp)
       };
       return;
     }
@@ -1032,14 +1211,15 @@ export class RagdollBrawlGame {
         victim,
         startAt: now,
         dur: 680,
-        lastTickAt: now
+        lastTickAt: now,
+        isCriticalSp: Boolean(isCriticalSp)
       };
       playSE('confirm_big', 0.95);
       this.shockRings.push({ x: attacker.x, y: attacker.y - 20, maxR: 170, color: '#c084fc', born: now, dur: 360 });
       this.spawnBurst(attacker.x, attacker.y - 20, '#c084fc', 16);
       return;
     }
-    this.applyDirectHit(attacker, victim, 'sp_power', now);
+    this.applyDirectHit(attacker, victim, 'sp_power', now, null, spExtra);
   }
 
   updateActiveSpSequences(now) {
@@ -1081,7 +1261,7 @@ export class RagdollBrawlGame {
           this.activeRush = null;
           r.attacker.facing = r.dir;
           this.addSpGauge(r.attacker, 18);
-          this.applyDirectHit(r.attacker, r.victim, 'sp_speed', now);
+          this.applyDirectHit(r.attacker, r.victim, 'sp_speed', now, null, { isCriticalSp: Boolean(r.isCriticalSp) });
         }
       }
     }
@@ -1130,7 +1310,7 @@ export class RagdollBrawlGame {
             th.attacker.facing = throwDir;
             th.victim.x = Math.max(this.arena.left + 20, Math.min(this.arena.right - 20, th.attacker.x + throwDir * 115));
             th.victim.y = th.attacker.y - 24;
-            this.applyDirectHit(th.attacker, th.victim, 'sp_roll', now, throwDir);
+            this.applyDirectHit(th.attacker, th.victim, 'sp_roll', now, throwDir, { isCriticalSp: Boolean(th.isCriticalSp) });
           }
         }
       }
@@ -1211,9 +1391,10 @@ export class RagdollBrawlGame {
     const powerPassive = (!isSp && isAtkPower) ? (isGuardBreak || isThrow ? 1.28 : 1.22) : 1.0;
     const airMult = isAirJuggle ? 1.20 : 1.0;
     const punishMult = isUpperPunish ? 1.15 : 1.0;
+    const criticalSpMult = (isSp && extra?.isCriticalSp) ? 1.15 : 1.0;
     // POWER SP は金剛スーパーアーマーを貫通！他攻撃はWEIGHTアーマーで35%軽減（0.65倍）
     const armorMult = (defHasArmor && !isSpPower) ? 0.65 : 1.0;
-    const dmg = Math.max(4, Math.round((baseDmg + powBonus) * powerPassive * airMult * punishMult * armorMult));
+    const dmg = Math.max(4, Math.round((baseDmg + powBonus) * powerPassive * airMult * punishMult * criticalSpMult * armorMult));
 
     victim.hp = Math.max(0, victim.hp - dmg);
     victim.hpPopAt = now;
@@ -1751,6 +1932,7 @@ export class RagdollBrawlGame {
       f.airKickReadyUntil = 0;
       f.upperWhiffVulnerable = false;
       f.upperLandingPunishUntil = 0;
+      f.spBlockedPunishUntil = 0;
       f.chargingMove = null;
       f.bufferedInput = null;
       f.action = null;
@@ -1788,21 +1970,73 @@ export class RagdollBrawlGame {
     this.notifySpUI();
   }
 
+  shiftTimersAfterSpFreeze(freezeMs) {
+    if (!(freezeMs > 0)) return;
+    for (const f of [this.p1, this.p2]) {
+      if (!f) continue;
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
+        if (f[k] > 0) f[k] += freezeMs;
+      }
+      if (f.action?.startAt) f.action.startAt += freezeMs;
+      if (f.chargingMove?.startAt) f.chargingMove.startAt += freezeMs;
+      if (f.bufferedInput?.expiresAt) f.bufferedInput.expiresAt += freezeMs;
+    }
+  }
+
   updateSpCutin(now) {
     const ci = this.spCutin;
     if (!ci) return;
+
+    // 1人プレイCPU戦：プレイヤーSP暗転中にCPUが適度な確率で暗転返し／ガード読み合いを行う
+    if (!this.isOnline && !this.isLocal2P && ci.actorKey === 'p1' && !ci.counterSp && !ci.cpuReacted && now - ci.startAt >= 185) {
+      ci.cpuReacted = true;
+      const cpu = this.p2;
+      if (cpu.hp > 0 && now >= (cpu.stunUntil || 0)) {
+        if ((cpu.spGauge || 0) >= 100 && Math.random() < 0.25) {
+          this.triggerAction('p2', 'sp', now);
+          return;
+        }
+        if (cpu.grounded && !cpu.action && Math.random() < 0.22) {
+          this.triggerAction('p2', 'guard', now, { hold: false });
+        }
+      }
+    }
+
     if (now - ci.startAt >= ci.dur) {
+      const freezeMs = Math.max(0, now - ci.startAt);
       const actor = ci.actor;
+      const counter = ci.counterSp;
+      const isCriticalSp = Boolean(ci.isCritical);
       this.spCutin = null;
+      // 案A：暗転中は相手の技タイマーを完全停止させていたので、暗転時間ぶん正確に加算！
+      this.shiftTimersAfterSpFreeze(freezeMs);
+
+      if (counter?.actor) {
+        this.executeSpClash(actor, counter.actor, now);
+        this.notifySpUI(now);
+        return;
+      }
+
       const timings = this.getActionTimings(actor, 'sp');
       actor.action = {
         kind: 'sp',
         startAt: now,
         ...timings,
+        isCriticalSp,
         hitResolved: false,
         counterTriggered: false
       };
+
+      // 暗転中に相手が先行ガード入力していた場合、暗転明け1フレーム目で即座にガードを張る！
+      const foe = actor === this.p1 ? this.p2 : this.p1;
+      if (foe?.bufferedInput?.kind === 'guard' && now <= foe.bufferedInput.expiresAt && this.canStartAction(foe, now, 'guard')) {
+        const bi = foe.bufferedInput;
+        foe.bufferedInput = null;
+        this.triggerAction(foe.owner, 'guard', now, bi.opts);
+      }
+
       playComicFoley('sp_launch', 1.0);
+      this.notifySpUI(now);
     }
   }
 
@@ -1827,7 +2061,10 @@ export class RagdollBrawlGame {
     shiftVal('hitStopUntil');
     shiftVal('aiNextThinkAt');
     if (this.roundCutin?.born) this.roundCutin.born += delta;
-    if (this.spCutin?.startAt) this.spCutin.startAt += delta;
+    if (this.spCutin) {
+      if (this.spCutin.startAt) this.spCutin.startAt += delta;
+      if (this.spCutin.counterSp?.triggeredAt) this.spCutin.counterSp.triggeredAt += delta;
+    }
     if (this.koBanner?.born) this.koBanner.born += delta;
     if (this.koSequence) {
       if (this.koSequence.startAt) this.koSequence.startAt += delta;
@@ -1844,7 +2081,7 @@ export class RagdollBrawlGame {
     }
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperLandingPunishUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil']) {
         if (f[k] > 0) f[k] += delta;
       }
       if (f.action?.startAt) f.action.startAt += delta;
@@ -2137,6 +2374,25 @@ export class RagdollBrawlGame {
       ctx.beginPath();
       ctx.arc(0, -6, FIGHTER_DRAW_SIZE * 0.46 * pulse, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 案A：SP完全無敵中の白金フラッシュ光輪（相手に「今SP無敵！」が一目で伝わる！）
+    if (this.isSpInvulnerable(f, now)) {
+      const pulse = 1 + 0.06 * Math.sin(now * 0.036);
+      ctx.save();
+      ctx.strokeStyle = '#ffe047';
+      ctx.fillStyle = 'rgba(255, 248, 196, 0.22)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(0, -10, FIGHTER_DRAW_SIZE * 0.49 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, -10, FIGHTER_DRAW_SIZE * 0.54 * pulse, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -2604,14 +2860,88 @@ export class RagdollBrawlGame {
   drawSpCutinOverlay(ctx, view, now) {
     const ci = this.spCutin;
     if (!ci) return;
-    const p = Math.min(1, (now - ci.startAt) / ci.dur);
+    const p = Math.min(1, (now - ci.startAt) / Math.max(1, ci.dur));
     const { cssW, cssH, isCompact } = view;
     ctx.save();
-    ctx.fillStyle = 'rgba(16, 8, 36, 0.72)';
+    ctx.fillStyle = ci.counterSp ? 'rgba(12, 6, 32, 0.80)' : 'rgba(16, 8, 36, 0.72)';
     ctx.fillRect(0, 0, cssW, cssH);
 
+    // 案A：暗転返しスプリットカットイン（VS ダブルSP相殺クラッシュ演出!!）
+    if (ci.counterSp?.actor) {
+      const cP = Math.min(1, (now - ci.counterSp.triggeredAt) / 360);
+      const profA = ci.actor?.typeProfile || RAGDOLL_SP_TYPES.power;
+      const profB = ci.counterSp.actor?.typeProfile || RAGDOLL_SP_TYPES.speed;
+      const colsA = profA.bandGrad || ['#ff7b00', '#ffe047', '#ff2d78'];
+      const colsB = profB.bandGrad || ['#00b4ff', '#38bdf8', '#c084fc'];
+      const bandH = isCompact ? 124 : 164;
+
+      ctx.save();
+      ctx.translate(cssW * 0.5, cssH * 0.5);
+      ctx.rotate(-0.08);
+
+      // 左半分（先出しSP）
+      const gradL = ctx.createLinearGradient(-cssW * 0.6, 0, 0, 0);
+      gradL.addColorStop(0, colsA[0]);
+      gradL.addColorStop(1, colsA[2]);
+      ctx.fillStyle = gradL;
+      ctx.fillRect(-cssW, -bandH * 0.5, cssW, bandH);
+
+      // 右半分（後出し暗転返しSP）
+      const gradR = ctx.createLinearGradient(0, 0, cssW * 0.6, 0);
+      gradR.addColorStop(0, colsB[2]);
+      gradR.addColorStop(1, colsB[0]);
+      ctx.fillStyle = gradR;
+      ctx.fillRect(0, -bandH * 0.5, cssW, bandH);
+
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
+
+      // 中央の稲妻スプリットライン
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(14, -bandH * 0.55);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(-14, bandH * 0.55);
+      ctx.stroke();
+
+      const spSz = isCompact ? 108 : 144;
+      const spA = getFighterDrawable(ci.actor.fighter, false);
+      const spB = getFighterDrawable(ci.counterSp.actor.fighter, false);
+      const slideIn = EASINGS.easeOutCubic(Math.min(1, cP * 1.8)) * 22;
+      if (spA) ctx.drawImage(spA, -cssW * 0.34 + slideIn - spSz * 0.5, -spSz * 0.5, spSz, spSz);
+      if (spB) {
+        ctx.save();
+        ctx.translate(cssW * 0.34 - slideIn, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(spB, -spSz * 0.5, -spSz * 0.5, spSz, spSz);
+        ctx.restore();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.font = `900 ${isCompact ? 22 : 30}px "Luckiest Guy", sans-serif`;
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 7;
+      ctx.fillStyle = '#ffe047';
+      ctx.strokeText('SP CLASH!!', 0, -22);
+      ctx.fillText('SP CLASH!!', 0, -22);
+
+      ctx.font = `400 ${isCompact ? 24 : 34}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
+      ctx.lineWidth = 8;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeText('暗転返し相殺!!', 0, 22);
+      ctx.fillText('暗転返し相殺!!', 0, 22);
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
     const spProf = ci.actor?.typeProfile || RAGDOLL_SP_TYPES.power;
-    const cols = spProf.bandGrad || ['#ff7b00', '#ffe047', '#ff2d78'];
+    const cols = ci.isCritical ? ['#ff1e42', '#ffe047', '#ff6a00'] : (spProf.bandGrad || ['#ff7b00', '#ffe047', '#ff2d78']);
     ctx.save();
     ctx.translate(cssW * 0.5, cssH * 0.5);
     ctx.rotate(-0.10);
@@ -2622,7 +2952,7 @@ export class RagdollBrawlGame {
     grad.addColorStop(1, cols[2]);
     ctx.fillStyle = grad;
     ctx.fillRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
-    ctx.strokeStyle = '#1c103b';
+    ctx.strokeStyle = ci.isCritical ? '#ffe047' : '#1c103b';
     ctx.lineWidth = 6;
     ctx.strokeRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
 
@@ -2639,9 +2969,10 @@ export class RagdollBrawlGame {
     ctx.font = `900 ${isCompact ? 20 : 28}px "Luckiest Guy", sans-serif`;
     ctx.strokeStyle = '#1c103b';
     ctx.lineWidth = 6;
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeText('SP SMASH!!', cssW * 0.08, -22);
-    ctx.fillText('SP SMASH!!', cssW * 0.08, -22);
+    ctx.fillStyle = ci.isCritical ? '#ffe047' : '#ffffff';
+    const headerTxt = ci.isCritical ? 'CRITICAL SP!!' : 'SP SMASH!!';
+    ctx.strokeText(headerTxt, cssW * 0.08, -22);
+    ctx.fillText(headerTxt, cssW * 0.08, -22);
 
     ctx.font = `400 ${isCompact ? 24 : 36}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
     ctx.lineWidth = 8;

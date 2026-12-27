@@ -253,18 +253,18 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
 
 // Test 6: 全4タイプ別 HP制 SP必殺技
 {
-  // 6a: POWER ギガインパクト正拳突き（36HP+）
+  // 6a: POWER ギガインパクト正拳突き（36HP+・完全無敵で相手パンチにも潰されない！）
   const { g: gp } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
   gp.p1.spGauge = 100;
   gp.triggerAction('p1', 'sp');
   advanceMs(gp, 520);
-  gp.triggerAction('p2', 'guard');
+  gp.triggerAction('p2', 'punch');
   advanceMs(gp, 420);
   const powDealt = gp.p2.maxHp - gp.p2.hp;
   check(
-    'POWER SP「ギガインパクト正拳突き」：ガード貫通＆34HP以上一撃',
+    'POWER SP「ギガインパクト正拳突き」：完全無敵＆34HP以上一撃',
     getRagdollSpProfile(gp.p1.fighter).key === 'power' && powDealt >= 34 && gp.p1.hp === gp.p1.maxHp,
-    `powDealt=${powDealt}`
+    `powDealt=${powDealt}, p1Hp=${gp.p1.hp}`
   );
   gp.destroy();
 
@@ -685,6 +685,81 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
     'v12.1 スローモーションKO演出＆敗者識別＆HP赤バー完全0到達',
     koSeqActive && koBannerNamesOk && hpZeroExact && loserFlewBack,
     `koSeq=${koSeqActive}, banner=${koBannerNamesOk}, hp=${g.p2.hp}, displayHp=${g.p2.displayHp}, dx=${Math.abs(g.p2.x - startLoserX).toFixed(1)}, ang=${g.p2.angle.toFixed(2)}`
+  );
+}
+
+// Test 17: v12.2 案A スト6式SPシステム（完全無敵・暗転時間停止・ガード読み合い＆確反PUNISH・暗転返しSP CLASH・RAGEクリティカルSP）
+{
+  // 1) 完全無敵＆暗転時間停止：相手が先にパンチ(発生125ms)を振っていた状態でSPを発動しても、暗転明けに絶対にキャンセルされない！
+  const { g: gInv } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gInv.p1.spGauge = 100;
+  gInv.triggerAction('p2', 'punch');
+  advanceMs(gInv, 60); // 相手パンチ発生途中！
+  gInv.triggerAction('p1', 'sp');
+  advanceMs(gInv, 980);
+  const spNeverCancelled = gInv.p1.hp === gInv.p1.maxHp && (gInv.p2.maxHp - gInv.p2.hp) >= 34;
+  gInv.destroy();
+
+  // 2) ガード読み合い＆非致死削り＆確定反撃PUNISH!!（HP1でも削りKOされない！）
+  const { g: gBlk } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gBlk.p2.spGauge = 100;
+  gBlk.p1.hp = 4; // 削り上限6でも1HP残って生き残る！
+  gBlk.p1.displayHp = 4;
+  gBlk.triggerAction('p2', 'sp');
+  const guardHintDuringFreeze = gBlk.getCounterHintAction(virtualNowMs) === 'guard';
+  gBlk.triggerAction('p1', 'guard', virtualNowMs, { hold: true }); // 暗転中に先行ガード入力！
+  advanceMs(gBlk, 760);
+  const survivedNonLethalChip = gBlk.p1.hp === 1 && !gBlk.finished;
+  const spGuardPopOk = gBlk.popups.some((p) => String(p.text).includes('SP GUARD'));
+  const punishWindowActive = virtualNowMs <= (gBlk.p2.spBlockedPunishUntil || 0);
+  gBlk.actionGuardHold(false);
+  gBlk.triggerAction('p1', 'punch');
+  advanceMs(gBlk, 320);
+  const punishHitOk = gBlk.p2.hp < gBlk.p2.maxHp && gBlk.popups.some((p) => String(p.text).includes('PUNISH'));
+  gBlk.destroy();
+
+  // 3) 暗転返し（相手SP暗転中に自分SP100%でSP押下 → SP CLASH!! 双方0ダメ＆SP22%還元！）
+  const { g: gCl } = createMatch('standard', { f1: F_ROLL(), f2: F_POWER() });
+  gCl.p1.spGauge = 100;
+  gCl.p2.spGauge = 100;
+  gCl.triggerAction('p2', 'sp');
+  const spHintDuringFreeze = gCl.getCounterHintAction(virtualNowMs) === 'sp';
+  advanceMs(gCl, 160);
+  const counterSpAccepted = gCl.triggerAction('p1', 'sp');
+  const splitCutinOk = Boolean(gCl.spCutin && gCl.spCutin.counterSp?.actor === gCl.p1);
+  advanceMs(gCl, 620);
+  const clashResolvedOk =
+    gCl.p1.hp === gCl.p1.maxHp &&
+    gCl.p2.hp === gCl.p2.maxHp &&
+    gCl.p1.spGauge >= 20 &&
+    gCl.p2.spGauge >= 20 &&
+    gCl.popups.some((p) => String(p.text).includes('SP CLASH'));
+  gCl.destroy();
+
+  // 4) RAGE クリティカルSP（HP25%以下で+15%強化！）
+  const { g: gNorm } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gNorm.p1.spGauge = 100;
+  gNorm.triggerAction('p1', 'sp');
+  advanceMs(gNorm, 960);
+  const normalSpDmg = gNorm.p2.maxHp - gNorm.p2.hp;
+  gNorm.destroy();
+
+  const { g: gCrit } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gCrit.p1.hp = 20; // RAGE圏内(20%)
+  gCrit.p1.spGauge = 100;
+  gCrit.triggerAction('p1', 'sp');
+  const critFlagOk = Boolean(gCrit.spCutin?.isCritical);
+  advanceMs(gCrit, 960);
+  const critSpDmg = gCrit.p2.maxHp - gCrit.p2.hp;
+  gCrit.destroy();
+
+  check(
+    'v12.2 案A スト6式SP（完全無敵・暗転停止・SPガード＆確反PUNISH・暗転返しCLASH・RAGEクリティカルSP）',
+    spNeverCancelled &&
+    guardHintDuringFreeze && survivedNonLethalChip && spGuardPopOk && punishWindowActive && punishHitOk &&
+    spHintDuringFreeze && counterSpAccepted && splitCutinOk && clashResolvedOk &&
+    critFlagOk && critSpDmg >= normalSpDmg + 5,
+    `inv=${spNeverCancelled}, blk=[hint:${guardHintDuringFreeze},hp1:${survivedNonLethalChip},pop:${spGuardPopOk},win:${punishWindowActive},pun:${punishHitOk}], clash=[hint:${spHintDuringFreeze},acc:${counterSpAccepted},split:${splitCutinOk},ok:${clashResolvedOk}], crit=[flag:${critFlagOk},${normalSpDmg}->${critSpDmg}]`
   );
 }
 

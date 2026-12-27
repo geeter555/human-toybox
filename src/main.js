@@ -5973,7 +5973,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
       btn.classList.toggle('is-ready', ready);
       btn.setAttribute('aria-label', ready ? `必殺SP発動可能（${prof.short}）` : `必殺SPチャージ中`);
     }
-    // 案①：見切りスロー中に「今押せば勝てるボタン」を金色に光らせる！
+    // 案①＆案A：見切りスロー・SP暗転中に「今押せば勝てる／返せるボタン」を金色に光らせる！
     const hint = st.hintAction || null;
     const punchBtn = document.getElementById('btn-rag-punch');
     const kickBtn = document.getElementById('btn-rag-kick');
@@ -5981,6 +5981,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     punchBtn?.classList.toggle('is-counter-hint', hint === 'punch');
     kickBtn?.classList.toggle('is-counter-hint', hint === 'kick');
     guardBtn?.classList.toggle('is-counter-hint', hint === 'guard');
+    btn?.classList.toggle('is-counter-hint', hint === 'sp');
     guardBtn?.classList.toggle('is-holding', Boolean(st.guardHolding));
   };
   syncRagdollSpBtnUI({ mySp: 0, ready: false, spProfile: getRagdollSpProfile(myFighter) });
