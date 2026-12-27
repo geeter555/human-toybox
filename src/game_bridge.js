@@ -428,6 +428,11 @@ export class KumitaisoBridgeGame {
     };
   }
 
+  getActiveTurnOwnerForHud() {
+    if (this.finished || this.readyLocked || this.coinToss) return null;
+    return this.turnOwner === 'p1' ? 'p1' : (this.turnOwner === 'p2' ? 'p2' : null);
+  }
+
   canIControlNow() {
     if (this.paused || this.readyLocked || this.coinToss || this.finished || this.waitingSettle) return false;
     if (performance.now() < (this.turnInputUnlockAt || 0)) return false;
@@ -2051,8 +2056,9 @@ export class KumitaisoBridgeGame {
       ctx.restore();
     };
 
-    const p1Active = !this.finished && this.turnOwner === 'p1';
-    const p2Active = !this.finished && this.turnOwner === 'p2';
+    const activeHudOwner = this.getActiveTurnOwnerForHud();
+    const p1Active = activeHudOwner === 'p1';
+    const p2Active = activeHudOwner === 'p2';
     const p1Lbl = appSt.colorblindAssist ? `★ ${this.p1Name}` : this.p1Name;
     const p2Lbl = appSt.colorblindAssist ? `◆ ${this.p2Name}` : this.p2Name;
     drawPlayerCard(hudLeft, p1Lbl, true, p1Active);

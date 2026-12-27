@@ -186,8 +186,22 @@ test('最大5体ピック：袋シャッフルで5ターン以内に全5体が�
   g.destroy();
 });
 
-test('開始直列＆15°回転：ターンカットイン中は操作ロック、終了後に15°刻みで回転可能', () => {
+test('開始直列＆15°回転＆コイントス前HUD非ネタバレ：完了後に先攻側のみ操作中＋15°回転可能', () => {
   const g = createTowerGame({ rosterPool: ROSTER_5 });
+  // READY/GO中・コイントス中はどちらのHUDにも「操作中」を出さず先攻を伏せる！
+  g.readyLocked = true;
+  g.coinToss = null;
+  assert(g.getActiveTurnOwnerForHud() === null, 'READY/GO中にHUDへ操作中が出てしまった！');
+  g.unlockAfterGo();
+  assert(Boolean(g.coinToss), 'READY解除後にコイントスが始まらなかった！');
+  assert(g.getActiveTurnOwnerForHud() === null, 'コイントス中にHUDへ操作中が出てネタバレしてしまった！');
+  // コイントス完了まで進める
+  virtualNowMs = g.coinToss.startAt + g.coinToss.flipDur + g.coinToss.holdDur + (g.coinToss.postGapDur || 0) + 20;
+  g.updateCoinToss(virtualNowMs);
+  assert(!g.coinToss && !g.readyLocked, 'コイントス終了後もロックが解除されていない！');
+  assert(g.getActiveTurnOwnerForHud() === g.turnOwner, 'コイントス終了後に先攻側がHUD操作中になっていない！');
+
+  g.turnOwner = 'p1';
   g.updateTurnPrompt();
   assert(!g.canIControlNow(), 'ターンカットイン表示中に操作が通ってしまった！');
   // カットイン完全消滅後まで進める
