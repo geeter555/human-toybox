@@ -812,6 +812,121 @@ test('早期負け判定防止：サドンデス縮小で土俵上の静止キ�
   assert(!g2.koSequence && g2.p2Wins === 0, 'リム外縁付近(d=466)でまだ落ちていないのに敗北判定になった');
 });
 
+// --- TEST 19: POWER/WEIGHT/ROLL必殺＆高%自ショットの壁破壊時に落ちてないのに自爆負けしない ---
+test('壁破壊時の自爆負け防止：POWER/WEIGHT/ROLL必殺・高%自ショットで壁を壊しても土俵内へ安全停止する', () => {
+  for (const [label, fighter] of [['POWER', F_POWER], ['WEIGHT', F_WEIGHT], ['ROLL', F_ROLL]]) {
+    virtualNowMs += 2500;
+    const g = createTestGame(fighter, F_WEIGHT, { clearObstacles: true });
+    // 敵を避けて真正面の無傷壁へ必殺フルパワー発射！
+    Matter.Body.setPosition(g.p1, { x: CENTER, y: ARENA_Y });
+    Matter.Body.setPosition(g.p2, { x: CENTER, y: ARENA_Y + 210 });
+    g.p1.spGauge = 100;
+    const shot = g.computeVelocityForShot(g.p1, 124, 0, 124, true);
+    g.applyShotToActor(g.p1, { ...shot, spUsed: true });
+    let p1Out = false;
+    for (let f = 0; f < 90; f++) {
+      virtualNowMs += FIXED_DT;
+      stepGameFrame(g, virtualNowMs);
+      g.checkLogic(virtualNowMs);
+      if (Math.hypot(g.p1.position.x - CENTER, g.p1.position.y - ARENA_Y) > g.currentRingOutRadius) {
+        p1Out = true;
+        break;
+      }
+    }
+    const brokenWalls = g.walls.filter((w) => w.hp <= 0).length;
+    assert(brokenWalls >= 1, `${label}必殺で壁が壊れなかった`);
+    assert(!p1Out && !g.koSequence && g.p2Wins === 0, `${label}必殺で壁破壊したのに自爆負けになった (p1Out=${p1Out}, p2Wins=${g.p2Wins})`);
+  }
+
+  // 通常ショット（120%ダメージのheavyBreak）で敵に当てず壁を割った場合も自爆しない！
+  virtualNowMs += 2500;
+  const gNorm = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(gNorm.p1, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setPosition(gNorm.p2, { x: CENTER, y: ARENA_Y + 220 });
+  gNorm.p1.damage = 120;
+  const nShot = gNorm.computeVelocityForShot(gNorm.p1, 124, 0, 124, false);
+  gNorm.applyShotToActor(gNorm.p1, { ...nShot, spUsed: false });
+  for (let f = 0; f < 90; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(gNorm, virtualNowMs);
+    gNorm.checkLogic(virtualNowMs);
+  }
+  assert(!gNorm.koSequence && gNorm.p2Wins === 0, '通常高%ショットで壁破壊したのに自爆負けになった');
+});
+
+// --- TEST 20: 撃墜キャラの穴落下残留ゼロ＆フィニッシュ時は勝利数カウント非表示 ---
+test('撃墜キャラ残留ゼロ＆フィニッシュ時勝利数非表示：決着後も敗者が場外に再表示されず、途中ラウンドのみリスポーン復帰', () => {
+  virtualNowMs += 2500;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  let finishCalled = false;
+  g.callbacks.onFinish = () => { finishCalled = true; };
+  // 最終ラウンド決着（1勝済→2勝目でFINISH）
+  g.p1Wins = 1;
+  g.targetWins = 2;
+  Matter.Body.setPosition(g.p2, { x: CENTER + 492, y: ARENA_Y });
+  g.triggerRoundDecision('p2', virtualNowMs);
+  assert(g.p2._isFallenOut === true, '撃墜直後にp2._isFallenOutがtrueになっていない');
+  assert(Boolean(g.koSequence?.isMatchOver && g.koSequence?.fallStartPos), '最終決着koSequence/fallStartPosが未設定');
+  // KO_FINAL_MATCH_MS経過まで進める
+  virtualNowMs += 700;
+  g.updateKoAndRespawnSequence(virtualNowMs);
+  assert(finishCalled && g.finished === true, '最終決着のonFinishが呼ばれなかった');
+  assert(g.koSequence === null, '最終決着後にkoSequenceがクリアされていない');
+  assert(g.p2._isFallenOut === true, '最終決着後にp2._isFallenOutが解除され残留表示されてしまう！');
+
+  // 途中ラウンド決着（0勝→1勝）ではリスポーン時に _isFallenOut が false へ戻る
+  virtualNowMs += 2500;
+  const gMid = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(gMid.p2, { x: CENTER + 492, y: ARENA_Y });
+  gMid.triggerRoundDecision('p2', virtualNowMs);
+  assert(gMid.p2._isFallenOut === true, '途中ラウンド撃墜直後に_isFallenOutが立っていない');
+  virtualNowMs += 2450;
+  gMid.updateKoAndRespawnSequence(virtualNowMs);
+  assert(gMid.p2._isFallenOut === false, '次ラウンドのリスポーン時に_isFallenOutがリセットされていない');
+});
+
+// --- TEST 21: 新シンプル・フィニッシュズーム（直接弾き出し瞬間発動＆障害物バウンド除外） ---
+test('シンプル・フィニッシュズーム：直接弾き出しは衝突瞬間発動、障害物反射KOは対象外', () => {
+  // 障害物（バンパー）に当てて跳ね返らせてから穴へ落ちるルート → ズーム対象外！
+  virtualNowMs += 2500;
+  const gObs = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  const topWall = gObs.walls[7];
+  topWall.hp = 0;
+  topWall._removed = true;
+  Matter.Composite.remove(gObs.engine.world, topWall);
+  // バンパーをp2の直後に斜め配置し、p2がバンパーに当たって反射して穴方向へ飛ぶようにする
+  const bump = Matter.Bodies.circle(CENTER + 90, ARENA_Y - 12, 31, { isStatic: true, restitution: 1.25, label: 'bumper' });
+  bump.collisionFilter = { category: 0x0002, mask: 0xFFFFFFFF };
+  gObs.bumpers.push(bump);
+  Matter.Composite.add(gObs.engine.world, bump);
+  Matter.Body.setPosition(gObs.p1, { x: CENTER - 110, y: ARENA_Y });
+  Matter.Body.setPosition(gObs.p2, { x: CENTER + 10, y: ARENA_Y });
+  gObs.p2.damage = 110;
+  const obsShot = gObs.computeVelocityForShot(gObs.p1, 124, 0, 124, false);
+  gObs.applyShotToActor(gObs.p1, { ...obsShot, spUsed: false });
+  const obsRes = runUntilSettledOrOut(gObs, 120);
+  assert(!obsRes.zoomTriggered, '障害物（バンパー）反射ルートなのにフィニッシュズームが誤発動した');
+});
+
+// --- TEST 22: SP蓄積＆吹っ飛び率の黄金テンポ確認 ---
+test('SP蓄積＆吹っ飛び率テンポ：通常フルヒットで16〜30%ダメージ＆防御側SP+8%以上', () => {
+  virtualNowMs += 2500;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  Matter.Body.setPosition(g.p1, { x: CENTER - 110, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER + 10, y: ARENA_Y });
+  g.p2.damage = 0;
+  g.p2.spGauge = 0;
+  const shot = g.computeVelocityForShot(g.p1, 124, 0, 124, false);
+  g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+  for (let f = 0; f < 12; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(g, virtualNowMs);
+    if (g.p2.damage > 0) break;
+  }
+  assert(g.p2.damage >= 16 && g.p2.damage <= 32, `通常1撃の吹っ飛び率が想定範囲外 (${g.p2.damage}%)`);
+  assert(g.p2.spGauge >= 8, `防御側のSP蓄積が遅すぎる (${g.p2.spGauge}%)`);
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);
