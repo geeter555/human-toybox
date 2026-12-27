@@ -411,7 +411,7 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
 {
   const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
   g.triggerAction('p1', 'punch');
-  advanceMs(g, 560);
+  advanceMs(g, 640);
   const normalHitPopups = g.popups.length;
   g.setPaused(true);
   const blockedWhilePaused = !g.triggerAction('p1', 'kick');
@@ -651,11 +651,11 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   gPn.p1.x = 240;
   gPn.p2.x = 740;
   gPn.triggerAction('p2', 'upper');
-  advanceMs(gPn, 390); // p2の跳びアッパー判定がスカり、空中降下中（無防備！）
+  advanceMs(gPn, 460); // p2の跳びアッパー判定がスカり、空中降下中（無防備！）
   const vulnFlagOk = gPn.p2.upperWhiffVulnerable === true;
   gPn.p1.x = gPn.p2.x - 190;
   gPn.triggerAction('p1', 'punch');
-  advanceMs(gPn, 300);
+  advanceMs(gPn, 360);
   const punishPopOk = gPn.popups.some((p) => String(p.text).includes('PUNISH'));
   gPn.destroy();
 
