@@ -78,89 +78,8 @@ export function renderTowerPixiVfx(pixiHost, game, view, now) {
   if (!texShockRing || !texBurstOuter || !texBurstCore) return false;
 
   // =========================================================================
-  // 1. 投下待機中：真の重心（COM）着地予測ソフトリング＆15°回転フィードバックリング
-  // =========================================================================
-  if (game._aimGuideState && !game.finished && !game.waitingSettle && !game.readyLocked && !game.coinToss) {
-    const { comWorldX, landY, cursorX, dropY, halfSz, teamHex } = game._aimGuideState;
-    const teamTint = hexToTint(teamHex, 0x0088ff);
-    const pulse = 1 + 0.08 * Math.sin(now * 0.009);
-
-    // 着地予測位置の柔らかな楕円リング（薄く上品に）
-    const landRing = vfxPool.acquire(texShockRing);
-    if (landRing) {
-      landRing.position.set(comWorldX, landY);
-      const sx = (46 * (game.sizeScale || 1) * pulse) / Math.max(1, texShockRing.width);
-      landRing.scale.set(sx, sx * 0.34);
-      landRing.tint = teamTint;
-      landRing.alpha = 0.52;
-    }
-
-    // 15°回転直後の柔らかな黄金フラッシュリング（明るい昼背景でも視認しやすい上品な存在感）
-    const rotAge = now - (game.rotateFlashAt || 0);
-    if (rotAge >= 0 && rotAge < 560) {
-      const rp = rotAge / 560;
-      const e = easeOutCubic(rp);
-      const ringSp = vfxPool.acquire(texShockRing);
-      if (ringSp) {
-        ringSp.position.set(cursorX, dropY);
-        const diam = (halfSz * 2.35) * (0.86 + e * 0.28);
-        const s = diam / Math.max(1, texShockRing.width);
-        ringSp.scale.set(s, s);
-        ringSp.rotation = rp * 0.9;
-        ringSp.tint = 0xffa62b;
-        ringSp.alpha = (1 - rp) * 0.84;
-      }
-      const coreSp = vfxPool.acquire(texBurstCore);
-      if (coreSp) {
-        coreSp.position.set(cursorX, dropY);
-        const diam = (halfSz * 1.9) * (0.78 + e * 0.24);
-        const s = diam / Math.max(1, texBurstCore.width);
-        coreSp.scale.set(s, s);
-        coreSp.tint = 0xffe047;
-        coreSp.alpha = (1 - rp) * 0.36;
-      }
-    }
-  }
-
-  // =========================================================================
-  // 2. 着地時のふんわりトイダストパフ＆ソフト衝撃リング（towerLandFx）
-  // =========================================================================
-  if (Array.isArray(game.towerLandFx) && game.towerLandFx.length > 0) {
-    game.towerLandFx = game.towerLandFx.filter((fx) => now - fx.born < fx.dur);
-    for (const fx of game.towerLandFx) {
-      const p = Math.max(0, Math.min(1, (now - fx.born) / fx.dur));
-      const e = easeOutCubic(p);
-      const tint = hexToTint(fx.color, 0xfff4d6);
-
-      // 水平にふんわり広がる衝撃リング
-      const ring = vfxPool.acquire(texShockRing);
-      if (ring) {
-        ring.position.set(fx.x, fx.y);
-        const w = (48 + e * 74 * (fx.power || 1)) / Math.max(1, texShockRing.width);
-        ring.scale.set(w, w * 0.44);
-        ring.tint = 0xffb84d;
-        ring.alpha = Math.pow(1 - p, 1.25) * 0.78;
-      }
-
-      // 左右にふわっと広がる2枚の柔らかダストパフ（黒縁ゼロ・明るい昼背景でもふんわり視認！）
-      for (const dir of [-1, 1]) {
-        const puff = vfxPool.acquire(texLandPuff);
-        if (puff) {
-          const driftX = dir * (12 + e * 38 * (fx.power || 1));
-          const driftY = -6 - e * 18;
-          puff.position.set(fx.x + driftX, fx.y + driftY);
-          const sz = (40 + e * 44 * (fx.power || 1)) / Math.max(1, texLandPuff.width);
-          puff.scale.set(sz * (dir < 0 ? -1 : 1), sz * 0.88);
-          puff.rotation = dir * (0.18 + e * 0.42);
-          puff.tint = tint;
-          puff.alpha = Math.pow(1 - p, 1.3) * 0.86;
-        }
-      }
-    }
-  }
-
-  // =========================================================================
-  // 3. 高負荷きしみ接点のソフト発光（Box2D 実接触反力）
+  // 1. 高負荷きしみ接点のソフト発光（Box2D 実接触反力）
+  //    ※回転リング・着地パフ・耐えたスパーク・着地ガイド動的リングは視認性最優先で廃止済み
   // =========================================================================
   if (Array.isArray(game.stressContacts) && game.stressContacts.length > 0) {
     for (const sc of game.stressContacts) {
@@ -183,41 +102,7 @@ export function renderTowerPixiVfx(pixiHost, game, view, now) {
   }
 
   // =========================================================================
-  // 4. 神バランス / ナイス水平 / 5m突破 / 自己ベスト更新のお祝いGPUスパーク
-  // =========================================================================
-  if (Array.isArray(game.towerCelebrateFx) && game.towerCelebrateFx.length > 0) {
-    game.towerCelebrateFx = game.towerCelebrateFx.filter((fx) => now - fx.born < fx.dur);
-    for (const fx of game.towerCelebrateFx) {
-      const p = Math.max(0, Math.min(1, (now - fx.born) / fx.dur));
-      const e = easeOutCubic(p);
-      const pop = p < 0.22 ? easeOutBack(p / 0.22) : 1;
-      const tint = hexToTint(fx.color, 0xffe047);
-
-      const outer = vfxPool.acquire(texBurstOuter);
-      if (outer) {
-        outer.position.set(fx.x, fx.y);
-        const diam = (112 + e * 124) * pop;
-        const s = diam / Math.max(1, texBurstOuter.width);
-        outer.scale.set(s, s);
-        outer.rotation = p * 0.85;
-        outer.tint = tint;
-        outer.alpha = Math.pow(1 - p, 1.2) * 0.88;
-      }
-
-      const ring = vfxPool.acquire(texShockRing);
-      if (ring) {
-        ring.position.set(fx.x, fx.y);
-        const diam = 68 + e * 174;
-        const s = diam / Math.max(1, texShockRing.width);
-        ring.scale.set(s, s);
-        ring.tint = tint;
-        ring.alpha = Math.pow(1 - p, 1.35) * 0.82;
-      }
-    }
-  }
-
-  // =========================================================================
-  // 5. ドボン！熱湯／トイ海スプラッシュ GPU 演出（towerSplashFx）
+  // 2. ドボン！熱湯／トイ海スプラッシュ GPU 演出（towerSplashFx）
   // =========================================================================
   if (Array.isArray(game.towerSplashFx) && game.towerSplashFx.length > 0) {
     game.towerSplashFx = game.towerSplashFx.filter((fx) => now - fx.born < fx.dur);

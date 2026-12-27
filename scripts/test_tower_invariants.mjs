@@ -233,16 +233,17 @@ test('落下敗北判定：台座外へ投下すると即座にFINISH演出＆�
 
 test('PixiJS GPU VFX＆ポーズ時間シフト＆HUD安全余白計算が正しく機能する', () => {
   const g = createTowerGame({ bridgeStage: 'seesaw', rosterPool: ROSTER_5 });
+  g.spawnWaterSplash(360, 648);
+  assert(g.towerSplashFx.length === 1, '落下スプラッシュGPU VFXが生成されていない');
   g.spawnDustBurst(360, 560, '#fff6de', 8);
   g.spawnCelebrateBurst(360, 420, '#ffe047');
-  assert(g.towerLandFx.length === 1, '着地ダストGPU VFXが生成されていない');
-  assert(g.towerCelebrateFx.length === 1, 'お祝いバーストGPU VFXが生成されていない');
+  assert(g.towerLandFx.length === 0 && g.towerCelebrateFx.length === 0, '無効化済みの着地／お祝いエフェクトが残っている');
 
-  const bornBefore = g.towerLandFx[0].born;
+  const bornBefore = g.towerSplashFx[0].born;
   g.setPaused(true);
   virtualNowMs += 1500;
   g.setPaused(false);
-  assert(g.towerLandFx[0].born === bornBefore + 1500, 'ポーズ解除時にGPU VFXのborn時刻が正しくシフトされていない');
+  assert(g.towerSplashFx[0].born === bornBefore + 1500, 'ポーズ解除時にGPU VFXのborn時刻が正しくシフトされていない');
 
   const view = g.computeViewLayout();
   assert(typeof view.toolsRightReservePx === 'number' && view.toolsRightReservePx >= 0, '右上ツール予約幅が算出されていない');

@@ -19,7 +19,8 @@ const TOWER_STAGE_ASSET_URLS = {
   pedestal_seesaw: '/assets/stage/tower/pedestal_seesaw.png',
   seesaw_fulcrum: '/assets/stage/tower/seesaw_fulcrum.png',
   hud_score_crest: '/assets/ui/hud_tower_score_emblem_3d.png',
-  hud_timer_medal: '/assets/ui/hud_timer_medal_3d.png'
+  hud_timer_medal: '/assets/ui/hud_timer_medal_3d.png',
+  sweat_drop: '/assets/vfx/tower/sweat_drop_3d.png'
 };
 const _towerStageAssetCache = new Map();
 let _towerStageAssetsBooted = false;
@@ -319,9 +320,6 @@ export class KumitaisoBridgeGame {
           hum.landedAt = now;
           playSE('glue', 0.72);
           this.shake = Math.max(this.shake, 2.2);
-          const px = contactPx ? contactPx.x : hum.position.x;
-          const py = contactPx ? contactPx.y : (hum.bounds ? hum.bounds.max.y : hum.position.y + 32 * this.sizeScale);
-          this.spawnDustBurst(px, py, 'rgba(255,255,255,0.88)', 6);
         }
       }
     });
@@ -697,36 +695,12 @@ export class KumitaisoBridgeGame {
     this.targetWindStrength = Math.min(1.0, base + extra * rnd2);
   }
 
-  spawnDustBurst(x, y, color, count = 8) {
-    const now = performance.now();
-    // PixiJS v8 縁なしふんわり着地ダストパフ＆衝撃リングを発火
-    this.towerLandFx.push({
-      x,
-      y,
-      color: (typeof color === 'string' && color.startsWith('#')) ? color : '#fff6de',
-      power: Math.max(0.85, Math.min(1.45, count / 7)),
-      born: now,
-      dur: 460
-    });
-    for (let i = 0; i < count; i++) {
-      const a = -Math.PI * Math.random();
-      const sp = 0.8 + Math.random() * 2.0;
-      this.particles.push({
-        x: x + (Math.random() - 0.5) * 18,
-        y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - 0.4,
-        r: 2.2 + Math.random() * 2.8,
-        color,
-        born: now,
-        dur: 360 + Math.random() * 160
-      });
-    }
+  spawnDustBurst(_x, _y, _color, _count = 8) {
+    // 視認性最優先のため着地エフェクトは無効化
   }
 
-  spawnCelebrateBurst(x, y, color = '#ffe047') {
-    const now = performance.now();
-    this.towerCelebrateFx.push({ x, y, color, born: now, dur: 640 });
+  spawnCelebrateBurst(_x, _y, _color = '#ffe047') {
+    // 視認性最優先のため耐えた・お祝い時の光エフェクトは無効化
   }
 
   spawnWaterSplash(x, y) {
@@ -1277,7 +1251,6 @@ export class KumitaisoBridgeGame {
       this.bestRecordBeaten = true;
       playSE('confirm_big', 0.9);
       this.addPopup('自己ベスト更新!!', WORLD_CENTER_X, topY - 40, '#ffe047');
-      this.spawnCelebrateBurst(WORLD_CENTER_X, topY - 26, '#ffe047');
     }
   }
 
@@ -1330,24 +1303,19 @@ export class KumitaisoBridgeGame {
         playSE('confirm_big', 0.86);
         playComicFoley('crowd_gasp', 0.62);
         this.addPopup('ナイス水平!!', WORLD_CENTER_X, topY - 38, '#38ef7d');
-        this.spawnCelebrateBurst(WORLD_CENTER_X, topY - 22, '#38ef7d');
       } else if (isEdgeMiracle && this.stackedHumans.length >= 2) {
         playSE('confirm_big', 0.84);
         playComicFoley('crowd_gasp', 0.62);
         this.addPopup('神バランス!!', latestComX, topY - 36, '#ffe047');
-        this.spawnDustBurst(latestComX, latest.position.y, '#ffe047', 10);
-        this.spawnCelebrateBurst(latestComX, topY - 20, '#ffe047');
       } else if (this.hadDangerDuringSettle) {
         playSE('confirm_big', 0.78);
         playComicFoley('crowd_gasp', 0.58);
         this.addPopup('耐えたァ!!', WORLD_CENTER_X, topY - 34, '#2ee6b8');
-        this.spawnCelebrateBurst(WORLD_CENTER_X, topY - 18, '#2ee6b8');
       } else if (hitMilestone >= 5 && hitMilestone > this.lastMilestoneM) {
         this.lastMilestoneM = hitMilestone;
         playSE('confirm_big', 0.85);
         playJingle('milestone', 0.56);
         this.addPopup(`${hitMilestone}m突破!!`, WORLD_CENTER_X, topY - 38, '#5ce1ff');
-        this.spawnCelebrateBurst(WORLD_CENTER_X, topY - 24, '#5ce1ff');
       }
       this.hadDangerDuringSettle = false;
       this.turnOwner = this.turnOwner === 'p1' ? 'p2' : 'p1';
@@ -2101,9 +2069,8 @@ export class KumitaisoBridgeGame {
 
     const countTxt = `${settledCount}体積み`;
     const heightTxt = `${heightM.toFixed(1)}m`;
-    const showStatusSub = this.waitingSettle;
-    const countFont = `900 ${showStatusSub ? (isCompact ? 13.5 : 18) : (isCompact ? 15.5 : 21)}px "M PLUS Rounded 1c", sans-serif`;
-    const heightFont = `900 ${showStatusSub ? (isCompact ? 13.5 : 17.5) : (isCompact ? 15.5 : 20.5)}px "Lilita One", sans-serif`;
+    const countFont = `900 ${isCompact ? 15.5 : 21}px "M PLUS Rounded 1c", sans-serif`;
+    const heightFont = `900 ${isCompact ? 15.5 : 20.5}px "Lilita One", sans-serif`;
     ctx.font = countFont;
     const countW = ctx.measureText(countTxt).width;
     ctx.font = heightFont;
@@ -2114,10 +2081,8 @@ export class KumitaisoBridgeGame {
     const pairScale = Math.min(1, maxPairW / Math.max(1, countW + pairGap + heightW));
     const scaledTotalW = (countW + pairGap + heightW) * pairScale;
     const pairStartX = centerX + (centerW - scaledTotalW) / 2;
-    // 「台座・ランダム」表記を廃止し、通常時は3Dクレスト盤面のど真ん中（上下左右中央）に美しく配置！
-    const rowY = showStatusSub
-      ? (hudTopY + (isCompact ? 23 : 27))
-      : (hudTopY + hudH * 0.51);
+    // グラグラ／バランス判定中の文章は表示せず、常に3Dクレスト盤面のど真ん中に「〇体積み 〇m」のみ表示！
+    const rowY = hudTopY + hudH * 0.51;
     let stackPopSc = 1.0;
     if (this.stackPopAt > 0 && !appSt.reduceFlash) {
       const spAge = (now - this.stackPopAt) / 380;
@@ -2149,15 +2114,6 @@ export class KumitaisoBridgeGame {
     ctx.strokeText(heightTxt, countW + pairGap, 1);
     ctx.fillText(heightTxt, countW + pairGap, 1);
     ctx.restore();
-
-    if (showStatusSub) {
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.font = `900 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
-      ctx.fillStyle = this.wobbleDanger ? '#ff6b8b' : '#ffd166';
-      const subTxt = this.wobbleDanger ? 'グラグラ危険…耐えろ!!' : 'バランス判定中...';
-      ctx.fillText(subTxt, centerX + centerW / 2, hudTopY + hudH - (isCompact ? 11 : 13), Math.max(48, centerW - innerPadX));
-    }
     ctx.restore();
 
     // =========================================================================
@@ -2374,36 +2330,14 @@ export class KumitaisoBridgeGame {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      if (!usePixi) {
-        ctx.fillStyle = teamCol;
-        ctx.globalAlpha = 0.28;
-        ctx.beginPath();
-        ctx.ellipse(comWorldX, landY, 20 * this.sizeScale, 6 * this.sizeScale, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // ガイドライン接地面は前回のシンプルな水色／チーム色透過楕円（動かない固定表示）を維持！
+      ctx.fillStyle = teamCol;
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.ellipse(comWorldX, landY, 20 * this.sizeScale, 6 * this.sizeScale, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      // 15°回転直後の角度フィードバック（650ms見やすく表示／リングはGPU側へ委譲）
-      const rotAge = now - this.rotateFlashAt;
-      if (rotAge >= 0 && rotAge < 650) {
-        const deg = (((Math.round((this.cursorAngle * 180) / Math.PI) % 360) + 360) % 360);
-        ctx.globalAlpha = Math.max(0, 1 - rotAge / 650);
-        if (!usePixi) {
-          ctx.strokeStyle = '#ff7b3b';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(this.cursorX, dropY, halfSz + 6, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.font = '900 16px "Lilita One", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4.5;
-        ctx.fillStyle = '#ffe047';
-        ctx.strokeText(`${deg}°`, this.cursorX, dropY - halfSz - 10);
-        ctx.fillText(`${deg}°`, this.cursorX, dropY - halfSz - 10);
-      }
-
-      // 投下待機中の人間（くっきり不透明寄りで角度・輪郭を読みやすく！）
+      // 投下待機中の人間（くっきり不透明寄りで角度・輪郭を読みやすく！回転時エフェクトは廃止）
       ctx.save();
       ctx.globalAlpha = 0.96;
       ctx.translate(this.cursorX, dropY);
@@ -2447,20 +2381,53 @@ export class KumitaisoBridgeGame {
       }
       ctx.restore();
 
-      // グラつき危険 or 高荷重踏ん張り時のベクター汗ドロップ演出
+      // グラつき危険 or 高荷重踏ん張り時の 3D 光沢汗ドロップ演出（ぷるぷる揺れ＆スッと落ちる2粒構成）
       if ((this.wobbleDanger && Math.abs(h.angularVelocity) > 0.25) || (h.landedOnce && h.stress > 0.68)) {
+        const sweatImg = !this._legacyTowerRender ? getTowerStageAsset('sweat_drop') : null;
+        const scMult = h.sizeScale || 1;
+        const dropPhase = (now * 0.0014 + (h.position.x * 0.013)) % 1;
+        const fallEase = dropPhase * dropPhase;
+        const fade = dropPhase < 0.16 ? (dropPhase / 0.16) : (dropPhase > 0.72 ? Math.max(0, (1 - dropPhase) / 0.28) : 1);
+        const popSc = 0.78 + Math.sin(dropPhase * Math.PI) * 0.30;
+        const sx = h.position.x + 34 * scMult;
+        const sy = h.position.y - 38 * scMult + fallEase * 20 * scMult;
+
         ctx.save();
-        const dropPhase = (now * 0.008) % 1;
-        ctx.translate(h.position.x + 34 * (h.sizeScale || 1), h.position.y - 36 + dropPhase * 12);
-        ctx.fillStyle = '#5ce1ff';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, -8);
-        ctx.quadraticCurveTo(7, 2, 0, 8);
-        ctx.quadraticCurveTo(-7, 2, 0, -8);
-        ctx.fill();
-        ctx.stroke();
+        if (sweatImg) {
+          // メインの3D光沢汗ドロップ（ぷるっと出現してスッと落ちる）
+          ctx.save();
+          ctx.globalAlpha = fade * 0.95;
+          ctx.translate(sx, sy);
+          ctx.rotate(0.14 + Math.sin(now * 0.018) * 0.08);
+          const sz = 22 * scMult * popSc;
+          ctx.shadowColor = 'rgba(0, 140, 220, 0.28)';
+          ctx.shadowBlur = 5;
+          ctx.drawImage(sweatImg, -sz / 2, -sz / 2, sz, sz);
+          ctx.restore();
+
+          // さりげない2粒目のちび汗（位相ずらしで「焦り・踏ん張り」感を可愛く表現）
+          const p2 = (dropPhase + 0.48) % 1;
+          const fade2 = p2 < 0.2 ? (p2 / 0.2) : (p2 > 0.7 ? Math.max(0, (1 - p2) / 0.3) : 1);
+          ctx.save();
+          ctx.globalAlpha = fade2 * 0.78;
+          ctx.translate(sx + 10 * scMult, h.position.y - 26 * scMult + (p2 * p2) * 14 * scMult);
+          ctx.rotate(0.24);
+          const sz2 = 13 * scMult * (0.85 + Math.sin(p2 * Math.PI) * 0.2);
+          ctx.drawImage(sweatImg, -sz2 / 2, -sz2 / 2, sz2, sz2);
+          ctx.restore();
+        } else {
+          // フォールバック／Before比較用
+          ctx.translate(h.position.x + 34 * scMult, h.position.y - 36 + ((now * 0.008) % 1) * 12);
+          ctx.fillStyle = '#5ce1ff';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -8);
+          ctx.quadraticCurveTo(7, 2, 0, 8);
+          ctx.quadraticCurveTo(-7, 2, 0, -8);
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
       }
     });
@@ -2718,89 +2685,44 @@ export class KumitaisoBridgeGame {
     this.syncStampFabLayout(true, isCompact ? 8 : 14, Math.max(12, Math.round(cssH - (my + mh))));
 
     ctx.save();
-    ctx.globalAlpha = isCompact ? 0.92 : 0.95;
-    if (!this._legacyTowerRender) {
-      // GAME 01 と完全統一の 3D トイ・モニターフレーム（肉厚ゴールド外縁＋ロイヤルインディゴ内ベゼル＋濃紺リム！）
-      ctx.save();
-      ctx.shadowColor = 'rgba(12, 8, 34, 0.36)';
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-      const frameGrad = ctx.createLinearGradient(mx, my, mx, my + mh);
-      if (this.overviewZoom) {
-        frameGrad.addColorStop(0, '#ff8cb8');
-        frameGrad.addColorStop(0.5, '#ff3b7c');
-        frameGrad.addColorStop(1, '#c91855');
-      } else {
-        frameGrad.addColorStop(0, '#ffe878');
-        frameGrad.addColorStop(0.52, '#f5a623');
-        frameGrad.addColorStop(1, '#c97208');
-      }
-      ctx.fillStyle = frameGrad;
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.roundRect(mx, my, mw, mh, 16);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+    // 落ちるキャラが裏に被っても透けて見えるよう高透過＋簡素な細枠デザイン！
+    ctx.globalAlpha = isCompact ? 0.56 : 0.62;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.strokeStyle = this.overviewZoom ? '#ff5488' : 'rgba(28, 16, 59, 0.55)';
+    ctx.lineWidth = this.overviewZoom ? 2.4 : 1.6;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 10);
+    ctx.fill();
+    ctx.stroke();
 
-      // 内側ロイヤルインディゴ・モニターベゼル
-      const bezelGrad = ctx.createLinearGradient(mx, my + 3, mx, my + mh - 3);
-      bezelGrad.addColorStop(0, '#3a2974');
-      bezelGrad.addColorStop(1, '#1c1142');
-      ctx.fillStyle = bezelGrad;
-      ctx.beginPath();
-      ctx.roundRect(mx + 3.5, my + 3.5, mw - 7, mh - 7, 12.5);
-      ctx.fill();
-
-      // 上端ガラス光沢
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.beginPath();
-      ctx.roundRect(mx + 5, my + 4.5, mw - 10, 9, [9, 9, 4, 4]);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = 'rgba(255, 252, 240, 0.76)';
-      ctx.strokeStyle = this.overviewZoom ? '#ff5488' : 'rgba(28, 16, 59, 0.82)';
-      ctx.lineWidth = this.overviewZoom ? 3.2 : 2.2;
-      ctx.beginPath();
-      ctx.roundRect(mx, my, mw, mh, 12);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // ヘッダーラベル（「🔍 全体図」＋タップズーム状態）
-    const headH = isCompact ? 19 : 24;
-    if (this._legacyTowerRender) {
-      ctx.fillStyle = this.overviewZoom ? 'rgba(255, 84, 136, 0.90)' : 'rgba(28, 16, 59, 0.84)';
-      ctx.beginPath();
-      ctx.roundRect(mx + 2, my + 2, mw - 4, headH, [9, 9, 4, 4]);
-      ctx.fill();
-    }
-    ctx.font = `900 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
+    // 簡素な半透明ヘッダーラベル
+    const headH = isCompact ? 17 : 21;
+    ctx.fillStyle = this.overviewZoom ? 'rgba(255, 84, 136, 0.72)' : 'rgba(28, 16, 59, 0.62)';
+    ctx.beginPath();
+    ctx.roundRect(mx + 1.5, my + 1.5, mw - 3, headH, [8, 8, 3, 3]);
+    ctx.fill();
+    ctx.font = `800 ${isCompact ? 9.5 : 10.5}px "M PLUS Rounded 1c", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.overviewZoom ? '#ffffff' : '#ffe55c';
+    ctx.fillStyle = '#ffffff';
     const mapLabel = isCompact
       ? (this.overviewZoom ? '全体(戻す)' : '全体図')
       : (this.overviewZoom ? '全体表示中(戻す)' : '全体図(タップ切替)');
-    ctx.fillText(mapLabel, mx + mw / 2, my + (isCompact ? 15.5 : 18.5), mw - 12);
+    ctx.fillText(mapLabel, mx + mw / 2, my + (isCompact ? 13 : 15.5), mw - 8);
 
-    // 内部クリッピング領域へ土台〜頂上まですべて縮小描画
-    const innerPad = this._legacyTowerRender ? 4 : 6.5;
+    // 内部クリッピング領域（高透過で背後の落下キャラがしっかり透けて見える！）
+    const innerPad = 3;
     const innerX = mx + innerPad;
-    const innerY = my + headH + (this._legacyTowerRender ? 4 : 2);
+    const innerY = my + headH + 3;
     const innerW = mw - innerPad * 2;
-    const innerH = mh - headH - innerPad - (this._legacyTowerRender ? 4 : 3);
+    const innerH = mh - headH - innerPad - 3;
 
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(innerX, innerY, innerW, innerH, 7);
+    ctx.roundRect(innerX, innerY, innerW, innerH, 6);
     ctx.clip();
 
-    // ミニ空背景（3Dトイモニター内でキャラ＆台座がクッキリ映える明るい昼パステル！）
-    const mg = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
-    mg.addColorStop(0, this._legacyTowerRender ? 'rgba(223, 245, 255, 0.68)' : 'rgba(224, 244, 255, 0.92)');
-    mg.addColorStop(1, this._legacyTowerRender ? 'rgba(255, 248, 226, 0.68)' : 'rgba(255, 248, 228, 0.92)');
-    ctx.fillStyle = mg;
+    // ごく薄い半透明背景（背後のステージ＆落下キャラの視認性を最優先）
+    ctx.fillStyle = 'rgba(240, 249, 255, 0.24)';
     ctx.fillRect(innerX, innerY, innerW, innerH);
 
     // フィット範囲計算（土台 y=PEDESTAL_TOP_Y+55 〜 最高点+投下位置の上まで）
