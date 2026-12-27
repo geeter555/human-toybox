@@ -1,0 +1,123 @@
+"""
+HUMAN TOYBOX 汎用ゲームアセット前処理パイプライン (scripts/process_game_asset.py)
+
+Nano Banana 等で生成した高精細画像を、商用2Dゲーム(PixiJS v8)で
+フチ汚れゼロ・回転ブレゼロ・スマホ軽量で使える透過PNGへ自動変換します。
+
+主な機能:
+- green (#00FF00) / magenta (#FF00FF) クロマキー背景の滑らかなアルファ抽出
+- エッジ色かぶり除去（Spill Defringe）：半透明ピクセルから緑/マゼンタ成分を数学的に除去し、
+  明るい木目・氷・石床の上でもフチ汚れが出ないクリーンな輪郭を保証
+- 任意オプション --inner-translucent：ハニカムバリア内側の透過表現を自然保持
+- 非透明バウンディングボックス自動検出＆重心センタリング＋対称パディング（回転時の軸ブレ0！）
+- 指定解像度（デフォルト512x512）へLANCZOS高品質リサイズ＆PNG最適化出力
+"""
+import argparse
+import os
+import sys
+import numpy as np
+from PIL import Image
+
+
+def extract_chroma_alpha(arr_rgb: np.ndarray, key: str, inner_translucent: bool = False):
+    r = arr_rgb[:, :, 0].astype(np.float32)
+    g = arr_rgb[:, :, 1].astype(np.float32)
+    b = arr_rgb[:, :, 2].astype(np.float32)
+
+    if key == 'green':
+        # 緑クロマキー: GがR,Bの最大値よりどれだけ飛び抜けているかで距離判定
+        rb_max = np.maximum(r, b)
+        key_excess = g - rb_max
+        # 完全透過(>=42) 〜 完全不透明(<=8) の滑らかソフトマット
+        t = np.clip((key_excess - 8.0) / 34.0, 0.0, 1.0)
+        alpha = 1.0 - t
+
+        # Spill Defringe（緑かぶり除去）：エッジの半透明部でGをmax(R,B)側へ引き戻す
+        defringe_mask = (key_excess > 4.0) & (alpha > 0.01)
+        g_clean = np.where(defringe_mask, np.minimum(g, rb_max + 4.0), g)
+        r_clean, b_clean = r, b
+
+    elif key == 'magenta':
+        # マゼンタクロマキー(#FF00FF): min(R,B)がGよりどれだけ高いかで判定（エメラルド・金と0%干渉！）
+        rb_min = np.minimum(r, b)
+        key_excess = rb_min - g
+        t = np.clip((key_excess - 10.0) / 38.0, 0.0, 1.0)
+        alpha = 1.0 - t
+
+        # Spill Defringe（マゼンタかぶり除去）
+        defringe_mask = (key_excess > 4.0) & (alpha > 0.01)
+        r_clean = np.where(defringe_mask, np.minimum(r, g + np.maximum(0.0, r - b) + 6.0), r)
+        b_clean = np.where(defringe_mask, np.minimum(b, g + np.maximum(0.0, b - r) + 6.0), b)
+        g_clean = g
+
+        if inner_translucent:
+            # ハニカムドーム等の内側（中心に近い薄いベール部）はキャラ視認性のため最大透過度を調整
+            h, w = alpha.shape
+            yy, xx = np.mgrid[0:h, 0:w]
+            cy, cx = h * 0.5, w * 0.5
+            rad = np.hypot(xx - cx, yy - cy) / (min(h, w) * 0.48)
+            # 中心部(rad < 0.72)かつ極端に暗くない線以外をやや軽やか透過に保つ
+            lum = (r_clean * 0.299 + g_clean * 0.587 + b_clean * 0.114)
+            soft_inner = (rad < 0.72) & (lum > 70.0) & (alpha < 0.92)
+            alpha = np.where(soft_inner, alpha * 0.78, alpha)
+    else:
+        raise ValueError(f'Unsupported chroma key: {key}')
+
+    # 極めて薄いノイズピクセルを完全クリア（ゴミ残し防止）
+    alpha = np.where(alpha < 0.06, 0.0, alpha)
+
+    out = np.zeros((arr_rgb.shape[0], arr_rgb.shape[1], 4), dtype=np.uint8)
+    out[:, :, 0] = np.clip(r_clean, 0, 255).astype(np.uint8)
+    out[:, :, 1] = np.clip(g_clean, 0, 255).astype(np.uint8)
+    out[:, :, 2] = np.clip(b_clean, 0, 255).astype(np.uint8)
+    out[:, :, 3] = np.clip(alpha * 255.0, 0, 255).astype(np.uint8)
+    return out
+
+
+def center_and_resize(rgba: np.ndarray, size: int, pad_ratio: float = 0.06) -> Image.Image:
+    alpha = rgba[:, :, 3]
+    ys, xs = np.where(alpha > 20)
+    if len(xs) == 0 or len(ys) == 0:
+        return Image.fromarray(rgba, mode='RGBA').resize((size, size), Image.LANCZOS)
+
+    x0, x1 = int(xs.min()), int(xs.max()) + 1
+    y0, y1 = int(ys.min()), int(ys.max()) + 1
+    crop = Image.fromarray(rgba[y0:y1, x0:x1], mode='RGBA')
+
+    cw, ch = crop.size
+    inner_max = max(16, int(round(size * (1.0 - pad_ratio * 2.0))))
+    scale = min(inner_max / max(1, cw), inner_max / max(1, ch))
+    nw = max(1, int(round(cw * scale)))
+    nh = max(1, int(round(ch * scale)))
+    resized = crop.resize((nw, nh), Image.LANCZOS)
+
+    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    ox = (size - nw) // 2
+    oy = (size - nh) // 2
+    canvas.paste(resized, (ox, oy), resized)
+    return canvas
+
+
+def main():
+    parser = argparse.ArgumentParser(description='HUMAN TOYBOX Sprite Asset Preprocessor')
+    parser.add_argument('input', help='Input image path')
+    parser.add_argument('output', help='Output transparent PNG path')
+    parser.add_argument('--key', choices=['green', 'magenta'], default='green')
+    parser.add_argument('--size', type=int, default=512)
+    parser.add_argument('--pad', type=float, default=0.06)
+    parser.add_argument('--inner-translucent', action='store_true')
+    args = parser.parse_args()
+
+    im = Image.open(args.input).convert('RGB')
+    arr = np.array(im)
+    rgba = extract_chroma_alpha(arr, args.key, inner_translucent=args.inner_translucent)
+    final_im = center_and_resize(rgba, args.size, pad_ratio=args.pad)
+
+    os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
+    final_im.save(args.output, format='PNG', optimize=True)
+    kb = os.path.getsize(args.output) / 1024.0
+    print(f'[ASSET OK] {args.output} ({args.size}x{args.size}, {kb:.1f} KB, key={args.key})')
+
+
+if __name__ == '__main__':
+    main()

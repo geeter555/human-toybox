@@ -8,6 +8,8 @@ import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { getOhajikiStageSpec } from './stage_loader.js';
+import { PixiStageHost } from './pixi_stage.js';
+import { OHAJIKI_PIXI_VFX_ASSETS, renderOhajikiPixiVfx } from './pixi_ohajiki_vfx.js';
 import {
   MATCH_PHASES,
   MatchPhaseMachine,
@@ -396,6 +398,13 @@ export class OhajikiGame {
     this.hudWingP1Img = new Image(); this.hudWingP1Img.src = '/assets/ui/hud_wing_p1.png';
     this.hudWingP2Img = new Image(); this.hudWingP2Img.src = '/assets/ui/hud_wing_p2.png';
     this.hudRoundBurstImg = new Image(); this.hudRoundBurstImg.src = '/assets/ui/hud_round_burst.png';
+
+    // PixiJS v8 共通GPU描画ステージ（Nano Banana実画像パーツ60fps VFX＆単一WebGL統合）
+    this.pixiHost = new PixiStageHost(canvas, { preloadAssets: OHAJIKI_PIXI_VFX_ASSETS });
+    this.overlayCanvas = (typeof document !== 'undefined' && typeof document.createElement === 'function')
+      ? document.createElement('canvas')
+      : null;
+    this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
 
     this.engine = Matter.Engine.create({ gravity: { x: 0, y: 0 } });
     this.setupWorld(p1Fighter, p2Fighter);
@@ -7329,6 +7338,10 @@ export class OhajikiGame {
     const cw = this.canvas.width;
     const ch = this.canvas.height;
     const allowShake = getAppSettings().screenShake !== false;
+    const usePixi = Boolean(this.pixiHost && this.pixiHost.ready && !this.pixiHost.contextLost && this.overlayCtx);
+    const usePixiVfx = usePixi && Boolean(this.pixiHost.getTexture('burst_outer') && this.pixiHost.getTexture('weight_hex_dome'));
+    let zoomState = { active: false };
+    let camSample = { x: 0, y: 0, rot: 0, active: false };
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
@@ -7384,19 +7397,19 @@ export class OhajikiGame {
           const zoomAmt = 1 + 0.50 * zCurve + extraHoldZoom;
           const fx = Math.max(175, Math.min(STAGE_SIZE - 175, this.finishZoom.x));
           const fy = Math.max(195, Math.min(STAGE_SIZE - 155, this.finishZoom.y));
+          const pivotX = CENTER + (fx - CENTER) * zCurve * 0.80;
+          const pivotY = ARENA_Y + (fy - ARENA_Y) * zCurve * 0.80;
+          zoomState = { active: true, vibeX: freezeVibeX, vibeY: freezeVibeY, zoomAmt, pivotX, pivotY };
           ctx.translate(CENTER + freezeVibeX, ARENA_Y + freezeVibeY);
           ctx.scale(zoomAmt, zoomAmt);
-          ctx.translate(
-            -(CENTER + (fx - CENTER) * zCurve * 0.80),
-            -(ARENA_Y + (fy - ARENA_Y) * zCurve * 0.80)
-          );
+          ctx.translate(-pivotX, -pivotY);
         } else if (zElapsed > this.finishZoom.dur) {
           this.finishZoom = null;
         }
       }
 
       const appSt = getAppSettings();
-      const camSample = this.camShake ? this.camShake.sample(now, appSt) : { x: 0, y: 0, rot: 0, active: false };
+      camSample = this.camShake ? this.camShake.sample(now, appSt) : { x: 0, y: 0, rot: 0, active: false };
       if (camSample.active) {
         ctx.translate(CENTER + camSample.x, ARENA_Y + camSample.y);
         if (camSample.rot) ctx.rotate(camSample.rot);
@@ -7780,8 +7793,8 @@ export class OhajikiGame {
         const sc = Math.max(0.2, (b.scaleMult || 1.0) * respawnScale);
         const drawHalf = 54 * sc;
 
-        // W-3 金剛アーマー中：見下ろし版 透過エメラルド×金ハニカムアーマー＋4結晶（Tier S-④）
-        if ((b.armorTurns || 0) > 0) {
+        // W-3 金剛アーマー中（PixiJS有効時はvfxLayerのNano Banana実画像ハニカム＋4結晶が60fps描画！）
+        if ((b.armorTurns || 0) > 0 && !usePixiVfx) {
           drawComicWeightHexArmor(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, b.armorHitRippleAt, now);
         }
 
@@ -7978,17 +7991,21 @@ export class OhajikiGame {
         );
       });
 
-      // 衝撃波リング描画（Tier A-⑥：コミック細縁付き先細り2重回転弧）
+      // 衝撃波リング描画（PixiJS有効時はNano Banana実画像クレセントリングをGPU描画！）
       this.shockRings = this.shockRings.filter((sr) => now >= sr.born - 5 && now - sr.born < sr.dur);
-      this.shockRings.forEach((sr) => drawComicShockRing(ctx, sr, now));
+      if (!usePixiVfx) {
+        this.shockRings.forEach((sr) => drawComicShockRing(ctx, sr, now));
+      }
 
       // トゥーン煙パフアニメ描画（Tier B-⑫：自然膨張・ドリフト・回転フェード）
       this.smokePuffs = this.smokePuffs.filter((sp) => now >= sp.born - 5 && now - sp.born < sp.dur);
       this.smokePuffs.forEach((sp) => drawComicSmokePuff(ctx, sp, this.smokeSheetImg, now));
 
-      // 新・コミック爆裂インパクト描画（Tier S-①：G01-03準拠3フェーズ連続アニメ）
+      // 新・コミック爆裂インパクト描画（PixiJS有効時はNano Banana 2パーツ分解×3ビート60fps GPU描画！）
       this.hitFlashes = this.hitFlashes.filter((hf) => now >= hf.born - 5 && now - hf.born < hf.dur);
-      this.hitFlashes.forEach((hf) => drawComicBurstImpact(ctx, hf, now));
+      if (!usePixiVfx) {
+        this.hitFlashes.forEach((hf) => drawComicBurstImpact(ctx, hf, now));
+      }
 
       // 3種ミックス粒子＆石床ポリゴン砂煙描画（Tier A-⑥＆Tier B-⑬）
       this.particles = this.particles.filter((pt) => now >= pt.born - 5 && now - pt.born < (pt.dur || 480));
@@ -8019,24 +8036,80 @@ export class OhajikiGame {
       this.drawTurnCutin(ctx, now);
       this.drawSpMaxCutin(ctx, now);
 
-      // カメラズーム／シェイク座標系を閉じてから、フィニッシュ集中線＆KO演出をワールド基準で重ねる
+      // カメラズーム／シェイク座標系を閉じる
       ctx.restore();
 
-      this.drawFinishZoomSpeedLines(ctx, now);
-      this.drawSlashWaveBanner(ctx, now);
-      this.drawSpCutinOverlay(ctx, now);
-      this.drawKoAndRespawnOverlay(ctx, now);
-      this.drawCoinTossOverlay(ctx, now);
+      if (usePixi) {
+        // ワールド座標系＆ルート座標系を閉じる（下地ベースのみ this.canvas に描画完了）
+        ctx.restore();
+        ctx.restore();
 
-      // ワールド座標系を閉じてから、画面解像度ベースの大迫力HUDを重ねる！
-      ctx.restore();
-      this.drawArcadeHUD(ctx, layout);
+        // 上層オーバーレイ（集中線・カットイン・KO・コイントス・HUD）は専用透過キャンバスへ描画してGPU VFXの上層へ合成！
+        const oCvs = this.overlayCanvas;
+        const oCtx = this.overlayCtx;
+        if (oCvs.width !== cw || oCvs.height !== ch) {
+          oCvs.width = cw;
+          oCvs.height = ch;
+        }
+        oCtx.setTransform(1, 0, 0, 1, 0, 0);
+        oCtx.clearRect(0, 0, cw, ch);
+        oCtx.save();
+        oCtx.imageSmoothingEnabled = true;
+        oCtx.imageSmoothingQuality = 'high';
+        oCtx.lineJoin = 'round';
+        oCtx.lineCap = 'round';
+        oCtx.miterLimit = 2;
+        oCtx.scale(layout.dpr, layout.dpr);
 
-      ctx.restore();
+        oCtx.save();
+        oCtx.translate(layout.viewOx, layout.viewOy);
+        oCtx.scale(layout.viewScale, layout.viewScale);
+        this.drawFinishZoomSpeedLines(oCtx, now);
+        this.drawSlashWaveBanner(oCtx, now);
+        this.drawSpCutinOverlay(oCtx, now);
+        this.drawKoAndRespawnOverlay(oCtx, now);
+        this.drawCoinTossOverlay(oCtx, now);
+        oCtx.restore();
+
+        this.drawArcadeHUD(oCtx, layout);
+        oCtx.restore();
+      } else {
+        this.drawFinishZoomSpeedLines(ctx, now);
+        this.drawSlashWaveBanner(ctx, now);
+        this.drawSpCutinOverlay(ctx, now);
+        this.drawKoAndRespawnOverlay(ctx, now);
+        this.drawCoinTossOverlay(ctx, now);
+
+        // ワールド座標系を閉じてから、画面解像度ベースの大迫力HUDを重ねる！
+        ctx.restore();
+        this.drawArcadeHUD(ctx, layout);
+
+        ctx.restore();
+      }
     } finally {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
-    battleShaderFX.renderFrom2D(this.canvas, now);
+
+    if (usePixi) {
+      if (this.canvas.style.opacity !== '0') this.canvas.style.opacity = '0';
+      this.pixiHost.syncSize(layout.cssW, layout.cssH, layout.dpr);
+      if (this.pixiHost.beginFrame(now)) {
+        const invDpr = 1 / Math.max(0.5, layout.dpr || 1);
+        const baseSp = this.pixiHost.syncCanvasBridge('baseBoard', this.canvas, this.pixiHost.layers.bgLayer, 0);
+        if (baseSp) baseSp.scale.set(invDpr, invDpr);
+
+        this.pixiHost.syncCameraTransform(layout, zoomState, camSample, CENTER, ARENA_Y);
+        renderOhajikiPixiVfx(this.pixiHost, this, now);
+
+        const hudSp = this.pixiHost.syncCanvasBridge('topOverlay', this.overlayCanvas, this.pixiHost.layers.hudLayer, 0);
+        if (hudSp) hudSp.scale.set(invDpr, invDpr);
+
+        this.pixiHost.endAndRender();
+      }
+    } else {
+      if (this.canvas.style.opacity === '0') this.canvas.style.opacity = '1';
+      battleShaderFX.renderFrom2D(this.canvas, now);
+    }
   }
 
   spawnWallVoronoiShards(wall, impactVel = { x: 0, y: 0 }, isSp = false) {
@@ -8137,12 +8210,20 @@ export class OhajikiGame {
     drawComicSpCutin(ctx, ci, sprite, SP_SKILL_TYPES, CENTER, ARENA_Y, now);
   }
 
+  getRenderCanvas() {
+    return this.pixiHost?.getOutputCanvas() || this.canvas;
+  }
+
   destroy() {
     this.running = false;
     this.spCutin = null;
     this.activeSwing = null;
     setBgmIntensity('normal');
     battleShaderFX.clear();
+    this.pixiHost?.destroy();
+    this.pixiHost = null;
+    this.overlayCanvas = null;
+    this.overlayCtx = null;
     this.events?.clear();
     this.wallShardPool?.clear();
     this.timers?.clearAll();

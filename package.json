@@ -30,6 +30,7 @@
     "matter-js": "^0.20.0",
     "msedge-tts": "^2.0.4",
     "peerjs": "^1.5.4",
+    "pixi.js": "^8.24.0",
     "planck": "^1.5.1",
     "poly-decomp": "^0.3.0"
   },
