@@ -16,7 +16,7 @@ import argparse
 import os
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 
 def extract_chroma_alpha(arr_rgb: np.ndarray, key: str, inner_translucent: bool = False):
@@ -129,6 +129,33 @@ def center_and_resize(rgba: np.ndarray, out_w: int, out_h: int, pad_ratio: float
     return canvas
 
 
+def apply_circular_outline(im: Image.Image, radius: int, color=(28, 16, 59)) -> Image.Image:
+    if radius <= 0:
+        return im
+    arr = np.array(im.convert('RGBA'))
+    a = arr[:, :, 3].astype(np.float32) / 255.0
+    h, w = a.shape
+    padded = np.pad(a, radius, mode='constant', constant_values=0.0)
+    dilated = np.zeros_like(a)
+    r2 = radius * radius
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            if dx * dx + dy * dy <= r2:
+                sl = padded[radius + dy:radius + dy + h, radius + dx:radius + dx + w]
+                dilated = np.maximum(dilated, sl)
+    # 滑らかなアンチエイリアス輪郭へ微ぼかし＋くっきり濃紺仕上げ
+    mask_im = Image.fromarray(np.clip(dilated * 255.0, 0, 255).astype(np.uint8), mode='L')
+    mask_im = mask_im.filter(ImageFilter.GaussianBlur(0.55))
+    mask_arr = np.clip((np.array(mask_im, dtype=np.float32) / 255.0) * 1.12, 0.0, 1.0)
+    outline_arr = np.zeros((h, w, 4), dtype=np.uint8)
+    outline_arr[:, :, 0] = color[0]
+    outline_arr[:, :, 1] = color[1]
+    outline_arr[:, :, 2] = color[2]
+    outline_arr[:, :, 3] = np.clip(mask_arr * 255.0, 0, 255).astype(np.uint8)
+    outline_im = Image.fromarray(outline_arr, mode='RGBA')
+    return Image.alpha_composite(outline_im, im.convert('RGBA'))
+
+
 def main():
     parser = argparse.ArgumentParser(description='HUMAN TOYBOX Sprite Asset Preprocessor')
     parser.add_argument('input', help='Input image path')
@@ -140,6 +167,7 @@ def main():
     parser.add_argument('--pad', type=float, default=0.06)
     parser.add_argument('--stretch', action='store_true')
     parser.add_argument('--inner-translucent', action='store_true')
+    parser.add_argument('--outline-px', type=int, default=0)
     args = parser.parse_args()
 
     out_w = args.width if args.width > 0 else args.size
@@ -149,11 +177,13 @@ def main():
     arr = np.array(im)
     rgba = extract_chroma_alpha(arr, args.key, inner_translucent=args.inner_translucent)
     final_im = center_and_resize(rgba, out_w, out_h, pad_ratio=args.pad, stretch=args.stretch)
+    if args.outline_px > 0:
+        final_im = apply_circular_outline(final_im, args.outline_px)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     final_im.save(args.output, format='PNG', optimize=True)
     kb = os.path.getsize(args.output) / 1024.0
-    print(f'[ASSET OK] {args.output} ({out_w}x{out_h}, {kb:.1f} KB, key={args.key})')
+    print(f'[ASSET OK] {args.output} ({out_w}x{out_h}, {kb:.1f} KB, key={args.key}, outline={args.outline_px}px)')
 
 
 if __name__ == '__main__':
