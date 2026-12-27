@@ -7903,6 +7903,17 @@ body.ragdoll-battle-active .battle-stamp-dock .emote-stamp-btn {
   justify-content: center;
   gap: 6px;
 }
+.matchup-top-tags .player-tag {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #1c103b;
+  font-family: 'M PLUS Rounded 1c', sans-serif;
+  font-size: 0.84rem;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
 
 /* マイキャラデッキ：GAME 03 格ゲー技ポーズ（殴る・蹴る・ガード）3枠登録ボックス */
 .deck-action-poses-box {
@@ -8067,7 +8078,7 @@ body.findclone-battle-active .ready-cutin {
 
 .wallhole-controls-dock {
   flex: 0 0 auto;
-  width: min(96vw, 560px);
+  width: min(96vw, 580px);
   padding: 6px 8px 3px;
   position: relative;
   z-index: 4;
@@ -8075,17 +8086,18 @@ body.findclone-battle-active .ready-cutin {
 .wallhole-btn-row {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
 .wallhole-btn-row .img-btn {
   width: 100%;
   min-width: 0;
   min-height: 46px;
-  padding: 7px 4px 9px;
-  font-size: 0.86rem;
+  padding: 7px 2px 9px;
+  font-size: 0.80rem;
   border-radius: 14px;
   touch-action: manipulation;
+  white-space: nowrap;
 }
 body.wallhole-battle-active .battle-stamp-dock,
 body.findclone-battle-active .battle-stamp-dock {
@@ -8097,16 +8109,16 @@ body.findclone-battle-active .battle-stamp-dock {
     top: 122px !important;
   }
   .wallhole-controls-dock {
-    width: 97vw;
+    width: 98vw;
     padding: 5px 4px 2px;
   }
   .wallhole-btn-row {
-    gap: 5px;
+    gap: 4px;
   }
   .wallhole-btn-row .img-btn {
     min-height: 44px;
-    font-size: 0.74rem;
-    padding: 6px 2px 8px;
+    font-size: 0.68rem;
+    padding: 6px 1px 8px;
   }
 }
 

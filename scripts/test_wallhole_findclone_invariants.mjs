@@ -126,33 +126,41 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.unlockAfterGo();
   // 1) 一時停止中は操作無効＆再開後に正常動作
   g.setPaused(true);
-  const yBefore = g.lanes.p1.y;
+  const xBefore = g.lanes.p1.x;
   g.adjustLane('p1', 30, 0.3);
-  const blockedWhilePaused = g.lanes.p1.y === yBefore;
+  const blockedWhilePaused = g.lanes.p1.x === xBefore;
   virtualNowMs += 3000;
   g.setPaused(false);
   g.adjustLane('p1', 20, 0.2);
-  const movedAfterResume = g.lanes.p1.y !== yBefore;
+  const movedAfterResume = g.lanes.p1.x !== xBefore;
 
-  // 2) ローカル2P同時マルチタッチ：1Pと2Pが互いにレーンを乗っ取らない
+  // 2) ローカル2P同時マルチタッチ：左半分=1P・右半分=2Pが互いに操作を乗っ取らない
   g.render(virtualNowMs);
   g.onDown({
     cancelable: true,
     preventDefault() {},
-    touches: [{ identifier: 1, clientX: 120, clientY: 160 }, { identifier: 2, clientX: 120, clientY: 500 }],
-    changedTouches: [{ identifier: 1, clientX: 120, clientY: 160 }, { identifier: 2, clientX: 120, clientY: 500 }]
+    touches: [{ identifier: 1, clientX: 80, clientY: 420 }, { identifier: 2, clientX: 280, clientY: 420 }],
+    changedTouches: [{ identifier: 1, clientX: 80, clientY: 420 }, { identifier: 2, clientX: 280, clientY: 420 }]
   });
   const lockOk = g.activeDrags.get(1)?.targetKey === 'p1' && g.activeDrags.get(2)?.targetKey === 'p2';
-  // 1Pの指を画面下半分までドラッグしてもp1レーンのみ動く（2Pを乗っ取らない！）
-  const p2Before = g.lanes.p2.y;
+  // 1Pの指を画面右半分までドラッグしてもp1のみ動く（2Pを乗っ取らない！）
+  const p2Before = g.lanes.p2.x;
   g.onMove({
     cancelable: true,
     preventDefault() {},
-    touches: [{ identifier: 1, clientX: 140, clientY: 540 }],
-    changedTouches: [{ identifier: 1, clientX: 140, clientY: 540 }]
+    touches: [{ identifier: 1, clientX: 300, clientY: 420 }],
+    changedTouches: [{ identifier: 1, clientX: 300, clientY: 420 }]
   });
-  const noHijack = g.lanes.p2.y === p2Before;
+  const noHijack = g.lanes.p2.x === p2Before;
   g.onUp({ changedTouches: [{ identifier: 1 }, { identifier: 2 }] });
+
+  // 2.5) 3D迫り壁フィット判定（低空ジャンプバー：接地時は激突／ジャンプ頂点時はクリア）
+  const lowBarWall = { type: 'low_bar', barH: 76, z: 0.01 };
+  g.lanes.p1.x = 0; g.lanes.p1.angle = 0; g.lanes.p1.jumpY = 0;
+  const groundHitsBar = g.evaluateFighterFitsWall(f1, g.lanes.p1, lowBarWall) === false;
+  g.lanes.p1.jumpY = 110;
+  const jumpClearsBar = g.evaluateFighterFitsWall(f1, g.lanes.p1, lowBarWall) === true;
+  const wall3dFitOk = groundHitsBar && jumpClearsBar;
 
   // 3) ハート差勝敗が getMatchResultSummary().p1Won に正確に反映される
   g.lanes.p1.passed = 3;
@@ -163,19 +171,23 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.finishMatch();
   const heartTieBreakOk = summary.p1Won === false && finishedRes?.win === false;
 
-  // 4) 狭幅320px＆PC1280px描画で例外ゼロ
+  // 4) 狭幅320px＆PC1280px描画（全5壁タイプ含む）で例外ゼロ
   let renderOk = true;
-  for (const [w, h] of [[320, 568], [390, 844], [1280, 840]]) {
-    cv.width = w; cv.height = h; cv.clientWidth = w; cv.clientHeight = h;
-    cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h });
-    try { g.render(virtualNowMs); } catch (_) { renderOk = false; }
+  const testTypes = ['tall_slot', 'low_bar', 'sky_arch', 'corner_gap', 'tilted_slot'];
+  for (const t of testTypes) {
+    g.currentWall.type = t;
+    for (const [w, h] of [[320, 568], [390, 844], [1280, 840]]) {
+      cv.width = w; cv.height = h; cv.clientWidth = w; cv.clientHeight = h;
+      cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h });
+      try { g.render(virtualNowMs); } catch (_) { renderOk = false; }
+    }
   }
   g.destroy();
 
   check(
-    'GAME 04 カベ穴：一時停止ブロック＋マルチタッチ2Pレーン独立＋ハート差勝敗整合＋狭幅描画OK',
-    blockedWhilePaused && movedAfterResume && lockOk && noHijack && heartTieBreakOk && renderOk,
-    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
+    'GAME 04 3Dカベ穴：一時停止＋マルチタッチ2P独立＋低空バー跳躍フィット＋ハート差勝敗＋全5壁狭幅描画OK',
+    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && heartTieBreakOk && renderOk,
+    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
   );
 }
 

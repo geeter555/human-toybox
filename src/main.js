@@ -273,20 +273,20 @@ const GAME_INFO = {
     title: 'カベ穴シルエット抜け',
     voiceKey: 'prep_wallhole',
     img: '/assets/cards/card_wallhole.jpg',
-    rule: '右から次々と迫ってくるカベの隙間に、自分のキャラをクルクル回転＆上下移動させて通り抜ける2レーン同時スピード勝負！引っかかるとカベに「キャラ魚拓」を残してクラッシュ！全6枚で競え！',
+    rule: '奥から次々と迫ってくる立体カラー壁の穴（縦スリット・低空ジャンプバー・天空アーチ・隅穴・斜め脳カベ）に、横移動・ジャンプ・ポーズ回転でフィットして通り抜けろ！失敗すると下の赤ピットへ吹き飛んでクラッシュ！全6枚で競え！',
     ruleLines: [
-      '右から迫るカベの隙間にポーズを回転フィットさせて通り抜けよう！',
-      '引っかかるとカベに「キャラ魚拓」を残してクラッシュ！全6枚で勝負！'
+      '奥から迫る立体3Dカベの穴へ横移動・ジャンプ・回転で通り抜けよう！',
+      '引っかかると壁にキャラ魚拓を残して赤ピットへ吹き飛ぶ！全6枚で勝負！'
     ],
     controls: [
-      { key: '① 回転して細い角度へ', desc: '画面横ドラッグ or ↺↻ボタンで回転！<br>自分のポーズが一番細くなる角度を探そう。', svg: SVG_ILLUS.bridgeRotate },
-      { key: '② 上下スライドで穴へ通す', desc: '画面縦ドラッグ or ▲▼ボタンで上下移動！<br>点線の隙間ラインへピッタリ合わせて通過しよう。', svg: SVG_ILLUS.wallHoleFit }
+      { key: '① 左右ダッシュ＆ジャンプ', desc: '画面横ドラッグ or ◀▶ボタンで木製デッキ上を移動！<br>上フリック or ▲ジャンプボタンでバーや天空アーチを飛び越えよう。', svg: SVG_ILLUS.wallHoleFit },
+      { key: '② ポーズを回転してフィット', desc: '↺↻ボタン（PCはQ/Eキー）でキャラを傾けよう！<br>狭い縦スリットや斜め脳カベに合わせて華麗にすり抜けよう。', svg: SVG_ILLUS.bridgeRotate }
     ],
     tips: [
-      '<strong>ポーズ選びがカギ：</strong>大の字ポーズほど引っかかりやすく高難度！細長いポーズが有利です。',
-      '<strong>斜め角度の活用：</strong>真横・真縦だけでなく、斜めに傾けると意外なほど細く通り抜けられます！'
+      '<strong>5種の立体カベを見極めろ：</strong>低空バーと天空アーチは「▲ JUMP!」が目印！タイミングよく跳び込もう。',
+      '<strong>床ガイド＆足元リング：</strong>足元のリングが緑に光れば通過OKの合図！斜め穴はポーズ回転でピタッと合わせよう。'
     ],
-    tip: '『おはじき』で強い大の字ポーズほどカベに引っかかりやすい！細長いポーズのキャラを選ぶか斜め角度を見極めよう！'
+    tip: '奥から迫る3Dカベの穴に横移動・ジャンプ・回転でフィットせよ！足元リングが緑に光れば通過OK！'
   },
   findclone: {
     num: 'GAME 05',
@@ -2949,7 +2949,7 @@ function handleP1NameInput(val) {
   updateToyboxWaitingRoomUI();
   if (p2p.isOnline()) p2p.sendPlayerName(userNames.p1);
   const slotTab1 = document.getElementById('slot-tab-p1');
-  if (slotTab1) slotTab1.textContent = `${userNames.p1}（あなた）選択中`;
+  if (slotTab1) slotTab1.textContent = 'あなた';
 }
 
 document.getElementById('profile-p1-username')?.addEventListener('input', (e) => handleP1NameInput(e.target.value));
@@ -3122,9 +3122,9 @@ function renderGamePrepScreen() {
   const tabP1 = document.getElementById('slot-tab-p1');
   const tabP2 = document.getElementById('slot-tab-p2');
   if (isOnline) editingSlot = 'p1';
-  tabP1.textContent = `${userNames.p1}（あなた）選択中`;
+  tabP1.textContent = 'あなた';
   tabP2.style.display = isOnline ? 'none' : 'block';
-  tabP2.textContent = playMode === 'single' ? 'CPUのキャラを変更' : `${userNames.p2}（2P）のキャラを選択`;
+  tabP2.textContent = playMode === 'single' ? 'CPU' : (userNames.p2 || '2P');
   tabP1.classList.toggle('active', editingSlot === 'p1');
   tabP2.classList.toggle('active', editingSlot === 'p2');
   document.getElementById('matchup-box-p1').classList.toggle('active-slot', editingSlot === 'p1');
@@ -6647,10 +6647,11 @@ bindTapOrHoldActionButton(
 })();
 bindInstantActionButton('btn-rag-sp', () => activeGame?.actionSp?.());
 
-attachHoldRepeatButton('btn-wh-up', () => activeGame?.moveUp?.(), 80);
-attachHoldRepeatButton('btn-wh-down', () => activeGame?.moveDown?.(), 80);
-attachHoldRepeatButton('btn-wh-rotl', () => activeGame?.rotateLeft?.(), 80);
-attachHoldRepeatButton('btn-wh-rotr', () => activeGame?.rotateRight?.(), 80);
+attachHoldRepeatButton('btn-wh-left', () => activeGame?.moveLeft?.(), 55);
+attachHoldRepeatButton('btn-wh-right', () => activeGame?.moveRight?.(), 55);
+bindInstantActionButton('btn-wh-jump', () => activeGame?.jump?.());
+attachHoldRepeatButton('btn-wh-rotl', () => activeGame?.rotateLeft?.(), 75);
+attachHoldRepeatButton('btn-wh-rotr', () => activeGame?.rotateRight?.(), 75);
 
 window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;
@@ -6708,7 +6709,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 's' || e.key === 'S') { activeGame.moveDown?.(); }
   if (e.key === 'f' || e.key === 'F') { activeGame.harisenSlap?.(); }
-  if (e.key === ' ') { e.preventDefault(); activeGame.dropKick?.(); activeGame.dropCurrentHuman?.(); }
+  if (e.key === ' ') { e.preventDefault(); activeGame.jump?.(); activeGame.dropKick?.(); activeGame.dropCurrentHuman?.(); }
 
   if (activeGame.isLocal2P && activeGame.local2PMove) {
     if (e.key === 'ArrowLeft') {

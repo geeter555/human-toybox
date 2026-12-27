@@ -1506,7 +1506,7 @@ export class OhajikiGame {
 
         if (labels.includes('p1') && labels.includes('p2')) {
           this.fighterTouchedDuringTurn = true;
-          if (now - (this.lastFighterClash || 0) < 110) return;
+          if (now - (this.lastFighterClash || 0) < 220) return;
           this.lastFighterClash = now;
           this.comboHits++;
           // ルーレット回転拘束中に相手と激突した場合は即座に拘束解除＋1.2秒再吸着クールダウン（同フレーム再捕獲を完全防止！）
@@ -1552,8 +1552,8 @@ export class OhajikiGame {
             this.triggerJellySquash(this.p2, pAng, 1.25);
             this.p1.hurtUntil = now + 900;
             this.p2.hurtUntil = now + 900;
-            this.addSpGauge(this.p1, 16);
-            this.addSpGauge(this.p2, 16);
+            this.addSpGauge(this.p1, 9);
+            this.addSpGauge(this.p2, 9);
             this.hitStopUntil = now + 185;
             this.shake = 26;
             playSE('hit_heavy', 1.0);
@@ -1580,16 +1580,18 @@ export class OhajikiGame {
           const isHighSpinCrush = !isSpHit && Math.abs(attacker.angularVelocity || 0) >= 0.24;
           // SPEED必殺は見た目スピードを1.8倍化しているため、威力設計は現行バランスを保つよう1/1.8換算で計算！
           const speedCalcSpd = (isSpHit && spType === 'speed') ? (impactSpd / 1.8) : impactSpd;
-          const baseDmg = Math.round(10 + (atkPow / 100) * 11 + Math.min(11, speedCalcSpd * 0.36) + (isHighSpinCrush ? 5 : 0));
+          // 試合をじっくり楽しめるよう基礎%をマイルド化（通常1撃14〜22%前後）＋多段ヒット減衰（2撃目45%・3撃目以降25%）
+          const baseDmg = Math.round(6 + (atkPow / 100) * 6.5 + Math.min(7, speedCalcSpd * 0.22) + (isHighSpinCrush ? 3 : 0));
           const speedBounces = (isSpHit && spType === 'speed') ? (attacker.spMirageBounceCount || 0) : 0;
-          const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, speedCalcSpd - 22) * 0.25) : 0;
-          let spBonusDmg = 32;
-          if (spType === 'power') spBonusDmg = 42;
-          // SPEEDは最大2壁反射でもPOWER(+42%)には届かない上限+38%に調整
-          else if (spType === 'speed') spBonusDmg = Math.min(38, 26 + speedVelDmgBonus + speedBounces * 4);
+          const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, speedCalcSpd - 22) * 0.18) : 0;
+          let spBonusDmg = 22;
+          if (spType === 'power') spBonusDmg = 28;
+          // SPEEDは最大2壁反射でもPOWER(+28%)には届かない上限+25%に調整
+          else if (spType === 'speed') spBonusDmg = Math.min(25, 17 + speedVelDmgBonus + speedBounces * 3);
           const hasArmor = (defender.armorTurns || 0) > 0;
           const armorMult = hasArmor ? 0.25 : 1.0;
-          const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * armorMult));
+          const multiHitDmgScale = isSpHit ? 1.0 : (this.comboHits <= 1 ? 1.0 : (this.comboHits === 2 ? 0.45 : 0.25));
+          const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * multiHitDmgScale * armorMult));
           defender.damage = Math.min(300, defender.damage + dmgGain);
           defender.dmgPopAt = now;
           // 仕様：自分から敵キャラへぶつかった攻撃側は%が増えない（ギミック被弾時は通常通り増加）
@@ -1606,9 +1608,9 @@ export class OhajikiGame {
             isSpHit ? 15 : Math.min(11, 4 + impactSpd * 0.35)
           );
 
-          // SPゲージ蓄積（試合バランスに合わせて少しゆっくり蓄積、被弾側が多め！）
-          if (!defender.spActiveShot) this.addSpGauge(defender, dmgGain * 0.72);
-          if (!attacker.spActiveShot) this.addSpGauge(attacker, 6);
+          // SPゲージ蓄積（中盤〜終盤にかけて緩やかに貯まるバランスへ調整！）
+          if (!defender.spActiveShot) this.addSpGauge(defender, Math.max(1, Math.round(dmgGain * 0.42)));
+          if (!attacker.spActiveShot) this.addSpGauge(attacker, Math.max(1, Math.round(4 * multiHitDmgScale)));
 
           const nx = defender.position.x - attacker.position.x;
           const ny = defender.position.y - attacker.position.y;
@@ -2271,7 +2273,7 @@ export class OhajikiGame {
               y: Math.sin(slapAng) * slapSpd
             });
             Matter.Body.setAngularVelocity(b, 0.65 * harisenArmorMult);
-            const hDmg = Math.max(1, Math.round(12 * harisenArmorMult));
+            const hDmg = Math.max(1, Math.round(8 * harisenArmorMult));
             b.damage = Math.min(300, (b.damage || 0) + hDmg);
             b.hurtUntil = now + 1100;
             this.triggerJellySquash(b, slapAng, 1.12);
@@ -3581,11 +3583,11 @@ export class OhajikiGame {
 
     const hasArmor = (defender.armorTurns || 0) > 0;
     const armorMult = hasArmor ? 0.25 : 1.0;
-    const dmgGain = Math.max(1, Math.round(42 * armorMult));
+    const dmgGain = Math.max(1, Math.round(28 * armorMult));
     defender.damage = Math.min(300, defender.damage + dmgGain);
     defender.dmgPopAt = now;
     defender.hurtUntil = now + 1200;
-    this.addSpGauge(defender, dmgGain * 0.72);
+    this.addSpGauge(defender, Math.max(1, Math.round(dmgGain * 0.42)));
     if (hasArmor) {
       this.addPopup('ヨロイ25%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
     }
@@ -4625,7 +4627,7 @@ export class OhajikiGame {
       const a1 = Math.atan2(this.p1.position.y - ARENA_Y, this.p1.position.x - CENTER);
       Matter.Body.setPosition(this.p1, { x: CENTER + Math.cos(a1) * 200, y: ARENA_Y + Math.sin(a1) * 200 });
     }
-    this.addSpGauge(this.p1, 20);
+    this.addSpGauge(this.p1, 12);
     if (this.p1Wins % 5 === 0) {
       this.p1.damage = Math.max(0, this.p1.damage - 25);
       this.addPopup('💚 5人斬りボーナス -25%回復!', this.p1.position.x, this.p1.position.y - 30, '#1fd173');
@@ -4708,8 +4710,8 @@ export class OhajikiGame {
       }
     }
 
-    // ラウンドを落とした側に逆転SPゲージ +34% ボーナス！
-    this.addSpGauge(fallen, 34);
+    // ラウンドを落とした側に逆転SPゲージ +18% ボーナス（緩やか蓄積バランス）
+    this.addSpGauge(fallen, 18);
 
     const exitAng = Math.atan2(fallen.position.y - ARENA_Y, fallen.position.x - CENTER);
     const beaconR = Math.min(WALL_RADIUS + 4, this.currentRingOutRadius - 12);
@@ -5115,7 +5117,7 @@ export class OhajikiGame {
         const db = Math.hypot(b.position.x - CENTER, b.position.y - ARENA_Y);
         if (db >= miracleMinR && db <= this.currentRingOutRadius && now - (b.lastMiracleAt || 0) > 2500) {
           b.lastMiracleAt = now;
-          this.addSpGauge(b, 14);
+          this.addSpGauge(b, 8);
           playSE('confirm_big', 0.88);
           this.spawnBurst(b.position.x, b.position.y, '#ffe047', 20);
           this.shockRings.push({ x: b.position.x, y: b.position.y, maxR: 96, color: '#ffe047', born: now, dur: 380 });
