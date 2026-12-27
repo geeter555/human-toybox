@@ -185,6 +185,7 @@ export class RagdollBrawlGame {
     };
     this.slowMoActive = false;
     this.koSequence = null;
+    this._redShieldCanvas = null;
 
     this.p1 = this.createFighterState('p1', p1Fighter, CENTER_X - 106, 1);
     this.p2 = this.createFighterState('p2', p2Fighter, CENTER_X + 106, -1);
@@ -225,6 +226,7 @@ export class RagdollBrawlGame {
       guardCrackedAt: 0,
       guardResetAt: 0,
       airKickReadyUntil: 0,
+      upperJuggledUntil: 0,
       upperWhiffVulnerable: false,
       upperLandingPunishUntil: 0,
       spBlockedPunishUntil: 0,
@@ -269,6 +271,11 @@ export class RagdollBrawlGame {
       return null;
     }
 
+    // 跳びアッパー命中直後の空中コンボチャンスは強キックボタンを金色に光らせて直感ガイド！
+    if (!my.grounded && now <= (my.airKickReadyUntil || 0) && (!my.action || my.action.kind === 'upper')) {
+      return 'kick';
+    }
+
     const dist = Math.abs(foe.x - my.x);
     if (dist > 375) return null;
     // 相手のSPをガードした直後の大スキ（確定反撃チャンス！）
@@ -308,7 +315,23 @@ export class RagdollBrawlGame {
     const hintAction = this.getCounterHintAction(now);
     const comboStep = (my && now <= (my.punchComboUntil || 0)) ? (my.punchComboStep || 0) : 0;
     const guardHolding = Boolean(my?.action?.kind === 'guard' && this.getActionPhase(my, now).phase === 'active');
-    const key = `${p1Sp}_${p2Sp}_${ready ? 1 : 0}_${my?.typeKey || ''}_${hintAction || ''}_${comboStep}_${guardHolding ? 1 : 0}`;
+    const maxGuardHp = my?.maxGuardHp || 2;
+    const curGuardHp = my?.guardHp ?? maxGuardHp;
+    const guardCracked = curGuardHp < maxGuardHp;
+    let guardRegenPct = 0;
+    if (guardCracked && my) {
+      if (curGuardHp <= 0 && my.guardResetAt > 0) {
+        const rem = Math.max(0, my.guardResetAt - now);
+        guardRegenPct = Math.max(0, Math.min(100, Math.round((1 - rem / 450) * 50) * 2));
+      } else if (!guardHolding && now >= (my.stunUntil || 0)) {
+        const regenStart = Math.max(my.guardReleasedAt || 0, my.guardCrackedAt || 0, my.stunUntil || 0);
+        if (regenStart > 0) {
+          const el = Math.max(0, now - regenStart);
+          guardRegenPct = Math.max(0, Math.min(100, Math.round((el / 1200) * 50) * 2));
+        }
+      }
+    }
+    const key = `${p1Sp}_${p2Sp}_${ready ? 1 : 0}_${my?.typeKey || ''}_${hintAction || ''}_${comboStep}_${guardHolding ? 1 : 0}_${guardCracked ? 1 : 0}_${guardRegenPct}`;
     if (key === this._lastSpNotifyKey) return;
     this._lastSpNotifyKey = key;
     this.callbacks.onRagdollSpState?.({
@@ -319,6 +342,8 @@ export class RagdollBrawlGame {
       hintAction,
       punchComboStep: comboStep,
       guardHolding,
+      guardCracked,
+      guardRegenPct,
       spProfile: my?.typeProfile || RAGDOLL_SP_TYPES.power
     });
   }
@@ -370,6 +395,14 @@ export class RagdollBrawlGame {
       };
     }
     if (kind === 'kick') {
+      // 跳びアッパー命中後の空中追撃キックは超高速発生（175ms）で余裕をもってコンボが繋がる！
+      if (!actor.grounded) {
+        return {
+          startupMs: Math.round(Math.max(135, Math.min(205, 175 - spdFast * 0.5 - (isSpeedType ? 15 : 0)))),
+          activeMs: 220,
+          recoveryMs: Math.max(145, 185 - typeRecoveryBonus)
+        };
+      }
       // 強単押し：大振りキック（オレンジ炎の溜めをしっかり見て弱で潰せる読み合いテンポ！）
       return {
         startupMs: Math.round(Math.max(375, Math.min(520, 470 - spdFast - typeStartupBonus))),
@@ -419,7 +452,7 @@ export class RagdollBrawlGame {
     if (canAirKick) {
       if (!actor.action) return true;
       const ph = this.getActionPhase(actor, now);
-      if (actor.action.kind === 'upper' && (ph.phase === 'recovery' || (ph.phase === 'active' && ph.progress >= 0.55))) {
+      if (actor.action.kind === 'upper' && (ph.phase === 'recovery' || (ph.phase === 'active' && ph.progress >= 0.25))) {
         return true;
       }
     }
@@ -543,6 +576,16 @@ export class RagdollBrawlGame {
     }
 
     const timings = this.getActionTimings(actor, kind, comboStep);
+    // 空中キック追撃発動時は双方を一瞬フワッと浮かせつつ相手へ飛び込み、確実に空中で叩き込める！
+    if (kind === 'kick' && !actor.grounded) {
+      const dirToFoe = foe.x >= actor.x ? 1 : -1;
+      actor.vx = dirToFoe * 4.5;
+      actor.vy = Math.min(actor.vy, -3.6);
+      actor.airKickReadyUntil = 0;
+      if (foe && !foe.grounded && now <= (foe.upperJuggledUntil || 0)) {
+        foe.vy = Math.min(foe.vy, -2.6);
+      }
+    }
     const isHoldGuard = kind === 'guard' && Boolean(opts.hold);
     actor.action = {
       kind,
@@ -786,14 +829,14 @@ export class RagdollBrawlGame {
     for (const f of [this.p1, this.p2]) {
       if (f.action) {
         const ph = this.getActionPhase(f, now);
-        // 跳びアッパー：発生完了（active入り）の瞬間に攻撃者自身も上空へ勢いよく跳び上がる！
+        // 跳びアッパー：発生完了（active入り）の瞬間に攻撃者自身も大きく高く上空へ跳び上がる！
         if (f.action.kind === 'upper' && ph.phase === 'active' && !f.action.jumpLaunched) {
           f.action.jumpLaunched = true;
           f.upperWhiffVulnerable = true;
-          f.vy = -12.0;
-          f.vx = f.facing * 2.5;
+          f.vy = -13.8;
+          f.vx = f.facing * 2.2;
           f.grounded = false;
-          this.shockRings.push({ x: f.x, y: FLOOR_Y - 10, maxR: 92, color: '#ffe047', born: now, dur: 240 });
+          this.shockRings.push({ x: f.x, y: FLOOR_Y - 10, maxR: 108, color: '#ffe047', born: now, dur: 260 });
         }
         if (ph.phase === 'done') {
           const endedKind = f.action.kind;
@@ -872,7 +915,7 @@ export class RagdollBrawlGame {
       const spReach = atk.typeKey === 'weight' ? 540 : (atk.typeKey === 'speed' ? 520 : 480);
       const reach =
         atkAct.kind === 'sp' ? spReach :
-        atkAct.kind === 'kick' ? 365 :
+        atkAct.kind === 'kick' ? (!atk.grounded ? 420 : 365) :
         atkAct.kind === 'throw' ? 320 :
         atkAct.kind === 'upper' ? 335 : 325;
       if (curDist > reach) {
@@ -1016,7 +1059,8 @@ export class RagdollBrawlGame {
         if (atkAct.kind === 'upper') {
           atkAct.upperHitConfirm = true;
           atk.upperWhiffVulnerable = false;
-          atk.airKickReadyUntil = now + 920;
+          atk.airKickReadyUntil = now + 1350;
+          def.upperJuggledUntil = now + 1350;
         }
         this.applyDirectHit(atk, def, atkAct.kind === 'upper' ? 'upper' : atkAct.kind, now, null, { isUpperPunish: true });
         continue;
@@ -1027,7 +1071,8 @@ export class RagdollBrawlGame {
         if (atkAct.kind === 'upper') {
           atkAct.upperHitConfirm = true;
           atk.upperWhiffVulnerable = false;
-          atk.airKickReadyUntil = now + 920;
+          atk.airKickReadyUntil = now + 1350;
+          def.upperJuggledUntil = now + 1350;
         }
         this.applyDirectHit(atk, def, atkAct.kind === 'upper' ? 'upper_interrupt' : 'interrupt', now);
         continue;
@@ -1037,7 +1082,8 @@ export class RagdollBrawlGame {
         if (atkAct.kind === 'upper') {
           atkAct.upperHitConfirm = true;
           atk.upperWhiffVulnerable = false;
-          atk.airKickReadyUntil = now + 920;
+          atk.airKickReadyUntil = now + 1350;
+          def.upperJuggledUntil = now + 1350;
         }
         this.applyDirectHit(atk, def, atkAct.kind === 'upper' ? 'upper_interrupt' : 'interrupt', now);
         continue;
@@ -1058,7 +1104,8 @@ export class RagdollBrawlGame {
       if (atkAct.kind === 'upper') {
         atkAct.upperHitConfirm = true;
         atk.upperWhiffVulnerable = false;
-        atk.airKickReadyUntil = now + 720;
+        atk.airKickReadyUntil = now + 1350;
+        def.upperJuggledUntil = now + 1350;
       }
       const hitKind = atkAct.kind === 'punch' ? `punch_${atkAct.comboStep || 0}` : atkAct.kind;
       this.applyDirectHit(atk, def, hitKind, now);
@@ -1335,7 +1382,10 @@ export class RagdollBrawlGame {
     const isAtkPower = attacker.typeKey === 'power';
     const defHasArmor = now < (victim.armorUntil || 0);
     // アッパーで打ち上げた相手を空中で追撃するとエリアルボーナス+20%!!
-    const isAirJuggle = !victim.grounded && !isUpper && !isThrow && (FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - victim.y) >= 24;
+    const isAirJuggle = !isUpper && !isThrow && (
+      (!victim.grounded && (FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - victim.y) >= 24) ||
+      (!attacker.grounded && now <= (victim.upperJuggledUntil || 0))
+    );
 
     // 殴り3連コンボ進行更新（ゆったり押しても気持ちよく3連が繋がる960ms猶予！）
     if (isPunchCombo0) {
@@ -1418,7 +1468,7 @@ export class RagdollBrawlGame {
     else if (isSpSpeed) { kbVx = 17.5; kbVy = -11.5; }
     else if (isGuardBreak) { kbVx = 19.5; kbVy = -6.8; }
     else if (isThrow) { kbVx = 18.5; kbVy = -8.0; }
-    else if (isUpper) { kbVx = 4.6; kbVy = -13.2; }
+    else if (isUpper) { kbVx = 2.6; kbVy = -14.2; }
     else if (isPunchCombo2) { kbVx = 18.2; kbVy = -6.4; }
     else if (isPunchCombo1) { kbVx = 7.4; kbVy = -3.0; }
     else if (isInterrupt) { kbVx = 13.5; kbVy = -4.8; }
@@ -1772,9 +1822,12 @@ export class RagdollBrawlGame {
       if (f.guardHp <= 0 && f.guardResetAt > 0 && now >= f.guardResetAt && now >= f.stunUntil) {
         f.guardHp = f.maxGuardHp;
         f.guardResetAt = 0;
-      } else if (!isGuarding && f.guardHp > 0 && f.guardHp < f.maxGuardHp && now >= f.stunUntil && (now - (f.guardReleasedAt || 0)) >= 1200) {
-        f.guardHp = f.maxGuardHp;
-        this.shockRings.push({ x: f.x, y: f.y - 16, maxR: 112, color: '#7dd3fc', born: now, dur: 260 });
+      } else if (!isGuarding && f.guardHp > 0 && f.guardHp < f.maxGuardHp && now >= f.stunUntil) {
+        const regenRef = Math.max(f.guardReleasedAt || 0, f.guardCrackedAt || 0, f.stunUntil || 0);
+        if (regenRef > 0 && (now - regenRef) >= 1200) {
+          f.guardHp = f.maxGuardHp;
+          this.shockRings.push({ x: f.x, y: f.y - 16, maxR: 112, color: '#7dd3fc', born: now, dur: 260 });
+        }
       }
     }
 
@@ -1818,10 +1871,19 @@ export class RagdollBrawlGame {
         }
       }
 
-      // 重力・移動積分（ややゆったり滞空で跳びアッパー→空中キック追撃もしやすい！）
-      f.vy += 0.58;
+      // 重力・移動積分（跳びアッパー命中時の空中コンボ中はフワッと滞空して余裕で空中キックが繋がる！）
+      const inAirComboFloat = !f.grounded && f.vy > -2.0 && (
+        now <= (f.airKickReadyUntil || 0) ||
+        now <= (f.upperJuggledUntil || 0)
+      );
+      f.vy += inAirComboFloat ? 0.32 : 0.54;
       f.x += f.vx;
       f.y += f.vy;
+      // 高跳躍しても上部HUD裏へ消えないソフト天井クッション
+      if (f.y < 138) {
+        f.y = 138;
+        if (f.vy < 0) f.vy *= 0.25;
+      }
 
       // 穴なし・完全地続きアリーナ床！
       if (f.y >= restY) {
@@ -1830,6 +1892,7 @@ export class RagdollBrawlGame {
         f.vy = 0;
         f.grounded = true;
         f.airKickReadyUntil = 0;
+        f.upperJuggledUntil = 0;
         if (wasAirborne && f.upperWhiffVulnerable) {
           f.upperWhiffVulnerable = false;
           f.upperLandingPunishUntil = now + 220;
@@ -1930,6 +1993,7 @@ export class RagdollBrawlGame {
       f.guardCrackedAt = 0;
       f.guardResetAt = 0;
       f.airKickReadyUntil = 0;
+      f.upperJuggledUntil = 0;
       f.upperWhiffVulnerable = false;
       f.upperLandingPunishUntil = 0;
       f.spBlockedPunishUntil = 0;
@@ -1974,7 +2038,7 @@ export class RagdollBrawlGame {
     if (!(freezeMs > 0)) return;
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
         if (f[k] > 0) f[k] += freezeMs;
       }
       if (f.action?.startAt) f.action.startAt += freezeMs;
@@ -2081,7 +2145,7 @@ export class RagdollBrawlGame {
     }
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil']) {
         if (f[k] > 0) f[k] += delta;
       }
       if (f.action?.startAt) f.action.startAt += delta;
@@ -2196,6 +2260,26 @@ export class RagdollBrawlGame {
     const originX = (cssW - WORLD_W * scale) * 0.5;
     const originY = (cssH - WORLD_H * scale) * 0.5;
     return { cssW, cssH, dpr, isCompact, hudTopY, hudCardH, hudSafeBottomPx, scale, originX, originY };
+  }
+
+  getRedTintedShieldCanvas(shieldImg) {
+    if (this._redShieldCanvas) return this._redShieldCanvas;
+    if (!shieldImg || !shieldImg.complete || !shieldImg.naturalWidth) return null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext('2d');
+      if (!g) return null;
+      g.drawImage(shieldImg, 0, 0, 256, 256);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = 'rgba(255, 24, 58, 0.88)';
+      g.fillRect(0, 0, 256, 256);
+      this._redShieldCanvas = c;
+      return c;
+    } catch (_) {
+      return null;
+    }
   }
 
   drawFighter(ctx, f, now) {
@@ -2558,29 +2642,26 @@ export class RagdollBrawlGame {
         const shieldImg = this.vfxImgs?.shield;
         if (shieldImg && shieldImg.complete && shieldImg.naturalWidth > 0) {
           ctx.save();
-          ctx.globalAlpha = isCracked ? (0.62 + 0.28 * Math.sin(now * 0.045)) : 0.88;
+          ctx.globalAlpha = 0.88;
           ctx.drawImage(shieldImg, -shieldSz * 0.44, -shieldSz * 0.52, shieldSz, shieldSz);
+          // 耐久残り1（ヒビ割れ状態）はシールド自体を鮮やかな赤で点滅させる！
+          if (isCracked) {
+            const redShield = this.getRedTintedShieldCanvas(shieldImg);
+            if (redShield) {
+              const blinkAlpha = 0.25 + 0.72 * (0.5 + 0.5 * Math.sin(now * 0.026));
+              ctx.globalAlpha = blinkAlpha;
+              ctx.drawImage(redShield, -shieldSz * 0.44, -shieldSz * 0.52, shieldSz, shieldSz);
+            }
+          }
           ctx.restore();
         } else {
-          ctx.fillStyle = isCracked ? 'rgba(255, 145, 0, 0.24)' : 'rgba(56, 189, 248, 0.22)';
-          ctx.strokeStyle = isCracked ? '#ff7b00' : '#38bdf8';
+          const blinkOn = isCracked && Math.sin(now * 0.026) > 0;
+          ctx.fillStyle = blinkOn ? 'rgba(255, 36, 66, 0.34)' : 'rgba(56, 189, 248, 0.22)';
+          ctx.strokeStyle = blinkOn ? '#ff2442' : '#38bdf8';
           ctx.lineWidth = 6;
           ctx.beginPath();
           ctx.arc(0, -12, 122 * pulse, 0, Math.PI * 2);
           ctx.fill();
-          ctx.stroke();
-        }
-        // キック1発被弾でヒビ割れ中のみ稲妻クラック警告を表示（周囲の細い青線は無しですっきり！）
-        if (isCracked) {
-          ctx.strokeStyle = '#ff2d55';
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.moveTo(38, -78); ctx.lineTo(66, -34); ctx.lineTo(44, 2); ctx.lineTo(76, 46);
-          ctx.moveTo(66, -34); ctx.lineTo(94, -18);
-          ctx.moveTo(44, 2); ctx.lineTo(18, 28);
-          ctx.stroke();
-          ctx.strokeStyle = '#fff59d';
-          ctx.lineWidth = 2.4;
           ctx.stroke();
         }
       }

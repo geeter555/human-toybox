@@ -1450,7 +1450,16 @@
         <!-- GAME 3: タイマンボコスカ乱闘 案Aモノクロシャープアイコン・透過丸ボタン（離し長押し＆極太チャージリング＆SP文字表記！） -->
         <div id="ragdoll-controls" class="ragdoll-controls-dock ragdoll-overlay-controls hidden">
           <button id="btn-rag-guard" class="rag-orb-btn rag-orb-guard" type="button" data-rag-btn="guard" aria-label="ガード（長押し完全持続・ジャストで反撃）">
+            <svg class="rag-hold-ring rag-guard-regen-ring" viewBox="0 0 116 116" aria-hidden="true">
+              <circle class="rag-hold-ring-outline" cx="58" cy="58" r="51" />
+              <circle class="rag-hold-ring-track" cx="58" cy="58" r="51" />
+              <circle class="rag-hold-ring-prog rag-guard-regen-prog" cx="58" cy="58" r="51" />
+            </svg>
             <img class="rag-orb-icon-img rag-icon-base" src="/assets/icons/ragdoll/guard.png" alt="" draggable="false" />
+            <svg class="rag-guard-crack-overlay" viewBox="0 0 100 100" aria-hidden="true">
+              <path class="rag-crack-stroke-dark" d="M68 12 L54 34 L63 45 L44 65 L52 75 L34 90 M54 34 L36 42 M63 45 L82 54 M44 65 L24 62" />
+              <path class="rag-crack-stroke-light" d="M68 12 L54 34 L63 45 L44 65 L52 75 L34 90 M54 34 L36 42 M63 45 L82 54 M44 65 L24 62" />
+            </svg>
           </button>
 
           <button id="btn-rag-punch" class="rag-orb-btn rag-orb-punch" type="button" data-rag-btn="punch" aria-label="弱攻撃（単押し：3連パンチ／長押し離し：跳びアッパー）">

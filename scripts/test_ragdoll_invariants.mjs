@@ -763,6 +763,52 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
   );
 }
 
+// Test 18: v12.5 ガードボタンひび割れ＆周囲回復ゲージ連動 ＆ 高跳躍アッパー→余裕ある空中キック追撃
+{
+  // 1) キック1発でguardCracked=true→ガード解除後600msでguardRegenPct約50%→1300msで完全回復(guardCracked=false)
+  const { g: gg, events } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gg.actionGuardHold(true);
+  advanceMs(gg, 60);
+  gg.triggerAction('p2', 'kick');
+  advanceMs(gg, 620);
+  gg.notifySpUI(virtualNowMs);
+  const lastWhileHold = events.spUpdates[events.spUpdates.length - 1];
+  const crackedFlagOk = Boolean(lastWhileHold?.guardCracked) && lastWhileHold?.guardRegenPct === 0;
+  gg.actionGuardHold(false);
+  advanceMs(gg, 640);
+  gg.notifySpUI(virtualNowMs);
+  const midRegen = events.spUpdates[events.spUpdates.length - 1];
+  const midRegenOk = Boolean(midRegen?.guardCracked) && midRegen.guardRegenPct >= 40 && midRegen.guardRegenPct <= 70;
+  advanceMs(gg, 720);
+  gg.notifySpUI(virtualNowMs);
+  const afterRegen = events.spUpdates[events.spUpdates.length - 1];
+  const recoveredOk = !afterRegen?.guardCracked && gg.p1.guardHp === 2;
+  gg.destroy();
+
+  // 2) 高跳躍アッパー：より高く飛ぶ(minY<=185)＋命中520ms後というゆったり入力でも空中キック追撃が余裕で繋がる！
+  const { g: gu } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gu.actionUpper();
+  let minY = gu.p1.y;
+  for (let i = 0; i < 38; i++) {
+    advanceMs(gu, 16.67);
+    if (gu.p1.y < minY) minY = gu.p1.y;
+  }
+  const hpAfterUp = gu.p2.hp;
+  const stillAirborneAt630 = !gu.p1.grounded;
+  const kickHintInAir = gu.getCounterHintAction(virtualNowMs) === 'kick';
+  const airKickFired = gu.triggerAction('p1', 'kick');
+  advanceMs(gu, 380);
+  const airComboConnected = gu.p2.hp < hpAfterUp && Boolean(gu.comboBanner.p1?.isAir);
+  gu.destroy();
+
+  check(
+    'v12.5 ガードひび割れ回復ゲージ連動＆高跳躍アッパーゆったり空中キック追撃',
+    crackedFlagOk && midRegenOk && recoveredOk &&
+    minY <= 185 && stillAirborneAt630 && kickHintInAir && airKickFired && airComboConnected,
+    `guard=[crk:${crackedFlagOk},mid:${midRegen?.guardRegenPct}%,rec:${recoveredOk}], upper=[minY:${minY.toFixed(0)},air:${stillAirborneAt630},hint:${kickHintInAir},fired:${airKickFired},hit:${airComboConnected},hp:${hpAfterUp}->${gu.p2.hp},cb:${JSON.stringify(gu.comboBanner.p1)},dist:${Math.abs(gu.p2.x - gu.p1.x).toFixed(0)}]`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

@@ -5983,6 +5983,13 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     guardBtn?.classList.toggle('is-counter-hint', hint === 'guard');
     btn?.classList.toggle('is-counter-hint', hint === 'sp');
     guardBtn?.classList.toggle('is-holding', Boolean(st.guardHolding));
+    const isGuardCracked = Boolean(st.guardCracked);
+    guardBtn?.classList.toggle('is-guard-cracked', isGuardCracked);
+    if (guardBtn) {
+      const regenPct = Math.max(0, Math.min(100, Number(st.guardRegenPct) || 0));
+      const dashOffset = Math.round(321 * (1 - regenPct / 100));
+      guardBtn.style.setProperty('--guard-regen-offset', String(dashOffset));
+    }
   };
   syncRagdollSpBtnUI({ mySp: 0, ready: false, spProfile: getRagdollSpProfile(myFighter) });
   if (stageMode === 'ragdoll') {
