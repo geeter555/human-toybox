@@ -13,6 +13,7 @@ export const RAGDOLL_PIXI_VFX_ASSETS = {
   sonic_punch: '/assets/vfx/ragdoll/vfx_sonic_punch_soft.png',
   crescent_slash: '/assets/vfx/ragdoll/vfx_crescent_slash_soft.png',
   double_claw: '/assets/vfx/ragdoll/vfx_double_claw_soft.png',
+  cross_glint: '/assets/vfx/ragdoll/vfx_cross_glint_soft.png',
   burst_outer: '/assets/vfx/ohajiki/burst_outer_soft.png',
   burst_core: '/assets/vfx/ohajiki/burst_core_soft.png',
   shock_ring: '/assets/vfx/ohajiki/shock_ring_soft.png',
@@ -92,6 +93,7 @@ export function renderRagdollPixiVfx(pixiHost, game, view, now) {
   const texSonic = pixiHost.getTexture('sonic_punch');
   const texCrescent = pixiHost.getTexture('crescent_slash');
   const texClaw = pixiHost.getTexture('double_claw');
+  const texCrossGlint = pixiHost.getTexture('cross_glint');
   const texBurstOuter = pixiHost.getTexture('burst_outer');
   const texBurstCore = pixiHost.getTexture('burst_core');
   const texShockRing = pixiHost.getTexture('shock_ring');
@@ -116,36 +118,50 @@ export function renderRagdollPixiVfx(pixiHost, game, view, now) {
     const ph = game.getActionPhase(f, now);
     const isHurt = now < f.hurtUntil || f.hp <= 0;
 
-    // (A) 3すくみ予備動作テレグラフ（縁なしソフト発光：弱=ローズピンク、強=オレンジゴールドで0.1秒直感判別！）
-    if (act && ph.phase === 'startup' && (act.kind === 'kick' || act.kind === 'throw' || act.kind === 'punch' || act.kind === 'upper')) {
-      const isStrong = act.kind === 'kick' || act.kind === 'throw';
-      const isUpper = act.kind === 'upper';
-      const isThrow = act.kind === 'throw';
-      const pop = Math.min(1, ph.progress * 1.65);
-      const pulse = 0.90 + 0.12 * Math.sin(ph.progress * Math.PI * 5);
-      const tx = f.x + f.facing * (isStrong ? 16 : (isUpper ? 28 : 44));
-      const ty = f.y + (isUpper ? (8 - ph.progress * 28) : -16);
-      const diam = (isStrong ? 215 : 138) * (0.72 + pop * 0.34) * pulse;
+    // (A) 3すくみ予備動作テレグラフ：
+    //     ・強攻撃（キック／投げ）：案A（黄金十字の一点収束キラッ！＋内向き収束リング）＋案B（オレンジ全身リム発光はdrawFighter側）
+    //     ・弱攻撃（パンチ／アッパー）：弱・案2（ローズピンク全身リム発光のみ！十字キラッは出さず明確区別！）
+    if (act && ph.phase === 'startup' && (act.kind === 'kick' || act.kind === 'throw')) {
+      const prog = clamp01(ph.progress);
+      const tx = f.x + f.facing * 26;
+      const ty = f.y - 16;
 
-      const glow = underPool.acquire(texBurstOuter);
-      if (glow) {
-        glow.position.set(tx, ty);
-        const s = diam / Math.max(1, texBurstOuter.width);
-        glow.scale.set(s, s);
-        glow.rotation = ph.progress * (isStrong ? 1.1 : 0.6) * f.facing;
-        glow.tint = isThrow ? 0xd946ef : (isStrong ? 0xff7a12 : 0xff3d8b);
-        glow.alpha = isStrong ? 0.62 : 0.52;
-        glow.blendMode = 'normal';
+      // 1) 外側から一点へギュッと縮む内向き収束リング（攻撃時の拡大波紋と真逆の動き！）
+      const ring = vfxPool.acquire(texShockRing);
+      if (ring) {
+        ring.position.set(tx, ty);
+        const ringDiam = 166 - easeOutCubic(prog) * 114;
+        const rs = ringDiam / Math.max(1, texShockRing.width);
+        ring.scale.set(rs, rs);
+        ring.rotation = -prog * 1.4 * f.facing;
+        ring.tint = 0xffae24;
+        ring.alpha = Math.min(0.86, 0.35 + Math.sin(prog * Math.PI) * 0.60);
+        ring.blendMode = 'normal';
       }
 
-      const core = underPool.acquire(texBurstCore);
+      // 2) 黄金の4芒星十字レンズフレア（一点収束キラッ！）
+      const glintTex = texCrossGlint || texBurstCore;
+      const glint = vfxPool.acquire(glintTex);
+      if (glint) {
+        glint.position.set(tx, ty);
+        const pop = prog < 0.32 ? (0.42 + easeOutCubic(prog / 0.32) * 0.78) : (1.20 - (prog - 0.32) * 0.28);
+        const diam = 176 * pop;
+        const gs = diam / Math.max(1, glintTex.width);
+        glint.scale.set(gs, gs);
+        glint.rotation = (prog - 0.5) * 0.22 * f.facing;
+        glint.tint = 0xfff3b0;
+        glint.alpha = Math.min(0.98, 0.55 + Math.sin(prog * Math.PI) * 0.45);
+        glint.blendMode = 'normal';
+      }
+
+      // 中心の極小ホットハイライト
+      const core = vfxPool.acquire(texBurstCore);
       if (core) {
         core.position.set(tx, ty);
-        const cs = (diam * 0.56) / Math.max(1, texBurstCore.width);
+        const cs = (58 * (0.75 + 0.35 * Math.sin(prog * Math.PI))) / Math.max(1, texBurstCore.width);
         core.scale.set(cs, cs);
-        core.rotation = -ph.progress * 0.9;
-        core.tint = isStrong ? 0xffe066 : 0xffa8ce;
-        core.alpha = 0.45;
+        core.tint = 0xffe46b;
+        core.alpha = 0.52;
         core.blendMode = 'add';
       }
     }

@@ -525,7 +525,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
 
 // Test 13: v11.4 ガード完全持続・自然回復・無防備タメ＆離し発動・狭幅ステージ
 {
-  // 1) ガード完全持続（3.5秒押し続けても解除されない）＋ヒビ割れ後にガード解除して1.3秒で自然回復！
+  // 1) ガード完全持続（3.5秒押し続けても解除されない）＋ヒビ割れ後に2.4秒で自然回復（1.2秒ではまだ未回復！）
   const { g: gGuard } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
   gGuard.actionGuardHold(true);
   advanceMs(gGuard, 3500);
@@ -534,6 +534,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(gGuard, 480);
   const crackedHp = gGuard.p1.guardHp;
   gGuard.actionGuardHold(false);
+  advanceMs(gGuard, 1100);
+  const stillCrackedMidway = gGuard.p1.guardHp === 1;
   advanceMs(gGuard, 1450);
   const regenHp = gGuard.p1.guardHp;
   gGuard.destroy();
@@ -564,12 +566,12 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   gNar.destroy();
 
   check(
-    'v11.4 新ガード＆タメ離し＆狭幅化：ガード完全持続＋1.2秒自然回復＋無防備タメ潰し＋離し発動＋狭小ケージ廃止',
-    infiniteHoldOk && crackedHp === 1 && regenHp === 2 &&
+    'v11.4/v12.26 新ガード＆タメ離し＆狭幅化：ガード完全持続＋2.4秒自然回復＋無防備タメ潰し＋離し発動＋狭小ケージ廃止',
+    infiniteHoldOk && crackedHp === 1 && stillCrackedMidway && regenHp === 2 &&
     stillChargingAt1800 && counterHintWhileCharging && punishedWhileCharging &&
     noMoveBeforeRelease && firedOnRelease &&
     stdWidth === 570 && narFallbackToStd,
-    `infHold=${infiniteHoldOk}, crack=${crackedHp}, regen=${regenHp}, ch1800=${stillChargingAt1800}, punish=${punishedWhileCharging}, rel=${firedOnRelease}, stdW=${stdWidth}, narFallback=${narFallbackToStd}`
+    `infHold=${infiniteHoldOk}, crack=${crackedHp}, midCrk=${stillCrackedMidway}, regen=${regenHp}, ch1800=${stillChargingAt1800}, punish=${punishedWhileCharging}, rel=${firedOnRelease}, stdW=${stdWidth}, narFallback=${narFallbackToStd}`
   );
 }
 
@@ -763,9 +765,9 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
-// Test 18: v12.5/12.6 ガードひび割れ完全一定速の自然回復（ガード継続・硬直に一切阻害されない！）＆高跳躍アッパー→空中キック追撃
+// Test 18: v12.5/12.6/12.26 ガードひび割れ完全一定速の自然回復（2.4秒・ガード継続/硬直に一切阻害されない！）＆高跳躍アッパー→空中キック追撃
 {
-  // 1) キック1発でguardCracked=true → ガード継続＆被弾硬直中でも一切止まらず一定スピードで回復し1200msで完全回復！
+  // 1) キック1発でguardCracked=true → ガード継続＆被弾硬直中でも一切止まらず一定スピードで回復し2400msで完全回復！
   const { g: gg, events } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
   gg.actionGuardHold(true);
   advanceMs(gg, 40);
@@ -773,13 +775,13 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(gg, 480); // キック命中直後(guardHp=1)
   gg.notifySpUI(virtualNowMs);
   const crackedAfterKick = gg.p1.guardHp === 1 && Boolean(events.spUpdates[events.spUpdates.length - 1]?.guardCracked);
-  // ガード押しっぱなし＋強制スタンを付与しても回復が止まらず一定速度で進むことを検証！
+  // ガード押しっぱなし＋強制スタンを付与しても回復が止まらず一定速度で進む（1100ms時点で約45〜60%、1200msではまだ回復完了していない！）
   gg.p1.stunUntil = virtualNowMs + 500;
-  advanceMs(gg, 520);
+  advanceMs(gg, 1100);
   gg.notifySpUI(virtualNowMs);
   const midRegen = events.spUpdates[events.spUpdates.length - 1];
-  const midRegenOk = Boolean(midRegen?.guardCracked) && midRegen.guardRegenPct >= 35 && midRegen.guardRegenPct <= 75;
-  advanceMs(gg, 760);
+  const midRegenOk = Boolean(midRegen?.guardCracked) && midRegen.guardRegenPct >= 38 && midRegen.guardRegenPct <= 68;
+  advanceMs(gg, 1400);
   gg.notifySpUI(virtualNowMs);
   const afterRegen = events.spUpdates[events.spUpdates.length - 1];
   const recoveredOk = !afterRegen?.guardCracked && gg.p1.guardHp === 2;
@@ -842,26 +844,29 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
-// Test 20 (v12.25): PixiJS v8統合安全フォールバック・getRenderCanvas・動的HUD非干渉レイアウト・destroy解放
+// Test 20 (v12.25/v12.26): PixiJS v8統合安全フォールバック・getRenderCanvas・PC/スマホ完全中央対称HUD＆destroy解放
 {
   const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
   const hasRenderCanvas = g.getRenderCanvas() === g.canvas;
-  const pcView = { cssW: 1280, cssH: 860, isCompact: false, hudTopY: 12, hudCardH: 74, rightSafePad: 162 };
-  const mobView = { cssW: 844, cssH: 390, isCompact: true, hudTopY: 8, hudCardH: 58, rightSafePad: 158 };
+  const pcView = { cssW: 1280, cssH: 860, isCompact: false, hudTopY: 12, hudCardH: 74, rightSafePad: 38 };
+  const mobView = { cssW: 844, cssH: 390, isCompact: true, hudTopY: 8, hudCardH: 58, rightSafePad: 12 };
   const pcHud = g.computeHudLayout(pcView);
   const mobHud = g.computeHudLayout(mobView);
-  const pcNoOverlap = (pcHud.rightX + pcHud.sideW) <= (pcView.cssW - pcView.rightSafePad) &&
+  const pcCentered = Math.abs(pcHud.centerX - pcView.cssW * 0.5) < 0.01 &&
+    (pcHud.rightX + pcHud.sideW) <= (pcView.cssW - pcHud.rightSafePad) &&
     (pcHud.leftX + pcHud.sideW) < (pcHud.centerX - pcHud.centerBadgeW * 0.5);
-  const mobNoOverlap = (mobHud.rightX + mobHud.sideW) <= (mobView.cssW - mobView.rightSafePad) &&
+  const mobCentered = Math.abs(mobHud.centerX - mobView.cssW * 0.5) < 0.01 &&
+    mobHud.sideW >= 340 &&
+    (mobHud.rightX + mobHud.sideW) <= (mobView.cssW - mobHud.rightSafePad) &&
     (mobHud.leftX + mobHud.sideW) < (mobHud.centerX - mobHud.centerBadgeW * 0.5);
   g.render(virtualNowMs);
   g.destroy();
   const cleanedUp = g.pixiHost === null && g.overlayCanvas === null;
 
   check(
-    'v12.25 PixiJS v8安全フォールバック・getRenderCanvas・PC/スマホGP動的HUD0px非干渉＆destroy解放',
-    hasRenderCanvas && pcNoOverlap && mobNoOverlap && cleanedUp,
-    `canvas=${hasRenderCanvas}, pcRight=${pcHud.rightX + pcHud.sideW}<=${pcView.cssW - pcView.rightSafePad}, mobRight=${mobHud.rightX + mobHud.sideW}<=${mobView.cssW - mobView.rightSafePad}, clean=${cleanedUp}`
+    'v12.26 PixiJS v8安全フォールバック・PC/スマホ完全中央対称HUD（案1）＆destroy解放',
+    hasRenderCanvas && pcCentered && mobCentered && cleanedUp,
+    `canvas=${hasRenderCanvas}, pcCenter=${pcHud.centerX}/${pcView.cssW * 0.5}, mobCenter=${mobHud.centerX}/${mobView.cssW * 0.5}, mobSideW=${mobHud.sideW}, clean=${cleanedUp}`
   );
 }
 

@@ -1667,9 +1667,9 @@ export class RagdollBrawlGame {
       } else {
         f.displayHp = f.hp;
       }
-      // ガード自然回復：被弾・硬直・ガード継続・ヒットストップ等のあらゆる影響を受けず常に一定スピードで回復！
+      // ガード自然回復：被弾・硬直・ガード継続・ヒットストップ等のあらゆる影響を受けず常に一定スピードで回復！（v12.26: ひび割れ回復を2.4秒へ延長）
       if (!this.readyLocked && !this.finished && now >= (this.roundPauseUntil || 0) && f.hp > 0 && f.guardHp < f.maxGuardHp) {
-        const regenDurMs = f.guardHp <= 0 ? 550 : 1200;
+        const regenDurMs = f.guardHp <= 0 ? 550 : 2400;
         f.guardRegenProgress = Math.min(1, (f.guardRegenProgress || 0) + dt / regenDurMs);
         if (f.guardRegenProgress >= 1) {
           f.guardHp = f.maxGuardHp;
@@ -2283,23 +2283,16 @@ export class RagdollBrawlGame {
     const hudCardH = isCompact ? 58 : 74;
     const hudSafeBottomPx = hudTopY + hudCardH + 8;
 
-    // 右上の設定ピル＆GPバッジ（.battle-floating-tools）の実座標を動的計測し、PC・スマホ横・GPモードすべてで0px非干渉を保証！
-    let rightSafePad = isCompact ? 88 : 108;
-    let toolsLeftPx = cssW - rightSafePad;
+    // v12.26 案1：設定ボタン（⚙）を中央 ROUND クレスト真下へ移設したため、左右とも完全対称パディングで体力HUDを画面ド真ん中へ最大化！
+    const sideEdgePad = isCompact ? 12 : Math.max(24, Math.floor(cssW * 0.03));
+    const rightSafePad = sideEdgePad;
+    const toolsLeftPx = cssW - rightSafePad;
     try {
-      if (typeof document !== 'undefined' && this.canvas?.getBoundingClientRect) {
-        const cRect = this.canvas.getBoundingClientRect();
-        const toolsEl = document.querySelector('#screen-battle .battle-floating-tools');
-        if (toolsEl && cRect.width > 0) {
-          const tRect = toolsEl.getBoundingClientRect();
-          if (tRect.width > 4 && tRect.height > 4 && tRect.top < cRect.top + hudSafeBottomPx + 24) {
-            const relLeft = Math.max(0, tRect.left - cRect.left);
-            const neededRight = Math.ceil(cRect.width - relLeft) + 10;
-            if (neededRight > rightSafePad && neededRight < cRect.width * 0.42) {
-              rightSafePad = neededRight;
-              toolsLeftPx = Math.max(0, relLeft - 10);
-            }
-          }
+      if (typeof document !== 'undefined' && document.body?.style) {
+        const hudBottomVal = `${hudTopY + hudCardH}px`;
+        if (this._lastHudBottomCss !== hudBottomVal) {
+          this._lastHudBottomCss = hudBottomVal;
+          document.body.style.setProperty('--rag-hud-bottom', hudBottomVal);
         }
       }
     } catch (_) {}
@@ -2325,40 +2318,27 @@ export class RagdollBrawlGame {
   }
 
   computeHudLayout(view) {
-    const { cssW, isCompact, hudTopY, hudCardH, rightSafePad } = view;
-    const leftPad = isCompact ? 12 : Math.max(24, Math.floor(cssW * 0.03));
+    const { cssW, isCompact, hudTopY, hudCardH } = view;
+    const edgePad = isCompact ? 12 : Math.max(24, Math.floor(cssW * 0.03));
     const centerBadgeW = isCompact ? 96 : 126;
     const centerGap = isCompact ? 6 : 10;
 
-    // 可能な限り画面中央対称を保ちつつ、GPバッジ等で右側が広い場合はP2が右ツールへ絶対に接触しない幅へ自動収束！
-    const symAvail = Math.min(
-      cssW * 0.5 - centerBadgeW * 0.5 - leftPad - centerGap,
-      cssW * 0.5 - centerBadgeW * 0.5 - rightSafePad - centerGap
-    );
-    let centerX = cssW * 0.5;
-    let sideW = Math.floor(Math.min(390, symAvail));
-
-    if (sideW < 185) {
-      // 極狭横画面＋GPバッジ表示時はHUD全体の中心をわずかに左へオフセットしてカード視認性と0px非干渉を両立
-      const usableW = Math.max(360, cssW - leftPad - rightSafePad);
-      centerX = leftPad + usableW * 0.5;
-      sideW = Math.max(138, Math.min(360, Math.floor((usableW - centerBadgeW - centerGap * 2) * 0.5)));
-    }
-
-    const leftX = Math.max(leftPad, Math.floor(centerX - centerBadgeW * 0.5 - centerGap - sideW));
+    // 案1：設定ボタンがROUND真下にあるため、PC・スマホ横・GPすべてで100%完全中央対称（centerX = cssW/2）＆最大幅！
+    const centerX = cssW * 0.5;
+    const maxAvailSide = Math.floor(cssW * 0.5 - centerBadgeW * 0.5 - edgePad - centerGap);
+    const sideW = Math.max(130, Math.min(410, maxAvailSide));
+    const leftX = Math.floor(centerX - centerBadgeW * 0.5 - centerGap - sideW);
     const rightX = Math.floor(centerX + centerBadgeW * 0.5 + centerGap);
-    const maxRightEdge = Math.floor(cssW - rightSafePad);
-    const clampedSideW = Math.max(130, Math.min(sideW, maxRightEdge - rightX));
     return {
       centerX,
       centerBadgeW,
       centerGap,
-      leftX: Math.max(leftPad, Math.floor(centerX - centerBadgeW * 0.5 - centerGap - clampedSideW)),
+      leftX,
       rightX,
-      sideW: clampedSideW,
+      sideW,
       hudTopY,
       hudCardH,
-      rightSafePad
+      rightSafePad: edgePad
     };
   }
 
@@ -2746,16 +2726,49 @@ export class RagdollBrawlGame {
     }
 
     // ビッグキャラ本体（カスタム技ポーズ写真 ＞ MediaPipe骨格自動変形 ＞ フォールバック）
+    // v12.26 予備動作リムライト発光：
+    //   ・強攻撃（キック／投げ）：オレンジ全身リム発光（＋PixiJS側で黄金十字キラッ！複合）
+    //   ・弱攻撃（パンチ／アッパー）：ローズピンク全身リム発光のみ（十字キラッ無しで一目で区別！）
     ctx.save();
     ctx.rotate(f.angle);
-    drawHybridActionFighter(ctx, f.fighter, {
-      drawSize: FIGHTER_DRAW_SIZE,
-      facing: f.facing,
-      pose,
-      poseProgress: ph.progress,
-      isHurt,
-      timeSec: now * 0.001
-    });
+    const showStartupRim = Boolean(
+      !this._legacyRagdollRender &&
+      act &&
+      ph.phase === 'startup' &&
+      (act.kind === 'kick' || act.kind === 'throw' || act.kind === 'punch' || act.kind === 'upper')
+    );
+    if (showStartupRim) {
+      const isStrongRim = act.kind === 'kick' || act.kind === 'throw';
+      const rimPulse = 0.78 + 0.26 * Math.sin(ph.progress * Math.PI);
+      const rimColor = isStrongRim ? 'rgba(255, 116, 16, 0.98)' : 'rgba(255, 42, 146, 0.98)';
+      const drawOpts = {
+        drawSize: FIGHTER_DRAW_SIZE,
+        facing: f.facing,
+        pose,
+        poseProgress: ph.progress,
+        isHurt,
+        timeSec: now * 0.001
+      };
+      // 2重ソフトハローパスで実写キャラの全身シルエット輪郭だけを鮮やかに発光！
+      ctx.save();
+      ctx.shadowColor = rimColor;
+      ctx.shadowBlur = (isStrongRim ? 26 : 22) * rimPulse;
+      drawHybridActionFighter(ctx, f.fighter, drawOpts);
+      ctx.shadowBlur = (isStrongRim ? 12 : 10) * rimPulse;
+      drawHybridActionFighter(ctx, f.fighter, drawOpts);
+      ctx.restore();
+      // 本体写真をくっきり最前面に重ねて顔・服装の鮮明さを100%保持！
+      drawHybridActionFighter(ctx, f.fighter, drawOpts);
+    } else {
+      drawHybridActionFighter(ctx, f.fighter, {
+        drawSize: FIGHTER_DRAW_SIZE,
+        facing: f.facing,
+        pose,
+        poseProgress: ph.progress,
+        isHurt,
+        timeSec: now * 0.001
+      });
+    }
     ctx.restore();
 
     // 攻撃エフェクト＆ガードシールド（PixiJS有効時は縁なし60fps GPUスプライトへ完全委譲！）
@@ -4457,6 +4470,11 @@ export class RagdollBrawlGame {
     this.overlayCanvas = null;
     this.overlayCtx = null;
     if (this.canvas?.style) this.canvas.style.opacity = '1';
+    try {
+      if (typeof document !== 'undefined' && document.body?.style) {
+        document.body.style.removeProperty('--rag-hud-bottom');
+      }
+    } catch (_) {}
     this.timers?.clearAll();
     this.canvas.width = 1080;
     this.canvas.height = 1080;
