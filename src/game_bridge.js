@@ -1803,6 +1803,9 @@ export class KumitaisoBridgeGame {
     const centerW = maxHudW - cardW * 2 - centerGap * 2;
     const centerX = hudLeft + cardW + centerGap;
 
+    const appSt = getAppSettings();
+    const activeBlinkWave = appSt.reduceFlash ? 0.6 : (0.5 + 0.5 * Math.sin(now * 0.0055));
+
     const drawPlayerCard = (x, label, isP1, isActive) => {
       if (!useRich) {
         // Legacy Before比較用：旧角丸四角カード
@@ -1894,12 +1897,15 @@ export class KumitaisoBridgeGame {
       };
 
       ctx.save();
-      // 1. 立体ドロップシャドウ＋斜めウィング本体グラデーション（GAME 01と完全統一カラー！）
+      // 1. 立体ドロップシャドウ＋斜めウィング本体グラデーション（操作中は外周ゴールドが淡く呼吸点滅！）
+      const showActiveBlink = isActive && !this.finished;
       ctx.save();
-      const pulseGlow = isActive && !this.finished ? (14 + Math.sin(now * 0.010) * 4) : 10;
-      ctx.shadowColor = (isActive && !this.finished) ? 'rgba(255, 224, 71, 0.85)' : 'rgba(12, 8, 34, 0.36)';
+      const pulseGlow = showActiveBlink ? (10 + activeBlinkWave * 16) : 10;
+      ctx.shadowColor = showActiveBlink
+        ? `rgba(255, 224, 71, ${(0.46 + activeBlinkWave * 0.48).toFixed(2)})`
+        : 'rgba(12, 8, 34, 0.36)';
       ctx.shadowBlur = pulseGlow;
-      ctx.shadowOffsetY = (isActive && !this.finished) ? 1 : 4;
+      ctx.shadowOffsetY = showActiveBlink ? 1 : 4;
       tracePoly(wingPts);
       const wingGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
       if (isP1) {
@@ -1915,7 +1921,7 @@ export class KumitaisoBridgeGame {
       ctx.fill();
       ctx.restore();
 
-      // 2. 内側クリップ：上部ガラス光沢ハイライト＆下部立体シェード
+      // 2. 内側クリップ：上部ガラス光沢ハイライト＆下部立体シェード＆操作中の淡い点滅ベール
       ctx.save();
       tracePoly(wingPts);
       ctx.clip();
@@ -1931,9 +1937,15 @@ export class KumitaisoBridgeGame {
       botGrad.addColorStop(1, 'rgba(20, 10, 48, 0.28)');
       ctx.fillStyle = botGrad;
       ctx.fillRect(wx, wy + wh * 0.72, ww, wh * 0.28);
+
+      if (showActiveBlink) {
+        // 操作中カード全体がふわっと淡く点滅して手番を一目でわかりやすく！
+        ctx.fillStyle = `rgba(255, 252, 220, ${(0.03 + activeBlinkWave * 0.22).toFixed(3)})`;
+        ctx.fillRect(wx, wy, ww, wh);
+      }
       ctx.restore();
 
-      // 3. 外周2重リム（濃紺外リム＋アクティブ時はゴールド／待機時は白光沢内縁！）
+      // 3. 外周2重リム（濃紺外リム＋アクティブ時はゴールド点滅／待機時は白光沢内縁！）
       tracePoly(wingPts);
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = Math.max(4.0, thinWhite * 2.0);
@@ -1941,8 +1953,10 @@ export class KumitaisoBridgeGame {
       ctx.stroke();
 
       tracePoly(wingPts);
-      ctx.strokeStyle = (isActive && !this.finished) ? '#ffe866' : 'rgba(255, 255, 255, 0.94)';
-      ctx.lineWidth = (isActive && !this.finished) ? (thinWhite + 0.6) : thinWhite;
+      ctx.strokeStyle = showActiveBlink
+        ? `rgba(255, 240, 122, ${(0.62 + activeBlinkWave * 0.38).toFixed(2)})`
+        : 'rgba(255, 255, 255, 0.94)';
+      ctx.lineWidth = showActiveBlink ? (thinWhite + 0.5 + activeBlinkWave * 0.6) : thinWhite;
       ctx.lineJoin = 'round';
       ctx.stroke();
 
@@ -2022,18 +2036,21 @@ export class KumitaisoBridgeGame {
       ctx.beginPath();
       ctx.roundRect(barX, barY, barW, barH, barH / 2);
       ctx.fill();
+      if (showActiveBlink) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(activeBlinkWave * 0.44).toFixed(3)})`;
+        ctx.fill();
+      }
       ctx.stroke();
 
       ctx.font = `900 ${isCompact ? 9.5 : 11.5}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = (isActive && !this.finished) ? '#1c103b' : 'rgba(255, 255, 255, 0.80)';
+      ctx.fillStyle = showActiveBlink ? '#1c103b' : 'rgba(255, 255, 255, 0.80)';
       ctx.fillText(isActive ? '▶ 操作中' : '待機中', textCx, barY + barH * 0.52, barW - 8);
       ctx.restore();
       ctx.restore();
     };
 
-    const appSt = getAppSettings();
     const p1Active = !this.finished && this.turnOwner === 'p1';
     const p2Active = !this.finished && this.turnOwner === 'p2';
     const p1Lbl = appSt.colorblindAssist ? `★ ${this.p1Name}` : this.p1Name;
