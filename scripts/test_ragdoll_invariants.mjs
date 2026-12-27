@@ -842,6 +842,29 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
+// Test 20 (v12.25): PixiJS v8統合安全フォールバック・getRenderCanvas・動的HUD非干渉レイアウト・destroy解放
+{
+  const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  const hasRenderCanvas = g.getRenderCanvas() === g.canvas;
+  const pcView = { cssW: 1280, cssH: 860, isCompact: false, hudTopY: 12, hudCardH: 74, rightSafePad: 162 };
+  const mobView = { cssW: 844, cssH: 390, isCompact: true, hudTopY: 8, hudCardH: 58, rightSafePad: 158 };
+  const pcHud = g.computeHudLayout(pcView);
+  const mobHud = g.computeHudLayout(mobView);
+  const pcNoOverlap = (pcHud.rightX + pcHud.sideW) <= (pcView.cssW - pcView.rightSafePad) &&
+    (pcHud.leftX + pcHud.sideW) < (pcHud.centerX - pcHud.centerBadgeW * 0.5);
+  const mobNoOverlap = (mobHud.rightX + mobHud.sideW) <= (mobView.cssW - mobView.rightSafePad) &&
+    (mobHud.leftX + mobHud.sideW) < (mobHud.centerX - mobHud.centerBadgeW * 0.5);
+  g.render(virtualNowMs);
+  g.destroy();
+  const cleanedUp = g.pixiHost === null && g.overlayCanvas === null;
+
+  check(
+    'v12.25 PixiJS v8安全フォールバック・getRenderCanvas・PC/スマホGP動的HUD0px非干渉＆destroy解放',
+    hasRenderCanvas && pcNoOverlap && mobNoOverlap && cleanedUp,
+    `canvas=${hasRenderCanvas}, pcRight=${pcHud.rightX + pcHud.sideW}<=${pcView.cssW - pcView.rightSafePad}, mobRight=${mobHud.rightX + mobHud.sideW}<=${mobView.cssW - mobView.rightSafePad}, clean=${cleanedUp}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

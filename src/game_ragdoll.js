@@ -29,6 +29,12 @@ import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { MATCH_PHASES, MatchPhaseMachine, CommandLog, PausableTimers } from './game_core.js';
+import { PixiStageHost } from './pixi_stage.js';
+import {
+  RAGDOLL_PIXI_VFX_ASSETS,
+  syncRagdollPixiCamera,
+  renderRagdollPixiVfx
+} from './pixi_ragdoll_vfx.js';
 
 export const RAGDOLL_SP_TYPES = {
   power: {
@@ -168,9 +174,15 @@ export class RagdollBrawlGame {
 
     this.bgImg = new Image();
     this.bgImg.src = '/assets/ui/stage_ragdoll.jpg';
+    this.stageBgStandardImg = new Image();
+    this.stageBgStandardImg.src = '/assets/stage/ragdoll/bg_ragdoll_arena.jpg';
+    this.stageBgIceImg = new Image();
+    this.stageBgIceImg.src = '/assets/stage/ragdoll/bg_ragdoll_ice.jpg';
+    this.roundEmblemImg = new Image();
+    this.roundEmblemImg.src = '/assets/ui/hud_round_emblem_3d.png';
     this.hitFlashImg = new Image();
     this.hitFlashImg.src = '/assets/ui/vfx_impact_sheet.png';
-    // 画像生成リッチ格ゲーVFX 5種（透過PNGスプライト）
+    // 画像生成リッチ格ゲーVFX 5種（透過PNGスプライト・フォールバック／Before比較用にも保持）
     const loadVfx = (path) => {
       const im = new Image();
       im.src = path;
@@ -186,6 +198,10 @@ export class RagdollBrawlGame {
     this.slowMoActive = false;
     this.koSequence = null;
     this._redShieldCanvas = null;
+    this._legacyRagdollRender = false;
+    this.pixiHost = new PixiStageHost(canvas, { preloadAssets: RAGDOLL_PIXI_VFX_ASSETS });
+    this.overlayCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
 
     this.p1 = this.createFighterState('p1', p1Fighter, CENTER_X - 106, 1);
     this.p2 = this.createFighterState('p2', p2Fighter, CENTER_X + 106, -1);
@@ -2252,9 +2268,9 @@ export class RagdollBrawlGame {
   }
 
   computeViewLayout() {
-    const cssW = Math.max(320, Math.round(this.canvas.clientWidth || window.innerWidth || 844));
-    const cssH = Math.max(240, Math.round(this.canvas.clientHeight || window.innerHeight || 390));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = Math.max(320, Math.round(this.canvas.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 844) || 844));
+    const cssH = Math.max(240, Math.round(this.canvas.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 390) || 390));
+    const dpr = Math.min(2, (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1);
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
@@ -2264,14 +2280,86 @@ export class RagdollBrawlGame {
 
     const isCompact = cssH < 480 || cssW < 900;
     const hudTopY = isCompact ? 8 : 12;
-    const hudCardH = isCompact ? 58 : 72;
-    const hudSafeBottomPx = hudTopY + hudCardH + 6;
+    const hudCardH = isCompact ? 58 : 74;
+    const hudSafeBottomPx = hudTopY + hudCardH + 8;
+
+    // 右上の設定ピル＆GPバッジ（.battle-floating-tools）の実座標を動的計測し、PC・スマホ横・GPモードすべてで0px非干渉を保証！
+    let rightSafePad = isCompact ? 88 : 108;
+    let toolsLeftPx = cssW - rightSafePad;
+    try {
+      if (typeof document !== 'undefined' && this.canvas?.getBoundingClientRect) {
+        const cRect = this.canvas.getBoundingClientRect();
+        const toolsEl = document.querySelector('#screen-battle .battle-floating-tools');
+        if (toolsEl && cRect.width > 0) {
+          const tRect = toolsEl.getBoundingClientRect();
+          if (tRect.width > 4 && tRect.height > 4 && tRect.top < cRect.top + hudSafeBottomPx + 24) {
+            const relLeft = Math.max(0, tRect.left - cRect.left);
+            const neededRight = Math.ceil(cRect.width - relLeft) + 10;
+            if (neededRight > rightSafePad && neededRight < cRect.width * 0.42) {
+              rightSafePad = neededRight;
+              toolsLeftPx = Math.max(0, relLeft - 10);
+            }
+          }
+        }
+      }
+    } catch (_) {}
 
     // 鉄拳8風フルワイドフレーミング：キャラが大きく見切れゼロで全面に映る比率！
     const scale = Math.min(cssW / WORLD_W, cssH / WORLD_H);
     const originX = (cssW - WORLD_W * scale) * 0.5;
     const originY = (cssH - WORLD_H * scale) * 0.5;
-    return { cssW, cssH, dpr, isCompact, hudTopY, hudCardH, hudSafeBottomPx, scale, originX, originY };
+    return {
+      cssW,
+      cssH,
+      dpr,
+      isCompact,
+      hudTopY,
+      hudCardH,
+      hudSafeBottomPx,
+      rightSafePad,
+      toolsLeftPx,
+      scale,
+      originX,
+      originY
+    };
+  }
+
+  computeHudLayout(view) {
+    const { cssW, isCompact, hudTopY, hudCardH, rightSafePad } = view;
+    const leftPad = isCompact ? 12 : Math.max(24, Math.floor(cssW * 0.03));
+    const centerBadgeW = isCompact ? 96 : 126;
+    const centerGap = isCompact ? 6 : 10;
+
+    // 可能な限り画面中央対称を保ちつつ、GPバッジ等で右側が広い場合はP2が右ツールへ絶対に接触しない幅へ自動収束！
+    const symAvail = Math.min(
+      cssW * 0.5 - centerBadgeW * 0.5 - leftPad - centerGap,
+      cssW * 0.5 - centerBadgeW * 0.5 - rightSafePad - centerGap
+    );
+    let centerX = cssW * 0.5;
+    let sideW = Math.floor(Math.min(390, symAvail));
+
+    if (sideW < 185) {
+      // 極狭横画面＋GPバッジ表示時はHUD全体の中心をわずかに左へオフセットしてカード視認性と0px非干渉を両立
+      const usableW = Math.max(360, cssW - leftPad - rightSafePad);
+      centerX = leftPad + usableW * 0.5;
+      sideW = Math.max(138, Math.min(360, Math.floor((usableW - centerBadgeW - centerGap * 2) * 0.5)));
+    }
+
+    const leftX = Math.max(leftPad, Math.floor(centerX - centerBadgeW * 0.5 - centerGap - sideW));
+    const rightX = Math.floor(centerX + centerBadgeW * 0.5 + centerGap);
+    const maxRightEdge = Math.floor(cssW - rightSafePad);
+    const clampedSideW = Math.max(130, Math.min(sideW, maxRightEdge - rightX));
+    return {
+      centerX,
+      centerBadgeW,
+      centerGap,
+      leftX: Math.max(leftPad, Math.floor(centerX - centerBadgeW * 0.5 - centerGap - clampedSideW)),
+      rightX,
+      sideW: clampedSideW,
+      hudTopY,
+      hudCardH,
+      rightSafePad
+    };
   }
 
   getRedTintedShieldCanvas(shieldImg) {
@@ -2294,7 +2382,7 @@ export class RagdollBrawlGame {
     }
   }
 
-  drawFighter(ctx, f, now) {
+  drawFighter(ctx, f, now, usePixi = false) {
     const act = f.action;
     const ph = this.getActionPhase(f, now);
     const isHurt = now < f.hurtUntil || f.hp <= 0;
@@ -2319,21 +2407,35 @@ export class RagdollBrawlGame {
       }
     }
 
-    // 接地シャドウ（地続きアリーナ床にしっかり接地！）
+    // 接地シャドウ（3Dトイアリーナ床に自然に溶け込む完全ソフトフェード楕円シャドウ！）
     const hAboveFloor = Math.max(0, (FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45) - f.y);
-    const shScale = Math.max(0.45, 1 - hAboveFloor / 260);
+    const shScale = Math.max(0.42, 1 - hAboveFloor / 260);
     ctx.save();
-    ctx.fillStyle = 'rgba(20, 11, 46, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(f.x, FLOOR_Y - 2, 74 * shScale, 15 * shScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (!this._legacyRagdollRender) {
+      const shR = 86 * shScale;
+      ctx.translate(f.x, FLOOR_Y - 2);
+      ctx.scale(1, 0.22);
+      const shGrad = ctx.createRadialGradient(0, 0, shR * 0.08, 0, 0, shR);
+      shGrad.addColorStop(0, this.stageMode === 'ice' ? 'rgba(12, 48, 96, 0.34)' : 'rgba(28, 16, 48, 0.38)');
+      shGrad.addColorStop(0.58, this.stageMode === 'ice' ? 'rgba(12, 48, 96, 0.14)' : 'rgba(28, 16, 48, 0.16)');
+      shGrad.addColorStop(1, 'rgba(28, 16, 48, 0)');
+      ctx.fillStyle = shGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, shR, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(20, 11, 46, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(f.x, FLOOR_Y - 2, 74 * shScale, 15 * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
     ctx.save();
     ctx.translate(f.x, f.y);
 
-    // 3すくみ予備動作テレグラフ（案1：コミック爆裂ポップ — 黒縁付きギザギザ爆裂スター＋4芒星スパークで0.1秒判別！）
-    if (act && ph.phase === 'startup' && (act.kind === 'kick' || act.kind === 'throw' || act.kind === 'punch' || act.kind === 'upper')) {
+    // 3すくみ予備動作テレグラフ（PixiJS有効時は縁なしソフトGPU発光へ委譲！）
+    if (!usePixi && act && ph.phase === 'startup' && (act.kind === 'kick' || act.kind === 'throw' || act.kind === 'punch' || act.kind === 'upper')) {
       const isStrong = act.kind === 'kick' || act.kind === 'throw';
       const isUpperMove = act.kind === 'upper';
       const isThrowMove = act.kind === 'throw';
@@ -2421,8 +2523,8 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // ピンチ逆転オーラ（RAGE：HP25%以下で赤熱オーラ＋SP獲得1.35倍！）
-    if (this.isInRage(f)) {
+    // ピンチ逆転オーラ（PixiJS有効時はGPUオーラへ委譲）
+    if (!usePixi && this.isInRage(f)) {
       const pulse = 1 + 0.08 * Math.sin(now * 0.022);
       ctx.save();
       const rg = ctx.createRadialGradient(0, -10, 24, 0, -10, FIGHTER_DRAW_SIZE * 0.56 * pulse);
@@ -2450,8 +2552,8 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // 長押しタメ中（無防備）の明確なビジュアルオーラ（相手も「今殴れば潰せる！」と一目で視認！）
-    if (f.chargingMove && !isHurt) {
+    // 長押しタメ中オーラ（PixiJS有効時はGPUソフトリングへ委譲）
+    if (!usePixi && f.chargingMove && !isHurt) {
       const isUpCharge = f.chargingMove.kind === 'upper';
       const pulse = 1 + 0.08 * Math.sin(now * 0.028);
       ctx.save();
@@ -2479,8 +2581,8 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // WEIGHT 必殺後 防御アップ — 案A「黄金ハニカム要塞」（足元衝撃リング＋六角ハニカム結晶ドーム＋浮遊結晶！）
-    if (now < (f.armorUntil || 0)) {
+    // WEIGHT 必殺後 防御アップ（PixiJS有効時は縁なしGPUハニカムドーム＆結晶へ委譲）
+    if (!usePixi && now < (f.armorUntil || 0)) {
       const pulse = 1 + 0.035 * Math.sin(now * 0.014);
       const domeR = FIGHTER_DRAW_SIZE * 0.50 * pulse;
       const domeCy = -6;
@@ -2624,8 +2726,8 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // 案A：SP完全無敵中の白金フラッシュ光輪（相手に「今SP無敵！」が一目で伝わる！）
-    if (this.isSpInvulnerable(f, now)) {
+    // 案A：SP完全無敵中の白金フラッシュ光輪（PixiJS有効時はGPU光輪へ委譲）
+    if (!usePixi && this.isSpInvulnerable(f, now)) {
       const pulse = 1 + 0.06 * Math.sin(now * 0.036);
       ctx.save();
       ctx.strokeStyle = '#ffe047';
@@ -2656,8 +2758,8 @@ export class RagdollBrawlGame {
     });
     ctx.restore();
 
-    // 攻撃エフェクト4種 — 案1「コミック爆裂ポップ」（黒縁＋鮮烈グラデ＋鋭利テーパー形状で100%直感判別＆超リッチ演出！）
-    if (act && ph.phase === 'active') {
+    // 攻撃エフェクト＆ガードシールド（PixiJS有効時は縁なし60fps GPUスプライトへ完全委譲！）
+    if (!usePixi && act && ph.phase === 'active') {
       ctx.save();
       ctx.scale(f.facing, 1);
       if (act.kind === 'punch') {
@@ -2966,8 +3068,8 @@ export class RagdollBrawlGame {
       ctx.strokeText('K.O.!', 0, tagY - 26);
       ctx.fillText('K.O.!', 0, tagY - 26);
       ctx.restore();
-    } else if (this.koSequence && this.koSequence.winner === f) {
-      // 勝者頭上の金色クラウン光輪＆「WIN!」マーカー
+    } else if (this.koSequence && this.koSequence.winner === f && !this.koBanner) {
+      // 勝者頭上の金色クラウン光輪＆「WIN!」マーカー（中央KOバナー表示中は文字被りゼロのため省略）
       ctx.save();
       ctx.font = '900 22px "Luckiest Guy", "RocknRoll One", sans-serif';
       ctx.textAlign = 'center';
@@ -3005,9 +3107,395 @@ export class RagdollBrawlGame {
   }
 
   /**
-   * 鉄拳8 × ストリートファイター風：対称HPゲージ＋遅延赤ダメージバー＋プレイヤー画像アバターHUD！
+   * GAME 01・02 と完全統一した商用3Dトイ格ゲーHUD：
+   * 斜めウィング3Dガラスプレート（P1シアン／P2ローズピンク）＋傾き白枠ポートレート＋
+   * 3D立体HPゲージ＆遅延赤ダメージバー＋SPゲージ＋中央3Dルビー＆ゴールド「ROUND」クレスト！
    */
   drawArcadeHUD(ctx, view, now) {
+    if (this._legacyRagdollRender) {
+      this._drawLegacyArcadeHUD(ctx, view, now);
+      return;
+    }
+
+    const { isCompact } = view;
+    const appSt = getAppSettings();
+    const hm = this.computeHudLayout(view);
+    const { centerX, centerBadgeW, leftX, rightX, sideW, hudTopY, hudCardH } = hm;
+
+    const drawSlantedWingPath = (x, y, w, h, slant, isLeft) => {
+      const r = isCompact ? 11 : 14;
+      ctx.beginPath();
+      if (isLeft) {
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x + w - slant, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+      } else {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + slant, y + h);
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+
+    const drawFighterPlaque = (x, f, dispName, wins, isP1) => {
+      const slant = isCompact ? 11 : 15;
+      const padX = isCompact ? 7 : 10;
+      const avSz = isCompact ? 42 : 54;
+      const avX = isP1 ? (x + padX) : (x + sideW - padX - avSz);
+      const avY = hudTopY + (hudCardH - avSz) * 0.5;
+      const innerInset = slant + (isCompact ? 5 : 7);
+      const barAreaX = isP1 ? (avX + avSz + (isCompact ? 7 : 10)) : (x + innerInset);
+      const barAreaRight = isP1 ? (x + sideW - innerInset) : (avX - (isCompact ? 7 : 10));
+      const barAreaW = Math.max(66, barAreaRight - barAreaX);
+      const inRage = this.isInRage(f);
+      const tp = f.typeProfile || RAGDOLL_SP_TYPES.power;
+
+      ctx.save();
+      // 1) 3D 斜めウィング・ガラスプレート本体（GAME 01・02 完全統一パレット）
+      ctx.save();
+      ctx.shadowColor = 'rgba(14, 8, 36, 0.38)';
+      ctx.shadowBlur = isCompact ? 10 : 14;
+      ctx.shadowOffsetY = isCompact ? 3 : 4;
+      drawSlantedWingPath(x, hudTopY, sideW, hudCardH, slant, isP1);
+      const cardGrad = ctx.createLinearGradient(x, hudTopY, x, hudTopY + hudCardH);
+      if (isP1) {
+        cardGrad.addColorStop(0, '#56e6ff');
+        cardGrad.addColorStop(0.42, '#0ea5e9');
+        cardGrad.addColorStop(1, '#0369a1');
+      } else {
+        cardGrad.addColorStop(0, '#ff7ec4');
+        cardGrad.addColorStop(0.42, '#f43f8e');
+        cardGrad.addColorStop(1, '#be125c');
+      }
+      ctx.fillStyle = cardGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // 上端ガラス光沢ハイライト
+      ctx.save();
+      drawSlantedWingPath(x, hudTopY, sideW, hudCardH, slant, isP1);
+      ctx.clip();
+      const gloss = ctx.createLinearGradient(0, hudTopY, 0, hudTopY + hudCardH * 0.48);
+      gloss.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+      gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = gloss;
+      ctx.fillRect(x, hudTopY, sideW, hudCardH * 0.48);
+      ctx.restore();
+
+      // 外枠ネイビーリム ＋ 内側ホワイト／RAGEゴールドリム
+      drawSlantedWingPath(x, hudTopY, sideW, hudCardH, slant, isP1);
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = isCompact ? 3.2 : 4;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.strokeStyle = inRage
+        ? (Math.sin(now * 0.024) > 0 ? '#ffe047' : '#ff6a00')
+        : 'rgba(255, 255, 255, 0.84)';
+      ctx.lineWidth = inRage ? 2.4 : 1.6;
+      drawSlantedWingPath(x + 1.5, hudTopY + 1.5, sideW - 3, hudCardH - 3, Math.max(6, slant - 1), isP1);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2) 傾き白枠ポラロイド風プレイヤー画像アバター（GAME 01・02 共通アイデンティティ！）
+      ctx.save();
+      ctx.translate(avX + avSz * 0.5, avY + avSz * 0.5);
+      ctx.rotate(isP1 ? -0.055 : 0.055);
+      ctx.shadowColor = 'rgba(14, 8, 36, 0.36)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(-avSz * 0.5, -avSz * 0.5, avSz, avSz, 9);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      const avInfo = resolvePlayerAvatar(
+        isP1 ? this.p1AvatarImg : this.p2AvatarImg,
+        f.fighter,
+        now < f.hurtUntil || f.hp <= 0
+      );
+      if (avInfo.img) {
+        drawAvatarInsideRect(ctx, avInfo, -avSz * 0.5 + 3, -avSz * 0.5 + 3, avSz - 6, avSz - 6, 6);
+      }
+      if (f.hp <= 0) {
+        ctx.fillStyle = 'rgba(20, 8, 32, 0.58)';
+        ctx.beginPath();
+        ctx.roundRect(-avSz * 0.5 + 3, -avSz * 0.5 + 3, avSz - 6, avSz - 6, 6);
+        ctx.fill();
+        ctx.save();
+        ctx.rotate(-0.14);
+        ctx.font = `900 ${isCompact ? 13 : 16}px "Luckiest Guy", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.fillStyle = '#ff3b5c';
+        ctx.strokeText('K.O.', 0, -2);
+        ctx.fillText('K.O.', 0, -2);
+        ctx.restore();
+      }
+      // 下端タイプミニカプセル
+      const pillH = isCompact ? 11 : 12.5;
+      ctx.fillStyle = tp.color;
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-avSz * 0.5 + 1, avSz * 0.5 - pillH, avSz - 2, pillH, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `900 ${isCompact ? 7.8 : 8.6}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(tp.statLabel, 0, avSz * 0.5 - pillH * 0.5 + 0.5, avSz - 6);
+      ctx.restore();
+
+      // 3) 上段：プレイヤー名 ＋ 立体ゴールド勝利星★
+      const nameStr = appSt.colorblindAssist ? `${isP1 ? '★' : '◆'}${dispName}` : dispName;
+      const starR = isCompact ? 5.4 : 6.8;
+      const starGap = isCompact ? 12.5 : 15.5;
+      const starsTotalW = this.targetWins * starGap + 4;
+      const nameMaxW = Math.max(44, barAreaW - starsTotalW - 4);
+      const nameY = hudTopY + (isCompact ? 14.5 : 17.5);
+      ctx.font = `900 ${isCompact ? 11.5 : 14}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.textAlign = isP1 ? 'left' : 'right';
+      ctx.textBaseline = 'alphabetic';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = 3.4;
+      ctx.fillStyle = '#ffffff';
+      const nameX = isP1 ? barAreaX + 1 : (barAreaX + barAreaW - 1);
+      ctx.strokeText(nameStr, nameX, nameY, nameMaxW);
+      ctx.fillText(nameStr, nameX, nameY, nameMaxW);
+
+      const starY = hudTopY + (isCompact ? 10.5 : 12.5);
+      for (let i = 0; i < this.targetWins; i++) {
+        const sx = isP1
+          ? (barAreaX + barAreaW - starR - i * starGap)
+          : (barAreaX + starR + i * starGap);
+        const filled = i < wins;
+        ctx.save();
+        ctx.translate(sx, starY);
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 === 0 ? starR : starR * 0.46;
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        if (filled) {
+          const sg = ctx.createLinearGradient(0, -starR, 0, starR);
+          sg.addColorStop(0, '#fff7a8');
+          sg.addColorStop(0.55, '#ffd43b');
+          sg.addColorStop(1, '#f59e0b');
+          ctx.fillStyle = sg;
+        } else {
+          ctx.fillStyle = 'rgba(18, 10, 42, 0.52)';
+        }
+        ctx.fill();
+        ctx.strokeStyle = '#180d36';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4) 中段：3D立体ベベルHPバー（中央へ向かって減る本格格ゲー仕様＋赤い追従ダメージトレイル！）
+      const hpBarY = hudTopY + (isCompact ? 20 : 24);
+      const hpBarH = isCompact ? 19 : 24;
+      const hpRatio = Math.max(0, Math.min(1, f.hp / Math.max(1, f.maxHp)));
+      const dispRatio = Math.max(hpRatio, Math.min(1, f.displayHp / Math.max(1, f.maxHp)));
+
+      ctx.fillStyle = 'rgba(14, 8, 34, 0.88)';
+      ctx.strokeStyle = inRage
+        ? (Math.sin(now * 0.024) > 0 ? '#ffe047' : '#ff4d00')
+        : 'rgba(255, 255, 255, 0.88)';
+      ctx.lineWidth = inRage ? 2.8 : 2.1;
+      ctx.beginPath();
+      ctx.roundRect(barAreaX, hpBarY, barAreaW, hpBarH, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(barAreaX + 2, hpBarY + 2, barAreaW - 4, hpBarH - 4, 5);
+      ctx.clip();
+
+      const innerW = barAreaW - 4;
+      const innerH = hpBarH - 4;
+      if (dispRatio > hpRatio) {
+        const redW = innerW * dispRatio;
+        const redX = isP1 ? (barAreaX + 2 + innerW - redW) : (barAreaX + 2);
+        ctx.fillStyle = '#ff2a55';
+        ctx.fillRect(redX, hpBarY + 2, redW, innerH);
+      }
+
+      if (hpRatio > 0) {
+        const fillW = innerW * hpRatio;
+        const fillX = isP1 ? (barAreaX + 2 + innerW - fillW) : (barAreaX + 2);
+        const grad = ctx.createLinearGradient(barAreaX, hpBarY, barAreaX + barAreaW, hpBarY);
+        if (hpRatio <= 0.25) {
+          grad.addColorStop(0, '#ff1e42');
+          grad.addColorStop(1, '#ff7300');
+        } else if (hpRatio <= 0.52) {
+          grad.addColorStop(0, '#f59e0b');
+          grad.addColorStop(1, '#fde047');
+        } else {
+          grad.addColorStop(0, isP1 ? '#16c964' : '#a3e635');
+          grad.addColorStop(1, isP1 ? '#a3e635' : '#16c964');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(fillX, hpBarY + 2, fillW, innerH);
+
+        const hlGrad = ctx.createLinearGradient(0, hpBarY + 2, 0, hpBarY + 2 + innerH * 0.52);
+        hlGrad.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
+        hlGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = hlGrad;
+        ctx.fillRect(fillX, hpBarY + 2, fillW, innerH * 0.52);
+      }
+      ctx.restore();
+
+      ctx.font = `900 ${isCompact ? 11 : 13}px "Lilita One", sans-serif`;
+      ctx.textAlign = isP1 ? 'left' : 'right';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = 3.2;
+      ctx.fillStyle = f.hp <= 0 ? '#ff6b8b' : '#ffffff';
+      const hpNum = f.hp <= 0 ? 0 : Math.ceil(f.hp);
+      const hpTxt = `${hpNum}/${f.maxHp}`;
+      const hpTxtX = isP1 ? (barAreaX + 7) : (barAreaX + barAreaW - 7);
+      ctx.strokeText(hpTxt, hpTxtX, hpBarY + hpBarH * 0.5 + 0.5);
+      ctx.fillText(hpTxt, hpTxtX, hpBarY + hpBarH * 0.5 + 0.5);
+      ctx.textBaseline = 'alphabetic';
+
+      // 5) 下段：3D SPゲージバー
+      const spY = hpBarY + hpBarH + (isCompact ? 4.5 : 5.5);
+      const spH = isCompact ? 7.5 : 9.5;
+      const spRatio = Math.max(0, Math.min(1, (f.spGauge || 0) / 100));
+      ctx.fillStyle = 'rgba(14, 8, 34, 0.82)';
+      ctx.strokeStyle = spRatio >= 1 ? '#ffe047' : 'rgba(255, 255, 255, 0.62)';
+      ctx.lineWidth = spRatio >= 1 ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.roundRect(barAreaX, spY, barAreaW, spH, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      if (spRatio > 0) {
+        const sw = Math.max(4, (barAreaW - 2) * spRatio);
+        const sx = isP1 ? (barAreaX + 1) : (barAreaX + barAreaW - 1 - sw);
+        const spGrad = ctx.createLinearGradient(sx, spY, sx, spY + spH);
+        if (spRatio >= 1) {
+          spGrad.addColorStop(0, '#fff9b0');
+          spGrad.addColorStop(0.5, '#ffe047');
+          spGrad.addColorStop(1, '#f59e0b');
+        } else {
+          spGrad.addColorStop(0, '#ffffff');
+          spGrad.addColorStop(0.28, tp.color);
+          spGrad.addColorStop(1, tp.color);
+        }
+        ctx.fillStyle = spGrad;
+        ctx.beginPath();
+        ctx.roundRect(sx, spY + 1, sw, spH - 2, 4);
+        ctx.fill();
+      }
+
+      // 格ゲー風コンボ数カウンター（KO演出中はWIN!表示と干渉しないよう非表示）
+      const cb = this.comboBanner?.[f.owner];
+      if (cb && !this.koSequence && now - cb.born < cb.dur) {
+        const cp = (now - cb.born) / cb.dur;
+        const popSc = cp < 0.14 ? (0.72 + 0.42 * EASINGS.easeOutBack(cp / 0.14)) : (cp < 0.24 ? (1.14 - 0.14 * ((cp - 0.14) / 0.10)) : 1.0);
+        const alpha = cp > 0.78 ? Math.max(0, (1 - cp) / 0.22) : 1;
+        const cx = isP1 ? (barAreaX + 6) : (barAreaX + barAreaW - 6);
+        const cy = hudTopY + hudCardH + (isCompact ? 22 : 28);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+        ctx.scale(popSc, popSc);
+        ctx.textAlign = isP1 ? 'left' : 'right';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.font = `900 ${isCompact ? 25 : 33}px "Luckiest Guy", "RocknRoll One", sans-serif`;
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = isCompact ? 6.5 : 8;
+        ctx.fillStyle = cb.isAir ? '#38bdf8' : '#ffe047';
+        const hitLabel = `${cb.count} HITS${cb.count >= 3 ? '!!' : '!'}`;
+        ctx.strokeText(hitLabel, 0, 0);
+        ctx.fillText(hitLabel, 0, 0);
+        if (cb.isAir) {
+          ctx.font = `900 ${isCompact ? 11 : 13.5}px "M PLUS Rounded 1c", sans-serif`;
+          ctx.lineWidth = 4;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeText('AIR COMBO +20%', 0, isCompact ? 18 : 23);
+          ctx.fillText('AIR COMBO +20%', 0, isCompact ? 18 : 23);
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    };
+
+    drawFighterPlaque(leftX, this.p1, this.p1Name, this.p1Wins, true);
+    drawFighterPlaque(rightX, this.p2, this.p2Name, this.p2Wins, false);
+
+    // 中央 ROUND 3Dクレスト（GAME 01 承認済みのルビー＆ゴールド立体エンブレムを完全統一採用！）
+    ctx.save();
+    const crestCenterY = hudTopY + hudCardH * 0.5;
+    const emblem = this.roundEmblemImg;
+    if (emblem && emblem.complete && emblem.naturalWidth > 0) {
+      const targetW = centerBadgeW + (isCompact ? 10 : 16);
+      const ratio = emblem.naturalHeight / Math.max(1, emblem.naturalWidth);
+      const targetH = Math.min(hudCardH + 14, targetW * ratio);
+      const drawW = targetH / Math.max(0.1, ratio);
+      ctx.shadowColor = 'rgba(14, 8, 36, 0.36)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      ctx.drawImage(emblem, centerX - drawW * 0.5, crestCenterY - targetH * 0.5, drawW, targetH);
+      ctx.shadowColor = 'transparent';
+    } else {
+      ctx.fillStyle = '#8b1238';
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(centerX - centerBadgeW * 0.5, hudTopY + 2, centerBadgeW, hudCardH - 4, 14);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // クレスト中央ルビー盾の内側へ余白たっぷり2段表示（左右装飾メダルに絶対に被らないサイズ！）
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.font = `900 ${isCompact ? 10 : 12}px "Luckiest Guy", "M PLUS Rounded 1c", sans-serif`;
+    ctx.strokeStyle = '#24081c';
+    ctx.lineWidth = 3.2;
+    ctx.fillStyle = '#ffe875';
+    ctx.strokeText('ROUND', centerX, crestCenterY - (isCompact ? 8.5 : 11));
+    ctx.fillText('ROUND', centerX, crestCenterY - (isCompact ? 8.5 : 11));
+
+    ctx.font = `900 ${isCompact ? 20 : 26}px "Luckiest Guy", sans-serif`;
+    ctx.lineWidth = 4.6;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeText(String(this.currentRound), centerX, crestCenterY + (isCompact ? 8.5 : 10.5));
+    ctx.fillText(String(this.currentRound), centerX, crestCenterY + (isCompact ? 8.5 : 10.5));
+    ctx.restore();
+  }
+
+  /**
+   * Before/After 比較用の旧HUD描画（通常プレイ時は未使用）
+   */
+  _drawLegacyArcadeHUD(ctx, view, now) {
     const { cssW, isCompact, hudTopY, hudCardH } = view;
     const appSt = getAppSettings();
     const rightSafePad = isCompact ? 76 : 96;
@@ -3391,25 +3879,44 @@ export class RagdollBrawlGame {
   render(now = 0) {
     const view = this.computeViewLayout();
     const ctx = this.ctx;
+    const usePixi = Boolean(
+      !this._legacyRagdollRender &&
+      this.pixiHost?.ready &&
+      !this.pixiHost?.contextLost &&
+      this.overlayCanvas &&
+      this.overlayCtx
+    );
+    if (this.canvas?.style) {
+      const targetOp = usePixi ? '0' : '1';
+      if (this.canvas.style.opacity !== targetOp) this.canvas.style.opacity = targetOp;
+    }
+
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    // 1. 全面カバー背景（明るい昼バラエティ格闘スタジアム）
+    const isIce = this.stageMode === 'ice';
+
+    // 1. 全面カバー背景（GAME 01・02 と完全統一した昼の任天堂／マリパ調3Dトイ格闘アリーナ！）
     ctx.save();
-    if (this.bgImg.complete && this.bgImg.naturalWidth > 0) {
-      const bgScale = Math.max(view.cssW / this.bgImg.naturalWidth, view.cssH / this.bgImg.naturalHeight);
-      const dw = this.bgImg.naturalWidth * bgScale;
-      const dh = this.bgImg.naturalHeight * bgScale;
-      ctx.drawImage(this.bgImg, (view.cssW - dw) / 2, (view.cssH - dh) / 2, dw, dh);
+    const activeBg = this._legacyRagdollRender
+      ? this.bgImg
+      : (isIce ? this.stageBgIceImg : this.stageBgStandardImg);
+    if (activeBg && activeBg.complete && activeBg.naturalWidth > 0) {
+      const bgScale = Math.max(view.cssW / activeBg.naturalWidth, view.cssH / activeBg.naturalHeight);
+      const dw = activeBg.naturalWidth * bgScale;
+      const dh = activeBg.naturalHeight * bgScale;
+      // 下端の3Dステージ台座がキャラ足元（FLOOR_Y）へ綺麗に沿うよう下部寄りアンカーで配置！
+      const dy = this._legacyRagdollRender ? ((view.cssH - dh) / 2) : (view.cssH - dh);
+      ctx.drawImage(activeBg, (view.cssW - dw) / 2, dy, dw, dh);
     } else {
       const bg = ctx.createLinearGradient(0, 0, 0, view.cssH);
-      bg.addColorStop(0, '#bfefff');
-      bg.addColorStop(1, '#fff3cf');
+      bg.addColorStop(0, isIce ? '#9be7ff' : '#9ee5ff');
+      bg.addColorStop(1, isIce ? '#eefaff' : '#fff3cf');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, view.cssW, view.cssH);
     }
-    if (this.stageMode === 'ice') {
+    if (this._legacyRagdollRender && isIce) {
       ctx.fillStyle = 'rgba(170, 236, 255, 0.26)';
       ctx.fillRect(0, 0, view.cssW, view.cssH);
     }
@@ -3451,45 +3958,77 @@ export class RagdollBrawlGame {
     ctx.translate(view.originX, view.originY);
     ctx.scale(view.scale, view.scale);
 
-    // 穴なし・画面全幅の地続き格闘アリーナ床（ストリートファイター／鉄拳風パース付き！）
-    const isIce = this.stageMode === 'ice';
+    // 穴なし・画面全幅の地続き格闘アリーナ床（新3D背景時は美しい3D台座を活かす透光ハイライト＋氷の反射光沢！）
     ctx.save();
     const floorTop = FLOOR_Y - 34;
-    const floorGrad = ctx.createLinearGradient(0, floorTop, 0, WORLD_H + 80);
-    if (isIce) {
-      floorGrad.addColorStop(0, '#c8f5ff');
-      floorGrad.addColorStop(0.5, '#7ad8ff');
-      floorGrad.addColorStop(1, '#0284c7');
-    } else {
-      floorGrad.addColorStop(0, '#fff4cf');
-      floorGrad.addColorStop(0.45, '#ffd84d');
-      floorGrad.addColorStop(1, '#ff5c8a');
-    }
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(-300, floorTop, WORLD_W + 600, WORLD_H - floorTop + 140);
+    if (this._legacyRagdollRender) {
+      const floorGrad = ctx.createLinearGradient(0, floorTop, 0, WORLD_H + 80);
+      if (isIce) {
+        floorGrad.addColorStop(0, '#c8f5ff');
+        floorGrad.addColorStop(0.5, '#7ad8ff');
+        floorGrad.addColorStop(1, '#0284c7');
+      } else {
+        floorGrad.addColorStop(0, '#fff4cf');
+        floorGrad.addColorStop(0.45, '#ffd84d');
+        floorGrad.addColorStop(1, '#ff5c8a');
+      }
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(-300, floorTop, WORLD_W + 600, WORLD_H - floorTop + 140);
 
-    // 床のパースライン＆センターサークル
-    ctx.strokeStyle = isIce ? 'rgba(255,255,255,0.65)' : 'rgba(28, 16, 59, 0.22)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-300, floorTop);
-    ctx.lineTo(WORLD_W + 300, floorTop);
-    ctx.stroke();
-
-    ctx.strokeStyle = isIce ? 'rgba(255,255,255,0.45)' : 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(CENTER_X, FLOOR_Y - 2, 190, 26, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // パースグリッド線
-    ctx.strokeStyle = 'rgba(28, 16, 59, 0.14)';
-    ctx.lineWidth = 2.5;
-    for (let gx = -200; gx <= WORLD_W + 200; gx += 120) {
+      ctx.strokeStyle = isIce ? 'rgba(255,255,255,0.65)' : 'rgba(28, 16, 59, 0.22)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(gx, floorTop);
-      ctx.lineTo(CENTER_X + (gx - CENTER_X) * 1.45, WORLD_H + 60);
+      ctx.moveTo(-300, floorTop);
+      ctx.lineTo(WORLD_W + 300, floorTop);
       ctx.stroke();
+
+      ctx.strokeStyle = isIce ? 'rgba(255,255,255,0.45)' : 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(CENTER_X, FLOOR_Y - 2, 190, 26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(28, 16, 59, 0.14)';
+      ctx.lineWidth = 2.5;
+      for (let gx = -200; gx <= WORLD_W + 200; gx += 120) {
+        ctx.beginPath();
+        ctx.moveTo(gx, floorTop);
+        ctx.lineTo(CENTER_X + (gx - CENTER_X) * 1.45, WORLD_H + 60);
+        ctx.stroke();
+      }
+    } else {
+      // 3Dアリーナ台座を活かした繊細な接地ハイライト＆センターリング
+      const ringGrad = ctx.createRadialGradient(CENTER_X, FLOOR_Y - 2, 24, CENTER_X, FLOOR_Y - 2, 240);
+      if (isIce) {
+        ringGrad.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
+        ringGrad.addColorStop(0.65, 'rgba(140, 232, 255, 0.14)');
+        ringGrad.addColorStop(1, 'rgba(140, 232, 255, 0)');
+      } else {
+        ringGrad.addColorStop(0, 'rgba(255, 248, 214, 0.22)');
+        ringGrad.addColorStop(0.68, 'rgba(255, 214, 102, 0.10)');
+        ringGrad.addColorStop(1, 'rgba(255, 214, 102, 0)');
+      }
+      ctx.fillStyle = ringGrad;
+      ctx.beginPath();
+      ctx.ellipse(CENTER_X, FLOOR_Y - 2, 245, 32, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = isIce ? 'rgba(255, 255, 255, 0.44)' : 'rgba(255, 242, 190, 0.42)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(CENTER_X, FLOOR_Y - 2, 184, 22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (isIce) {
+        // 氷ステージ専用の繊細な斜め氷面キラメキ
+        const sweep = ((now * 0.09) % 1100) - 180;
+        const sheen = ctx.createLinearGradient(sweep - 70, FLOOR_Y - 30, sweep + 70, FLOOR_Y + 34);
+        sheen.addColorStop(0, 'rgba(255,255,255,0)');
+        sheen.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+        sheen.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, FLOOR_Y - 32, WORLD_W, 64);
+      }
     }
     ctx.restore();
 
@@ -3548,12 +4087,14 @@ export class RagdollBrawlGame {
         ctx.closePath();
         ctx.fill();
       }
-      // 敗者を囲む赤い脈動KOリング
-      ctx.strokeStyle = `rgba(255, 42, 85, ${0.88 * fadeOut})`;
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.arc(0, 0, 126 + Math.sin(now * 0.025) * 10, 0, Math.PI * 2);
-      ctx.stroke();
+      // 敗者を囲む赤い脈動KOリング（PixiJS有効時はGPUソフトリングへ委譲）
+      if (!usePixi) {
+        ctx.strokeStyle = `rgba(255, 42, 85, ${0.88 * fadeOut})`;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 126 + Math.sin(now * 0.025) * 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
       ctx.restore();
     }
@@ -3564,39 +4105,43 @@ export class RagdollBrawlGame {
       : Boolean(this.p1.action && !this.p2.action);
     const drawOrder = p1Front ? [this.p2, this.p1] : [this.p1, this.p2];
     for (const f of drawOrder) {
-      this.drawFighter(ctx, f, now);
+      this.drawFighter(ctx, f, now, usePixi);
     }
 
-    // 衝撃リング
+    // 衝撃リング（PixiJS有効時はGPUソフトリングへ委譲しフィルタのみ実行）
     this.shockRings = this.shockRings.filter((r) => now - r.born < r.dur);
-    for (const r of this.shockRings) {
-      const p = (now - r.born) / r.dur;
-      ctx.save();
-      ctx.globalAlpha = 1 - p;
-      ctx.strokeStyle = r.color;
-      ctx.lineWidth = 10 * (1 - p);
-      ctx.beginPath();
-      ctx.arc(r.x, r.y, 16 + r.maxR * p, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+    if (!usePixi) {
+      for (const r of this.shockRings) {
+        const p = (now - r.born) / r.dur;
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 10 * (1 - p);
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 16 + r.maxR * p, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
-    // 壁バウンド衝撃フラッシュ（文字の代わりに壁面エネルギーバー＋ひび割れスパーク！）
+    // 壁バウンド衝撃フラッシュ（PixiJS有効時はGPU光柱へ委譲）
     this.wallImpacts = this.wallImpacts.filter((wi) => now - wi.born < wi.dur);
-    for (const wi of this.wallImpacts) {
-      const p = (now - wi.born) / wi.dur;
-      ctx.save();
-      ctx.globalAlpha = 1 - p;
-      ctx.strokeStyle = '#ffe047';
-      ctx.lineWidth = 12 * (1 - p);
-      ctx.beginPath();
-      ctx.moveTo(wi.x, wi.y - 110 - p * 40);
-      ctx.lineTo(wi.x, wi.y + 110 + p * 40);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 5 * (1 - p);
-      ctx.stroke();
-      ctx.restore();
+    if (!usePixi) {
+      for (const wi of this.wallImpacts) {
+        const p = (now - wi.born) / wi.dur;
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = '#ffe047';
+        ctx.lineWidth = 12 * (1 - p);
+        ctx.beginPath();
+        ctx.moveTo(wi.x, wi.y - 110 - p * 40);
+        ctx.lineTo(wi.x, wi.y + 110 + p * 40);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5 * (1 - p);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // ガードブレイク破砕シャード
@@ -3624,36 +4169,37 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // 画像生成リッチ格ゲーVFXヒット演出（殴り・蹴り/ブレイク・パリィ・SP爆発を専用透過PNGで豪快描画！）
+    // ヒットフラッシュ（PixiJS有効時は縁なしソフトGPU爆発へ委譲し、配列クリーンアップのみ実行！）
     this.flashes = this.flashes.filter((fl) => now - fl.born < 290);
-    for (const fl of this.flashes) {
-      const p = (now - fl.born) / 290;
-      const popScale = p < 0.22 ? (0.52 + (p / 0.22) * 0.62) : (1.14 + (p - 0.22) * 0.26);
-      const sz = fl.size * popScale;
-      const alpha = p > 0.55 ? Math.max(0, (1 - p) / 0.45) : 1;
-      const vfxKey =
-        fl.style === 'parry' ? 'parry' :
-        (fl.style === 'break' || fl.style === 'kick') ? 'kick' :
-        (fl.style === 'sp' || fl.style === 'clash') ? 'sp' : 'punch';
-      const vfxImg = this.vfxImgs?.[vfxKey];
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(fl.x, fl.y);
-      if (fl.facing === -1 && vfxKey === 'kick') ctx.scale(-1, 1);
-      if (fl.rot) ctx.rotate(fl.rot);
-      if (vfxImg && vfxImg.complete && vfxImg.naturalWidth > 0) {
-        ctx.drawImage(vfxImg, -sz * 0.5, -sz * 0.5, sz, sz);
-        // 追加のグローパスで昼の明るい背景でもバッチリ発光！
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha * 0.48;
-        ctx.drawImage(vfxImg, -sz * 0.54, -sz * 0.54, sz * 1.08, sz * 1.08);
-      } else {
-        ctx.fillStyle = fl.style === 'parry' ? '#38bdf8' : (fl.style === 'break' ? '#ff7b00' : '#ffe047');
-        ctx.beginPath();
-        ctx.arc(0, 0, sz * 0.34, 0, Math.PI * 2);
-        ctx.fill();
+    if (!usePixi) {
+      for (const fl of this.flashes) {
+        const p = (now - fl.born) / 290;
+        const popScale = p < 0.22 ? (0.52 + (p / 0.22) * 0.62) : (1.14 + (p - 0.22) * 0.26);
+        const sz = fl.size * popScale;
+        const alpha = p > 0.55 ? Math.max(0, (1 - p) / 0.45) : 1;
+        const vfxKey =
+          fl.style === 'parry' ? 'parry' :
+          (fl.style === 'break' || fl.style === 'kick') ? 'kick' :
+          (fl.style === 'sp' || fl.style === 'clash') ? 'sp' : 'punch';
+        const vfxImg = this.vfxImgs?.[vfxKey];
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(fl.x, fl.y);
+        if (fl.facing === -1 && vfxKey === 'kick') ctx.scale(-1, 1);
+        if (fl.rot) ctx.rotate(fl.rot);
+        if (vfxImg && vfxImg.complete && vfxImg.naturalWidth > 0) {
+          ctx.drawImage(vfxImg, -sz * 0.5, -sz * 0.5, sz, sz);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = alpha * 0.48;
+          ctx.drawImage(vfxImg, -sz * 0.54, -sz * 0.54, sz * 1.08, sz * 1.08);
+        } else {
+          ctx.fillStyle = fl.style === 'parry' ? '#38bdf8' : (fl.style === 'break' ? '#ff7b00' : '#ffe047');
+          ctx.beginPath();
+          ctx.arc(0, 0, sz * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     // パーティクル
@@ -3757,103 +4303,160 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // 3. スクリーン座標系：鉄拳×スト2風 上部HP HUD ＋ ROUND/K.O.カットイン ＋ SPカットイン
-    this.drawArcadeHUD(ctx, view, now);
+    // 3. スクリーン座標系：統一3D商用HUD ＋ ROUND/K.O.カットイン ＋ SPカットイン
+    //    PixiJS有効時は透過 overlayCanvas へ描画し GPU VFX の最上層（hudLayer）へ合成！
+    const renderTopOverlays = (oCtx) => {
+      this.drawArcadeHUD(oCtx, view, now);
 
-    if (this.koBanner) {
-      const el = now - this.koBanner.born;
-      if (el < this.koBanner.dur) {
-        const p = el / this.koBanner.dur;
-        const sc = p < 0.14 ? EASINGS.easeOutBack(p / 0.14) : 1;
-        const alpha = p > 0.84 ? Math.max(0, (1 - p) / 0.16) : 1;
-        const centerY = Math.round(view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.36);
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(view.cssW * 0.5, centerY);
-        ctx.scale(sc, sc);
-        ctx.font = `900 ${view.isCompact ? 62 : 94}px "Luckiest Guy", "RocknRoll One", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = view.isCompact ? 12 : 16;
-        ctx.fillStyle = '#ffe047';
-        ctx.strokeText(this.koBanner.text, 0, 0);
-        ctx.fillText(this.koBanner.text, 0, 0);
+      if (this.koBanner) {
+        const el = now - this.koBanner.born;
+        if (el < this.koBanner.dur) {
+          const p = el / this.koBanner.dur;
+          const sc = p < 0.14 ? EASINGS.easeOutBack(p / 0.14) : 1;
+          const alpha = p > 0.84 ? Math.max(0, (1 - p) / 0.16) : 1;
+          const centerY = Math.round(view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.36);
+          oCtx.save();
+          oCtx.globalAlpha = alpha;
+          oCtx.translate(view.cssW * 0.5, centerY);
+          oCtx.scale(sc, sc);
+          oCtx.font = `900 ${view.isCompact ? 62 : 94}px "Luckiest Guy", "RocknRoll One", sans-serif`;
+          oCtx.textAlign = 'center';
+          oCtx.textBaseline = 'middle';
+          oCtx.lineJoin = 'round';
+          oCtx.strokeStyle = '#1c103b';
+          oCtx.lineWidth = view.isCompact ? 12 : 16;
+          oCtx.fillStyle = '#ffe047';
+          oCtx.strokeText(this.koBanner.text, 0, 0);
+          oCtx.fillText(this.koBanner.text, 0, 0);
 
-        // 誰が勝って誰がKOされたかを即座に明示するチームカラープレート！
-        if (this.koBanner.winnerName) {
-          const isP1Win = this.koBanner.winnerOwner === 'p1';
-          const plateCol = isP1Win ? '#0088ff' : '#ff2d78';
-          const winTxt = `${this.koBanner.winnerName} WIN!!`;
-          const downTxt = `${this.koBanner.loserName} K.O.!`;
-          const fontSz = view.isCompact ? 17 : 23;
-          const plateY = view.isCompact ? 46 : 66;
-          ctx.font = `400 ${fontSz}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
-          const tw = Math.min(view.cssW - 40, Math.max(170, ctx.measureText(winTxt).width + 44));
-          const ph = view.isCompact ? 34 : 44;
-          ctx.fillStyle = plateCol;
-          ctx.strokeStyle = '#1c103b';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.roundRect(-tw * 0.5, plateY - ph * 0.5, tw, ph, ph * 0.5);
-          ctx.fill();
-          ctx.stroke();
+          if (this.koBanner.winnerName) {
+            const isP1Win = this.koBanner.winnerOwner === 'p1';
+            const plateCol = isP1Win ? '#0ea5e9' : '#f43f8e';
+            const winTxt = `${this.koBanner.winnerName} WIN!!`;
+            const downTxt = `${this.koBanner.loserName} K.O.!`;
+            const fontSz = view.isCompact ? 17 : 23;
+            const plateY = view.isCompact ? 46 : 66;
+            oCtx.font = `400 ${fontSz}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
+            const tw = Math.min(view.cssW - 40, Math.max(170, oCtx.measureText(winTxt).width + 44));
+            const ph = view.isCompact ? 34 : 44;
+            oCtx.fillStyle = plateCol;
+            oCtx.strokeStyle = '#1c103b';
+            oCtx.lineWidth = 4;
+            oCtx.beginPath();
+            oCtx.roundRect(-tw * 0.5, plateY - ph * 0.5, tw, ph, ph * 0.5);
+            oCtx.fill();
+            oCtx.stroke();
 
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#1c103b';
-          ctx.lineWidth = 4;
-          ctx.strokeText(winTxt, 0, plateY + 1, tw - 20);
-          ctx.fillText(winTxt, 0, plateY + 1, tw - 20);
+            oCtx.fillStyle = '#ffffff';
+            oCtx.strokeStyle = '#1c103b';
+            oCtx.lineWidth = 4;
+            oCtx.strokeText(winTxt, 0, plateY + 1, tw - 20);
+            oCtx.fillText(winTxt, 0, plateY + 1, tw - 20);
 
-          ctx.font = `900 ${view.isCompact ? 12.5 : 15}px "M PLUS Rounded 1c", sans-serif`;
-          ctx.fillStyle = '#ffccd5';
-          ctx.strokeStyle = '#1c103b';
-          ctx.lineWidth = 4;
-          ctx.strokeText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
-          ctx.fillText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
+            oCtx.font = `900 ${view.isCompact ? 12.5 : 15}px "M PLUS Rounded 1c", sans-serif`;
+            oCtx.fillStyle = '#ffccd5';
+            oCtx.strokeStyle = '#1c103b';
+            oCtx.lineWidth = 4;
+            oCtx.strokeText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
+            oCtx.fillText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
+          }
+          oCtx.restore();
+        } else {
+          this.koBanner = null;
         }
-        ctx.restore();
-      } else {
-        this.koBanner = null;
       }
-    }
 
-    if (this.roundCutin) {
-      const el = now - this.roundCutin.born;
-      if (el < this.roundCutin.dur) {
-        const p = el / this.roundCutin.dur;
-        const alpha = p < 0.18 ? p / 0.18 : (p > 0.74 ? Math.max(0, (1 - p) / 0.26) : 1);
-        const bandY = Math.round(view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.44);
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = 'rgba(20, 11, 46, 0.54)';
-        ctx.fillRect(0, bandY - 34, view.cssW, 68);
-        ctx.font = `400 ${view.isCompact ? 32 : 46}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 8;
-        ctx.fillStyle = '#ffe047';
-        ctx.strokeText(this.roundCutin.text, view.cssW * 0.5, bandY + 2);
-        ctx.fillText(this.roundCutin.text, view.cssW * 0.5, bandY + 2);
-        ctx.restore();
-      } else {
-        this.roundCutin = null;
+      if (this.roundCutin) {
+        const el = now - this.roundCutin.born;
+        if (el < this.roundCutin.dur) {
+          const p = el / this.roundCutin.dur;
+          const alpha = p < 0.18 ? p / 0.18 : (p > 0.74 ? Math.max(0, (1 - p) / 0.26) : 1);
+          const bandY = Math.round(view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.44);
+          oCtx.save();
+          oCtx.globalAlpha = alpha;
+          const bandGrad = oCtx.createLinearGradient(0, bandY - 34, 0, bandY + 34);
+          bandGrad.addColorStop(0, 'rgba(30, 16, 68, 0.60)');
+          bandGrad.addColorStop(1, 'rgba(16, 8, 40, 0.66)');
+          oCtx.fillStyle = this._legacyRagdollRender ? 'rgba(20, 11, 46, 0.54)' : bandGrad;
+          oCtx.fillRect(0, bandY - 34, view.cssW, 68);
+          if (!this._legacyRagdollRender) {
+            oCtx.strokeStyle = 'rgba(255, 224, 71, 0.78)';
+            oCtx.lineWidth = 2.5;
+            oCtx.beginPath();
+            oCtx.moveTo(0, bandY - 34); oCtx.lineTo(view.cssW, bandY - 34);
+            oCtx.moveTo(0, bandY + 34); oCtx.lineTo(view.cssW, bandY + 34);
+            oCtx.stroke();
+          }
+          oCtx.font = `400 ${view.isCompact ? 32 : 46}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
+          oCtx.textAlign = 'center';
+          oCtx.textBaseline = 'middle';
+          oCtx.strokeStyle = '#1c103b';
+          oCtx.lineWidth = 8;
+          oCtx.fillStyle = '#ffe047';
+          oCtx.strokeText(this.roundCutin.text, view.cssW * 0.5, bandY + 2);
+          oCtx.fillText(this.roundCutin.text, view.cssW * 0.5, bandY + 2);
+          oCtx.restore();
+        } else {
+          this.roundCutin = null;
+        }
       }
-    }
 
-    if (this.spCutin) {
-      this.drawSpCutinOverlay(ctx, view, now);
-    }
+      if (this.spCutin) {
+        this.drawSpCutinOverlay(oCtx, view, now);
+      }
+    };
 
-    battleShaderFX.renderFrom2D(this.canvas, now);
+    if (usePixi) {
+      const cw = this.canvas.width;
+      const ch = this.canvas.height;
+      const oCvs = this.overlayCanvas;
+      const oCtx = this.overlayCtx;
+      if (oCvs.width !== cw || oCvs.height !== ch) {
+        oCvs.width = cw;
+        oCvs.height = ch;
+      }
+      oCtx.setTransform(1, 0, 0, 1, 0, 0);
+      oCtx.clearRect(0, 0, cw, ch);
+      oCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      oCtx.save();
+      oCtx.imageSmoothingEnabled = true;
+      oCtx.imageSmoothingQuality = 'high';
+      renderTopOverlays(oCtx);
+      oCtx.restore();
+
+      const invDpr = 1 / Math.max(1, view.dpr);
+      this.pixiHost.syncSize(view.cssW, view.cssH, view.dpr);
+      if (this.pixiHost.beginFrame(now)) {
+        const baseSp = this.pixiHost.syncCanvasBridge('baseStage', this.canvas, this.pixiHost.layers.bgLayer, 0);
+        if (baseSp) baseSp.scale.set(invDpr, invDpr);
+
+        syncRagdollPixiCamera(this.pixiHost, view, { zoomFactor, zoomFocusX, zoomFocusY }, camSample);
+        renderRagdollPixiVfx(this.pixiHost, this, view, now);
+
+        const hudSp = this.pixiHost.syncCanvasBridge('topOverlay', this.overlayCanvas, this.pixiHost.layers.hudLayer, 0);
+        if (hudSp) hudSp.scale.set(invDpr, invDpr);
+
+        this.pixiHost.endAndRender();
+      }
+    } else {
+      renderTopOverlays(ctx);
+      battleShaderFX.renderFrom2D(this.canvas, now);
+    }
+  }
+
+  getRenderCanvas() {
+    return this.pixiHost?.getOutputCanvas() || this.canvas;
   }
 
   destroy() {
     this.running = false;
     setBgmIntensity('normal');
     battleShaderFX.clear();
+    this.pixiHost?.destroy();
+    this.pixiHost = null;
+    this.overlayCanvas = null;
+    this.overlayCtx = null;
+    if (this.canvas?.style) this.canvas.style.opacity = '1';
     this.timers?.clearAll();
     this.canvas.width = 1080;
     this.canvas.height = 1080;
