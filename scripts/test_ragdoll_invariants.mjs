@@ -870,6 +870,63 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
+// Test 21 (v12.27): 地上キャンセル即ガード割り込み（パンチ・キック・タメ・クールダウン中から即ガード）＆ラウンド開始前ガード先行受付
+{
+  // 1) パンチ動作中（発生・判定中）・キック動作中・タメ中から即座にガードへ割り込み切替！
+  const { g: gc } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gc.triggerAction('p1', 'punch');
+  advanceMs(gc, 40); // パンチ動作中！
+  const cancelFromPunch = gc.triggerAction('p1', 'guard', virtualNowMs, { hold: true }) && gc.p1.action?.kind === 'guard';
+  gc.releaseGuard('p1', virtualNowMs);
+  advanceMs(gc, 440);
+  gc.triggerAction('p1', 'kick');
+  advanceMs(gc, 50); // キック動作中！
+  const wasKick = gc.p1.action?.kind === 'kick';
+  const cancelFromKick = wasKick && gc.triggerAction('p1', 'guard', virtualNowMs, { hold: true }) && gc.p1.action?.kind === 'guard';
+  gc.releaseGuard('p1', virtualNowMs);
+  advanceMs(gc, 440);
+  gc.actionChargeStart('upper');
+  const cancelFromCharge = gc.triggerAction('p1', 'guard', virtualNowMs, { hold: false }) && gc.p1.action?.kind === 'guard' && gc.p1.chargingMove === null;
+  // 被弾スタン中＆空中では割り込み不可を維持！
+  gc.p1.action = null;
+  gc.p1.stunUntil = virtualNowMs + 300;
+  const blockedWhileStunned = !gc.canStartAction(gc.p1, virtualNowMs, 'guard');
+  gc.p1.stunUntil = 0;
+  gc.p1.grounded = false;
+  const blockedWhileAirborne = !gc.canStartAction(gc.p1, virtualNowMs, 'guard');
+  gc.destroy();
+
+  // 2) ラウンド開始前（readyLocked中）にガード長押し → 解禁0フレーム目で即ガード発動し開幕パンチを0ダメで受けきる！
+  const { g: gr } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gr.readyLocked = true;
+  const preAccepted = gr.triggerAction('p1', 'guard', virtualNowMs, { hold: true });
+  gr.unlockAfterGo();
+  const guardUpFrame0 = gr.p1.action?.kind === 'guard' && gr.p1.action.held === true;
+  gr.triggerAction('p2', 'punch', virtualNowMs);
+  advanceMs(gr, 240);
+  const blockedOpeningPunch = gr.p1.hp === gr.p1.maxHp;
+  gr.destroy();
+
+  // 3) 次ラウンド移行中（roundPauseUntil中）にガード長押し継続 → ラウンド開始0フレーム目で開幕SPも安全ガード！
+  const { g: gn } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gn.triggerAction('p1', 'guard', virtualNowMs, { hold: true });
+  gn.resetPositionsForNextRound();
+  gn.p2.spGauge = 100;
+  // roundPauseUntil終了直前まで待機して解禁フレームへ
+  const waitMs = Math.max(0, gn.roundPauseUntil - virtualNowMs) + 20;
+  advanceMs(gn, waitMs);
+  const nextRoundGuardUp = gn.p1.action?.kind === 'guard';
+  gn.destroy();
+
+  check(
+    'v12.27 地上キャンセル即ガード割り込み（殴り/蹴り/タメ→即ガード）＆ラウンド開始前ガード先行受付',
+    cancelFromPunch && cancelFromKick && cancelFromCharge &&
+    blockedWhileStunned && blockedWhileAirborne &&
+    preAccepted && guardUpFrame0 && blockedOpeningPunch && nextRoundGuardUp,
+    `punch=${cancelFromPunch}, kick=${cancelFromKick}, charge=${cancelFromCharge}, stunBlk=${blockedWhileStunned}, airBlk=${blockedWhileAirborne}, pre=${preAccepted}, f0=${guardUpFrame0}, blkOpen=${blockedOpeningPunch}, nextRnd=${nextRoundGuardUp}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

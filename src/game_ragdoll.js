@@ -198,6 +198,8 @@ export class RagdollBrawlGame {
     this.slowMoActive = false;
     this.koSequence = null;
     this._redShieldCanvas = null;
+    this._rimCanvas = null;
+    this._rimCtx = null;
     this._legacyRagdollRender = false;
     this.pixiHost = new PixiStageHost(canvas, { preloadAssets: RAGDOLL_PIXI_VFX_ASSETS });
     this.overlayCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -242,6 +244,7 @@ export class RagdollBrawlGame {
       guardReleasedAt: 0,
       guardCrackedAt: 0,
       guardResetAt: 0,
+      guardHeldInput: false,
       airKickReadyUntil: 0,
       upperJuggledUntil: 0,
       upperWhiffVulnerable: false,
@@ -473,6 +476,16 @@ export class RagdollBrawlGame {
     if (!actor.grounded) {
       return false;
     }
+    // v12.27 地上ガード割り込みキャンセル：地上にいるときは通常攻撃（パンチ/アッパー/キック/投げ）・タメ・硬直/クールダウン中からでも即座にガードへ切替可能！
+    // ※自身のSP発生/判定中および被弾スタン中（上で除外済み）は除く
+    if (kind === 'guard') {
+      if (actor.action && actor.action.kind === 'guard') return false;
+      if (actor.action && actor.action.kind === 'sp') {
+        const spPh = this.getActionPhase(actor, now);
+        if (spPh.phase === 'startup' || spPh.phase === 'active') return false;
+      }
+      return true;
+    }
     // 瞬時カウンター操作性：ガード中に相手が強攻撃を構えた時は20ms経過後から即座に弱攻撃等で割り込み切替可能！
     if (actor.action && actor.action.kind === 'guard') {
       const ph = this.getActionPhase(actor, now);
@@ -497,6 +510,21 @@ export class RagdollBrawlGame {
     const actor = targetKey === 'p1' ? this.p1 : this.p2;
     const foe = targetKey === 'p1' ? this.p2 : this.p1;
     if (!actor) return false;
+
+    if (kind === 'guard' && opts.hold && !opts.fromBuffer) {
+      actor.guardHeldInput = true;
+    }
+
+    // v12.27 ラウンド開始前（READY/GOロック中・次ラウンド移行演出中）のガード先行受付！
+    // 開幕いきなり殴られたりSP発動されても、解禁1フレーム目で確実にガードが張れる！
+    if (kind === 'guard' && !opts.fromBuffer && !this.paused && !this.finished && !this.koSequence && actor.hp > 0 && (this.readyLocked || now < this.roundPauseUntil)) {
+      actor.bufferedInput = {
+        kind: 'guard',
+        opts: { hold: Boolean(opts.hold), fromBuffer: true },
+        expiresAt: opts.hold ? Infinity : (Math.max(now, this.roundPauseUntil || now) + 950)
+      };
+      return true;
+    }
 
     // 案A：相手のSP暗転中（Super Freeze）の特別応答：① 暗転返しSP CLASH!! ② 先行ガード入力！
     if (this.spCutin && !this.paused && !this.readyLocked && !this.finished && !this.koSequence && !this.finishZoom && actor.hp > 0) {
@@ -549,6 +577,11 @@ export class RagdollBrawlGame {
     }
     actor.bufferedInput = null;
     if (actor.chargingMove) actor.chargingMove = null;
+    if (kind === 'guard') {
+      actor.cooldownUntil = 0;
+      actor.punchComboStep = 0;
+      actor.punchComboUntil = 0;
+    }
     if (actor.action && actor.action.kind === 'guard' && kind !== 'guard') {
       actor.guardReleasedAt = now;
     }
@@ -666,8 +699,15 @@ export class RagdollBrawlGame {
   releaseGuard(targetKey, now = performance.now()) {
     const actor = targetKey === 'p1' ? this.p1 : this.p2;
     if (!actor) return;
+    actor.guardHeldInput = false;
     if (actor.bufferedInput?.kind === 'guard' && actor.bufferedInput.opts?.hold) {
-      actor.bufferedInput.opts.hold = false;
+      if (this.readyLocked || now < this.roundPauseUntil) {
+        // ラウンド開始前にボタンを離した場合は、長押し維持を解除して直前タップ分の短い先行のみ残す
+        actor.bufferedInput.opts.hold = false;
+        actor.bufferedInput.expiresAt = now + 260;
+      } else {
+        actor.bufferedInput.opts.hold = false;
+      }
     }
     if (!actor.action || actor.action.kind !== 'guard') return;
     actor.action.held = false;
@@ -1848,7 +1888,30 @@ export class RagdollBrawlGame {
     }
   }
 
+  flushPreBufferedGuards(now) {
+    if (this.paused || this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.koSequence || now < this.roundPauseUntil) {
+      return;
+    }
+    for (const f of [this.p1, this.p2]) {
+      if (!f || f.hp <= 0) continue;
+      if (f.bufferedInput?.kind === 'guard') {
+        if (now > f.bufferedInput.expiresAt) {
+          f.bufferedInput = null;
+        } else if (this.canStartAction(f, now, 'guard')) {
+          const bi = f.bufferedInput;
+          f.bufferedInput = null;
+          this.triggerAction(f.owner, 'guard', now, bi.opts);
+          continue;
+        }
+      }
+      if (f.guardHeldInput && this.canStartAction(f, now, 'guard')) {
+        this.triggerAction(f.owner, 'guard', now, { hold: true, fromBuffer: true });
+      }
+    }
+  }
+
   stepPhysics(now) {
+    this.flushPreBufferedGuards(now);
     // 遅延ダメージ赤バー追従（ガード自然回復は stepDisplayHpAndKo で一切阻害されず一定速度進行！）
     for (const f of [this.p1, this.p2]) {
       if (f.displayHp > f.hp) {
@@ -2026,7 +2089,9 @@ export class RagdollBrawlGame {
       f.upperLandingPunishUntil = 0;
       f.spBlockedPunishUntil = 0;
       f.chargingMove = null;
-      f.bufferedInput = null;
+      f.bufferedInput = f.guardHeldInput
+        ? { kind: 'guard', opts: { hold: true, fromBuffer: true }, expiresAt: Infinity }
+        : null;
       f.action = null;
       f.hurtUntil = 0;
       f.stunUntil = 0;
@@ -2058,8 +2123,10 @@ export class RagdollBrawlGame {
     this.roundCutin = null;
     this.roundPauseUntil = 0;
     this.phaseMachine.transition(MATCH_PHASES.PLAYER_AIM);
+    // ラウンド開始前からガードを押しっぱなし／直前先行タップしていた場合、解禁0フレーム目で即ガード発動！
+    this.flushPreBufferedGuards(now);
     this.callbacks.onTurn?.('弱 ＞ 強 ＞ ガード ＞ 弱（長押し離しで跳びアッパー＆投げ）！体力0でK.O.決着！');
-    this.notifySpUI();
+    this.notifySpUI(now);
   }
 
   shiftTimersAfterSpFreeze(freezeMs) {
@@ -2226,6 +2293,7 @@ export class RagdollBrawlGame {
           this.physicsAccum += dt;
           let sub = 0;
           while (this.physicsAccum >= FIXED_DT && sub < 3) {
+            this.flushPreBufferedGuards(now);
             this.updateCpuAI(now);
             this.stepPhysics(now);
             this.physicsAccum -= FIXED_DT;
@@ -2726,11 +2794,19 @@ export class RagdollBrawlGame {
     }
 
     // ビッグキャラ本体（カスタム技ポーズ写真 ＞ MediaPipe骨格自動変形 ＞ フォールバック）
-    // v12.26 予備動作リムライト発光：
-    //   ・強攻撃（キック／投げ）：オレンジ全身リム発光（＋PixiJS側で黄金十字キラッ！複合）
-    //   ・弱攻撃（パンチ／アッパー）：ローズピンク全身リム発光のみ（十字キラッ無しで一目で区別！）
+    // v12.27 極濃3層リムライト発光（オフスクリーン実ポーズシルエット抽出により、昼の明るい背景でも視認性3倍！）
+    //   ・強攻撃（キック／投げ）：極濃オレンジ＋黄金エッジ全身リム（＋PixiJS側で黄金十字キラッ！複合）
+    //   ・弱攻撃（パンチ／アッパー）：極濃ホットピンク＋ブライトローズ全身リムのみ（十字キラッ無しで一目判別！）
     ctx.save();
     ctx.rotate(f.angle);
+    const drawOpts = {
+      drawSize: FIGHTER_DRAW_SIZE,
+      facing: f.facing,
+      pose,
+      poseProgress: ph.progress,
+      isHurt,
+      timeSec: now * 0.001
+    };
     const showStartupRim = Boolean(
       !this._legacyRagdollRender &&
       act &&
@@ -2739,35 +2815,71 @@ export class RagdollBrawlGame {
     );
     if (showStartupRim) {
       const isStrongRim = act.kind === 'kick' || act.kind === 'throw';
-      const rimPulse = 0.78 + 0.26 * Math.sin(ph.progress * Math.PI);
-      const rimColor = isStrongRim ? 'rgba(255, 116, 16, 0.98)' : 'rgba(255, 42, 146, 0.98)';
-      const drawOpts = {
-        drawSize: FIGHTER_DRAW_SIZE,
-        facing: f.facing,
-        pose,
-        poseProgress: ph.progress,
-        isHurt,
-        timeSec: now * 0.001
-      };
-      // 2重ソフトハローパスで実写キャラの全身シルエット輪郭だけを鮮やかに発光！
-      ctx.save();
-      ctx.shadowColor = rimColor;
-      ctx.shadowBlur = (isStrongRim ? 26 : 22) * rimPulse;
-      drawHybridActionFighter(ctx, f.fighter, drawOpts);
-      ctx.shadowBlur = (isStrongRim ? 12 : 10) * rimPulse;
-      drawHybridActionFighter(ctx, f.fighter, drawOpts);
-      ctx.restore();
-      // 本体写真をくっきり最前面に重ねて顔・服装の鮮明さを100%保持！
+      const rimPulse = 0.84 + 0.22 * Math.sin(ph.progress * Math.PI);
+      const outerCol = isStrongRim ? '#ff5500' : '#ff0078';
+      const innerCol = isStrongRim ? '#ffe047' : '#ff8cd8';
+      const bloomCol = isStrongRim ? 'rgba(255, 118, 0, 0.98)' : 'rgba(255, 16, 138, 0.98)';
+
+      if (typeof document !== 'undefined') {
+        if (!this._rimCanvas) {
+          this._rimCanvas = document.createElement('canvas');
+          this._rimCanvas.width = 380;
+          this._rimCanvas.height = 380;
+          this._rimCtx = this._rimCanvas.getContext('2d');
+        }
+        const rCtx = this._rimCtx;
+        if (rCtx) {
+          const half = 190;
+          // 1) 実ポーズのシルエットを単色抽出（手足の骨格変形にも100%完全追従！）
+          rCtx.setTransform(1, 0, 0, 1, 0, 0);
+          rCtx.globalCompositeOperation = 'source-over';
+          rCtx.clearRect(0, 0, 380, 380);
+          rCtx.save();
+          rCtx.translate(half, half);
+          drawHybridActionFighter(rCtx, f.fighter, drawOpts);
+          rCtx.globalCompositeOperation = 'source-in';
+          rCtx.fillStyle = outerCol;
+          rCtx.fillRect(-half, -half, 380, 380);
+          rCtx.restore();
+
+          // 2) 外側：極濃ネオンブルーム＋8方向ソリッド太輪郭（昼の明るい背景でも白飛び・薄れゼロ！）
+          ctx.save();
+          ctx.shadowColor = bloomCol;
+          ctx.shadowBlur = (isStrongRim ? 26 : 24) * rimPulse;
+          const rOut = (isStrongRim ? 8.5 : 8.0) * rimPulse;
+          ctx.globalAlpha = 0.92;
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            ctx.drawImage(this._rimCanvas, -half + Math.cos(a) * rOut, -half + Math.sin(a) * rOut);
+          }
+          ctx.restore();
+
+          // 3) 内側：鮮烈ハイライトエッジ（キャラ境界にピシッと光る高輝度ライン）
+          rCtx.save();
+          rCtx.globalCompositeOperation = 'source-in';
+          rCtx.fillStyle = innerCol;
+          rCtx.fillRect(0, 0, 380, 380);
+          rCtx.restore();
+          ctx.save();
+          ctx.globalAlpha = 0.88;
+          const rIn = 3.8 * rimPulse;
+          for (let k = 0; k < 4; k++) {
+            const a = (k * Math.PI) / 2 + Math.PI / 4;
+            ctx.drawImage(this._rimCanvas, -half + Math.cos(a) * rIn, -half + Math.sin(a) * rIn);
+          }
+          ctx.restore();
+        }
+      } else {
+        ctx.save();
+        ctx.shadowColor = bloomCol;
+        ctx.shadowBlur = 24 * rimPulse;
+        drawHybridActionFighter(ctx, f.fighter, drawOpts);
+        ctx.restore();
+      }
+      // 4) 本体写真をくっきり最前面に重ねて顔・服装の鮮明さを100%保持！
       drawHybridActionFighter(ctx, f.fighter, drawOpts);
     } else {
-      drawHybridActionFighter(ctx, f.fighter, {
-        drawSize: FIGHTER_DRAW_SIZE,
-        facing: f.facing,
-        pose,
-        poseProgress: ph.progress,
-        isHurt,
-        timeSec: now * 0.001
-      });
+      drawHybridActionFighter(ctx, f.fighter, drawOpts);
     }
     ctx.restore();
 
@@ -3053,67 +3165,121 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // 頭上ミニ識別マーカー（KO時は敗者へ赤「K.O.!」＆ピヨ星、勝者へ金色「WIN!」を表示して一目瞭然に！）
+    // 頭上ミニ識別マーカー（v12.27: 5芒星スピニングピヨ星＆3Dジュエル識別シェブロンへ刷新！）
     const appSt = getAppSettings();
-    const tagCol = f.owner === 'p1' ? '#00b4ff' : '#ff2d78';
     const tagY = -FIGHTER_DRAW_SIZE * 0.52;
     if (this.koSequence && f.hp <= 0) {
-      // 敗者頭上のピヨ星＆赤「K.O.!」バッジ
+      // 敗者頭上の立体5芒星スピニングピヨ星＆3D「K.O.!」バッジ
       ctx.save();
       for (let i = 0; i < 3; i++) {
-        const ang = now * 0.008 + (i * Math.PI * 2) / 3;
-        const sx = Math.cos(ang) * 44;
+        const ang = now * 0.0075 + (i * Math.PI * 2) / 3;
+        const sx = Math.cos(ang) * 48;
         const sy = tagY - 8 + Math.sin(ang) * 12;
-        ctx.fillStyle = i % 2 === 0 ? '#ffe047' : '#ff2442';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.4;
+        const rOut = 9.5 + Math.sin(now * 0.014 + i) * 1.6;
+        const rIn = rOut * 0.45;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(now * 0.009 + i);
         ctx.beginPath();
-        ctx.arc(sx, sy, 7.5, 0, Math.PI * 2);
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 === 0 ? rOut : rIn;
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        const sg = ctx.createLinearGradient(0, -rOut, 0, rOut);
+        if (i % 2 === 0) {
+          sg.addColorStop(0, '#fff9b0');
+          sg.addColorStop(0.55, '#ffe047');
+          sg.addColorStop(1, '#f59e0b');
+        } else {
+          sg.addColorStop(0, '#ffc2d4');
+          sg.addColorStop(0.55, '#ff3b6b');
+          sg.addColorStop(1, '#be123c');
+        }
+        ctx.fillStyle = sg;
         ctx.fill();
+        ctx.strokeStyle = '#180d36';
+        ctx.lineWidth = 2.1;
         ctx.stroke();
+        ctx.restore();
       }
-      ctx.font = '900 22px "Luckiest Guy", "RocknRoll One", sans-serif';
+      ctx.font = '900 23px "Luckiest Guy", "RocknRoll One", sans-serif';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 6;
-      ctx.fillStyle = '#ff2442';
-      ctx.strokeText('K.O.!', 0, tagY - 26);
-      ctx.fillText('K.O.!', 0, tagY - 26);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8.5;
+      ctx.strokeText('K.O.!', 0, tagY - 28);
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = 5;
+      ctx.strokeText('K.O.!', 0, tagY - 28);
+      const koG = ctx.createLinearGradient(0, tagY - 46, 0, tagY - 24);
+      koG.addColorStop(0, '#ff85a1');
+      koG.addColorStop(0.5, '#ff2442');
+      koG.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = koG;
+      ctx.fillText('K.O.!', 0, tagY - 28);
       ctx.restore();
     } else if (this.koSequence && this.koSequence.winner === f && !this.koBanner) {
-      // 勝者頭上の金色クラウン光輪＆「WIN!」マーカー（中央KOバナー表示中は文字被りゼロのため省略）
+      // 勝者頭上の金色「WIN!」マーカー（中央KOバナー表示中は文字被りゼロのため省略）
       ctx.save();
       ctx.font = '900 22px "Luckiest Guy", "RocknRoll One", sans-serif';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1c103b';
+      ctx.strokeStyle = '#180d36';
       ctx.lineWidth = 6;
       ctx.fillStyle = '#ffe047';
       ctx.strokeText('WIN!', 0, tagY - 18);
       ctx.fillText('WIN!', 0, tagY - 18);
       ctx.restore();
     } else {
-      ctx.fillStyle = tagCol;
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3;
+      // 3D光沢ジュエル識別シェブロン（GAME 01/02パレット完全統一）
+      ctx.save();
+      const isP1Tag = f.owner === 'p1';
+      ctx.shadowColor = 'rgba(18, 10, 42, 0.36)';
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 2;
+      const tg = ctx.createLinearGradient(0, tagY - 14, 0, tagY + 3);
+      if (isP1Tag) {
+        tg.addColorStop(0, '#7df0ff');
+        tg.addColorStop(0.55, '#0ea5e9');
+        tg.addColorStop(1, '#0369a1');
+      } else {
+        tg.addColorStop(0, '#ff9bd0');
+        tg.addColorStop(0.55, '#f43f8e');
+        tg.addColorStop(1, '#be125c');
+      }
+      ctx.fillStyle = tg;
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = 2.8;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-10, tagY - 12);
-      ctx.lineTo(10, tagY - 12);
-      ctx.lineTo(0, tagY + 2);
+      ctx.moveTo(-11, tagY - 13);
+      ctx.lineTo(11, tagY - 13);
+      ctx.lineTo(0, tagY + 3);
       ctx.closePath();
       ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.stroke();
+      // 上端ガラス光沢
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, tagY - 10.5);
+      ctx.lineTo(7.5, tagY - 10.5);
       ctx.stroke();
       if (appSt.colorblindAssist) {
         ctx.font = '900 13px "M PLUS Rounded 1c", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#1c103b';
+        ctx.strokeStyle = '#180d36';
         ctx.lineWidth = 3;
-        const sym = f.owner === 'p1' ? '★' : '◆';
-        ctx.strokeText(sym, 0, tagY - 16);
-        ctx.fillText(sym, 0, tagY - 16);
+        const sym = isP1Tag ? '★' : '◆';
+        ctx.strokeText(sym, 0, tagY - 17);
+        ctx.fillText(sym, 0, tagY - 17);
       }
+      ctx.restore();
     }
 
     ctx.restore();
@@ -3439,19 +3605,34 @@ export class RagdollBrawlGame {
         ctx.textAlign = isP1 ? 'left' : 'right';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
-        ctx.font = `900 ${isCompact ? 25 : 33}px "Luckiest Guy", "RocknRoll One", sans-serif`;
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = isCompact ? 6.5 : 8;
-        ctx.fillStyle = cb.isAir ? '#38bdf8' : '#ffe047';
+        const hitFontSz = isCompact ? 26 : 34;
+        ctx.font = `900 ${hitFontSz}px "Luckiest Guy", "RocknRoll One", sans-serif`;
         const hitLabel = `${cb.count} HITS${cb.count >= 3 ? '!!' : '!'}`;
+        // 3D立体ダブルストローク＋メタリック縦グラデ
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = isCompact ? 9 : 11.5;
         ctx.strokeText(hitLabel, 0, 0);
+        ctx.strokeStyle = '#180d36';
+        ctx.lineWidth = isCompact ? 6 : 7.5;
+        ctx.strokeText(hitLabel, 0, 0);
+        const cg = ctx.createLinearGradient(0, -hitFontSz * 0.5, 0, hitFontSz * 0.5);
+        if (cb.isAir) {
+          cg.addColorStop(0, '#e0faff');
+          cg.addColorStop(0.5, '#38bdf8');
+          cg.addColorStop(1, '#0284c7');
+        } else {
+          cg.addColorStop(0, '#fff9b0');
+          cg.addColorStop(0.48, '#ffd43b');
+          cg.addColorStop(1, '#ff6b00');
+        }
+        ctx.fillStyle = cg;
         ctx.fillText(hitLabel, 0, 0);
         if (cb.isAir) {
           ctx.font = `900 ${isCompact ? 11 : 13.5}px "M PLUS Rounded 1c", sans-serif`;
           ctx.lineWidth = 4;
           ctx.fillStyle = '#ffffff';
-          ctx.strokeText('AIR COMBO +20%', 0, isCompact ? 18 : 23);
-          ctx.fillText('AIR COMBO +20%', 0, isCompact ? 18 : 23);
+          ctx.strokeText('AIR COMBO +20%', 0, isCompact ? 19 : 24);
+          ctx.fillText('AIR COMBO +20%', 0, isCompact ? 19 : 24);
         }
         ctx.restore();
       }
@@ -3769,8 +3950,65 @@ export class RagdollBrawlGame {
     const p = Math.min(1, (now - ci.startAt) / Math.max(1, ci.dur));
     const { cssW, cssH, isCompact } = view;
     ctx.save();
-    ctx.fillStyle = ci.counterSp ? 'rgba(12, 6, 32, 0.80)' : 'rgba(16, 8, 36, 0.72)';
+    // シネマティック暗転ビネット（中央がほのかに明るく主役が映える！）
+    const bgVig = ctx.createRadialGradient(cssW * 0.5, cssH * 0.5, 40, cssW * 0.5, cssH * 0.5, Math.max(cssW, cssH) * 0.72);
+    bgVig.addColorStop(0, ci.counterSp ? 'rgba(30, 14, 66, 0.62)' : 'rgba(26, 12, 58, 0.56)');
+    bgVig.addColorStop(1, 'rgba(8, 4, 22, 0.86)');
+    ctx.fillStyle = bgVig;
     ctx.fillRect(0, 0, cssW, cssH);
+
+    const drawBandPolish = (bandH, isCrit = false) => {
+      // 上端ガラス光沢＆スピードストリーク
+      const gloss = ctx.createLinearGradient(0, -bandH * 0.5, 0, 0);
+      gloss.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+      gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = gloss;
+      ctx.fillRect(-cssW, -bandH * 0.5, cssW * 2, bandH * 0.5);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 3;
+      const drift = (now * 1.4) % 240;
+      for (let i = -3; i <= 3; i++) {
+        const y = i * (bandH * 0.14);
+        const x = ((i * 190 + drift) % (cssW * 1.4)) - cssW * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(x - 160, y);
+        ctx.lineTo(x + 160, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 上下3Dメタリックゴールド＋ネイビー二重フレーム
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(-cssW, -bandH * 0.5); ctx.lineTo(cssW, -bandH * 0.5);
+      ctx.moveTo(-cssW, bandH * 0.5); ctx.lineTo(cssW, bandH * 0.5);
+      ctx.stroke();
+      ctx.strokeStyle = isCrit ? '#fff3a0' : '#ffe066';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(-cssW, -bandH * 0.5); ctx.lineTo(cssW, -bandH * 0.5);
+      ctx.moveTo(-cssW, bandH * 0.5); ctx.lineTo(cssW, bandH * 0.5);
+      ctx.stroke();
+    };
+
+    const draw3DText = (txt, x, y, fontStr, topCol, midCol, botCol, wOut, wIn) => {
+      ctx.font = fontStr;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = wOut;
+      ctx.strokeText(txt, x, y);
+      ctx.strokeStyle = '#180d36';
+      ctx.lineWidth = wIn;
+      ctx.strokeText(txt, x, y);
+      const tg = ctx.createLinearGradient(0, y - 22, 0, y + 22);
+      tg.addColorStop(0, topCol);
+      tg.addColorStop(0.5, midCol);
+      tg.addColorStop(1, botCol);
+      ctx.fillStyle = tg;
+      ctx.fillText(txt, x, y);
+    };
 
     // 案A：暗転返しスプリットカットイン（VS ダブルSP相殺クラッシュ演出!!）
     if (ci.counterSp?.actor) {
@@ -3779,44 +4017,44 @@ export class RagdollBrawlGame {
       const profB = ci.counterSp.actor?.typeProfile || RAGDOLL_SP_TYPES.speed;
       const colsA = profA.bandGrad || ['#ff7b00', '#ffe047', '#ff2d78'];
       const colsB = profB.bandGrad || ['#00b4ff', '#38bdf8', '#c084fc'];
-      const bandH = isCompact ? 124 : 164;
+      const bandH = isCompact ? 128 : 168;
 
       ctx.save();
       ctx.translate(cssW * 0.5, cssH * 0.5);
-      ctx.rotate(-0.08);
+      ctx.rotate(-0.075);
 
-      // 左半分（先出しSP）
       const gradL = ctx.createLinearGradient(-cssW * 0.6, 0, 0, 0);
       gradL.addColorStop(0, colsA[0]);
       gradL.addColorStop(1, colsA[2]);
       ctx.fillStyle = gradL;
       ctx.fillRect(-cssW, -bandH * 0.5, cssW, bandH);
 
-      // 右半分（後出し暗転返しSP）
       const gradR = ctx.createLinearGradient(0, 0, cssW * 0.6, 0);
       gradR.addColorStop(0, colsB[2]);
       gradR.addColorStop(1, colsB[0]);
       ctx.fillStyle = gradR;
       ctx.fillRect(0, -bandH * 0.5, cssW, bandH);
 
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
+      drawBandPolish(bandH, true);
 
-      // 中央の稲妻スプリットライン
-      ctx.strokeStyle = '#ffe047';
-      ctx.lineWidth = 7;
+      // 中央の黄金稲妻スプリット＋発光コア
+      ctx.save();
+      ctx.shadowColor = '#ffe047';
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 10;
       ctx.beginPath();
-      ctx.moveTo(14, -bandH * 0.55);
-      ctx.lineTo(-10, 0);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(-14, bandH * 0.55);
+      ctx.moveTo(16, -bandH * 0.56); ctx.lineTo(-10, 0); ctx.lineTo(10, 0); ctx.lineTo(-16, bandH * 0.56);
       ctx.stroke();
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.restore();
 
-      const spSz = isCompact ? 108 : 144;
+      const spSz = isCompact ? 114 : 154;
       const spA = getFighterDrawable(ci.actor.fighter, false);
       const spB = getFighterDrawable(ci.counterSp.actor.fighter, false);
-      const slideIn = EASINGS.easeOutCubic(Math.min(1, cP * 1.8)) * 22;
+      const slideIn = EASINGS.easeOutCubic(Math.min(1, cP * 1.8)) * 26;
       if (spA) ctx.drawImage(spA, -cssW * 0.34 + slideIn - spSz * 0.5, -spSz * 0.5, spSz, spSz);
       if (spB) {
         ctx.save();
@@ -3829,62 +4067,73 @@ export class RagdollBrawlGame {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
-      ctx.font = `900 ${isCompact ? 22 : 30}px "Luckiest Guy", sans-serif`;
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 7;
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeText('SP CLASH!!', 0, -22);
-      ctx.fillText('SP CLASH!!', 0, -22);
-
-      ctx.font = `400 ${isCompact ? 24 : 34}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
-      ctx.lineWidth = 8;
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeText('暗転返し相殺!!', 0, 22);
-      ctx.fillText('暗転返し相殺!!', 0, 22);
+      draw3DText('SP CLASH!!', 0, -22, `900 ${isCompact ? 24 : 34}px "Luckiest Guy", sans-serif`, '#fffce0', '#ffe047', '#ff7b00', 11, 7);
+      draw3DText('暗転返し相殺!!', 0, 22, `400 ${isCompact ? 24 : 34}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`, '#ffffff', '#e0f2fe', '#7dd3fc', 11, 7);
       ctx.restore();
       ctx.restore();
       return;
     }
 
     const spProf = ci.actor?.typeProfile || RAGDOLL_SP_TYPES.power;
-    const cols = ci.isCritical ? ['#ff1e42', '#ffe047', '#ff6a00'] : (spProf.bandGrad || ['#ff7b00', '#ffe047', '#ff2d78']);
+    const cols = ci.isCritical ? ['#ff1e42', '#ff8c00', '#ffe047'] : (spProf.bandGrad || ['#ff7b00', '#ffe047', '#ff2d78']);
     ctx.save();
     ctx.translate(cssW * 0.5, cssH * 0.5);
-    ctx.rotate(-0.10);
-    const bandH = isCompact ? 116 : 156;
-    const grad = ctx.createLinearGradient(-cssW, 0, cssW, 0);
+    ctx.rotate(-0.085);
+    const bandH = isCompact ? 122 : 164;
+    const grad = ctx.createLinearGradient(-cssW * 0.6, 0, cssW * 0.6, 0);
     grad.addColorStop(0, cols[0]);
     grad.addColorStop(0.5, cols[1]);
     grad.addColorStop(1, cols[2]);
     ctx.fillStyle = grad;
     ctx.fillRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
-    ctx.strokeStyle = ci.isCritical ? '#ffe047' : '#1c103b';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
+
+    // ファイター背後の放射状スポットライト光輪
+    const spotX = -cssW * 0.24 + EASINGS.easeOutCubic(Math.min(1, p * 1.6)) * 30;
+    const spSpot = ctx.createRadialGradient(spotX, 0, 12, spotX, 0, bandH * 0.95);
+    spSpot.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+    spSpot.addColorStop(0.55, 'rgba(255, 232, 128, 0.26)');
+    spSpot.addColorStop(1, 'rgba(255, 232, 128, 0)');
+    ctx.fillStyle = spSpot;
+    ctx.fillRect(-cssW, -bandH * 0.5, cssW * 2, bandH);
+
+    drawBandPolish(bandH, ci.isCritical);
 
     const sprite = getFighterDrawable(ci.actor.fighter, false);
     if (sprite) {
-      const spSz = isCompact ? 114 : 152;
-      const slideX = -cssW * 0.24 + EASINGS.easeOutCubic(Math.min(1, p * 1.6)) * 28;
-      ctx.drawImage(sprite, slideX - spSz * 0.5, -spSz * 0.5, spSz, spSz);
+      const spSz = isCompact ? 122 : 166;
+      ctx.save();
+      ctx.shadowColor = 'rgba(20, 8, 42, 0.52)';
+      ctx.shadowBlur = 14;
+      ctx.drawImage(sprite, spotX - spSz * 0.5, -spSz * 0.5, spSz, spSz);
+      ctx.restore();
     }
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.font = `900 ${isCompact ? 20 : 28}px "Luckiest Guy", sans-serif`;
-    ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = 6;
-    ctx.fillStyle = ci.isCritical ? '#ffe047' : '#ffffff';
     const headerTxt = ci.isCritical ? 'CRITICAL SP!!' : 'SP SMASH!!';
-    ctx.strokeText(headerTxt, cssW * 0.08, -22);
-    ctx.fillText(headerTxt, cssW * 0.08, -22);
-
-    ctx.font = `400 ${isCompact ? 24 : 36}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
-    ctx.lineWidth = 8;
-    ctx.fillStyle = '#fff9c4';
-    ctx.strokeText(spProf.name, cssW * 0.08, 20);
-    ctx.fillText(spProf.name, cssW * 0.08, 20);
+    draw3DText(
+      headerTxt,
+      cssW * 0.08,
+      -24,
+      `900 ${isCompact ? 22 : 32}px "Luckiest Guy", sans-serif`,
+      '#fffce0',
+      ci.isCritical ? '#ffe047' : '#ffffff',
+      ci.isCritical ? '#ff5500' : '#bae6fd',
+      10,
+      6.5
+    );
+    draw3DText(
+      spProf.name,
+      cssW * 0.08,
+      20,
+      `400 ${isCompact ? 24 : 36}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`,
+      '#fffef0',
+      '#ffe875',
+      '#ff9900',
+      11.5,
+      7.5
+    );
     ctx.restore();
     ctx.restore();
   }
@@ -4157,7 +4406,7 @@ export class RagdollBrawlGame {
       }
     }
 
-    // ガードブレイク破砕シャード
+    // ガードブレイク破砕クリスタルシャード（ファセット光沢付き3Dガラス片！）
     this.shards = this.shards.filter((sh) => now - sh.born < sh.dur);
     for (const sh of this.shards) {
       const p = (now - sh.born) / sh.dur;
@@ -4169,15 +4418,20 @@ export class RagdollBrawlGame {
       ctx.globalAlpha = 1 - p;
       ctx.translate(sh.x, sh.y);
       ctx.rotate(sh.rot);
-      ctx.fillStyle = sh.color;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      const shg = ctx.createLinearGradient(0, -sh.sz * 0.65, 0, sh.sz * 0.55);
+      shg.addColorStop(0, '#ffffff');
+      shg.addColorStop(0.45, sh.color);
+      shg.addColorStop(1, '#0284c7');
+      ctx.fillStyle = shg;
       ctx.beginPath();
-      ctx.moveTo(0, -sh.sz * 0.65);
-      ctx.lineTo(sh.sz * 0.55, sh.sz * 0.5);
-      ctx.lineTo(-sh.sz * 0.45, sh.sz * 0.35);
+      ctx.moveTo(0, -sh.sz * 0.68);
+      ctx.lineTo(sh.sz * 0.56, sh.sz * 0.12);
+      ctx.lineTo(sh.sz * 0.22, sh.sz * 0.58);
+      ctx.lineTo(-sh.sz * 0.48, sh.sz * 0.28);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.restore();
     }
@@ -4251,7 +4505,50 @@ export class RagdollBrawlGame {
       ctx.restore();
     }
 
-    // セリフ吹き出し
+    // セリフ＆スタンプ吹き出し（3D光沢ガラス吹き出し＋下向きポインターしっぽ！）
+    const draw3DSpeechBubble = (bx, by, text, accentCol, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(bx, by);
+      ctx.font = '900 18px "M PLUS Rounded 1c", sans-serif';
+      const tw = Math.min(230, Math.max(92, ctx.measureText(text).width + 30));
+      const bh = 38;
+      ctx.shadowColor = 'rgba(18, 10, 42, 0.32)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      const bg = ctx.createLinearGradient(0, -bh * 0.5, 0, bh * 0.5);
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(1, '#eef6ff');
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = accentCol;
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.roundRect(-tw * 0.5, -bh * 0.5, tw, bh, 19);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.stroke();
+      // 吹き出し下向きしっぽ
+      ctx.fillStyle = '#eef6ff';
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5 - 2);
+      ctx.lineTo(7, bh * 0.5 - 2);
+      ctx.lineTo(0, bh * 0.5 + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = accentCol;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5);
+      ctx.lineTo(0, bh * 0.5 + 8);
+      ctx.lineTo(7, bh * 0.5);
+      ctx.stroke();
+      ctx.fillStyle = '#180d36';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 0.5, tw - 18);
+      ctx.restore();
+    };
+
     this.balloons = this.balloons.filter((b) => now - b.born < b.dur);
     for (const b of this.balloons) {
       const p = (now - b.born) / b.dur;
@@ -4259,23 +4556,9 @@ export class RagdollBrawlGame {
       const target = b.owner === 'p1' ? this.p1 : this.p2;
       const bx = Math.max(130, Math.min(WORLD_W - 130, target.x));
       const by = Math.max(106, target.y - FIGHTER_DRAW_SIZE * 0.56);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(bx, by);
-      ctx.font = '900 18px "M PLUS Rounded 1c", sans-serif';
-      const tw = Math.min(230, Math.max(92, ctx.measureText(b.text).width + 28));
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = b.col;
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.roundRect(-tw / 2, -19, tw, 38, 19); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#1c103b';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(b.text, 0, 1, tw - 18);
-      ctx.restore();
+      draw3DSpeechBubble(bx, by, b.text, b.col, alpha);
     }
 
-    // スタンプ吹き出し
     this.emoteBubbles = this.emoteBubbles.filter((b) => now - b.born < b.dur);
     for (const b of this.emoteBubbles) {
       const p = (now - b.born) / b.dur;
@@ -4283,21 +4566,8 @@ export class RagdollBrawlGame {
       const target = b.actor === 'p1' ? this.p1 : this.p2;
       const bx = Math.max(130, Math.min(WORLD_W - 130, target.x));
       const by = Math.max(104, target.y - FIGHTER_DRAW_SIZE * 0.62 - Math.min(18, p * 24));
-      const col = b.actor === 'p1' ? '#0088ff' : '#ff2d78';
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(bx, by);
-      ctx.font = '900 18px "M PLUS Rounded 1c", sans-serif';
-      const tw = Math.min(220, Math.max(84, ctx.measureText(b.text).width + 30));
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.roundRect(-tw / 2, -20, tw, 40, 20); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#1c103b';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(b.text, 0, 1, tw - 18);
-      ctx.restore();
+      const col = b.actor === 'p1' ? '#0ea5e9' : '#f43f8e';
+      draw3DSpeechBubble(bx, by, b.text, col, alpha);
     }
 
     ctx.restore();
@@ -4330,45 +4600,92 @@ export class RagdollBrawlGame {
           const centerY = Math.round(view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.36);
           oCtx.save();
           oCtx.globalAlpha = alpha;
+
+          // v12.27 GAME 01/02 FINISH!! と完全統一した商用3D決着バナー（背景光帯＋3層メタリックK.O.!!＋3Dウィング勝者プレート！）
+          const bandH = view.isCompact ? 96 : 128;
+          const bandGrad = oCtx.createLinearGradient(0, centerY - bandH * 0.5, 0, centerY + bandH * 0.5);
+          bandGrad.addColorStop(0, 'rgba(26, 12, 58, 0.58)');
+          bandGrad.addColorStop(0.5, 'rgba(42, 16, 76, 0.68)');
+          bandGrad.addColorStop(1, 'rgba(18, 8, 42, 0.62)');
+          oCtx.fillStyle = bandGrad;
+          oCtx.fillRect(0, centerY - bandH * 0.5, view.cssW, bandH);
+          oCtx.strokeStyle = '#ffe066';
+          oCtx.lineWidth = 3.5;
+          oCtx.beginPath();
+          oCtx.moveTo(0, centerY - bandH * 0.5); oCtx.lineTo(view.cssW, centerY - bandH * 0.5);
+          oCtx.moveTo(0, centerY + bandH * 0.5); oCtx.lineTo(view.cssW, centerY + bandH * 0.5);
+          oCtx.stroke();
+
           oCtx.translate(view.cssW * 0.5, centerY);
           oCtx.scale(sc, sc);
-          oCtx.font = `900 ${view.isCompact ? 62 : 94}px "Luckiest Guy", "RocknRoll One", sans-serif`;
+          const koFontSz = view.isCompact ? 62 : 92;
+          oCtx.font = `900 ${koFontSz}px "Luckiest Guy", "RocknRoll One", sans-serif`;
           oCtx.textAlign = 'center';
           oCtx.textBaseline = 'middle';
           oCtx.lineJoin = 'round';
-          oCtx.strokeStyle = '#1c103b';
-          oCtx.lineWidth = view.isCompact ? 12 : 16;
-          oCtx.fillStyle = '#ffe047';
-          oCtx.strokeText(this.koBanner.text, 0, 0);
-          oCtx.fillText(this.koBanner.text, 0, 0);
+          // 3層メタリック立体文字（白外枠 → 濃紺内枠 → 金→オレンジ→コーラル3D縦グラデ！）
+          oCtx.strokeStyle = '#ffffff';
+          oCtx.lineWidth = view.isCompact ? 17 : 23;
+          oCtx.strokeText(this.koBanner.text, 0, -2);
+          oCtx.strokeStyle = '#180d36';
+          oCtx.lineWidth = view.isCompact ? 10 : 14;
+          oCtx.strokeText(this.koBanner.text, 0, -2);
+          const koFill = oCtx.createLinearGradient(0, -koFontSz * 0.55, 0, koFontSz * 0.55);
+          koFill.addColorStop(0, '#fff9b0');
+          koFill.addColorStop(0.45, '#ffbe0b');
+          koFill.addColorStop(1, '#ff3d68');
+          oCtx.fillStyle = koFill;
+          oCtx.fillText(this.koBanner.text, 0, -2);
 
           if (this.koBanner.winnerName) {
             const isP1Win = this.koBanner.winnerOwner === 'p1';
-            const plateCol = isP1Win ? '#0ea5e9' : '#f43f8e';
             const winTxt = `${this.koBanner.winnerName} WIN!!`;
             const downTxt = `${this.koBanner.loserName} K.O.!`;
             const fontSz = view.isCompact ? 17 : 23;
-            const plateY = view.isCompact ? 46 : 66;
+            const plateY = view.isCompact ? 50 : 72;
             oCtx.font = `400 ${fontSz}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
-            const tw = Math.min(view.cssW - 40, Math.max(170, oCtx.measureText(winTxt).width + 44));
-            const ph = view.isCompact ? 34 : 44;
-            oCtx.fillStyle = plateCol;
-            oCtx.strokeStyle = '#1c103b';
-            oCtx.lineWidth = 4;
+            const tw = Math.min(view.cssW - 40, Math.max(186, oCtx.measureText(winTxt).width + 52));
+            const ph = view.isCompact ? 36 : 46;
+
+            // 3D光沢チームカラー勝者プレート（GAME 01/02 HUDと完全統一！）
+            oCtx.save();
+            oCtx.shadowColor = 'rgba(14, 8, 36, 0.45)';
+            oCtx.shadowBlur = 12;
+            oCtx.shadowOffsetY = 4;
+            const pg = oCtx.createLinearGradient(0, plateY - ph * 0.5, 0, plateY + ph * 0.5);
+            if (isP1Win) {
+              pg.addColorStop(0, '#56e6ff');
+              pg.addColorStop(0.48, '#0ea5e9');
+              pg.addColorStop(1, '#0369a1');
+            } else {
+              pg.addColorStop(0, '#ff7ec4');
+              pg.addColorStop(0.48, '#f43f8e');
+              pg.addColorStop(1, '#be125c');
+            }
+            oCtx.fillStyle = pg;
             oCtx.beginPath();
             oCtx.roundRect(-tw * 0.5, plateY - ph * 0.5, tw, ph, ph * 0.5);
             oCtx.fill();
+            oCtx.shadowColor = 'transparent';
+            oCtx.strokeStyle = '#180d36';
+            oCtx.lineWidth = 4;
             oCtx.stroke();
+            oCtx.strokeStyle = 'rgba(255, 224, 118, 0.90)';
+            oCtx.lineWidth = 1.8;
+            oCtx.beginPath();
+            oCtx.roundRect(-tw * 0.5 + 2.5, plateY - ph * 0.5 + 2.5, tw - 5, ph - 5, ph * 0.5 - 2);
+            oCtx.stroke();
+            oCtx.restore();
 
             oCtx.fillStyle = '#ffffff';
-            oCtx.strokeStyle = '#1c103b';
-            oCtx.lineWidth = 4;
-            oCtx.strokeText(winTxt, 0, plateY + 1, tw - 20);
-            oCtx.fillText(winTxt, 0, plateY + 1, tw - 20);
+            oCtx.strokeStyle = '#180d36';
+            oCtx.lineWidth = 4.5;
+            oCtx.strokeText(winTxt, 0, plateY + 1, tw - 24);
+            oCtx.fillText(winTxt, 0, plateY + 1, tw - 24);
 
             oCtx.font = `900 ${view.isCompact ? 12.5 : 15}px "M PLUS Rounded 1c", sans-serif`;
             oCtx.fillStyle = '#ffccd5';
-            oCtx.strokeStyle = '#1c103b';
+            oCtx.strokeStyle = '#180d36';
             oCtx.lineWidth = 4;
             oCtx.strokeText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
             oCtx.fillText(downTxt, 0, plateY + ph * 0.5 + (view.isCompact ? 14 : 18));
@@ -4387,27 +4704,37 @@ export class RagdollBrawlGame {
           const bandY = Math.round(view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.44);
           oCtx.save();
           oCtx.globalAlpha = alpha;
-          const bandGrad = oCtx.createLinearGradient(0, bandY - 34, 0, bandY + 34);
-          bandGrad.addColorStop(0, 'rgba(30, 16, 68, 0.60)');
-          bandGrad.addColorStop(1, 'rgba(16, 8, 40, 0.66)');
+          const bandGrad = oCtx.createLinearGradient(0, bandY - 36, 0, bandY + 36);
+          bandGrad.addColorStop(0, 'rgba(34, 48, 118, 0.72)');
+          bandGrad.addColorStop(0.5, 'rgba(20, 26, 74, 0.80)');
+          bandGrad.addColorStop(1, 'rgba(14, 16, 52, 0.74)');
           oCtx.fillStyle = this._legacyRagdollRender ? 'rgba(20, 11, 46, 0.54)' : bandGrad;
-          oCtx.fillRect(0, bandY - 34, view.cssW, 68);
+          oCtx.fillRect(0, bandY - 36, view.cssW, 72);
           if (!this._legacyRagdollRender) {
-            oCtx.strokeStyle = 'rgba(255, 224, 71, 0.78)';
-            oCtx.lineWidth = 2.5;
+            oCtx.strokeStyle = '#ffe066';
+            oCtx.lineWidth = 3;
             oCtx.beginPath();
-            oCtx.moveTo(0, bandY - 34); oCtx.lineTo(view.cssW, bandY - 34);
-            oCtx.moveTo(0, bandY + 34); oCtx.lineTo(view.cssW, bandY + 34);
+            oCtx.moveTo(0, bandY - 36); oCtx.lineTo(view.cssW, bandY - 36);
+            oCtx.moveTo(0, bandY + 36); oCtx.lineTo(view.cssW, bandY + 36);
             oCtx.stroke();
           }
-          oCtx.font = `400 ${view.isCompact ? 32 : 46}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
+          const rfSz = view.isCompact ? 34 : 48;
+          oCtx.font = `400 ${rfSz}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
           oCtx.textAlign = 'center';
           oCtx.textBaseline = 'middle';
-          oCtx.strokeStyle = '#1c103b';
-          oCtx.lineWidth = 8;
-          oCtx.fillStyle = '#ffe047';
-          oCtx.strokeText(this.roundCutin.text, view.cssW * 0.5, bandY + 2);
-          oCtx.fillText(this.roundCutin.text, view.cssW * 0.5, bandY + 2);
+          oCtx.lineJoin = 'round';
+          oCtx.strokeStyle = '#ffffff';
+          oCtx.lineWidth = view.isCompact ? 11 : 14;
+          oCtx.strokeText(this.roundCutin.text, view.cssW * 0.5, bandY + 1);
+          oCtx.strokeStyle = '#180d36';
+          oCtx.lineWidth = view.isCompact ? 7 : 9;
+          oCtx.strokeText(this.roundCutin.text, view.cssW * 0.5, bandY + 1);
+          const rg = oCtx.createLinearGradient(0, bandY - rfSz * 0.5, 0, bandY + rfSz * 0.5);
+          rg.addColorStop(0, '#fff9b0');
+          rg.addColorStop(0.5, '#ffd43b');
+          rg.addColorStop(1, '#ff7b00');
+          oCtx.fillStyle = rg;
+          oCtx.fillText(this.roundCutin.text, view.cssW * 0.5, bandY + 1);
           oCtx.restore();
         } else {
           this.roundCutin = null;
@@ -4469,6 +4796,8 @@ export class RagdollBrawlGame {
     this.pixiHost = null;
     this.overlayCanvas = null;
     this.overlayCtx = null;
+    this._rimCanvas = null;
+    this._rimCtx = null;
     if (this.canvas?.style) this.canvas.style.opacity = '1';
     try {
       if (typeof document !== 'undefined' && document.body?.style) {
