@@ -257,6 +257,8 @@ export class PixiStageHost {
    */
   syncCanvasBridge(bridgeKey, sourceCanvas, targetLayer, zIndex = 0) {
     if (!this.ready || this.contextLost || !sourceCanvas || !targetLayer) return null;
+    const cw = Math.max(1, sourceCanvas.width || 1);
+    const ch = Math.max(1, sourceCanvas.height || 1);
     let bridge = this.canvasBridges.get(bridgeKey);
     if (!bridge) {
       const source = new CanvasSource({
@@ -269,18 +271,25 @@ export class PixiStageHost {
       sprite.anchor.set(0, 0);
       sprite.zIndex = zIndex;
       targetLayer.addChild(sprite);
-      bridge = { source, texture, sprite, canvas: sourceCanvas };
+      bridge = { source, texture, sprite, canvas: sourceCanvas, w: cw, h: ch };
       this.canvasBridges.set(bridgeKey, bridge);
+    } else if (bridge.w !== cw || bridge.h !== ch || bridge.canvas !== sourceCanvas) {
+      // PixiJS v8: ウィンドウリサイズ・スマホ縦横切替時にTextureのframe/UVが旧寸法で固着しないよう安全に再生成！
+      const oldTex = bridge.texture;
+      const newSource = new CanvasSource({
+        resource: sourceCanvas,
+        resolution: 1,
+        autoGenerateMipmaps: false
+      });
+      const newTex = new Texture({ source: newSource });
+      bridge.sprite.texture = newTex;
+      try { oldTex.destroy(true); } catch (_) {}
+      bridge.source = newSource;
+      bridge.texture = newTex;
+      bridge.canvas = sourceCanvas;
+      bridge.w = cw;
+      bridge.h = ch;
     } else {
-      if (bridge.source.resource !== sourceCanvas) {
-        bridge.source.resource = sourceCanvas;
-      }
-      if (
-        bridge.source.pixelWidth !== sourceCanvas.width ||
-        bridge.source.pixelHeight !== sourceCanvas.height
-      ) {
-        bridge.source.resize(sourceCanvas.width, sourceCanvas.height, 1);
-      }
       bridge.source.update();
     }
     return bridge.sprite;
@@ -323,8 +332,11 @@ export class PixiStageHost {
       Math.round(this.app.renderer.height / this.app.renderer.resolution) !== h ||
       Math.abs(this.app.renderer.resolution - r) > 0.01
     ) {
-      this.app.renderer.resolution = r;
-      this.app.renderer.resize(w, h);
+      this.app.renderer.resize(w, h, r);
+      if (this.pixiCanvas) {
+        this.pixiCanvas.style.width = '100%';
+        this.pixiCanvas.style.height = '100%';
+      }
     }
   }
 

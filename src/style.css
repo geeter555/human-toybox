@@ -4987,36 +4987,67 @@ body.ohajiki-battle-active .canvas-stage-box.has-ohajiki-stack .hot-commentary-p
   top: var(--ohajiki-commentary-top, 112px) !important;
 }
 
-/* 必殺ボタン＆スタンプを少しコンパクト化して、フィールド・プレイヤー情報・ROUNDを最大限拡大！ */
+/* Phase 4: おはじきスマッシュ専用 商用リッチ下部UI＆右上設定ピル（スタジオ背景と完全統一！） */
+body.ohajiki-battle-active .battle-floating-tools #btn-battle-settings {
+  background: linear-gradient(180deg, rgba(66, 48, 132, 0.94) 0%, rgba(34, 22, 78, 0.96) 100%) !important;
+  color: #fff8dc !important;
+  border: 2.5px solid rgba(255, 224, 118, 0.88) !important;
+  box-shadow: 0 3px 0 #150c30, 0 6px 14px rgba(8, 4, 24, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+  border-radius: 999px !important;
+  padding: 6px 13px !important;
+  font-weight: 800;
+}
+body.ohajiki-battle-active .battle-floating-tools #btn-battle-settings .gi-icon {
+  background-color: #ffe066 !important;
+}
+body.ohajiki-battle-active .battle-floating-tools #btn-battle-settings:active {
+  transform: translateY(2px);
+}
+
+/* 必殺ボタン＆スタンプを商用3Dトイ調へ磨き上げ（フィールド・プレイヤー情報・ROUNDを最大限拡大！） */
 body.ohajiki-battle-active .ohajiki-controls-stack {
   flex: 0 0 auto;
   width: auto !important;
   max-width: 96vw;
-  gap: 8px !important;
+  gap: 7px !important;
   margin-top: 2px;
-  padding-bottom: 2px;
+  padding-bottom: 4px;
 }
 body.ohajiki-battle-active .sp-hazard-frame {
-  padding: 4px 10px 5px !important;
-  border-width: 3px !important;
-  border-radius: 13px !important;
-  box-shadow: 0 4px 0 #1c103b !important;
+  padding: 4px 9px 5px !important;
+  border: 2.5px solid #1c103b !important;
+  border-radius: 15px !important;
+  background: linear-gradient(180deg, #ffe066 0%, #f59e0b 54%, #d97706 100%) !important;
+  box-shadow:
+    0 4px 0 #1c103b,
+    0 8px 18px rgba(8, 4, 24, 0.48),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65) !important;
 }
 body.ohajiki-battle-active .sp-metal-bezel {
   padding: 3px 4px 4px !important;
-  border-width: 2.5px !important;
-  border-radius: 10px !important;
+  border: 2px solid rgba(28, 16, 59, 0.85) !important;
+  border-radius: 11px !important;
+  background: linear-gradient(180deg, #3b2a72 0%, #201446 100%) !important;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45) !important;
 }
 body.ohajiki-battle-active .ohajiki-sp-dock .sp-smash-btn {
-  min-height: 32px !important;
-  padding: 4px 18px 5px !important;
-  font-size: 0.84rem !important;
+  min-height: 33px !important;
+  padding: 4px 20px 5px !important;
+  font-size: 0.85rem !important;
+  border-width: 2.5px !important;
+  border-radius: 9px !important;
 }
 body.ohajiki-battle-active .ohajiki-stamp-dock {
-  padding: 5px 10px !important;
-  border-width: 3px !important;
-  border-radius: 14px !important;
-  box-shadow: 0 3px 0 #1c103b !important;
+  padding: 6px 12px !important;
+  border: 2px solid rgba(212, 194, 255, 0.36) !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, rgba(44, 30, 96, 0.82) 0%, rgba(22, 14, 54, 0.88) 100%) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow:
+    0 4px 0 rgba(12, 6, 32, 0.85),
+    0 8px 20px rgba(8, 4, 24, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-row {
   gap: 12px !important;
@@ -5025,10 +5056,20 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   flex: 0 0 48px !important;
   width: 48px !important;
   height: 48px !important;
-  border-radius: 11px !important;
-  border-width: 2.5px !important;
+  border-radius: 12px !important;
+  border: 2px solid #1c103b !important;
+  background: linear-gradient(180deg, #ffffff 0%, #eef2ff 68%, #dbe4ff 100%) !important;
+  box-shadow: 0 3px 0 #1c103b, inset 0 2px 0 rgba(255, 255, 255, 0.9) !important;
   font-size: 1.12rem !important;
   padding: 3px 2px !important;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn:hover {
+  transform: translateY(-2px);
+}
+body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1c103b !important;
 }
 body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn > span:not(.stamp-svg-badge) {
   font-size: 0.56rem !important;

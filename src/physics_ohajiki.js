@@ -398,6 +398,8 @@ export class OhajikiGame {
     this.hudWingP1Img = new Image(); this.hudWingP1Img.src = '/assets/ui/hud_wing_p1.png';
     this.hudWingP2Img = new Image(); this.hudWingP2Img.src = '/assets/ui/hud_wing_p2.png';
     this.hudRoundBurstImg = new Image(); this.hudRoundBurstImg.src = '/assets/ui/hud_round_burst.png';
+    this.hudRoundEmblem3dImg = (typeof Image !== 'undefined') ? Object.assign(new Image(), { src: '/assets/ui/hud_round_emblem_3d.png' }) : null;
+    this._legacyHudRender = false;
 
     // Phase 2 高精細ステージ基盤アセット（床3種・クッション壁2種・コーナーポスト）＋オフスクリーンキャッシュ
     this._floorCacheCanvas = null;
@@ -3921,19 +3923,36 @@ export class OhajikiGame {
     const isPortrait = cssH >= cssW * 1.05;
     let roundRect, p1Card, p2Card, arenaCx, arenaCy, arenaDiameter, subPillY;
 
+    // 右上フローティング「設定」ボタン（＆GPバッジ）の実測幅・下端を取得し、PC/スマホ問わず絶対非干渉を数学的に保証！
+    let toolsReserveRight = 0;
+    let toolsBottomY = 0;
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      const toolsEl = document.querySelector('.battle-floating-tools');
+      if (toolsEl) {
+        const tr = toolsEl.getBoundingClientRect();
+        if (tr.width > 12 && tr.height > 12) {
+          const vpW = window.innerWidth || cssW;
+          const rightGap = Math.max(8, vpW - tr.right);
+          toolsReserveRight = Math.ceil(tr.width + rightGap + 14);
+          toolsBottomY = Math.ceil(tr.bottom);
+        }
+      }
+    }
+
     if (isPortrait) {
-      // スマホ縦画面：上段に巨大なROUND＋フル幅1P/2Pカード、中央に横幅いっぱいの丸型土俵！
+      // スマホ縦画面：上段中央に3D光沢ROUNDエンブレム（右上設定ボタンと完全非干渉）、その下にフル幅1P/2Pカード＆中央丸型土俵！
       const roundY = 4;
-      const maxRoundW = Math.max(146, cssW - 156); // 右上「設定」ボタンと絶対非干渉！
-      const roundW = Math.min(244, maxRoundW, cssH * 0.148 * 2.08);
-      const roundH = roundW / 2.08;
+      const rightSafe = Math.max(96, toolsReserveRight);
+      const maxRoundW = Math.max(138, cssW - rightSafe * 2);
+      const roundW = Math.min(226, maxRoundW, cssH * 0.125 * 2.28);
+      const roundH = roundW / 2.28;
       roundRect = { x: (cssW - roundW) / 2, y: roundY, w: roundW, h: roundH };
 
       const cardGap = 6;
-      const sidePad = 4;
-      const cardW = Math.min((cssW - sidePad * 2 - cardGap) / 2, 240);
-      const cardH = Math.min(cardW / 2.48, cssH * 0.125);
-      const cardY = roundY + roundH + 6;
+      const sidePad = 5;
+      const cardW = Math.min((cssW - sidePad * 2 - cardGap) / 2, 244);
+      const cardH = Math.min(cardW / 2.52, cssH * 0.118);
+      const cardY = Math.max(roundY + roundH + 6, toolsBottomY > 0 ? (toolsBottomY + 6) : 0);
       p1Card = { x: cssW / 2 - cardGap / 2 - cardW, y: cardY, w: cardW, h: cardH };
       p2Card = { x: cssW / 2 + cardGap / 2, y: cardY, w: cardW, h: cardH };
 
@@ -3946,13 +3965,13 @@ export class OhajikiGame {
       arenaCy = arenaMinTop + extraV * 0.54 + arenaDiameter / 2;
       subPillY = cardY + cardH + Math.min(18, Math.max(6, (arenaCy - arenaDiameter / 2 - (cardY + cardH)) * 0.45));
     } else {
-      // PC・横画面：中央に大迫力のROUND＋丸型土俵、左右の広いスタジオ空間へ巨大な1P/2Pウィングを対称配置！
-      const roundY = 2;
-      const roundH = Math.min(96, Math.max(62, cssH * 0.135));
-      const roundW = roundH * 2.08;
+      // PC・横画面：中央に3D光沢ROUNDエンブレム＋丸型土俵、左右に1P/2Pカード（右上設定ボタンと全解像度で完全非干渉！）
+      const roundY = 4;
+      const roundH = Math.min(84, Math.max(54, cssH * 0.122));
+      const roundW = roundH * 2.28;
       roundRect = { x: (cssW - roundW) / 2, y: roundY, w: roundW, h: roundH };
 
-      const arenaMinTop = roundY + roundH + 4;
+      const arenaMinTop = roundY + roundH + 6;
       const arenaAvailH = Math.max(240, cssH - arenaMinTop - 4);
       arenaDiameter = Math.min(cssW - 12, arenaAvailH);
       const arenaR = arenaDiameter / 2;
@@ -3960,26 +3979,28 @@ export class OhajikiGame {
       arenaCy = arenaMinTop + arenaAvailH / 2;
 
       const cardY = 10;
-      const settingsReserve = 92; // 右上フローティング「設定」ボタンとの完全非干渉マージン
-      let cardH = Math.min(126, Math.max(70, cssH * 0.185));
+      const settingsReserve = (cssW >= 640) ? Math.max(116, toolsReserveRight) : 8;
+      let cardH = Math.min(118, Math.max(66, cssH * 0.172));
       const cardBot = cardY + cardH;
       const dy = Math.max(0, arenaCy - cardBot);
       const ringHalfX = dy < arenaR ? Math.sqrt(Math.max(0, arenaR * arenaR - dy * dy)) : 0;
       const innerClearX = Math.max(ringHalfX + 18, roundW / 2 + 14);
       const availWingW = (cssW / 2 - settingsReserve) - innerClearX;
 
-      if (availWingW >= 210) {
-        const cardW = Math.min(392, availWingW);
-        cardH = Math.min(cardH, cardW / 2.95);
+      if (availWingW >= 200) {
+        const cardW = Math.min(372, availWingW);
+        cardH = Math.min(cardH, cardW / 3.02);
         p1Card = { x: arenaCx - innerClearX - cardW, y: cardY, w: cardW, h: cardH };
         p2Card = { x: arenaCx + innerClearX, y: cardY, w: cardW, h: cardH };
       } else {
-        // 狭めの横画面・正方形に近いウィンドウではROUND左右にスッキリ収めて干渉ゼロ維持！
-        const maxSideW = Math.max(120, roundRect.x - 14);
-        const cardW = Math.min(maxSideW, 300);
-        cardH = Math.min(cardW / 3.05, Math.max(54, arenaMinTop - 4));
-        p1Card = { x: 8, y: 4, w: cardW, h: cardH };
-        p2Card = { x: cssW - cardW - 8, y: 4, w: cardW, h: cardH };
+        // 1280x860などの中幅PC横画面：ROUND左右に対称配置しつつ、右端は settingsReserve 手前で確実に止めて設定ボタンと0px干渉！
+        const outerSafe = settingsReserve;
+        const maxSideW = Math.max(120, Math.min(roundRect.x - 14 - outerSafe, cssW - outerSafe - (roundRect.x + roundRect.w + 14)));
+        const cardW = Math.min(maxSideW, 304);
+        cardH = Math.min(cardW / 3.02, Math.max(54, arenaMinTop - 4));
+        const topCardY = Math.max(4, roundY + (roundH - cardH) * 0.5);
+        p1Card = { x: roundRect.x - 14 - cardW, y: topCardY, w: cardW, h: cardH };
+        p2Card = { x: roundRect.x + roundRect.w + 14, y: topCardY, w: cardW, h: cardH };
       }
       subPillY = roundY + roundH + 14;
     }
@@ -6703,50 +6724,75 @@ export class OhajikiGame {
         ctx.closePath();
       };
 
+      const useRichHud = !this._legacyHudRender && !this._legacyStageRender;
+
       ctx.save();
-      // 1. 高精細ベクター斜めウィング本体（グラデーション＋コミック網点＋細い白縁取り！）
+      // 1. 高精細3D光沢ウィングパネル本体（Phase 4：滑らかな光沢ベベル＆濃紺リム＋白内縁で立体トイ仕上げ！）
       ctx.save();
-      ctx.shadowColor = isSpMax ? '#ffe047' : 'rgba(8, 4, 24, 0.48)';
-      ctx.shadowBlur = isSpMax ? (18 + Math.sin(nowMs * 0.018) * 6) : 10;
+      ctx.shadowColor = isSpMax ? 'rgba(255, 224, 71, 0.85)' : 'rgba(8, 4, 24, 0.50)';
+      ctx.shadowBlur = isSpMax ? (18 + Math.sin(nowMs * 0.016) * 5) : 12;
       ctx.shadowOffsetY = isSpMax ? 0 : 4;
       tracePoly(wingPts);
       const wingGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
       if (isLeft) {
-        wingGrad.addColorStop(0, '#4be4ff');
-        wingGrad.addColorStop(0.55, '#09a8ff');
-        wingGrad.addColorStop(1, '#0075e6');
+        wingGrad.addColorStop(0, useRichHud ? '#56e6ff' : '#4be4ff');
+        wingGrad.addColorStop(0.48, useRichHud ? '#0ea5e9' : '#09a8ff');
+        wingGrad.addColorStop(1, useRichHud ? '#0369a1' : '#0075e6');
       } else {
-        wingGrad.addColorStop(0, '#ff77bd');
-        wingGrad.addColorStop(0.55, '#ff2d84');
-        wingGrad.addColorStop(1, '#d90b60');
+        wingGrad.addColorStop(0, useRichHud ? '#ff7ec4' : '#ff77bd');
+        wingGrad.addColorStop(0.48, useRichHud ? '#f43f8e' : '#ff2d84');
+        wingGrad.addColorStop(1, useRichHud ? '#be125c' : '#d90b60');
       }
       ctx.fillStyle = wingGrad;
       ctx.fill();
       ctx.restore();
 
-      // ウィング内側クリップ：艶ハイライト＆ポップなドット網点
+      // ウィング内側クリップ：商用3Dガラス光沢ハイライト＆下部シェード（旧ドット網点を廃止してスッキリ高級感！）
       ctx.save();
       tracePoly(wingPts);
       ctx.clip();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.fillRect(wx, wy, ww, wh * 0.34);
+      if (useRichHud) {
+        const glossGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh * 0.44);
+        glossGrad.addColorStop(0, 'rgba(255, 255, 255, 0.40)');
+        glossGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0.14)');
+        glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = glossGrad;
+        ctx.fillRect(wx, wy, ww, wh * 0.44);
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-      const dotStep = Math.max(8, wh * 0.125);
-      const dotR = Math.max(1.2, dotStep * 0.19);
-      for (let gy = wy + dotStep * 0.6; gy < wy + wh; gy += dotStep) {
-        const rowShift = (Math.floor(gy / dotStep) % 2) * (dotStep * 0.5);
-        for (let gx = wx + rowShift; gx < wx + ww; gx += dotStep) {
-          ctx.beginPath();
-          ctx.arc(gx, gy, dotR, 0, Math.PI * 2);
-          ctx.fill();
+        // 下端の柔らかな立体厚みシェード
+        const botGrad = ctx.createLinearGradient(wx, wy + wh * 0.72, wx, wy + wh);
+        botGrad.addColorStop(0, 'rgba(20, 10, 48, 0)');
+        botGrad.addColorStop(1, 'rgba(20, 10, 48, 0.28)');
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(wx, wy + wh * 0.72, ww, wh * 0.28);
+      } else {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(wx, wy, ww, wh * 0.34);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        const dotStep = Math.max(8, wh * 0.125);
+        const dotR = Math.max(1.2, dotStep * 0.19);
+        for (let gy = wy + dotStep * 0.6; gy < wy + wh; gy += dotStep) {
+          const rowShift = (Math.floor(gy / dotStep) % 2) * (dotStep * 0.5);
+          for (let gx = wx + rowShift; gx < wx + ww; gx += dotStep) {
+            ctx.beginPath();
+            ctx.arc(gx, gy, dotR, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
       ctx.restore();
 
-      // ウィング外周：ガビガビしない細い白線（SP MAX時は淡い金白ハイライト）
+      // ウィング外周：Phase 4 は濃紺外リム＋内側の白光沢エッジの2層でくっきり3D玩具カード化！
+      if (useRichHud) {
+        tracePoly(wingPts);
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = Math.max(3.6, thinWhite * 1.9);
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
       tracePoly(wingPts);
-      ctx.strokeStyle = isSpMax ? '#fff494' : '#ffffff';
+      ctx.strokeStyle = isSpMax ? '#ffe866' : 'rgba(255, 255, 255, 0.94)';
       ctx.lineWidth = thinWhite;
       ctx.lineJoin = 'round';
       ctx.stroke();
@@ -6955,11 +7001,20 @@ export class OhajikiGame {
     drawPlayerCard(true, this.p1Name, dispP1Wins, this.p1, layout.p1Card);
     drawPlayerCard(false, this.p2Name, dispP2Wins, this.p2, layout.p2Card);
 
-    // 中央：「!!」なし大迫力コミック爆弾バースト（リングとも設定ボタンとも完全非干渉！）
+    // 中央：Phase 4 商用3D光沢ルビー×ゴールド ROUND エンブレム（リングとも設定ボタンとも完全非干渉！）
     ctx.save();
     const { x: bx, y: by, w: bw, h: bh } = layout.roundRect;
     const roundCx = bx + bw / 2;
-    if (this.hudRoundBurstImg && this.hudRoundBurstImg.complete && this.hudRoundBurstImg.naturalWidth > 0) {
+    const useRichRound = !this._legacyHudRender && !this._legacyStageRender
+      && Boolean(this.hudRoundEmblem3dImg && this.hudRoundEmblem3dImg.complete && this.hudRoundEmblem3dImg.naturalWidth > 0);
+    if (useRichRound) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(10, 5, 28, 0.45)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      ctx.drawImage(this.hudRoundEmblem3dImg, bx, by, bw, bh);
+      ctx.restore();
+    } else if (this.hudRoundBurstImg && this.hudRoundBurstImg.complete && this.hudRoundBurstImg.naturalWidth > 0) {
       ctx.drawImage(this.hudRoundBurstImg, bx, by, bw, bh);
     } else {
       ctx.fillStyle = '#ff2442';
@@ -6968,10 +7023,10 @@ export class OhajikiGame {
       ctx.beginPath(); ctx.roundRect(bx + 6, by + 6, bw - 12, bh - 12, 18); ctx.fill(); ctx.stroke();
     }
 
-    const roundFontPx = Math.max(18, Math.min(34, bh * 0.34));
+    const roundFontPx = Math.max(17, Math.min(32, bh * (useRichRound ? 0.38 : 0.34)));
     ctx.save();
-    ctx.translate(roundCx, by + bh * 0.52);
-    ctx.rotate(-0.02);
+    ctx.translate(roundCx, by + bh * (useRichRound ? 0.51 : 0.52));
+    if (!useRichRound) ctx.rotate(-0.02);
     ctx.font = `400 ${roundFontPx}px "Luckiest Guy", "Potta One", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -6984,16 +7039,16 @@ export class OhajikiGame {
           ? `${CHAOS_MODES[this.chaosMode].short} R${this.currentRound}`
           : `ROUND ${this.currentRound}`;
 
-    const maxRoundTextW = bw * 0.68;
+    const maxRoundTextW = bw * (useRichRound ? 0.62 : 0.68);
     ctx.fillStyle = '#1c103b';
-    ctx.fillText(centerMainTxt, 2, 3, maxRoundTextW);
+    ctx.fillText(centerMainTxt, 1.5, 2.5, maxRoundTextW);
     ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = Math.max(5, roundFontPx * 0.27);
+    ctx.lineWidth = Math.max(4.5, roundFontPx * 0.24);
     ctx.strokeText(centerMainTxt, 0, 0, maxRoundTextW);
     const rGrad = ctx.createLinearGradient(0, -roundFontPx * 0.5, 0, roundFontPx * 0.5);
-    rGrad.addColorStop(0, '#fff799');
-    rGrad.addColorStop(0.5, '#ffd034');
-    rGrad.addColorStop(1, '#ff7b00');
+    rGrad.addColorStop(0, '#ffffff');
+    rGrad.addColorStop(0.45, '#fff394');
+    rGrad.addColorStop(1, '#ffb703');
     ctx.fillStyle = rGrad;
     ctx.fillText(centerMainTxt, 0, 0, maxRoundTextW);
     ctx.restore();
