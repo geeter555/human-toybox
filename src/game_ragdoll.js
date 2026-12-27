@@ -1,5 +1,5 @@
 /**
- * GAME 03: タイマンボコスカ乱闘（v11.0 本格HP制・穴なし地続き・ビッグキャラ2D格闘ゲーム！）
+ * GAME 03: ぼこすかタイマンバトル（v11.0 本格HP制・穴なし地続き・ビッグキャラ2D格闘ゲーム！）
  *
  * - HP制（体力0でラウンドKO！）：上部左右に鉄拳・スト2風の対称HPゲージ＋遅延ダメージ赤バー＋SPゲージ
  * - 穴なし・地続きステージ（標準アリーナ / ツルツル氷）：左右の画面端で壁バウンド発生！
@@ -428,11 +428,17 @@ export class RagdollBrawlGame {
   }
 
   canStartAction(actor, now, kind) {
-    if (!actor || this.paused || this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.activeThrow || this.activeRush) return false;
+    if (!actor || this.paused || this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.koSequence || this.activeThrow || this.activeRush) return false;
     if (now < this.roundPauseUntil) return false;
     if (actor.hp <= 0) return false;
     if (now < actor.stunUntil) return false;
     if (kind === 'sp') {
+      // 相手のSPが暗転終了後すでに発動中（発生〜判定前）の時は割り込み受付終了済みのため、
+      // 無駄にSPゲージを100%消費して不発になるバグを防止（ゲージを温存！）
+      const foe = actor === this.p1 ? this.p2 : this.p1;
+      if (foe?.action?.kind === 'sp' && !foe.action.hitResolved && !foe.action.spBlocked) {
+        return false;
+      }
       return (actor.spGauge || 0) >= 100 && (!actor.action || actor.action.kind === 'guard');
     }
     // 跳びアッパー命中直後のエリアル追撃：空中で「キック」による空中コンボのみ解禁！
@@ -477,7 +483,7 @@ export class RagdollBrawlGame {
     if (!actor) return false;
 
     // 案A：相手のSP暗転中（Super Freeze）の特別応答：① 暗転返しSP CLASH!! ② 先行ガード入力！
-    if (this.spCutin && !this.paused && !this.readyLocked && !this.finished && actor.hp > 0) {
+    if (this.spCutin && !this.paused && !this.readyLocked && !this.finished && !this.koSequence && !this.finishZoom && actor.hp > 0) {
       const ci = this.spCutin;
       if (ci.actorKey !== targetKey && !ci.counterSp) {
         if (kind === 'sp' && (actor.spGauge || 0) >= 100 && now >= (actor.stunUntil || 0)) {
@@ -516,8 +522,10 @@ export class RagdollBrawlGame {
 
     if (!this.canStartAction(actor, now, kind)) {
       // 格ゲー標準の先行入力バッファ（230ms）：硬直終了直前のタップも余裕をもって最速発動！
-      if (!opts.fromBuffer && !this.paused && !this.readyLocked && !this.finished && actor.hp > 0 && now >= this.roundPauseUntil) {
-        if (kind !== 'sp' || (actor.spGauge || 0) >= 100) {
+      // ※ただし相手SP発動中（暗転終了後の割り込み手遅れタイミング）にSPを押した場合は無駄消費防止のためバッファしない
+      const foeSpInFlight = Boolean(foe?.action?.kind === 'sp' && !foe.action.hitResolved && !foe.action.spBlocked);
+      if (!opts.fromBuffer && !this.paused && !this.readyLocked && !this.finished && !this.koSequence && actor.hp > 0 && now >= this.roundPauseUntil) {
+        if (kind !== 'sp' || ((actor.spGauge || 0) >= 100 && !foeSpInFlight)) {
           actor.bufferedInput = { kind, opts: { ...opts, fromBuffer: true }, expiresAt: now + 230 };
         }
       }
@@ -1086,6 +1094,12 @@ export class RagdollBrawlGame {
 
       // --- パターンD：案A スト6式タイプ別SP必殺技（完全無敵＆ガードで防げる読み合い＋確反PUNISH!!） ---
       if (atkAct.kind === 'sp') {
+        // 万が一相手も同時にSP発生中／発動中だった場合は、ゲージ消費済みSPを消滅させず必ずSP CLASH!!で相殺！
+        if (defAct && defAct.kind === 'sp' && !defAct.hitResolved && !defAct.spBlocked) {
+          defAct.hitResolved = true;
+          this.executeSpClash(atk, def, now);
+          return;
+        }
         if (defGuarding) {
           this.resolveSpBlocked(atk, def, atkAct, now);
           continue;
@@ -1599,7 +1613,7 @@ export class RagdollBrawlGame {
       this.phaseMachine.transition(MATCH_PHASES.FINISH_ANIM);
       const p1Won = this.p1Wins >= this.targetWins;
       const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
-      this.callbacks.onHighlight?.('climax', '③ タイマンボコスカ乱闘で豪快K.O.決着!!', 500);
+      this.callbacks.onHighlight?.('climax', '③ ぼこすかタイマンバトルで豪快K.O.決着!!', 500);
       // スローモーションKO吹っ飛び＆HP0完全到達をたっぷり見せてから統一FINISH演出＆リザルトへ
       this.roundTimer = this.timers.setTimeout(() => {
         if (this.running) {

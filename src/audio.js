@@ -447,17 +447,15 @@ export function ensureBGM() {
 }
 
 /**
- * 【A2】ピンチ連動・動的BGMテンポ制御（サドンデス・マッチポイント・タワー残り5秒／グラつきで緊迫感アップ！）
- * level: 'normal' (1.00x) | 'tension' (1.08x) | 'climax' (1.16x)
+ * BGM再生速度制御（仕様変更：ピンチ時等のBGM加速演出は全ゲームで完全廃止し、常に1.0x一定速で再生）
  */
-export function setBgmIntensity(level = 'normal') {
-  const next = (level === 'climax' || level === 'tension') ? level : 'normal';
-  if (bgmIntensityLevel === next) return;
-  bgmIntensityLevel = next;
+export function setBgmIntensity(_level = 'normal') {
+  bgmIntensityLevel = 'normal';
   if (!bgmAudio) return;
-  const targetRate = next === 'climax' ? 1.15 : (next === 'tension' ? 1.07 : 1.0);
   try {
-    bgmAudio.playbackRate = targetRate;
+    if (bgmAudio.playbackRate !== 1.0) {
+      bgmAudio.playbackRate = 1.0;
+    }
     if ('preservesPitch' in bgmAudio) bgmAudio.preservesPitch = true;
   } catch (_) {}
 }

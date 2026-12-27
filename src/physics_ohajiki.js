@@ -304,6 +304,7 @@ export class OhajikiGame {
     this._shakeLegacy = 0;
     this.hitStopUntil = 0;
     this.finishZoom = null; // スマブラ風 王手フィニッシュズーム演出
+    this.finishZoomTriggeredThisTurn = false; // 1ショット内でフィニッシュズームが2回以上重複発動するバグを完全防止
     this.finished = false;
 
     // ステージ選択（Tiled互換JSON駆動：標準土俵 / ツルツル氷の床 / ゴツゴツ石の床）＆統一パレット
@@ -1747,8 +1748,8 @@ export class OhajikiGame {
 
           const isHeavySmash = isSpHit || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
           // スマブラ式「撃墜確定フィニッシュズーム」は Matter.js 速度ソルバー確定＆削除反映直後に
-          // 真の吹っ飛び速度で厳密判定する（アーマー中の崖際押し出しKOも含め取りこぼし＆詐欺ズームをゼロにする！）
-          if (!this.finishZoom || now - this.finishZoom.startAt > 1800) {
+          // 真の吹っ飛び速度で厳密判定する（1ショット1回制限＋詐欺ズームゼロ！）
+          if (!this.finishZoomTriggeredThisTurn && (!this.finishZoom || now - this.finishZoom.startAt > 1800)) {
             this._pendingFinishZoomCheck = {
               attacker,
               defender,
@@ -1842,6 +1843,8 @@ export class OhajikiGame {
   }
 
   triggerFinishZoomFX(x, y, impactAng, now, accentCol = '#ff2442', isSpHit = false) {
+    if (this.finishZoomTriggeredThisTurn) return false;
+    this.finishZoomTriggeredThisTurn = true;
     const zoomInMs = 110;
     const freezeMs = 700;
     const releaseMs = 370;
@@ -1889,12 +1892,13 @@ export class OhajikiGame {
       durationMs: 480
     });
     announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
+    return true;
   }
 
   tryTriggerSecondaryFinishZoom(victim, otherFighter, now, accentCol = '#ff2442') {
     if (!victim || (victim.label !== 'p1' && victim.label !== 'p2')) return false;
     if (this.finished || this.koSequence || !this.fighterTouchedDuringTurn) return false;
-    if (this._pendingFinishZoomCheck) return false;
+    if (this.finishZoomTriggeredThisTurn || this._pendingFinishZoomCheck) return false;
     // ターン制では「撃った本人の跳ね返り自爆」ではフィニッシュズームを出さず、相手撃墜確定時のみド派手に発動！
     if (this.turnMode === 'turn' && victim.label === this.activeShotTurnShooter) return false;
     if (this.finishZoom && now - this.finishZoom.startAt <= 1800) return false;
@@ -1902,8 +1906,7 @@ export class OhajikiGame {
     const vy = victim.velocity.y;
     if (!this.predictDefenderRingOut(victim, vx, vy, otherFighter)) return false;
     playSE('hit_heavy', 0.42);
-    this.triggerFinishZoomFX(victim.position.x, victim.position.y, Math.atan2(vy, vx), now, accentCol, false);
-    return true;
+    return this.triggerFinishZoomFX(victim.position.x, victim.position.y, Math.atan2(vy, vx), now, accentCol, false);
   }
 
   flushPendingFinishZoom(now) {
@@ -1925,7 +1928,7 @@ export class OhajikiGame {
       const { attacker, defender, isSpHit, isHeavySmash, midX, midY, impactAng } = chk;
       const realVx = defender.velocity.x;
       const realVy = defender.velocity.y;
-      const isLethalKO = this.predictDefenderRingOut(defender, realVx, realVy, attacker);
+      const isLethalKO = !this.finishZoomTriggeredThisTurn && this.predictDefenderRingOut(defender, realVx, realVy, attacker);
       const isMatchPointBlow =
         isLethalKO &&
         (!this.finishZoom || now - this.finishZoom.startAt > 1800);
@@ -2640,6 +2643,7 @@ export class OhajikiGame {
     if (data.kind === 'shot') {
       const target = data.actor === 'p1' ? this.p1 : this.p2;
       this.comboHits = 0;
+      this.finishZoomTriggeredThisTurn = false;
       this.activeShotTurnShooter = data.actor;
       this.fighterTouchedDuringTurn = false;
       this.shotMovedAt = performance.now();
@@ -3104,6 +3108,7 @@ export class OhajikiGame {
    */
   checkFinalEdgeFinishZoom(now) {
     if (this.finished || this.koSequence || !this.fighterTouchedDuringTurn) return false;
+    if (this.finishZoomTriggeredThisTurn || this._pendingFinishZoomCheck) return false;
     if (this.finishZoom && now - this.finishZoom.startAt <= 1800) return false;
     const edgeStartR = Math.max(120, this.currentRingOutRadius - 108);
     // ターン制では相手撃墜確定時のみ発動（自爆跳ね返りは除外）
@@ -3372,6 +3377,7 @@ export class OhajikiGame {
   applyShotToActor(actor, shot) {
     const now = performance.now();
     this.shotMovedAt = now;
+    this.finishZoomTriggeredThisTurn = false;
     if (this.turnMode === 'turn' && (actor.label === 'p1' || actor.label === 'p2')) {
       this.activeShotTurnShooter = actor.label;
     }
@@ -3634,29 +3640,14 @@ export class OhajikiGame {
     this.setSpPassThrough(attacker, false);
 
     const isSwingLethalKO =
+      !this.finishZoomTriggeredThisTurn &&
       this.predictDefenderRingOut(defender, throwVx, throwVy, attacker) &&
       (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
     playSE('hit_heavy', isSwingLethalKO ? 0.42 : 1.0);
     if (isSwingLethalKO) {
-      // ジャイアントスイング撃墜確定時もスマブラ式フィニッシュズームを完全発動！
-      const zoomInMs = 110;
-      const freezeMs = 700;
-      const releaseMs = 370;
-      this.finishZoom = {
-        x: defender.position.x,
-        y: defender.position.y,
-        impactAng: targetAngle,
-        startAt: now,
-        zoomInMs,
-        freezeMs,
-        releaseMs,
-        dur: zoomInMs + freezeMs + releaseMs,
-        accentCol: '#a855f7'
-      };
-      this.hitStopUntil = now + zoomInMs + freezeMs;
-      playComicFoley('finish_zoom', 1.0);
-      announceAction('finish_blow', '渾身のフィニッシュブロォォー！', { minGapMs: 300 });
+      // ジャイアントスイング撃墜確定時も共通の triggerFinishZoomFX を経由（1ショット1回制限＋フリーズ時クールダウン補正を完全統一！）
+      this.triggerFinishZoomFX(defender.position.x, defender.position.y, targetAngle, now, '#a855f7', true);
     } else {
       this.hitStopUntil = now + 115;
     }
@@ -3707,6 +3698,7 @@ export class OhajikiGame {
 
     // 通常（交互ターン制）発射
     this.comboHits = 0;
+    this.finishZoomTriggeredThisTurn = false;
     this.activeShotTurnShooter = actorLabel;
     this.fighterTouchedDuringTurn = false;
     this.shotMovedAt = performance.now();
@@ -3779,6 +3771,7 @@ export class OhajikiGame {
     }
 
     this.comboHits = 0;
+    this.finishZoomTriggeredThisTurn = false;
     this.activeShotTurnShooter = null;
     this.fighterTouchedDuringTurn = true;
     this.shotMovedAt = performance.now();
@@ -4686,6 +4679,7 @@ export class OhajikiGame {
     this.activeDragBody = null;
     this.shotTimer = null;
     this.finishZoom = null;
+    this.finishZoomTriggeredThisTurn = false;
     this.spCutin = null;
     this.turnCutin = null;
     this.activeSwing = null;

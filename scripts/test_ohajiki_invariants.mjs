@@ -729,6 +729,64 @@ test('攻撃側%非増加＆ギミック通常ダメージ：敵キャラ激突�
   assert(gh.p1.damage > 20, `ハリセン被弾時に攻撃側の%が増えなかった (${gh.p1.damage})`);
 });
 
+// --- TEST 17: フィニッシュズーム1ショット最大1回制限（ズーム終了後も氷上で滑り続けても2回目が出ない＆次ショットで正常復帰！） ---
+test('フィニッシュズーム1ショット1回制限：氷床ロングスライドでも2重発動0件＆次ショットは正常発動', () => {
+  virtualNowMs += 3000;
+  const g = createTestGame(F_POWER, F_SPEED, { stageType: 'ice', clearObstacles: true });
+  g.walls.forEach((w) => {
+    if (w.position.x > CENTER + 240) {
+      w.hp = 0;
+      Matter.Composite.remove(g.engine.world, w);
+    }
+  });
+  let zoomCallCount = 0;
+  const origTrig = g.triggerFinishZoomFX.bind(g);
+  g.triggerFinishZoomFX = (...args) => {
+    const fired = origTrig(...args);
+    if (fired) zoomCallCount++;
+    return fired;
+  };
+
+  Matter.Body.setPosition(g.p1, { x: CENTER - 150, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER - 40, y: ARENA_Y });
+  g.p2.damage = 75;
+  const shot = g.computeVelocityForShot(g.p1, 130, 0, 130, false);
+  g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+
+  let p2Out = false;
+  for (let i = 0; i < 240; i++) {
+    virtualNowMs += FIXED_DT;
+    if (g.hitStopUntil && g.hitStopUntil > virtualNowMs) {
+      virtualNowMs = g.hitStopUntil + 1;
+    }
+    // 描画側と同じく dur(1180ms) 経過で finishZoom = null になる挙動を忠実再現！
+    if (g.finishZoom && (virtualNowMs - g.finishZoom.startAt) > g.finishZoom.dur) {
+      g.finishZoom = null;
+    }
+    stepGameFrame(g, virtualNowMs);
+    if (Math.hypot(g.p2.position.x - CENTER, g.p2.position.y - ARENA_Y) > g.currentRingOutRadius) {
+      p2Out = true;
+      break;
+    }
+  }
+  assert(p2Out, '氷床ロングスライドでKOしなかった');
+  assert(zoomCallCount === 1, `1ショット内でフィニッシュズームが複数回または0回発動した (count=${zoomCallCount})`);
+
+  // 次ショット時はロックが自動解除され、再び正常に1回だけ発動することを確認！
+  virtualNowMs += 3000;
+  zoomCallCount = 0;
+  g.finishZoom = null;
+  Matter.Body.setPosition(g.p1, { x: CENTER + 40, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER + 210, y: ARENA_Y });
+  Matter.Body.setVelocity(g.p1, { x: 0, y: 0 });
+  Matter.Body.setVelocity(g.p2, { x: 0, y: 0 });
+  g.p2.damage = 90;
+  const shot2 = g.computeVelocityForShot(g.p1, 160, 0, 160, false);
+  g.applyShotToActor(g.p1, { ...shot2, spUsed: false });
+  const res2 = runUntilSettledOrOut(g, 140);
+  assert(res2.p2Out && zoomCallCount === 1, `次ショットでのフィニッシュズーム再発動が異常 (out=${res2.p2Out}, count=${zoomCallCount})`);
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);

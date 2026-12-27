@@ -1,5 +1,5 @@
 /**
- * タイマンボコスカ乱闘（GAME 03 v11.0 本格HP制・穴なし地続き・ビッグキャラ2D格ゲー）自動回帰テスト
+ * ぼこすかタイマンバトル（GAME 03 v11.0 本格HP制・穴なし地続き・ビッグキャラ2D格ゲー）自動回帰テスト
  *
  * 実コード（src/game_ragdoll.js の RagdollBrawlGame 本番クラス）を Node.js 上で直接実行し、
  * 3すくみ・瞬時カウンター・HP0決着・壁バウンド・4タイプ特性＆必殺技のデグレードを自動検出します。
@@ -154,7 +154,7 @@ function check(name, cond, detail = '') {
   }
 }
 
-console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続き格ゲー）自動回帰テスト ===');
+console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地続き格ゲー）自動回帰テスト ===');
 
 // Test 1: 3すくみ① 殴る ＞ 蹴る（割り込みカウンター!!）
 {
@@ -806,6 +806,39 @@ console.log('=== GAME 03 タイマンボコスカ乱闘 v11.0（HP制・地続�
     crackedAfterKick && midRegenOk && recoveredOk &&
     minY <= 185 && stillAirborneAt630 && kickHintInAir && airKickFired && airComboConnected,
     `guard=[crk:${crackedAfterKick},mid:${midRegen?.guardRegenPct}%,rec:${recoveredOk}], upper=[minY:${minY.toFixed(0)},air:${stillAirborneAt630},hint:${kickHintInAir},fired:${airKickFired},hit:${airComboConnected},hp:${hpAfterUp}->${gu.p2.hp},cb:${JSON.stringify(gu.comboBanner.p1)},dist:${Math.abs(gu.p2.x - gu.p1.x).toFixed(0)}]`
+  );
+}
+
+// Test 19: v12.8 相手SP暗転終了後の割り込み手遅れSP押下で「SP無駄消費＆不発」にならない＋同時SPは必ずSP CLASH!!
+{
+  // 1) CPUがSP発動→暗転580ms終了→CPUがSP発生(75ms)に入った直後に1PがSP押下→1PのSPゲージは100のまま温存される！
+  const { g: gs } = createMatch('standard', { f1: F_POWER(), f2: F_POWER() });
+  gs.p1.spGauge = 100;
+  gs.p2.spGauge = 100;
+  gs.triggerAction('p2', 'sp');
+  advanceMs(gs, 610); // 暗転(580ms)終了直後：p2.action.kind === 'sp' (startup中)
+  const p2SpInStartup = gs.p2.action?.kind === 'sp' && !gs.p2.action.hitResolved;
+  const lateSpAttempt = gs.triggerAction('p1', 'sp');
+  const p1GaugePreserved = gs.p1.spGauge === 100 && !gs.spCutin && !gs.p1.bufferedInput;
+  advanceMs(gs, 420); // p2のSP被弾完了後もp1のSPゲージは100のまま残る！
+  const stillPreservedAfterHit = gs.p1.spGauge === 100;
+  gs.destroy();
+
+  // 2) 万が一両者が同時にSP発生/判定状態になった場合も、ゲージ消費済みSPを消さずに必ず SP CLASH!! で相殺！
+  const { g: gc } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  const t0 = virtualNowMs;
+  gc.p1.action = { kind: 'sp', startAt: t0 - 80, startupMs: 75, activeMs: 280, recoveryMs: 240, hitResolved: false };
+  gc.p2.action = { kind: 'sp', startAt: t0 - 20, startupMs: 75, activeMs: 280, recoveryMs: 240, hitResolved: false };
+  const hp1Before = gc.p1.hp;
+  const hp2Before = gc.p2.hp;
+  gc.resolveCombatStep(t0);
+  const clashedSafely = gc.p1.hp === hp1Before && gc.p2.hp === hp2Before && gc.popups.some((p) => p.text === 'SP CLASH!!');
+  gc.destroy();
+
+  check(
+    'v12.8 相手SP割り込み時間外のSP無駄消費ゼロ＆同時SP発生時の確実SP CLASH!!',
+    p2SpInStartup && !lateSpAttempt && p1GaugePreserved && stillPreservedAfterHit && clashedSafely,
+    `inStartup=${p2SpInStartup}, lateFired=${lateSpAttempt}, preserved=${p1GaugePreserved}/${stillPreservedAfterHit}, clash=${clashedSafely}`
   );
 }
 

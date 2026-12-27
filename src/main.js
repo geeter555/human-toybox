@@ -250,7 +250,7 @@ const GAME_INFO = {
   },
   ragdoll: {
     num: 'GAME 03',
-    title: 'タイマンボコスカ乱闘',
+    title: 'ぼこすかタイマンバトル',
     voiceKey: 'prep_ragdoll',
     img: '/assets/cards/card_ragdoll.jpg',
     rule: 'スマホ横画面でド迫力のビッグキャラがぶつかるHP制2D実写格ゲー！弱（3連パンチ／長押し離し跳びアッパー）・強（2発ガード剥がしキック／長押し離し投げ）・完全持続ガード・SP必殺技の読み合いで相手の体力を0にしてK.O.せよ！',
@@ -2156,7 +2156,7 @@ function updateLobbyCounts() {
 const LOBBY_DOG_HINTS = {
   ohajiki: 'おはじきスマッシュ！ラウンド先取戦で大激突！',
   bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
-  ragdoll: 'タイマンボコスカ乱闘！弱・強・持続ガードとタイプ別必殺技でK.O.せよ！',
+  ragdoll: 'ぼこすかタイマンバトル！弱・強・持続ガードとタイプ別必殺技でK.O.せよ！',
   wallhole: 'カベ穴シルエット抜け！迫るカベの隙間にポーズを回転フィット！',
   findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲！',
   grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めろ！'
@@ -2493,7 +2493,7 @@ function closeRagdollLayoutEditor(commit = false) {
     editingRagdollLayout = saveRagdollLayout(editingRagdollLayout);
     applyRagdollLayoutToDom(editingRagdollLayout);
     playSE('confirm_big', 0.85);
-    showShareToast('タイマン乱闘のボタン配置を保存しました！');
+    showShareToast('ぼこすかタイマンバトルのボタン配置を保存しました！');
   } else {
     editingRagdollLayout = loadRagdollLayout();
     applyRagdollLayoutToDom(editingRagdollLayout);
