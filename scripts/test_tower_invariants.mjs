@@ -227,7 +227,28 @@ test('落下敗北判定：台座外へ投下すると即座にFINISH演出＆�
   assert(g.finished, '台座外へ落としたのに決着判定(finished)にならなかった');
   assert(Boolean(g.finishAnim), '決着時のFINISHアニメーションが生成されていない');
   assert(g.winnerLabel === 'p2', `1Pが落としたのに勝者が2Pではない (${g.winnerLabel})`);
+  assert(g.towerSplashFx.length > 0, '落下時のGPUスプラッシュVFXが発火していない');
   g.destroy();
+});
+
+test('PixiJS GPU VFX＆ポーズ時間シフト＆HUD安全余白計算が正しく機能する', () => {
+  const g = createTowerGame({ bridgeStage: 'seesaw', rosterPool: ROSTER_5 });
+  g.spawnDustBurst(360, 560, '#fff6de', 8);
+  g.spawnCelebrateBurst(360, 420, '#ffe047');
+  assert(g.towerLandFx.length === 1, '着地ダストGPU VFXが生成されていない');
+  assert(g.towerCelebrateFx.length === 1, 'お祝いバーストGPU VFXが生成されていない');
+
+  const bornBefore = g.towerLandFx[0].born;
+  g.setPaused(true);
+  virtualNowMs += 1500;
+  g.setPaused(false);
+  assert(g.towerLandFx[0].born === bornBefore + 1500, 'ポーズ解除時にGPU VFXのborn時刻が正しくシフトされていない');
+
+  const view = g.computeViewLayout();
+  assert(typeof view.toolsRightReservePx === 'number' && view.toolsRightReservePx >= 0, '右上ツール予約幅が算出されていない');
+  assert(typeof g.getRenderCanvas === 'function' && g.getRenderCanvas() === g.canvas, 'Node環境でgetRenderCanvasが安全フォールバックしていない');
+  g.destroy();
+  assert(g.pixiHost === null, 'destroy後にpixiHostが解放されていない');
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);

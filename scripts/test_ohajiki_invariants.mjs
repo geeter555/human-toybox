@@ -471,7 +471,8 @@ test('フィニッシュズーム整合性：ランダム60パターンの激突
     const pull = 70 + (trial % 3) * 27;
     const shot = g.computeVelocityForShot(g.p1, Math.cos(ang) * pull, Math.sin(ang) * pull, pull, useSp);
     g.applyShotToActor(g.p1, { ...shot, spUsed: useSp });
-    const res = runUntilSettledOrOut(g, 130);
+    // 氷床のロングスライド（シャドウ予測 maxSteps=460 と整合）まで確実に追跡する
+    const res = runUntilSettledOrOut(g, 480);
     if (res.zoomTriggered) {
       zoomCount++;
       if (!res.p2Out) {
