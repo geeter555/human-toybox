@@ -17,7 +17,9 @@ const TOWER_STAGE_ASSET_URLS = {
   pedestal_standard: '/assets/stage/tower/pedestal_standard.png',
   pedestal_narrow: '/assets/stage/tower/pedestal_narrow.png',
   pedestal_seesaw: '/assets/stage/tower/pedestal_seesaw.png',
-  seesaw_fulcrum: '/assets/stage/tower/seesaw_fulcrum.png'
+  seesaw_fulcrum: '/assets/stage/tower/seesaw_fulcrum.png',
+  hud_score_crest: '/assets/ui/hud_tower_score_emblem_3d.png',
+  hud_timer_medal: '/assets/ui/hud_timer_medal_3d.png'
 };
 const _towerStageAssetCache = new Map();
 let _towerStageAssetsBooted = false;
@@ -543,9 +545,9 @@ export class KumitaisoBridgeGame {
     }
 
     const hudTopY = isCompact ? Math.max(46, Math.ceil(toolsBottomPx + 8)) : 10;
-    const hudH = isCompact ? 50 : 54;
-    const subHudH = isCompact ? 44 : 52;
-    const hudSafeBottomPx = hudTopY + hudH + subHudH + 8;
+    const hudH = isCompact ? 56 : 66;
+    const subHudH = isCompact ? 48 : 56;
+    const hudSafeBottomPx = hudTopY + hudH + subHudH + 10;
 
     // PCは縦幅基準で広くパノラマ表示、スマホ縦画面は広い台座が左右余白付きで収まる横幅580px基準！
     const normalScale = isCompact
@@ -1824,98 +1826,242 @@ export class KumitaisoBridgeGame {
     const rightReserve = isCompact ? 8 : Math.max(126, view.toolsRightReservePx || 126);
     const maxHudW = isCompact
       ? (cssW - 16)
-      : Math.min(720, Math.max(480, cssW - rightReserve * 2));
+      : Math.min(780, Math.max(520, cssW - rightReserve * 2));
     const hudLeft = isCompact
       ? 8
       : Math.max(12, Math.min((cssW - maxHudW) / 2, cssW - rightReserve - maxHudW));
-    const cardW = isCompact ? Math.floor(maxHudW * 0.315) : Math.min(190, Math.floor(maxHudW * 0.275));
-    const centerW = maxHudW - cardW * 2 - 14;
-    const centerX = hudLeft + cardW + 7;
+    const cardW = isCompact ? Math.floor(maxHudW * 0.315) : Math.min(238, Math.floor(maxHudW * 0.315));
+    const centerGap = isCompact ? 6 : 12;
+    const centerW = maxHudW - cardW * 2 - centerGap * 2;
+    const centerX = hudLeft + cardW + centerGap;
 
     const drawPlayerCard = (x, label, isP1, isActive) => {
-      ctx.save();
-      if (useRich) {
-        ctx.shadowColor = (isActive && !this.finished)
-          ? (isP1 ? 'rgba(0, 194, 255, 0.56)' : 'rgba(255, 71, 126, 0.56)')
-          : 'rgba(18, 10, 44, 0.28)';
-        ctx.shadowBlur = (isActive && !this.finished) ? 14 : 8;
-        ctx.shadowOffsetY = 3;
-      } else if (isActive && !this.finished) {
-        ctx.shadowColor = isP1 ? 'rgba(0, 194, 255, 0.72)' : 'rgba(255, 71, 126, 0.72)';
-        ctx.shadowBlur = 12;
-      }
-
-      const grad = ctx.createLinearGradient(x, hudTopY, x, hudTopY + hudH);
-      if (isP1) {
-        grad.addColorStop(0, isActive ? '#3ddbff' : '#2a77b3');
-        grad.addColorStop(0.55, isActive ? '#0a95ff' : '#1e5b8c');
-        grad.addColorStop(1, isActive ? '#0062d6' : '#143b61');
-      } else {
-        grad.addColorStop(0, isActive ? '#ff72ad' : '#aa3e68');
-        grad.addColorStop(0.55, isActive ? '#f22c79' : '#85294e');
-        grad.addColorStop(1, isActive ? '#c40d53' : '#571934');
-      }
-      ctx.fillStyle = grad;
-      ctx.strokeStyle = isActive ? '#ffe047' : 'rgba(255, 255, 255, 0.92)';
-      ctx.lineWidth = isActive ? 3.2 : 2.2;
-      ctx.beginPath();
-      ctx.roundRect(x, hudTopY, cardW, hudH, 14);
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-
-      // 商用3Dガラスベベル・トップハイライト（GAME 01 Phase 4 統一スタイル）
-      if (useRich) {
+      if (!useRich) {
+        // Legacy Before比較用：旧角丸四角カード
         ctx.save();
+        if (isActive && !this.finished) {
+          ctx.shadowColor = isP1 ? 'rgba(0, 194, 255, 0.72)' : 'rgba(255, 71, 126, 0.72)';
+          ctx.shadowBlur = 12;
+        }
+        const grad = ctx.createLinearGradient(x, hudTopY, x, hudTopY + hudH);
+        if (isP1) {
+          grad.addColorStop(0, isActive ? '#34d4ff' : '#256fa3');
+          grad.addColorStop(1, isActive ? '#0077ff' : '#18446b');
+        } else {
+          grad.addColorStop(0, isActive ? '#ff69a6' : '#9c365c');
+          grad.addColorStop(1, isActive ? '#e0115f' : '#631d3a');
+        }
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = isActive ? '#ffe047' : '#ffffff';
+        ctx.lineWidth = isActive ? 3.2 : 2;
         ctx.beginPath();
-        ctx.roundRect(x + 2, hudTopY + 2, cardW - 4, hudH * 0.44, [11, 11, 6, 6]);
-        const gloss = ctx.createLinearGradient(0, hudTopY + 2, 0, hudTopY + hudH * 0.48);
-        gloss.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
-        gloss.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
-        ctx.fillStyle = gloss;
+        ctx.roundRect(x, hudTopY, cardW, hudH, 13);
         ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        const avSz = isCompact ? 30 : 38;
+        const avX = isP1 ? (x + 6) : (x + cardW - avSz - 6);
+        const avY = hudTopY + (hudH - avSz) / 2;
+        const avInfo = resolvePlayerAvatar(
+          isP1 ? this.p1AvatarImg : this.p2AvatarImg,
+          isP1 ? this.p1Fighter : this.p2Fighter,
+          false
+        );
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+        ctx.fill();
+        if (avInfo.img) drawAvatarInsideRect(ctx, avInfo, avX + 1.5, avY + 1.5, avSz - 3, avSz - 3, avSz);
+        ctx.strokeStyle = isActive ? '#ffe047' : '#1c103b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const textAreaLeft = isP1 ? (avX + avSz + 4) : (x + 6);
+        const textAreaW = Math.max(24, cardW - avSz - 16);
+        const textCenterX = textAreaLeft + textAreaW / 2;
+        ctx.font = `900 ${isCompact ? 12 : 14.5}px "M PLUS Rounded 1c", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3.6;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeText(label, textCenterX, hudTopY + (isCompact ? 22 : 24), textAreaW);
+        ctx.fillText(label, textCenterX, hudTopY + (isCompact ? 22 : 24), textAreaW);
+        ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
+        ctx.fillStyle = isActive ? '#ffe047' : 'rgba(255,255,255,0.75)';
+        ctx.fillText(isActive ? '操作中' : '待機中', textCenterX, hudTopY + (isCompact ? 38 : 41), textAreaW);
         ctx.restore();
+        return;
       }
 
-      // プレイヤープロフィール丸メダル（未設定時は出場キャラ画像）
-      const avSz = isCompact ? 32 : 40;
-      const avX = isP1 ? (x + 6) : (x + cardW - avSz - 6);
-      const avY = hudTopY + (hudH - avSz) / 2;
+      // =========================================================================
+      // GAME 01 Phase 4 完全姉妹統一：斜めウィング3D光沢プレイヤーカード！
+      // =========================================================================
+      const wx = x;
+      const wy = hudTopY;
+      const ww = cardW;
+      const wh = hudH;
+      const thinWhite = Math.max(1.8, Math.min(2.6, wh * 0.036));
+      const wingPts = isP1
+        ? [
+            [wx + ww * 0.01, wy + wh * 0.03],
+            [wx + ww * 0.99, wy + wh * 0.10],
+            [wx + ww * 0.93, wy + wh * 0.91],
+            [wx + ww * 0.05, wy + wh * 0.97]
+          ]
+        : [
+            [wx + ww * 0.01, wy + wh * 0.10],
+            [wx + ww * 0.99, wy + wh * 0.03],
+            [wx + ww * 0.95, wy + wh * 0.97],
+            [wx + ww * 0.07, wy + wh * 0.91]
+          ];
+      const tracePoly = (pts) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+      };
+
+      ctx.save();
+      // 1. 立体ドロップシャドウ＋斜めウィング本体グラデーション（GAME 01と完全統一カラー！）
+      ctx.save();
+      const pulseGlow = isActive && !this.finished ? (14 + Math.sin(now * 0.010) * 4) : 10;
+      ctx.shadowColor = (isActive && !this.finished) ? 'rgba(255, 224, 71, 0.85)' : 'rgba(12, 8, 34, 0.36)';
+      ctx.shadowBlur = pulseGlow;
+      ctx.shadowOffsetY = (isActive && !this.finished) ? 1 : 4;
+      tracePoly(wingPts);
+      const wingGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      if (isP1) {
+        wingGrad.addColorStop(0, isActive ? '#56e6ff' : '#409fd4');
+        wingGrad.addColorStop(0.48, isActive ? '#0ea5e9' : '#2172a8');
+        wingGrad.addColorStop(1, isActive ? '#0369a1' : '#124670');
+      } else {
+        wingGrad.addColorStop(0, isActive ? '#ff7ec4' : '#cf6192');
+        wingGrad.addColorStop(0.48, isActive ? '#f43f8e' : '#9c3262');
+        wingGrad.addColorStop(1, isActive ? '#be125c' : '#631a3d');
+      }
+      ctx.fillStyle = wingGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // 2. 内側クリップ：上部ガラス光沢ハイライト＆下部立体シェード
+      ctx.save();
+      tracePoly(wingPts);
+      ctx.clip();
+      const glossGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh * 0.44);
+      glossGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+      glossGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0.14)');
+      glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glossGrad;
+      ctx.fillRect(wx, wy, ww, wh * 0.44);
+
+      const botGrad = ctx.createLinearGradient(wx, wy + wh * 0.72, wx, wy + wh);
+      botGrad.addColorStop(0, 'rgba(20, 10, 48, 0)');
+      botGrad.addColorStop(1, 'rgba(20, 10, 48, 0.28)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(wx, wy + wh * 0.72, ww, wh * 0.28);
+      ctx.restore();
+
+      // 3. 外周2重リム（濃紺外リム＋アクティブ時はゴールド／待機時は白光沢内縁！）
+      tracePoly(wingPts);
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = Math.max(4.0, thinWhite * 2.0);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      tracePoly(wingPts);
+      ctx.strokeStyle = (isActive && !this.finished) ? '#ffe866' : 'rgba(255, 255, 255, 0.94)';
+      ctx.lineWidth = (isActive && !this.finished) ? (thinWhite + 0.6) : thinWhite;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // 4. 傾いた白枠ポートレートカード（GAME 01 と完全姉妹デザイン！）
+      const pW = isCompact ? Math.min(34, ww * 0.28) : Math.min(48, ww * 0.215);
+      const pH = wh * 0.68;
+      const pX0 = isP1 ? (wx + ww * 0.085) : (wx + ww * 0.915 - pW);
+      const pY0 = wy + (wh - pH) * 0.50;
+      const pCx = pX0 + pW / 2;
+      const pCy = pY0 + pH / 2;
+      const pRot = isP1 ? -0.045 : 0.045;
       const avInfo = resolvePlayerAvatar(
         isP1 ? this.p1AvatarImg : this.p2AvatarImg,
         isP1 ? this.p1Fighter : this.p2Fighter,
         false
       );
-      ctx.fillStyle = '#ffffff';
+
+      ctx.save();
+      ctx.translate(pCx, pCy);
+      ctx.rotate(pRot);
+      ctx.shadowColor = 'rgba(18, 10, 44, 0.34)';
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = isP1 ? '#dcf6ff' : '#ffe3ef';
+      const pRad = Math.max(5, pW * 0.14);
       ctx.beginPath();
-      ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+      ctx.roundRect(-pW / 2, -pH / 2, pW, pH, pRad);
       ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
       if (avInfo.img) {
-        drawAvatarInsideRect(ctx, avInfo, avX + 1.5, avY + 1.5, avSz - 3, avSz - 3, avSz);
+        drawAvatarInsideRect(ctx, avInfo, -pW / 2 + 2, -pH / 2 + 2, pW - 4, pH - 4, pRad - 1);
       }
-      ctx.strokeStyle = isActive ? '#ffe047' : '#1c103b';
-      ctx.lineWidth = isActive ? 2.4 : 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(avX + avSz / 2, avY + avSz / 2, avSz / 2, 0, Math.PI * 2);
+      ctx.roundRect(-pW / 2, -pH / 2, pW, pH, pRad);
       ctx.stroke();
+      ctx.restore();
 
-      const textAreaLeft = isP1 ? (avX + avSz + 4) : (x + 6);
-      const textAreaW = Math.max(24, cardW - avSz - 16);
-      const textCenterX = textAreaLeft + textAreaW / 2;
+      // 5. プレイヤー名＆下部ステータス・カプセルバー（GAME 01 の SP バー位置と完全統一！）
+      const textLeft = isP1 ? (pX0 + pW + (isCompact ? 5 : 9)) : (wx + ww * 0.09);
+      const textRight = isP1 ? (wx + ww * 0.91) : (pX0 - (isCompact ? 5 : 9));
+      const textW = Math.max(30, textRight - textLeft);
+      const textCx = textLeft + textW / 2;
 
-      ctx.font = `900 ${isCompact ? 12 : 14.5}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `900 ${isCompact ? 12.5 : 16}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 3.6;
+      ctx.lineWidth = isCompact ? 3.8 : 4.6;
       ctx.fillStyle = '#ffffff';
-      ctx.strokeText(label, textCenterX, hudTopY + (isCompact ? 22 : 24), textAreaW);
-      ctx.fillText(label, textCenterX, hudTopY + (isCompact ? 22 : 24), textAreaW);
+      ctx.strokeText(label, textCx, wy + wh * 0.34, textW);
+      ctx.fillText(label, textCx, wy + wh * 0.34, textW);
 
-      ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
-      ctx.fillStyle = isActive ? '#ffe96b' : 'rgba(255,255,255,0.78)';
-      ctx.fillText(isActive ? '操作中' : '待機中', textCenterX, hudTopY + (isCompact ? 38 : 42), textAreaW);
+      // 下部ステータス・カプセル（操作中＝黄金ハイライトバー／待機中＝ロイヤルインディゴバー）
+      const barH = isCompact ? 16 : 19;
+      const barY = wy + wh * 0.56;
+      const barW = Math.min(textW, isCompact ? textW : 138);
+      const barX = textCx - barW / 2;
+
+      ctx.save();
+      if (isActive && !this.finished) {
+        const bGrad = ctx.createLinearGradient(barX, barY, barX, barY + barH);
+        bGrad.addColorStop(0, '#fff799');
+        bGrad.addColorStop(0.55, '#ffd034');
+        bGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = bGrad;
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2;
+      } else {
+        ctx.fillStyle = 'rgba(20, 11, 46, 0.72)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.5;
+      }
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, barH, barH / 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = `900 ${isCompact ? 9.5 : 11.5}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = (isActive && !this.finished) ? '#1c103b' : 'rgba(255, 255, 255, 0.80)';
+      ctx.fillText(isActive ? '▶ 操作中' : '待機中', textCx, barY + barH * 0.52, barW - 8);
+      ctx.restore();
       ctx.restore();
     };
 
@@ -1927,58 +2073,51 @@ export class KumitaisoBridgeGame {
     drawPlayerCard(hudLeft, p1Lbl, true, p1Active);
     drawPlayerCard(hudLeft + maxHudW - cardW, p2Lbl, false, p2Active);
 
-    // 中央スコア＆高度パネル（ロイヤルインディゴ3Dガラス＋ゴールド縁、「〇体積み 〇m」ど真ん中配置！）
+    // =========================================================================
+    // 中央スコア＆高度クレスト看板（GAME 01 hud_round_emblem_3d の完全姉妹 3D ゴールド＆サファイア看板！）
+    // =========================================================================
     ctx.save();
-    if (useRich) {
-      ctx.shadowColor = 'rgba(18, 10, 44, 0.34)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 3;
-      const cGrad = ctx.createLinearGradient(centerX, hudTopY, centerX, hudTopY + hudH);
-      cGrad.addColorStop(0, 'rgba(42, 28, 92, 0.94)');
-      cGrad.addColorStop(1, 'rgba(18, 10, 44, 0.96)');
-      ctx.fillStyle = cGrad;
+    const crestImg = useRich ? getTowerStageAsset('hud_score_crest') : null;
+    if (crestImg) {
+      const crestW = centerW + (isCompact ? 10 : 18);
+      const crestH = hudH + (isCompact ? 10 : 14);
+      const crestX = centerX + (centerW - crestW) / 2;
+      const crestY = hudTopY - (isCompact ? 5 : 6);
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 8, 34, 0.42)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      ctx.drawImage(crestImg, crestX, crestY, crestW, crestH);
+      ctx.restore();
     } else {
       ctx.fillStyle = 'rgba(22, 13, 46, 0.92)';
-    }
-    ctx.strokeStyle = '#ffe047';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(centerX, hudTopY, centerW, hudH, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-
-    if (useRich) {
-      ctx.save();
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(centerX + 2, hudTopY + 2, centerW - 4, hudH * 0.42, [11, 11, 6, 6]);
-      const cGloss = ctx.createLinearGradient(0, hudTopY + 2, 0, hudTopY + hudH * 0.46);
-      cGloss.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-      cGloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = cGloss;
+      ctx.roundRect(centerX, hudTopY, centerW, hudH, 14);
       ctx.fill();
-      ctx.restore();
+      ctx.stroke();
     }
 
     const countTxt = `${settledCount}体積み`;
     const heightTxt = `${heightM.toFixed(1)}m`;
     const showStatusSub = this.waitingSettle;
-    const countFont = `900 ${showStatusSub ? (isCompact ? 15 : 19) : (isCompact ? 17 : 22)}px "M PLUS Rounded 1c", sans-serif`;
-    const heightFont = `900 ${showStatusSub ? (isCompact ? 15 : 18) : (isCompact ? 17 : 21)}px "Lilita One", sans-serif`;
+    const countFont = `900 ${showStatusSub ? (isCompact ? 13.5 : 18) : (isCompact ? 15.5 : 21)}px "M PLUS Rounded 1c", sans-serif`;
+    const heightFont = `900 ${showStatusSub ? (isCompact ? 13.5 : 17.5) : (isCompact ? 15.5 : 20.5)}px "Lilita One", sans-serif`;
     ctx.font = countFont;
     const countW = ctx.measureText(countTxt).width;
     ctx.font = heightFont;
     const heightW = ctx.measureText(heightTxt).width;
-    const pairGap = isCompact ? 8 : 14;
-    const maxPairW = centerW - 16;
+    const pairGap = isCompact ? 5 : 12;
+    const innerPadX = crestImg ? (isCompact ? 42 : 52) : 16;
+    const maxPairW = Math.max(48, centerW - innerPadX);
     const pairScale = Math.min(1, maxPairW / Math.max(1, countW + pairGap + heightW));
     const scaledTotalW = (countW + pairGap + heightW) * pairScale;
     const pairStartX = centerX + (centerW - scaledTotalW) / 2;
-    // 「台座・ランダム」表記を廃止し、通常時は枠のど真ん中（上下左右中央）に「〇体積み 〇m」を美しく配置！
+    // 「台座・ランダム」表記を廃止し、通常時は3Dクレスト盤面のど真ん中（上下左右中央）に美しく配置！
     const rowY = showStatusSub
-      ? (hudTopY + (isCompact ? 19 : 21))
-      : (hudTopY + hudH * 0.5 + 1);
+      ? (hudTopY + (isCompact ? 23 : 27))
+      : (hudTopY + hudH * 0.51);
     let stackPopSc = 1.0;
     if (this.stackPopAt > 0 && !appSt.reduceFlash) {
       const spAge = (now - this.stackPopAt) / 380;
@@ -1998,30 +2137,36 @@ export class KumitaisoBridgeGame {
     ctx.lineJoin = 'round';
     ctx.font = countFont;
     ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = isCompact ? 1.8 : 2.2;
-    ctx.fillStyle = '#ffe047';
+    ctx.lineWidth = isCompact ? 2.4 : 3.2;
+    ctx.fillStyle = '#ffe55c';
     ctx.strokeText(countTxt, 0, 0);
     ctx.fillText(countTxt, 0, 0);
 
     ctx.font = heightFont;
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = isCompact ? 2.2 : 2.8;
     ctx.fillStyle = '#6be8ff';
+    ctx.strokeText(heightTxt, countW + pairGap, 1);
     ctx.fillText(heightTxt, countW + pairGap, 1);
     ctx.restore();
 
     if (showStatusSub) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.font = `800 ${isCompact ? 10 : 11}px "M PLUS Rounded 1c", sans-serif`;
-      ctx.fillStyle = this.wobbleDanger ? '#ff5e7e' : '#ffbe1e';
+      ctx.font = `900 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.fillStyle = this.wobbleDanger ? '#ff6b8b' : '#ffd166';
       const subTxt = this.wobbleDanger ? 'グラグラ危険…耐えろ!!' : 'バランス判定中...';
-      ctx.fillText(subTxt, centerX + centerW / 2, hudTopY + hudH - 6, centerW - 14);
+      ctx.fillText(subTxt, centerX + centerW / 2, hudTopY + hudH - (isCompact ? 11 : 13), Math.max(48, centerW - innerPadX));
     }
     ctx.restore();
 
-    // サブHUD：残り秒数は枠なし大数字（残り5秒以下で赤文字強調＆奥から迫るアニメーション！）
-    const subY = hudTopY + hudH + 6;
+    // =========================================================================
+    // サブHUD：3Dゴールド＆サファイア・タイマーメダル（残り5秒以下で赤熱＆ズームイン！）
+    // =========================================================================
+    const subY = hudTopY + hudH + (isCompact ? 5 : 6);
     const hasTimer = this.turnTimeLimitSec > 0 && !this.finished && !this.readyLocked && !this.coinToss;
     const hasWind = this.isWindActiveNow() && !this.finished && !this.readyLocked && !this.coinToss;
+    const timerMedalImg = useRich ? getTowerStageAsset('hud_timer_medal') : null;
 
     if (hasTimer) {
       const isTicking = !this.waitingSettle && now >= (this.turnInputUnlockAt || 0);
@@ -2031,24 +2176,22 @@ export class KumitaisoBridgeGame {
       const ceilSec = Math.max(0, Math.ceil(rem));
       const isUrgent = isTicking && ceilSec <= 5 && ceilSec > 0;
       const timerX = cssW / 2;
-      const timerY = subY + (isCompact ? 24 : 28);
+      const medalSz = isCompact ? 46 : 54;
+      const timerY = subY + medalSz * 0.50;
 
       ctx.save();
       ctx.translate(timerX, timerY);
       if (isUrgent) {
-        // 残り5秒以下：毎秒「奥から手前へドーンと迫ってくる」ズームイン演出！
         const pulseElapsed = Math.max(0, now - (this.urgentPulseAt || now));
         const p = Math.min(1, pulseElapsed / 560);
-        const loomScale = 0.44 + easeOutBack(p) * 0.96;
-        const alpha = Math.min(1, 0.35 + p * 1.4);
-        ctx.globalAlpha = alpha;
+        const loomScale = 0.68 + easeOutBack(p) * 0.52;
 
         if (p < 0.72) {
-          const ringR = (isCompact ? 22 : 28) * (0.65 + p * 0.95);
+          const ringR = (isCompact ? 22 : 28) * (0.72 + p * 0.95);
           ctx.save();
-          ctx.globalAlpha = (1 - p / 0.72) * 0.36;
+          ctx.globalAlpha = (1 - p / 0.72) * 0.48;
           ctx.strokeStyle = '#ff1744';
-          ctx.lineWidth = 4;
+          ctx.lineWidth = 4.5;
           ctx.beginPath();
           ctx.arc(0, 0, ringR, 0, Math.PI * 2);
           ctx.stroke();
@@ -2056,67 +2199,88 @@ export class KumitaisoBridgeGame {
         }
 
         ctx.scale(loomScale, loomScale);
-        ctx.font = `900 ${isCompact ? 38 : 48}px "Luckiest Guy", "Lilita One", sans-serif`;
+        if (timerMedalImg) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(255, 23, 68, 0.78)';
+          ctx.shadowBlur = 16;
+          ctx.drawImage(timerMedalImg, -medalSz / 2, -medalSz / 2 - 2, medalSz, medalSz);
+          ctx.restore();
+        }
+        ctx.font = `900 ${isCompact ? 26 : 32}px "Luckiest Guy", "Lilita One", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
-        ctx.shadowColor = 'rgba(255, 23, 68, 0.55)';
-        ctx.shadowBlur = 14;
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = isCompact ? 9 : 11;
-        ctx.strokeText(String(ceilSec), 0, 2);
-        ctx.shadowBlur = 0;
+        ctx.lineWidth = isCompact ? 6 : 7;
+        ctx.strokeText(String(ceilSec), 0, 3);
         ctx.strokeStyle = '#4a0018';
-        ctx.lineWidth = isCompact ? 5 : 6;
-        ctx.strokeText(String(ceilSec), 0, 2);
-        ctx.fillStyle = '#ff1744';
-        ctx.fillText(String(ceilSec), 0, 2);
+        ctx.lineWidth = isCompact ? 3.4 : 4;
+        ctx.strokeText(String(ceilSec), 0, 3);
+        ctx.fillStyle = '#ff2442';
+        ctx.fillText(String(ceilSec), 0, 3);
       } else {
-        ctx.font = `900 ${isCompact ? 32 : 40}px "Lilita One", "M PLUS Rounded 1c", sans-serif`;
+        if (timerMedalImg) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(12, 8, 34, 0.36)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 3;
+          ctx.drawImage(timerMedalImg, -medalSz / 2, -medalSz / 2 - 2, medalSz, medalSz);
+          ctx.restore();
+        }
+        ctx.font = `900 ${timerMedalImg ? (isCompact ? 22 : 26) : (isCompact ? 32 : 40)}px "Lilita One", "M PLUS Rounded 1c", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = isCompact ? 6 : 7;
+        ctx.lineWidth = timerMedalImg ? 4.5 : (isCompact ? 6 : 7);
         ctx.fillStyle = '#ffffff';
-        ctx.strokeText(String(ceilSec), 0, 2);
-        ctx.fillText(String(ceilSec), 0, 2);
+        ctx.strokeText(String(ceilSec), 0, timerMedalImg ? 3 : 2);
+        ctx.fillText(String(ceilSec), 0, timerMedalImg ? 3 : 2);
       }
       ctx.restore();
     }
 
     if (hasWind) {
       const pillW = isCompact ? 104 : 124;
-      const wx = hasTimer ? Math.min(cssW - pillW - 8, cssW / 2 + (isCompact ? 54 : 74)) : ((cssW - pillW) / 2);
+      const wx = hasTimer ? Math.min(cssW - pillW - 8, cssW / 2 + (isCompact ? 36 : 44)) : ((cssW - pillW) / 2);
       const wy = subY + (hasTimer ? (isCompact ? 11 : 14) : 2);
       ctx.save();
       if (!this._legacyTowerRender) {
-        ctx.shadowColor = 'rgba(12, 42, 86, 0.30)';
+        ctx.shadowColor = 'rgba(12, 42, 86, 0.32)';
         ctx.shadowBlur = 8;
         ctx.shadowOffsetY = 2;
-        const wGrad = ctx.createLinearGradient(wx, wy, wx, wy + 25);
+        const wGrad = ctx.createLinearGradient(wx, wy, wx, wy + 26);
         wGrad.addColorStop(0, '#38bdf8');
         wGrad.addColorStop(0.52, '#0284c7');
         wGrad.addColorStop(1, '#075985');
         ctx.fillStyle = wGrad;
-        ctx.strokeStyle = 'rgba(224, 247, 255, 0.94)';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.roundRect(wx, wy, pillW, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = 'rgba(224, 247, 255, 0.92)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(wx + 1.5, wy + 1.5, pillW - 3, 23, 11.5);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.roundRect(wx + 3, wy + 2.5, pillW - 6, 9, [9, 9, 4, 4]);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.fill();
       } else {
         ctx.fillStyle = 'rgba(14, 116, 180, 0.92)';
         ctx.strokeStyle = '#9ce9ff';
-      }
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.roundRect(wx, wy, pillW, 25, 12.5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-
-      if (!this._legacyTowerRender) {
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(wx + 2, wy + 2, pillW - 4, 10, [10, 10, 4, 4]);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.roundRect(wx, wy, pillW, 24, 12);
         ctx.fill();
+        ctx.stroke();
       }
 
       const arrow = this.windDir > 0 ? '→' : '←';
@@ -2125,7 +2289,7 @@ export class KumitaisoBridgeGame {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(`${lv} ${arrow.repeat(this.windStrength >= 0.72 ? 2 : 1)}`, wx + pillW / 2, wy + 13);
+      ctx.fillText(`${lv} ${arrow.repeat(this.windStrength >= 0.72 ? 2 : 1)}`, wx + pillW / 2, wy + 13.5);
       ctx.restore();
     }
   }
@@ -2554,62 +2718,88 @@ export class KumitaisoBridgeGame {
     this.syncStampFabLayout(true, isCompact ? 8 : 14, Math.max(12, Math.round(cssH - (my + mh))));
 
     ctx.save();
-    ctx.globalAlpha = isCompact ? 0.84 : 0.90;
-    // 商用3Dガラス光沢ミニマップカード背景（うっすら透過させて背後のステージ視認性を確保）
+    ctx.globalAlpha = isCompact ? 0.92 : 0.95;
     if (!this._legacyTowerRender) {
-      ctx.shadowColor = 'rgba(18, 10, 44, 0.28)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 3;
-    }
-    ctx.fillStyle = this._legacyTowerRender ? 'rgba(255, 252, 240, 0.76)' : 'rgba(248, 252, 255, 0.82)';
-    ctx.strokeStyle = this.overviewZoom ? '#ff5488' : (this._legacyTowerRender ? 'rgba(28, 16, 59, 0.82)' : 'rgba(255, 224, 118, 0.92)');
-    ctx.lineWidth = this.overviewZoom ? 3.2 : 2.5;
-    ctx.beginPath();
-    ctx.roundRect(mx, my, mw, mh, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
+      // GAME 01 と完全統一の 3D トイ・モニターフレーム（肉厚ゴールド外縁＋ロイヤルインディゴ内ベゼル＋濃紺リム！）
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 8, 34, 0.36)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      const frameGrad = ctx.createLinearGradient(mx, my, mx, my + mh);
+      if (this.overviewZoom) {
+        frameGrad.addColorStop(0, '#ff8cb8');
+        frameGrad.addColorStop(0.5, '#ff3b7c');
+        frameGrad.addColorStop(1, '#c91855');
+      } else {
+        frameGrad.addColorStop(0, '#ffe878');
+        frameGrad.addColorStop(0.52, '#f5a623');
+        frameGrad.addColorStop(1, '#c97208');
+      }
+      ctx.fillStyle = frameGrad;
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
 
-    // ヘッダーラベル（「全体図」＋タップズーム状態）
-    const headH = isCompact ? 18 : 23;
-    const headGrad = ctx.createLinearGradient(mx, my + 2, mx, my + headH + 2);
-    if (this.overviewZoom) {
-      headGrad.addColorStop(0, 'rgba(255, 98, 146, 0.96)');
-      headGrad.addColorStop(1, 'rgba(218, 26, 86, 0.96)');
+      // 内側ロイヤルインディゴ・モニターベゼル
+      const bezelGrad = ctx.createLinearGradient(mx, my + 3, mx, my + mh - 3);
+      bezelGrad.addColorStop(0, '#3a2974');
+      bezelGrad.addColorStop(1, '#1c1142');
+      ctx.fillStyle = bezelGrad;
+      ctx.beginPath();
+      ctx.roundRect(mx + 3.5, my + 3.5, mw - 7, mh - 7, 12.5);
+      ctx.fill();
+
+      // 上端ガラス光沢
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.beginPath();
+      ctx.roundRect(mx + 5, my + 4.5, mw - 10, 9, [9, 9, 4, 4]);
+      ctx.fill();
     } else {
-      headGrad.addColorStop(0, 'rgba(46, 32, 98, 0.94)');
-      headGrad.addColorStop(1, 'rgba(22, 13, 52, 0.96)');
+      ctx.fillStyle = 'rgba(255, 252, 240, 0.76)';
+      ctx.strokeStyle = this.overviewZoom ? '#ff5488' : 'rgba(28, 16, 59, 0.82)';
+      ctx.lineWidth = this.overviewZoom ? 3.2 : 2.2;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 12);
+      ctx.fill();
+      ctx.stroke();
     }
-    ctx.fillStyle = this._legacyTowerRender
-      ? (this.overviewZoom ? 'rgba(255, 84, 136, 0.90)' : 'rgba(28, 16, 59, 0.84)')
-      : headGrad;
-    ctx.beginPath();
-    ctx.roundRect(mx + 2, my + 2, mw - 4, headH, [11, 11, 4, 4]);
-    ctx.fill();
-    ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
+
+    // ヘッダーラベル（「🔍 全体図」＋タップズーム状態）
+    const headH = isCompact ? 19 : 24;
+    if (this._legacyTowerRender) {
+      ctx.fillStyle = this.overviewZoom ? 'rgba(255, 84, 136, 0.90)' : 'rgba(28, 16, 59, 0.84)';
+      ctx.beginPath();
+      ctx.roundRect(mx + 2, my + 2, mw - 4, headH, [9, 9, 4, 4]);
+      ctx.fill();
+    }
+    ctx.font = `900 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffe047';
+    ctx.fillStyle = this.overviewZoom ? '#ffffff' : '#ffe55c';
     const mapLabel = isCompact
       ? (this.overviewZoom ? '全体(戻す)' : '全体図')
       : (this.overviewZoom ? '全体表示中(戻す)' : '全体図(タップ切替)');
-    ctx.fillText(mapLabel, mx + mw / 2, my + (isCompact ? 13.5 : 16), mw - 8);
+    ctx.fillText(mapLabel, mx + mw / 2, my + (isCompact ? 15.5 : 18.5), mw - 12);
 
     // 内部クリッピング領域へ土台〜頂上まですべて縮小描画
-    const innerX = mx + 4;
-    const innerY = my + headH + 4;
-    const innerW = mw - 8;
-    const innerH = mh - headH - 8;
+    const innerPad = this._legacyTowerRender ? 4 : 6.5;
+    const innerX = mx + innerPad;
+    const innerY = my + headH + (this._legacyTowerRender ? 4 : 2);
+    const innerW = mw - innerPad * 2;
+    const innerH = mh - headH - innerPad - (this._legacyTowerRender ? 4 : 3);
 
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(innerX, innerY, innerW, innerH, 7);
     ctx.clip();
 
-    // ミニ空背景（半透明）
+    // ミニ空背景（3Dトイモニター内でキャラ＆台座がクッキリ映える明るい昼パステル！）
     const mg = ctx.createLinearGradient(0, innerY, 0, innerY + innerH);
-    mg.addColorStop(0, 'rgba(223, 245, 255, 0.68)');
-    mg.addColorStop(1, 'rgba(255, 248, 226, 0.68)');
+    mg.addColorStop(0, this._legacyTowerRender ? 'rgba(223, 245, 255, 0.68)' : 'rgba(224, 244, 255, 0.92)');
+    mg.addColorStop(1, this._legacyTowerRender ? 'rgba(255, 248, 226, 0.68)' : 'rgba(255, 248, 228, 0.92)');
     ctx.fillStyle = mg;
     ctx.fillRect(innerX, innerY, innerW, innerH);
 
