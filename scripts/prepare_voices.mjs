@@ -39,7 +39,7 @@ const CLIPS = {
   bridge_drop: '投下ァ！',
   bridge_finish: 'フィニッシュゥ！決着だァ！',
 
-  // GAME 03 真顔ハリセン大乱闘
+  // GAME 03 ぼこすかタイマンバトル
   harisen_hit: '巨大ハリセン炸裂ゥ！スパーンと顔面直撃だァ！',
   danger: '危険域ッ！次の一発で吹っ飛ぶゾォ！',
   dropkick: '顔面ドロップキックゥ！',

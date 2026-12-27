@@ -927,6 +927,36 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
+// Test 22 (nightly/2026-12-28): ポーズ中の punchComboUntil 維持 ＆ WEIGHT SPアッパー調整整合
+{
+  const { g: gp } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
+  gp.triggerAction('p1', 'punch');
+  advanceMs(gp, 340);
+  const stepBeforePause = gp.p1.punchComboStep;
+  const comboUntilBefore = gp.p1.punchComboUntil;
+  gp.setPaused(true);
+  virtualNowMs += 2000;
+  gp.setPaused(false);
+  const shiftedDelta = gp.p1.punchComboUntil - comboUntilBefore;
+  const comboStillAlive = virtualNowMs <= gp.p1.punchComboUntil && gp.p1.punchComboStep === stepBeforePause && shiftedDelta >= 1950;
+  gp.destroy();
+
+  const { g: gw } = createMatch('standard', { f1: F_WEIGHT(), f2: F_POWER() });
+  gw.p1.spGauge = 100;
+  gw.triggerAction('p1', 'sp');
+  advanceMs(gw, 520);
+  advanceMs(gw, 420);
+  const wgtDealt = gw.p2.maxHp - gw.p2.hp;
+  const armorMsLeft = gw.p1.armorUntil - virtualNowMs;
+  gw.destroy();
+
+  check(
+    'nightly/2026-12-28 ポーズ時punchComboUntilシフト維持 ＆ WEIGHT SPアッパー(28HP+4.6sアーマー)',
+    comboStillAlive && wgtDealt >= 26 && armorMsLeft >= 3800,
+    `comboAlive=${comboStillAlive}, shift=${shiftedDelta}ms, wgtDealt=${wgtDealt}, armorLeft=${Math.round(armorMsLeft)}ms`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

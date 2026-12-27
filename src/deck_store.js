@@ -154,10 +154,14 @@ export function exportDeckAsPack(deck) {
     }))
   };
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = `human-toybox-hd-pack-${Date.now()}.json`;
   a.click();
+  setTimeout(() => {
+    try { URL.revokeObjectURL(url); } catch (_) {}
+  }, 1000);
 }
 
 export async function importPackIntoDeck(file, currentDeck) {

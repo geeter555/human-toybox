@@ -4172,6 +4172,7 @@ export class OhajikiGame {
     this.canvas.addEventListener('touchstart', this.onDown, { passive: false });
     window.addEventListener('touchmove', this.onMove, { passive: false });
     window.addEventListener('touchend', this.onUp);
+    window.addEventListener('touchcancel', this.onUp);
   }
 
   applyQuickBrakingIfSlow(now) {
@@ -8766,6 +8767,7 @@ export class OhajikiGame {
     this.canvas.removeEventListener('touchstart', this.onDown);
     window.removeEventListener('touchmove', this.onMove);
     window.removeEventListener('touchend', this.onUp);
+    window.removeEventListener('touchcancel', this.onUp);
     // 他の4ミニゲーム用にCanvas解像度を標準1080x1080へ戻す
     this.canvas.width = 1080;
     this.canvas.height = 1080;

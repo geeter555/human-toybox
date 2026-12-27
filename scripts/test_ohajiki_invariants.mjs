@@ -1045,6 +1045,28 @@ test('引っ張り微調整カーブ：最小引っ張りで数mm〜数十pxの�
   assert(Math.abs(g.computeEffectivePull(fullPull) - 90) < 0.01, '100%フルパワー値が90と一致しない');
 });
 
+// --- TEST 27 (nightly/2026-12-28): モバイル touchcancel バインド＆destroy時解除（ドラッグ固着＆リーク防止） ---
+test('モバイル touchcancel 安全解除：windowへtouchcancelを登録しdestroy時に確実にremoveEventListenerする', () => {
+  const added = [];
+  const removed = [];
+  const origAdd = globalThis.window.addEventListener;
+  const origRem = globalThis.window.removeEventListener;
+  globalThis.window.addEventListener = (type, fn, opts) => added.push({ type, fn, opts });
+  globalThis.window.removeEventListener = (type, fn) => removed.push({ type, fn });
+  try {
+    const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+    g.bindInput();
+    const hasTouchCancelAdd = added.some((e) => e.type === 'touchcancel' && e.fn === g.onUp);
+    g.destroy();
+    const hasTouchCancelRem = removed.some((e) => e.type === 'touchcancel' && e.fn === g.onUp);
+    assert(hasTouchCancelAdd, 'window に touchcancel リスナーが登録されていない');
+    assert(hasTouchCancelRem, 'destroy() 時に touchcancel リスナーが解除されていない');
+  } finally {
+    globalThis.window.addEventListener = origAdd;
+    globalThis.window.removeEventListener = origRem;
+  }
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);

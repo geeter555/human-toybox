@@ -259,7 +259,7 @@ const GAME_INFO = {
       '弱（3連パンチ／長押し離し跳びアッパー）・強（キック／長押し離し投げ）・完全持続ガード・SP＆ピンチRAGEの熱戦！'
     ],
     controls: [
-      { key: '① 弱・強・ガード（アイコン操作＆長押し離し切替！）', desc: '🔴弱（単押し：3連パンチ／長押し離し：跳びアッパー）<br>🟠強（単押し：キック・2発でガード破壊！／長押し離し：ガード貫通投げ）<br>🔵ガード（長押し完全持続・パンチ系を0ダメ完封＆ジャストで反撃！解除後1.2秒で耐久回復）<br>※長押しタメ中は無防備！PCは A(弱)/Q(跳びアッパー)/S(強)/E(投げ)/D(ガード)/Space(SP) で操作できます。', svg: SVG_ILLUS.ragKick },
+      { key: '① 弱・強・ガード（アイコン操作＆長押し離し切替！）', desc: '🔴弱（単押し：3連パンチ／長押し離し：跳びアッパー）<br>🟠強（単押し：キック・2発でガード破壊！／長押し離し：ガード貫通投げ）<br>🔵ガード（長押し完全持続・パンチ系を0ダメ完封＆ジャストで反撃！ひび割れは2.4秒で一定速自然回復）<br>※長押しタメ中は無防備！PCは A(弱)/Q(跳びアッパー)/S(強)/E(投げ)/D(ガード)/Space(SP) で操作できます。', svg: SVG_ILLUS.ragKick },
       { key: '② 見切り発光・ピンチRAGE＆4タイプ別SP・配置カスタム', desc: '相手の構え中は勝てるボタンが金色に発光！HP25%以下でRAGEオーラ（SP獲得+35%）、満タンで「SP」ボタンが光りタイプ別必殺技が炸裂！<br>※設定画面の「配置編集」から透過丸ボタンの位置・大きさ・透過度を自由に変更できます。', svg: SVG_ILLUS.ragJump }
     ],
     tips: [
@@ -377,7 +377,7 @@ function getBridgeActiveRoster() {
 let bridgeWindMode = 'off'; // 'off' | 'late' | 'always'
 let bridgeTurnSec = 20; // 20 | 30 | 0 (無制限)
 
-// GAME 03 真顔ハリセン大乱闘設定
+// GAME 03 ぼこすかタイマンバトル設定
 let ragdollTargetWins = 2; // 1 | 2 | 3
 let ragdollStageMode = 'standard'; // 'standard' | 'ice'
 
@@ -2445,7 +2445,7 @@ document.getElementById('btn-clear-player-avatar')?.addEventListener('click', ()
 });
 
 // =========================================================
-// GAME 03 タイマンボコスカ乱闘：透過丸ボタン配置自由エディタ
+// GAME 03 ぼこすかタイマンバトル：透過丸ボタン配置自由エディタ
 // =========================================================
 let editingRagdollLayout = loadRagdollLayout();
 
@@ -2834,7 +2834,7 @@ document.querySelectorAll('.bridge-time-opt').forEach((btn) => {
   });
 });
 
-// GAME 03 真顔ハリセン大乱闘ルール選択イベント
+// GAME 03 ぼこすかタイマンバトルルール選択イベント
 document.getElementById('btn-ragdoll-reset-std')?.addEventListener('click', () => {
   ragdollTargetWins = 2;
   ragdollStageMode = 'standard';
@@ -6655,7 +6655,7 @@ window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-  // GAME 03 タイマンボコスカ乱闘：弱(A/Q)・強(S/E)・ガード(D)・SP(Space) キー操作
+  // GAME 03 ぼこすかタイマンバトル：弱(A/Q)・強(S/E)・ガード(D)・SP(Space) キー操作
   if (activeGame.actionPunch) {
     if (e.repeat) return;
     const k = e.key.toLowerCase();

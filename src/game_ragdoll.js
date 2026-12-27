@@ -9,10 +9,10 @@
  *     蹴る（ヘビーキック）   ＞ ガード（防御を「ガードブレイク!!」で大ダメージ＆壁バウンド！）
  *     ガード（発生0ms防御）  ＞ 殴る（被ダメ0＋自動で「ジャストカウンター!!」反撃＆SP大量獲得！）
  * - 4タイプ別パッシブ特性 ＆ タイプ別SP必殺技（SP 100%・無敵＆ガード貫通）：
- *     POWER ：通常攻撃+18%・ガード破壊超強化 ／ SP「ギガインパクト正拳突き」（36HP一撃＆壁激突）
- *     WEIGHT：最大HP 115・ガード延長＆反撃強化 ／ SP「どすこいアースクエイク」（26HP＋6秒スーパーアーマー）
- *     SPEED ：発生-25ms最速＆硬直短縮 ／ SP「音速メテオラッシュ」（4連打32HP＋SP25%還元）
- *     ROLL  ：SP増加+30%＆カウンターSP爆増 ／ SP「大回転サイクロン投げ」（空中大回転叩きつけ32HP）
+ *     POWER ：通常攻撃+22%・ガード破壊超強化 ／ SP「ギガインパクト正拳突き」（40HP一撃＆壁激突）
+ *     WEIGHT：最大HP 110・ガード延長＆反撃強化 ／ SP「どすこいアースクエイク」（28HP＋4.6秒スーパーアーマー）
+ *     SPEED ：発生-22ms最速＆硬直短縮 ／ SP「音速メテオラッシュ」（4連打30HP＋SP18%還元）
+ *     ROLL  ：SP増加+35%＆カウンターSP爆増 ／ SP「大回転サイクロン投げ」（空中大回転叩きつけ35HP）
  */
 
 import {
@@ -57,7 +57,7 @@ export const RAGDOLL_SP_TYPES = {
     bandGrad: ['#16a34a', '#4ade80', '#ffe047'],
     passiveTitle: '不動の鉄壁ボディ',
     passiveDesc: '最大HP110（他よりタフ！）、ジャストガード延長＆反撃強化！',
-    spDesc: '全体衝撃波ダイブ24HP＋4秒間の金剛スーパーアーマー（被ダメ35%軽減）！'
+    spDesc: '全体衝撃波ダイブ28HP＋4.6秒間の金剛スーパーアーマー（被ダメ35%軽減）！'
   },
   speed: {
     key: 'speed',
@@ -1200,7 +1200,7 @@ export class RagdollBrawlGame {
   }
 
   activateWeightArmor(actor, now) {
-    actor.armorUntil = now + 4000;
+    actor.armorUntil = now + 4600;
     this.shockRings.push({ x: actor.x, y: FLOOR_Y - 16, maxR: 250, color: '#22c55e', born: now, dur: 460 });
     this.shockRings.push({ x: actor.x, y: actor.y - 12, maxR: 175, color: '#86efac', born: now, dur: 360 });
     this.spawnBurst(actor.x, FLOOR_Y - 18, '#4ade80', 26);
@@ -1336,7 +1336,7 @@ export class RagdollBrawlGame {
   }
 
   updateActiveSpSequences(now) {
-    // 1) SPEED「音速メテオラッシュ」高速4連打コンボ＋SP25%還元！
+    // 1) SPEED「音速メテオラッシュ」高速4連打コンボ＋SP18%還元！
     if (this.activeRush) {
       const r = this.activeRush;
       if (this.finished || r.victim.hp <= 0) {
@@ -1494,7 +1494,7 @@ export class RagdollBrawlGame {
     let baseDmg = 8;
     if (isSpPower) baseDmg = 40;
     else if (isSpRoll) baseDmg = 35;
-    else if (isSpWeight) baseDmg = 24;
+    else if (isSpWeight) baseDmg = 28;
     else if (isSpSpeed) baseDmg = 12;
     else if (isSp) baseDmg = 30;
     else if (isGuardBreak) baseDmg = 22;
@@ -2240,7 +2240,7 @@ export class RagdollBrawlGame {
     }
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
         if (f[k] > 0) f[k] += delta;
       }
       if (f.action?.startAt) f.action.startAt += delta;
@@ -2319,7 +2319,7 @@ export class RagdollBrawlGame {
     const topCounters = Math.max(c1.counters, c2.counters);
     const funnyAward = topCounters >= 2
       ? `鉄壁ジャストカウンター王：${c1.counters >= c2.counters ? this.p1Name : this.p2Name}（カウンター ${topCounters}回）`
-      : `タイマンボコスカ大乱闘王：${topName}（直撃 ${Math.max(c1.hits, c2.hits)}発）`;
+      : `ぼこすかタイマン王：${topName}（直撃 ${Math.max(c1.hits, c2.hits)}発）`;
     return {
       p1Name: this.p1Name,
       p2Name: this.p2Name,
