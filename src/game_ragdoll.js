@@ -183,14 +183,6 @@ export class RagdollBrawlGame {
       shield: loadVfx('/assets/vfx/vfx_guard_shield.png'),
       sp: loadVfx('/assets/vfx/vfx_sp_burst.png')
     };
-    // 弱／強／ガードを一目で直感判別できるボタン連動アイコン（予備動作テレグラフバッジ用）
-    this.moveIconImgs = {
-      punch: loadVfx('/assets/icons/ragdoll/punch.png'),
-      upper: loadVfx('/assets/icons/ragdoll/upper.png'),
-      kick: loadVfx('/assets/icons/ragdoll/kick.png'),
-      throw: loadVfx('/assets/icons/ragdoll/throw.png'),
-      guard: loadVfx('/assets/icons/ragdoll/guard.png')
-    };
     this.slowMoActive = false;
     this.koSequence = null;
 
@@ -2138,33 +2130,8 @@ export class RagdollBrawlGame {
 
       if (!this.readyLocked && !this.finished && now >= this.hitStopUntil) {
         if (now >= this.roundPauseUntil) {
-          // 案①：見切りスローモーション（相手が殴り/蹴りを構えた瞬間だけ0.50倍速で一瞬じっくり見切れる！）
-          let stepDt = dt;
           this.slowMoActive = false;
-          if (!this.isOnline && !this.isLocal2P) {
-            const foe = this.myKey === 'p1' ? this.p2 : this.p1;
-            const my = this.myKey === 'p1' ? this.p1 : this.p2;
-            const foeAct = foe?.action;
-            const foePh = this.getActionPhase(foe, now);
-            const dist = Math.abs(this.p2.x - this.p1.x);
-            if (
-              foeAct &&
-              foePh.phase === 'startup' &&
-              (foeAct.kind === 'kick' || foeAct.kind === 'throw' || foeAct.kind === 'punch' || foeAct.kind === 'upper') &&
-              (foeAct.slowMoBudgetMs || 0) > 0 &&
-              dist <= 385 &&
-              (!my.action || my.action.kind === 'guard')
-            ) {
-              // 相手攻撃の構え瞬間を0.42倍速へしっかりスロー化（じっくり見て考えて返せる！）
-              const stretch = Math.min(foeAct.slowMoBudgetMs, dt * 0.62);
-              foeAct.startAt += stretch;
-              foeAct.slowMoBudgetMs -= stretch;
-              stepDt = dt * 0.42;
-              this.slowMoActive = true;
-            }
-          }
-
-          this.physicsAccum += stepDt;
+          this.physicsAccum += dt;
           let sub = 0;
           while (this.physicsAccum >= FIXED_DT && sub < 3) {
             this.updateCpuAI(now);
@@ -2359,51 +2326,6 @@ export class RagdollBrawlGame {
         }
         ctx.restore();
       }
-
-      // ボタンと完全同色＆同アイコンの直感テレグラフバッジ（弱＝ピンク丸＋拳/アッパー、強＝オレンジトゲ星＋蹴り/投げ）
-      const badgeX = f.facing * (FIGHTER_DRAW_SIZE * 0.34);
-      const badgeY = -FIGHTER_DRAW_SIZE * 0.34 - (isStrong ? 4 : 0);
-      const badgeR = (isStrong ? 34 : 28) * (0.94 + 0.10 * Math.sin(ph.progress * Math.PI * 4));
-      ctx.save();
-      ctx.translate(badgeX, badgeY);
-      if (isStrong) {
-        // 強攻撃はギザギザ爆弾星型オレンジバッジ（見た瞬間に「重い強攻撃！」と判別！）
-        const pts = 12;
-        ctx.beginPath();
-        for (let i = 0; i < pts * 2; i++) {
-          const r = i % 2 === 0 ? badgeR * 1.18 : badgeR * 0.88;
-          const a = (i * Math.PI) / pts + ph.progress * 0.8;
-          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath();
-        ctx.fillStyle = '#ff6a00';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4.5;
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#ffe047';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      } else {
-        // 弱攻撃はシャープなピンク丸バッジ（ボタンと100%同色！）
-        ctx.beginPath();
-        ctx.arc(0, 0, badgeR, 0, Math.PI * 2);
-        ctx.fillStyle = '#ff2d78';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4.5;
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      const mIcon = this.moveIconImgs?.[act.kind];
-      if (mIcon && mIcon.complete && mIcon.naturalWidth > 0) {
-        const isz = badgeR * 1.28;
-        ctx.drawImage(mIcon, -isz * 0.5, -isz * 0.5, isz, isz);
-      }
-      ctx.restore();
       ctx.restore();
     }
 
@@ -2648,13 +2570,7 @@ export class RagdollBrawlGame {
           ctx.fill();
           ctx.stroke();
         }
-        // ガード耐久リング（満タン＝青シアン／キック1発被弾でヒビ割れ＝オレンジ警告＆稲妻クラック！）
-        ctx.strokeStyle = isCracked ? '#ff7b00' : '#7dd3fc';
-        ctx.lineWidth = isCracked ? 7.5 : 6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(10, -10, 124 * pulse, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * (isCracked ? 0.52 : 1.0));
-        ctx.stroke();
+        // キック1発被弾でヒビ割れ中のみ稲妻クラック警告を表示（周囲の細い青線は無しですっきり！）
         if (isCracked) {
           ctx.strokeStyle = '#ff2d55';
           ctx.lineWidth = 5;
@@ -2976,7 +2892,7 @@ export class RagdollBrawlGame {
     drawFighterBar(leftX, this.p1, this.p1Name, this.p1Wins, true);
     drawFighterBar(rightX, this.p2, this.p2Name, this.p2Wins, false);
 
-    // 中央 ROUND ＆ 3すくみミニガイド
+    // 中央 ROUND プレート（力関係表記なしで中央にスッキリ配置！）
     const bx = cssW * 0.5 - centerBadgeW * 0.5;
     ctx.save();
     ctx.fillStyle = '#1c103b';
@@ -2987,15 +2903,11 @@ export class RagdollBrawlGame {
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = `900 ${isCompact ? 14 : 18}px "Luckiest Guy", sans-serif`;
+    ctx.font = `900 ${isCompact ? 17 : 22}px "Luckiest Guy", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffe047';
-    ctx.fillText(`ROUND ${this.currentRound}`, cssW * 0.5, hudTopY + (isCompact ? 20 : 25));
-
-    ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
-    ctx.fillStyle = '#e2dbff';
-    ctx.fillText('弱＞強＞守＞弱', cssW * 0.5, hudTopY + hudCardH - (isCompact ? 14 : 16));
+    ctx.fillText(`ROUND ${this.currentRound}`, cssW * 0.5, hudTopY + hudCardH * 0.5 + 1);
     ctx.restore();
   }
 
