@@ -896,48 +896,51 @@ export function drawComicRicochetFlash(ctx, rf, now) {
 // =========================================================================
 // Tier A-⑧：ROLL 渦巻き回転軌跡（細縁付き紫→シアン→白の先細りスリップストリーム帯）
 // =========================================================================
-export function drawComicRollVortex(ctx, sw, now) {
+export function drawComicRollVortex(ctx, sw, now, opts = {}) {
   if (!sw) return;
   const p = Math.max(0, Math.min(1, (now - sw.startAt) / Math.max(1, sw.dur)));
   const baseR = (sw.orbitRadius || 72) + 14;
   const spinRot = now * 0.022;
+  const skipRibbons = Boolean(opts && opts.skipRibbons);
 
   ctx.save();
   ctx.translate(sw.cx, sw.cy);
 
-  // 3本の先細りコミック渦巻きリボン（紫→シアン→白）
-  const ribbonColors = ['#a855f7', '#38bdf8', '#c084fc'];
-  for (let i = 0; i < 3; i++) {
-    const startA = spinRot + (i * Math.PI * 2) / 3;
-    const sweep = 2.35 + p * 0.55;
-    const rStart = baseR * (0.62 + i * 0.14);
-    const rEnd = baseR * (1.06 + i * 0.10);
-    const segs = 14;
-    const outerPts = [];
-    const innerPts = [];
-    for (let s = 0; s <= segs; s++) {
-      const t = s / segs;
-      const a = startA + t * sweep;
-      const r = rStart + (rEnd - rStart) * t;
-      const w = Math.sin(t * Math.PI) * (11 + p * 4);
-      outerPts.push([Math.cos(a) * (r + w * 0.5), Math.sin(a) * (r + w * 0.5)]);
-      innerPts.push([Math.cos(a) * (r - w * 0.5), Math.sin(a) * (r - w * 0.5)]);
+  // 3本の先細りコミック渦巻きリボン（PixiJS GPU版が有効時は縁なしソフト渦巻きを描画するためスキップ）
+  if (!skipRibbons) {
+    const ribbonColors = ['#a855f7', '#38bdf8', '#c084fc'];
+    for (let i = 0; i < 3; i++) {
+      const startA = spinRot + (i * Math.PI * 2) / 3;
+      const sweep = 2.35 + p * 0.55;
+      const rStart = baseR * (0.62 + i * 0.14);
+      const rEnd = baseR * (1.06 + i * 0.10);
+      const segs = 14;
+      const outerPts = [];
+      const innerPts = [];
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        const a = startA + t * sweep;
+        const r = rStart + (rEnd - rStart) * t;
+        const w = Math.sin(t * Math.PI) * (11 + p * 4);
+        outerPts.push([Math.cos(a) * (r + w * 0.5), Math.sin(a) * (r + w * 0.5)]);
+        innerPts.push([Math.cos(a) * (r - w * 0.5), Math.sin(a) * (r - w * 0.5)]);
+      }
+      ctx.beginPath();
+      ctx.moveTo(outerPts[0][0], outerPts[0][1]);
+      for (let s = 1; s <= segs; s++) ctx.lineTo(outerPts[s][0], outerPts[s][1]);
+      for (let s = segs; s >= 0; s--) ctx.lineTo(innerPts[s][0], innerPts[s][1]);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(outerPts[0][0], outerPts[0][1], outerPts[segs][0], outerPts[segs][1]);
+      g.addColorStop(0, ribbonColors[i]);
+      g.addColorStop(0.65, '#38bdf8');
+      g.addColorStop(1, '#ffffff');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = INK_DARK;
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
     }
-    ctx.beginPath();
-    ctx.moveTo(outerPts[0][0], outerPts[0][1]);
-    for (let s = 1; s <= segs; s++) ctx.lineTo(outerPts[s][0], outerPts[s][1]);
-    for (let s = segs; s >= 0; s--) ctx.lineTo(innerPts[s][0], innerPts[s][1]);
-    ctx.closePath();
-    const g = ctx.createLinearGradient(outerPts[0][0], outerPts[0][1], outerPts[segs][0], outerPts[segs][1]);
-    g.addColorStop(0, ribbonColors[i]);
-    g.addColorStop(0.65, '#38bdf8');
-    g.addColorStop(1, '#ffffff');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 2.2;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
   }
 
   // ターゲット方向（穴／壁）への案B：加速バースト流用の流れるシェブロン矢印（>>>）
@@ -948,10 +951,10 @@ export function drawComicRollVortex(ctx, sw, now) {
     const phase = (i / 4 + cycle) % 1;
     const cx = 92 + phase * 155;
     const alpha = phase < 0.18 ? phase / 0.18 : (phase > 0.78 ? (1 - phase) / 0.22 : 1);
-    const ch = 22 + phase * 6;
-    const cw = 16;
+    const ch = 21 + phase * 5;
+    const cw = 15;
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * (skipRibbons ? 0.92 : 1.0);
     ctx.beginPath();
     ctx.moveTo(cx - cw, -ch);
     ctx.lineTo(cx, -ch);
@@ -962,8 +965,8 @@ export function drawComicRollVortex(ctx, sw, now) {
     ctx.closePath();
     ctx.fillStyle = phase > 0.6 ? '#ffe047' : (phase > 0.3 ? '#ff477e' : '#38bdf8');
     ctx.fill();
-    ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = skipRibbons ? 'rgba(28, 16, 59, 0.42)' : INK_DARK;
+    ctx.lineWidth = skipRibbons ? 1.8 : 2.6;
     ctx.lineJoin = 'round';
     ctx.stroke();
     ctx.restore();

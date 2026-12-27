@@ -91,26 +91,30 @@ def extract_chroma_alpha(arr_rgb: np.ndarray, key: str, inner_translucent: bool 
     return out
 
 
-def center_and_resize(rgba: np.ndarray, size: int, pad_ratio: float = 0.06) -> Image.Image:
+def center_and_resize(rgba: np.ndarray, out_w: int, out_h: int, pad_ratio: float = 0.06, stretch: bool = False) -> Image.Image:
     alpha = rgba[:, :, 3]
     ys, xs = np.where(alpha > 20)
     if len(xs) == 0 or len(ys) == 0:
-        return Image.fromarray(rgba, mode='RGBA').resize((size, size), Image.LANCZOS)
+        return Image.fromarray(rgba, mode='RGBA').resize((out_w, out_h), Image.LANCZOS)
 
     x0, x1 = int(xs.min()), int(xs.max()) + 1
     y0, y1 = int(ys.min()), int(ys.max()) + 1
     crop = Image.fromarray(rgba[y0:y1, x0:x1], mode='RGBA')
 
     cw, ch = crop.size
-    inner_max = max(16, int(round(size * (1.0 - pad_ratio * 2.0))))
-    scale = min(inner_max / max(1, cw), inner_max / max(1, ch))
-    nw = max(1, int(round(cw * scale)))
-    nh = max(1, int(round(ch * scale)))
+    inner_w = max(16, int(round(out_w * (1.0 - pad_ratio * 2.0))))
+    inner_h = max(16, int(round(out_h * (1.0 - pad_ratio * 2.0))))
+    if stretch:
+        nw, nh = inner_w, inner_h
+    else:
+        scale = min(inner_w / max(1, cw), inner_h / max(1, ch))
+        nw = max(1, int(round(cw * scale)))
+        nh = max(1, int(round(ch * scale)))
     resized = crop.resize((nw, nh), Image.LANCZOS)
 
-    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    ox = (size - nw) // 2
-    oy = (size - nh) // 2
+    canvas = Image.new('RGBA', (out_w, out_h), (0, 0, 0, 0))
+    ox = (out_w - nw) // 2
+    oy = (out_h - nh) // 2
     canvas.paste(resized, (ox, oy), resized)
     return canvas
 
@@ -121,19 +125,25 @@ def main():
     parser.add_argument('output', help='Output transparent PNG path')
     parser.add_argument('--key', choices=['green', 'magenta', 'black_luma'], default='green')
     parser.add_argument('--size', type=int, default=512)
+    parser.add_argument('--width', type=int, default=0)
+    parser.add_argument('--height', type=int, default=0)
     parser.add_argument('--pad', type=float, default=0.06)
+    parser.add_argument('--stretch', action='store_true')
     parser.add_argument('--inner-translucent', action='store_true')
     args = parser.parse_args()
+
+    out_w = args.width if args.width > 0 else args.size
+    out_h = args.height if args.height > 0 else args.size
 
     im = Image.open(args.input).convert('RGB')
     arr = np.array(im)
     rgba = extract_chroma_alpha(arr, args.key, inner_translucent=args.inner_translucent)
-    final_im = center_and_resize(rgba, args.size, pad_ratio=args.pad)
+    final_im = center_and_resize(rgba, out_w, out_h, pad_ratio=args.pad, stretch=args.stretch)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     final_im.save(args.output, format='PNG', optimize=True)
     kb = os.path.getsize(args.output) / 1024.0
-    print(f'[ASSET OK] {args.output} ({args.size}x{args.size}, {kb:.1f} KB, key={args.key})')
+    print(f'[ASSET OK] {args.output} ({out_w}x{out_h}, {kb:.1f} KB, key={args.key})')
 
 
 if __name__ == '__main__':

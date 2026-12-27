@@ -11,7 +11,10 @@ export const OHAJIKI_PIXI_VFX_ASSETS = {
   burst_core: '/assets/vfx/ohajiki/burst_core_soft.png',
   shock_ring: '/assets/vfx/ohajiki/shock_ring_soft.png',
   weight_hex_dome: '/assets/vfx/ohajiki/weight_hex_dome_soft.png',
-  weight_crystal: '/assets/vfx/ohajiki/weight_crystal_soft.png'
+  weight_crystal: '/assets/vfx/ohajiki/weight_crystal_soft.png',
+  power_meteor_aura: '/assets/vfx/ohajiki/power_meteor_aura_soft.png',
+  speed_ricochet_spark: '/assets/vfx/ohajiki/speed_ricochet_spark_soft.png',
+  roll_vortex_swirl: '/assets/vfx/ohajiki/roll_vortex_swirl_soft.png'
 };
 
 function easeOutCubic(t) {
@@ -45,11 +48,130 @@ export function renderOhajikiPixiVfx(pixiHost, game, now) {
   const texShockRing = pixiHost.getTexture('shock_ring');
   const texHexDome = pixiHost.getTexture('weight_hex_dome');
   const texCrystal = pixiHost.getTexture('weight_crystal');
+  const texPowerAura = pixiHost.getTexture('power_meteor_aura');
+  const texSpeedSpark = pixiHost.getTexture('speed_ricochet_spark');
+  const texRollVortex = pixiHost.getTexture('roll_vortex_swirl');
   const vfxPool = pixiHost.pools?.vfx;
   if (!vfxPool) return false;
 
   const hasAllCoreTex = Boolean(texBurstOuter && texBurstCore && texShockRing && texHexDome && texCrystal);
   if (!hasAllCoreTex) return false;
+
+  const getBodySpType = (b) => {
+    if (!b) return 'power';
+    if (b.spType) return b.spType;
+    const st = b.fighter?.stats;
+    if (!st) return 'power';
+    const entries = [
+      ['power', Number(st.power) || 0],
+      ['weight', Number(st.weight) || 0],
+      ['speed', Number(st.speed) || 0],
+      ['spin', Number(st.spin) || 0]
+    ];
+    entries.sort((a, b2) => b2[1] - a[1]);
+    return entries[0][0];
+  };
+
+  // =========================================================================
+  // 0. 全4タイプ共通：必殺発動中＆構え中（spArmed / spActiveShot）の縁なし自然GPUオーラ
+  // =========================================================================
+  for (const b of [game.p1, game.p2]) {
+    if (!b || b._isFallenOut) continue;
+    const label = b === game.p1 ? 'p1' : 'p2';
+    if (game.koSequence && !game.koSequence.respawnInitialized && game.koSequence.fallenLabel === label) continue;
+    if (!b.spArmed && !b.spActiveShot) continue;
+
+    let dropOffsetY = 0;
+    let respawnScale = 1.0;
+    if (game.koSequence && game.koSequence.respawnInitialized) {
+      const rp = Math.max(0, Math.min(1, (now - game.koSequence.startAt - 2350) / 760));
+      const eased = easeOutBack(rp);
+      dropOffsetY = -160 * (1 - eased);
+      respawnScale = 0.55 + 0.45 * eased;
+    }
+
+    const sc = Math.max(0.2, (b.scaleMult || 1.0) * respawnScale);
+    const drawHalf = 54 * sc;
+    const cx = b.position.x;
+    const cy = b.position.y + dropOffsetY;
+    const spType = getBodySpType(b);
+    const isFlying = Boolean(b.spActiveShot);
+    const pulse = 1 + (isFlying ? 0.05 : 0.035) * Math.sin(now * (isFlying ? 0.018 : 0.011));
+
+    if (spType === 'power' && texPowerAura) {
+      // POWER（メテオ粉砕スマッシュ）：縁なし黄金〜オレンジの炎メテオリング
+      const diam = drawHalf * (isFlying ? 2.66 : 2.38) * pulse;
+      const sp = vfxPool.acquire(texPowerAura);
+      if (sp) {
+        sp.position.set(cx, cy);
+        const s = diam / Math.max(1, texPowerAura.width);
+        sp.scale.set(s, s);
+        sp.rotation = now * (isFlying ? 0.0075 : 0.0028);
+        sp.alpha = isFlying ? 0.84 : 0.68;
+      }
+      if (isFlying) {
+        const outerSp = vfxPool.acquire(texPowerAura);
+        if (outerSp) {
+          outerSp.position.set(cx, cy);
+          const s2 = (diam * 1.18) / Math.max(1, texPowerAura.width);
+          outerSp.scale.set(s2, s2);
+          outerSp.rotation = -now * 0.0042;
+          outerSp.tint = 0xffd166;
+          outerSp.alpha = 0.36;
+        }
+      }
+    } else if (spType === 'speed') {
+      // SPEED（ソニック・リコシェ）：縁なし軽やかシアン高速リング＋進行方向フラッシュ
+      const diam = drawHalf * (isFlying ? 2.48 : 2.26) * pulse;
+      const sp = vfxPool.acquire(texShockRing);
+      if (sp) {
+        sp.position.set(cx, cy);
+        const s = diam / Math.max(1, texShockRing.width);
+        sp.scale.set(s, s);
+        sp.rotation = now * (isFlying ? 0.012 : 0.0042);
+        sp.tint = 0x38e8ff;
+        sp.alpha = isFlying ? 0.72 : 0.56;
+      }
+      if (isFlying && texSpeedSpark) {
+        const vx = b.velocity?.x || 0;
+        const vy = b.velocity?.y || 0;
+        if (Math.hypot(vx, vy) > 4.5) {
+          const ang = Math.atan2(vy, vx);
+          const headSp = vfxPool.acquire(texSpeedSpark);
+          if (headSp) {
+            headSp.position.set(cx + Math.cos(ang) * (drawHalf * 0.42), cy + Math.sin(ang) * (drawHalf * 0.42));
+            const hs = (drawHalf * 2.15) / Math.max(1, texSpeedSpark.width);
+            headSp.scale.set(hs, hs);
+            headSp.rotation = ang;
+            headSp.alpha = 0.66;
+          }
+        }
+      }
+    } else if (spType === 'spin' && texRollVortex) {
+      // ROLL（大回転ジャイアントスイング）：縁なし紫×シアンの旋風オーラ
+      const diam = drawHalf * (isFlying ? 2.58 : 2.34) * pulse;
+      const sp = vfxPool.acquire(texRollVortex);
+      if (sp) {
+        sp.position.set(cx, cy);
+        const s = diam / Math.max(1, texRollVortex.width);
+        sp.scale.set(s, s);
+        sp.rotation = now * (isFlying ? 0.011 : 0.0040);
+        sp.alpha = isFlying ? 0.78 : 0.62;
+      }
+    } else if (spType === 'weight' && (b.armorTurns || 0) <= 0) {
+      // WEIGHT 構え中（アーマー展開前）：エメラルド黄金の柔らかな待機オーラ
+      const diam = drawHalf * 2.32 * pulse;
+      const sp = vfxPool.acquire(texShockRing);
+      if (sp) {
+        sp.position.set(cx, cy);
+        const s = diam / Math.max(1, texShockRing.width);
+        sp.scale.set(s, s);
+        sp.rotation = now * 0.0032;
+        sp.tint = 0x34d399;
+        sp.alpha = 0.58;
+      }
+    }
+  }
 
   // =========================================================================
   // 1. WEIGHT 金剛ハニカムアーマー（透過ハニカムドーム＋4結晶菱形周回＋被弾黄金リップル）
@@ -193,6 +315,72 @@ export function renderOhajikiPixiVfx(pixiHost, game, now) {
           coreSp.alpha = coreAlpha;
         }
       }
+    }
+  }
+
+  // =========================================================================
+  // 4. SPEED ソニック・リコシェ：壁跳ね返りV字ソニック閃光＆シアン波紋（縁なしGPU描画）
+  // =========================================================================
+  if (texSpeedSpark && game.ricochetFlashes?.length) {
+    game.ricochetFlashes = game.ricochetFlashes.filter((rf) => now >= rf.born - 5 && now - rf.born < (rf.dur || 280));
+    for (const rf of game.ricochetFlashes) {
+      const dur = rf.dur || 280;
+      const elapsed = now - rf.born;
+      if (elapsed < 0 || elapsed >= dur) continue;
+      const p = elapsed / dur;
+      const eased = easeOutCubic(p);
+      const alpha = Math.max(0, 1 - Math.pow(p, 1.35));
+
+      const sp = vfxPool.acquire(texSpeedSpark);
+      if (sp) {
+        sp.position.set(rf.x, rf.y);
+        const diam = 128 * (0.64 + eased * 0.72);
+        const s = diam / Math.max(1, texSpeedSpark.width);
+        sp.scale.set(s, s);
+        sp.rotation = rf.angle || 0;
+        sp.alpha = alpha * 0.90;
+      }
+
+      const ringSp = vfxPool.acquire(texShockRing);
+      if (ringSp) {
+        ringSp.position.set(rf.x, rf.y);
+        const rDiam = 48 + eased * 108;
+        const rs = rDiam / Math.max(1, texShockRing.width);
+        ringSp.scale.set(rs, rs);
+        ringSp.rotation = (rf.angle || 0) + p * 1.4;
+        ringSp.tint = 0x38e8ff;
+        ringSp.alpha = alpha * 0.66;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. ROLL 大回転ジャイアントスイング：2重逆回転・縁なし紫×シアン旋風渦巻き
+  // =========================================================================
+  if (texRollVortex && game.activeSwing) {
+    const sw = game.activeSwing;
+    const p = Math.max(0, Math.min(1, (now - sw.startAt) / Math.max(1, sw.dur || 1200)));
+    const baseDiam = ((sw.orbitRadius || 72) + 42) * 2.24 * (0.94 + p * 0.14);
+
+    // メイン高速回転渦（中央くり抜きでキャラ100%視認！）
+    const mainSw = vfxPool.acquire(texRollVortex);
+    if (mainSw) {
+      mainSw.position.set(sw.cx, sw.cy);
+      const s = baseDiam / Math.max(1, texRollVortex.width);
+      mainSw.scale.set(s, s);
+      mainSw.rotation = now * 0.0115;
+      mainSw.alpha = 0.78;
+    }
+
+    // 外周の淡い逆回転ソフト風エコー
+    const echoSw = vfxPool.acquire(texRollVortex);
+    if (echoSw) {
+      echoSw.position.set(sw.cx, sw.cy);
+      const s2 = (baseDiam * 1.24) / Math.max(1, texRollVortex.width);
+      echoSw.scale.set(s2, s2);
+      echoSw.rotation = -now * 0.0055;
+      echoSw.tint = 0x7dd3fc;
+      echoSw.alpha = 0.36;
     }
   }
 

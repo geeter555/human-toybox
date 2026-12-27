@@ -4893,6 +4893,9 @@ body.ohajiki-battle-active #screen-battle.screen.active {
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important;
   justify-content: stretch !important;
   overflow: hidden !important;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(28, 18, 66, 0.14) 0%, rgba(16, 10, 40, 0.42) 72%, rgba(10, 6, 28, 0.68) 100%),
+    url('/assets/stage/ohajiki/bg_ohajiki_studio.jpg') center center / cover no-repeat !important;
 }
 body.ohajiki-battle-active .arena-wrap {
   position: relative !important;

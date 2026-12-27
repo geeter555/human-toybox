@@ -343,8 +343,8 @@ export class OhajikiGame {
       born: 0,
       dur: 680
     }));
-    this.events.on('WALL_BREAK', ({ wall, vel, isSp }) => {
-      this.spawnWallVoronoiShards(wall, vel, isSp);
+    this.events.on('WALL_BREAK', ({ wall, vel, isSp, wasIntact }) => {
+      this.spawnWallVoronoiShards(wall, vel, isSp, wasIntact);
     });
     this.sizeMode = (opts.sizeMode === 'mini' || opts.sizeMode === 'big')
       ? opts.sizeMode
@@ -398,6 +398,25 @@ export class OhajikiGame {
     this.hudWingP1Img = new Image(); this.hudWingP1Img.src = '/assets/ui/hud_wing_p1.png';
     this.hudWingP2Img = new Image(); this.hudWingP2Img.src = '/assets/ui/hud_wing_p2.png';
     this.hudRoundBurstImg = new Image(); this.hudRoundBurstImg.src = '/assets/ui/hud_round_burst.png';
+
+    // Phase 2 高精細ステージ基盤アセット（床3種・クッション壁2種・コーナーポスト）＋オフスクリーンキャッシュ
+    this._floorCacheCanvas = null;
+    this._floorCacheKey = '';
+    this._legacyStageRender = false;
+    const mkImg = (src) => {
+      if (typeof Image === 'undefined') return null;
+      const im = new Image();
+      im.src = src;
+      return im;
+    };
+    this.stageFloorImgs = {
+      standard: mkImg('/assets/stage/ohajiki/floor_standard.jpg'),
+      ice: mkImg('/assets/stage/ohajiki/floor_ice.jpg'),
+      stone: mkImg('/assets/stage/ohajiki/floor_stone.jpg')
+    };
+    this.wallIntactImg = mkImg('/assets/stage/ohajiki/wall_intact.png');
+    this.wallCrackedImg = mkImg('/assets/stage/ohajiki/wall_cracked.png');
+    this.cornerPostImg = mkImg('/assets/stage/ohajiki/corner_post.png');
 
     // PixiJS v8 共通GPU描画ステージ（Nano Banana実画像パーツ60fps VFX＆単一WebGL統合）
     this.pixiHost = new PixiStageHost(canvas, { preloadAssets: OHAJIKI_PIXI_VFX_ASSETS });
@@ -1286,7 +1305,8 @@ export class OhajikiGame {
         this.events.emit('WALL_BREAK', {
           wall,
           vel: { x: Math.cos(wall.theta) * 14, y: Math.sin(wall.theta) * 14 },
-          isSp: true
+          isSp: true,
+          wasIntact: wasIntactWall
         }, { priority: 10 });
       } else {
         playSE('wall_break', 0.96);
@@ -1296,7 +1316,8 @@ export class OhajikiGame {
         this.events.emit('WALL_BREAK', {
           wall,
           vel: fighterBody ? { x: fighterBody.velocity.x * 0.55, y: fighterBody.velocity.y * 0.55 } : { x: Math.cos(wall.theta) * 8, y: Math.sin(wall.theta) * 8 },
-          isSp: false
+          isSp: false,
+          wasIntact: wasIntactWall
         }, { priority: 8 });
       }
       announceAction('wall_break', '壁壊れちゃったヨォー！', { minGapMs: 900 });
@@ -1373,6 +1394,7 @@ export class OhajikiGame {
     this.walls.forEach((w) => {
       w.repairTurns = 0;
       if (w.hp > 0) {
+        const wasIntact = w.hp >= 2;
         w.hp = 0;
         brokeAny = true;
         Matter.Composite.remove(this.engine.world, w);
@@ -1380,7 +1402,8 @@ export class OhajikiGame {
         this.events.emit('WALL_BREAK', {
           wall: w,
           vel: { x: Math.cos(w.theta) * 11, y: Math.sin(w.theta) * 11 },
-          isSp: false
+          isSp: false,
+          wasIntact
         }, { priority: 6 });
       }
     });
@@ -2087,6 +2110,7 @@ export class OhajikiGame {
         const cx = Math.max(0, Math.abs(along) - halfL);
         const cy = Math.max(0, Math.abs(perp) - halfT);
         if (Math.hypot(cx, cy) <= fR + 4) {
+          const wasIntact = wall.hp >= 2;
           wall.hp = 0;
           wall.repairTurns = this.climaxTriggered ? 0 : 5;
           wall.isSensor = true;
@@ -2096,7 +2120,8 @@ export class OhajikiGame {
           this.events.emit('WALL_BREAK', {
             wall,
             vel: { x: Math.cos(wall.theta) * 14, y: Math.sin(wall.theta) * 14 },
-            isSp: true
+            isSp: true,
+            wasIntact
           }, { priority: 10 });
           announceAction('wall_break', '壁壊れちゃったヨォー！', { minGapMs: 850 });
 
@@ -5432,32 +5457,213 @@ export class OhajikiGame {
     drawComicSuddenDeathRing(ctx, CENTER, ARENA_Y, safeR, STAGE_SIZE, now);
   }
 
+  getOrBuildStageFloorCache() {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    const theme = this.stageTheme || 'standard';
+    const floorImg = this.stageFloorImgs?.[theme] || this.stageFloorImgs?.standard || null;
+    const imgReady = Boolean(floorImg && floorImg.complete && floorImg.naturalWidth > 0);
+    const cacheKey = `${theme}:${imgReady ? 'img' : 'grad'}`;
+    if (this._floorCacheCanvas && this._floorCacheKey === cacheKey) {
+      return this._floorCacheCanvas;
+    }
+
+    const cvs = this._floorCacheCanvas || document.createElement('canvas');
+    if (cvs.width !== STAGE_SIZE || cvs.height !== STAGE_SIZE) {
+      cvs.width = STAGE_SIZE;
+      cvs.height = STAGE_SIZE;
+    }
+    const fctx = cvs.getContext('2d');
+    fctx.clearRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+    fctx.imageSmoothingEnabled = true;
+    fctx.imageSmoothingQuality = 'high';
+
+    const stagePal = this.stageSpec?.palette;
+    const outerR = WALL_RADIUS + 23;
+    const rimInnerR = WALL_RADIUS - 2;
+    const floorR = WALL_RADIUS - 12;
+
+    // 1. 盤面下のやわらかな立体スタジオドロップシャドウ（重い黒ベタではなく自然な奥行き）
+    fctx.save();
+    const shGrad = fctx.createRadialGradient(CENTER, ARENA_Y + 14, floorR * 0.85, CENTER, ARENA_Y + 14, outerR + 30);
+    shGrad.addColorStop(0, 'rgba(8, 4, 24, 0.54)');
+    shGrad.addColorStop(0.76, 'rgba(8, 4, 24, 0.34)');
+    shGrad.addColorStop(1, 'rgba(8, 4, 24, 0)');
+    fctx.fillStyle = shGrad;
+    fctx.beginPath();
+    fctx.arc(CENTER, ARENA_Y + 14, outerR + 30, 0, Math.PI * 2);
+    fctx.fill();
+    fctx.restore();
+
+    // 2. 光沢3Dおもちゃ箱ベベル外枠（極太黒枠を廃止し、上質な艶ベベル＆すっきり濃紺エッジへ刷新）
+    fctx.save();
+    fctx.fillStyle = '#241848';
+    fctx.beginPath();
+    fctx.arc(CENTER, ARENA_Y, outerR + 3, 0, Math.PI * 2);
+    fctx.fill();
+
+    // 20分割カラフルおもちゃ箱リム（明るさと立体艶を保ちつつ仕切り線は繊細に）
+    const rimColors = ['#ff5588', '#ffd942', '#20c4ff', '#8b5cf6'];
+    const rimSegs = 20;
+    for (let s = 0; s < rimSegs; s++) {
+      const a0 = (s * Math.PI * 2) / rimSegs;
+      const a1 = ((s + 1) * Math.PI * 2) / rimSegs;
+      fctx.fillStyle = rimColors[s % rimColors.length];
+      fctx.beginPath();
+      fctx.moveTo(CENTER, ARENA_Y);
+      fctx.arc(CENTER, ARENA_Y, outerR, a0, a1);
+      fctx.closePath();
+      fctx.fill();
+      fctx.strokeStyle = 'rgba(28, 16, 59, 0.28)';
+      fctx.lineWidth = 1.6;
+      fctx.stroke();
+    }
+
+    // リム表面の3Dプラスチック艶ハイライト＆外周ソフトシェード
+    const bevelGrad = fctx.createRadialGradient(CENTER, ARENA_Y - 12, rimInnerR - 4, CENTER, ARENA_Y, outerR);
+    bevelGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+    bevelGrad.addColorStop(0.38, 'rgba(255, 255, 255, 0.28)');
+    bevelGrad.addColorStop(0.76, 'rgba(255, 255, 255, 0.04)');
+    bevelGrad.addColorStop(1, 'rgba(20, 12, 48, 0.28)');
+    fctx.fillStyle = bevelGrad;
+    fctx.beginPath();
+    fctx.arc(CENTER, ARENA_Y, outerR, 0, Math.PI * 2);
+    fctx.fill();
+
+    // クッション壁が収まる一段低い濃紺リング溝
+    const grooveGrad = fctx.createRadialGradient(CENTER, ARENA_Y, floorR - 2, CENTER, ARENA_Y, rimInnerR);
+    grooveGrad.addColorStop(0, '#181034');
+    grooveGrad.addColorStop(0.55, '#251a4c');
+    grooveGrad.addColorStop(1, '#140c2c');
+    fctx.fillStyle = grooveGrad;
+    fctx.beginPath();
+    fctx.arc(CENTER, ARENA_Y, rimInnerR, 0, Math.PI * 2);
+    fctx.fill();
+    fctx.restore();
+
+    // 3. 高精細ステージ床テクスチャ（木目／氷／石畳）を丸クリップで描画
+    fctx.save();
+    fctx.beginPath();
+    fctx.arc(CENTER, ARENA_Y, floorR, 0, Math.PI * 2);
+    fctx.clip();
+
+    if (imgReady) {
+      fctx.drawImage(floorImg, CENTER - floorR, ARENA_Y - floorR, floorR * 2, floorR * 2);
+    } else {
+      const floorGrad = fctx.createRadialGradient(CENTER, ARENA_Y - 30, 40, CENTER, ARENA_Y, floorR);
+      const stops = stagePal?.floorStops || ['#fffaf0', '#f6e6c4', '#e7cb93'];
+      floorGrad.addColorStop(0, stops[0]);
+      floorGrad.addColorStop(0.72, stops[1]);
+      floorGrad.addColorStop(1, stops[2]);
+      fctx.fillStyle = floorGrad;
+      fctx.fillRect(CENTER - floorR, ARENA_Y - floorR, floorR * 2, floorR * 2);
+    }
+
+    // 盤面外周の自然な環境オクルージョン（壁際の立体接地感）
+    const aoGrad = fctx.createRadialGradient(CENTER, ARENA_Y, floorR - 42, CENTER, ARENA_Y, floorR);
+    aoGrad.addColorStop(0, 'rgba(28, 16, 59, 0)');
+    aoGrad.addColorStop(0.72, 'rgba(28, 16, 59, 0.06)');
+    aoGrad.addColorStop(1, 'rgba(28, 16, 59, 0.22)');
+    fctx.fillStyle = aoGrad;
+    fctx.fillRect(CENTER - floorR, ARENA_Y - floorR, floorR * 2, floorR * 2);
+
+    // 戦術距離が直感的に分かる繊細なセーフティ破線サークル（高精細床の質感を邪魔しない控えめ透過）
+    fctx.strokeStyle = theme === 'ice'
+      ? 'rgba(14, 116, 144, 0.22)'
+      : (theme === 'stone' ? 'rgba(146, 64, 14, 0.22)' : 'rgba(217, 70, 126, 0.22)');
+    fctx.lineWidth = 4.5;
+    fctx.setLineDash([18, 14]);
+    fctx.beginPath();
+    fctx.arc(CENTER, ARENA_Y, 336, 0, Math.PI * 2);
+    fctx.stroke();
+    fctx.setLineDash([]);
+
+    // 1P/2Pの対峙位置を示すすっきりした仕切りライン
+    fctx.fillStyle = theme === 'ice'
+      ? 'rgba(14, 116, 144, 0.18)'
+      : 'rgba(60, 38, 20, 0.14)';
+    fctx.beginPath();
+    fctx.roundRect(CENTER - 44, ARENA_Y - 102, 88, 7, 3.5);
+    fctx.roundRect(CENTER - 44, ARENA_Y + 95, 88, 7, 3.5);
+    fctx.fill();
+    fctx.restore();
+
+    // 盤面内縁の繊細なクリームハイライトライン
+    fctx.save();
+    fctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    fctx.lineWidth = 2.2;
+    fctx.beginPath();
+    fctx.arc(CENTER, ARENA_Y, floorR, 0, Math.PI * 2);
+    fctx.stroke();
+    fctx.restore();
+
+    this._floorCacheCanvas = cvs;
+    this._floorCacheKey = cacheKey;
+    return cvs;
+  }
+
   drawWallsAndBreachZones(ctx, now) {
+    const useRichWalls = !this._legacyStageRender
+      && Boolean(this.wallIntactImg && this.wallIntactImg.complete && this.wallIntactImg.naturalWidth > 0)
+      && Boolean(this.wallCrackedImg && this.wallCrackedImg.complete && this.wallCrackedImg.naturalWidth > 0);
+    const useRichPosts = !this._legacyStageRender
+      && Boolean(this.cornerPostImg && this.cornerPostImg.complete && this.cornerPostImg.naturalWidth > 0);
+
     this.walls.forEach((w) => {
       if (w.hp <= 0) {
-        const pulse = 0.65 + 0.32 * Math.sin(now * 0.008);
+        const pulse = 0.62 + 0.34 * Math.sin(now * 0.0085);
         const wx = CENTER + Math.cos(w.theta) * WALL_RADIUS;
         const wy = ARENA_Y + Math.sin(w.theta) * WALL_RADIUS;
         ctx.save();
         ctx.translate(wx, wy);
         ctx.rotate(w.theta + Math.PI / 2);
 
-        ctx.fillStyle = 'rgba(28, 20, 56, 0.85)';
-        ctx.strokeStyle = `rgba(255, 71, 126, ${pulse})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.roundRect(-104, -15, 208, 30, 12);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = `rgba(255, 224, 71, ${pulse})`;
-        for (const ox of [-62, 62]) {
+        if (!this._legacyStageRender) {
+          // 立体感のある陥没奈落スロット＋外側への警告シェブロン発光
+          const abyssGrad = ctx.createLinearGradient(0, -16, 0, 16);
+          abyssGrad.addColorStop(0, 'rgba(10, 6, 26, 0.94)');
+          abyssGrad.addColorStop(0.55, 'rgba(26, 14, 56, 0.90)');
+          abyssGrad.addColorStop(1, 'rgba(56, 16, 62, 0.88)');
+          ctx.fillStyle = abyssGrad;
           ctx.beginPath();
-          ctx.moveTo(ox - 10, 6);
-          ctx.lineTo(ox + 10, 6);
-          ctx.lineTo(ox, -10);
-          ctx.closePath();
+          ctx.roundRect(-108, -16, 216, 32, 14);
           ctx.fill();
+
+          // 内側の微細ハイライトと脈動コーラル警告エッジ
+          ctx.strokeStyle = `rgba(255, 77, 136, ${pulse})`;
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+
+          // 落下方向（リング外＝-Y方向）を示すソフトな発光シェブロン
+          const drift = Math.sin(now * 0.009) * 2.2;
+          ctx.strokeStyle = `rgba(255, 224, 71, ${pulse})`;
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (const ox of [-66, 66]) {
+            ctx.beginPath();
+            ctx.moveTo(ox - 10, 5 + drift);
+            ctx.lineTo(ox, -5 + drift);
+            ctx.lineTo(ox + 10, 5 + drift);
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = 'rgba(28, 20, 56, 0.85)';
+          ctx.strokeStyle = `rgba(255, 71, 126, ${pulse})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(-104, -15, 208, 30, 12);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(255, 224, 71, ${pulse})`;
+          for (const ox of [-62, 62]) {
+            ctx.beginPath();
+            ctx.moveTo(ox - 10, 6);
+            ctx.lineTo(ox + 10, 6);
+            ctx.lineTo(ox, -10);
+            ctx.closePath();
+            ctx.fill();
+          }
         }
         ctx.restore();
 
@@ -5465,9 +5671,9 @@ export class OhajikiGame {
           ctx.save();
           ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#241848';
+          ctx.fillStyle = 'rgba(26, 16, 56, 0.92)';
           ctx.beginPath(); ctx.roundRect(wx - 48, wy - 13, 96, 26, 13); ctx.fill();
-          ctx.strokeStyle = '#ff9f1c'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 2.2; ctx.stroke();
           ctx.fillStyle = '#ffe047';
           ctx.fillText(`修復 ${w.repairTurns}T`, wx, wy + 5);
           ctx.restore();
@@ -5480,76 +5686,91 @@ export class OhajikiGame {
       ctx.rotate(w.angle);
       const halfW = 110, halfH = 14;
       const isCracked = w.hp === 1;
-      const fillCol = isCracked ? (w.isRepaired ? WALL_REPAIRED_COLOR : WALL_CRACKED_COLOR) : WALL_BASE_COLOR;
 
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath();
-      ctx.roundRect(-halfW - 3.5, -halfH - 3.5, (halfW + 3.5) * 2, (halfH + 3.5) * 2, 13);
-      ctx.fill();
+      if (useRichWalls) {
+        const wallImg = isCracked ? this.wallCrackedImg : this.wallIntactImg;
+        // 盤面への柔らかな接地シャドウ
+        ctx.fillStyle = 'rgba(18, 10, 44, 0.28)';
+        ctx.beginPath();
+        ctx.roundRect(-112, -13, 224, 33, 15);
+        ctx.fill();
 
-      ctx.fillStyle = fillCol;
-      ctx.beginPath();
-      ctx.roundRect(-halfW, -halfH, halfW * 2, halfH * 2, 10);
-      ctx.fill();
+        // 光沢3Dトイバンパークッション本体（黒縁なし）
+        ctx.drawImage(wallImg, -113, -17, 226, 34);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.44)';
-      ctx.beginPath();
-      ctx.roundRect(-halfW + 10, -halfH + 3, (halfW - 10) * 2, 5.5, 4);
-      ctx.fill();
-
-      if (isCracked) {
-        // 耐久1のリアルな枝分かれ亀裂＆フチ欠け表現（白ハイライト＋極太クラック線）
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        const drawCrackSet = (offsetX, offsetY, strokeStyle, width) => {
-          ctx.strokeStyle = strokeStyle;
-          ctx.lineWidth = width;
-          // 左側の大きい縦貫通ヒビ＋枝分かれ
+        // 修復された耐久1の仮設壁はほのかな黄金ツヤ脈動で判別しやすく
+        if (isCracked && w.isRepaired) {
+          const repPulse = 0.14 + 0.12 * Math.sin(now * 0.008);
+          ctx.fillStyle = `rgba(255, 224, 71, ${repPulse})`;
           ctx.beginPath();
-          ctx.moveTo(-48 + offsetX, -halfH + offsetY);
-          ctx.lineTo(-42 + offsetX, -4 + offsetY);
-          ctx.lineTo(-50 + offsetX, 3 + offsetY);
-          ctx.lineTo(-40 + offsetX, halfH + offsetY);
-          ctx.moveTo(-42 + offsetX, -4 + offsetY);
-          ctx.lineTo(-27 + offsetX, -1 + offsetY);
-          ctx.lineTo(-20 + offsetX, 6 + offsetY);
-          ctx.stroke();
-
-          // 中央のV字クラック
-          ctx.beginPath();
-          ctx.moveTo(-4 + offsetX, -halfH + offsetY);
-          ctx.lineTo(2 + offsetX, -3 + offsetY);
-          ctx.lineTo(-6 + offsetX, 6 + offsetY);
-          ctx.lineTo(4 + offsetX, halfH + offsetY);
-          ctx.moveTo(2 + offsetX, -3 + offsetY);
-          ctx.lineTo(14 + offsetX, -7 + offsetY);
-          ctx.stroke();
-
-          // 右側のギザギザ亀裂＋細枝
-          ctx.beginPath();
-          ctx.moveTo(46 + offsetX, -halfH + offsetY);
-          ctx.lineTo(39 + offsetX, -2 + offsetY);
-          ctx.lineTo(49 + offsetX, 4 + offsetY);
-          ctx.lineTo(42 + offsetX, halfH + offsetY);
-          ctx.moveTo(39 + offsetX, -2 + offsetY);
-          ctx.lineTo(28 + offsetX, 4 + offsetY);
-          ctx.stroke();
-        };
-
-        // 割れ目の明るい縁（立体感）
-        drawCrackSet(1.5, 0.8, 'rgba(255, 245, 210, 0.85)', 2.4);
-        // 深い暗い亀裂本体
-        drawCrackSet(0, 0, '#1c103b', 3.4);
-
-        // 壁の端の小さな欠けノッチ
-        ctx.fillStyle = '#1c103b';
-        for (const [nx, ny, dir] of [[-48, -halfH, 1], [4, halfH, -1], [46, -halfH, 1]]) {
-          ctx.beginPath();
-          ctx.moveTo(nx - 5, ny);
-          ctx.lineTo(nx + 5, ny);
-          ctx.lineTo(nx, ny + dir * 6);
-          ctx.closePath();
+          ctx.roundRect(-110, -14, 220, 28, 13);
           ctx.fill();
+        }
+      } else {
+        const fillCol = isCracked ? (w.isRepaired ? WALL_REPAIRED_COLOR : WALL_CRACKED_COLOR) : WALL_BASE_COLOR;
+
+        ctx.fillStyle = '#1c103b';
+        ctx.beginPath();
+        ctx.roundRect(-halfW - 3.5, -halfH - 3.5, (halfW + 3.5) * 2, (halfH + 3.5) * 2, 13);
+        ctx.fill();
+
+        ctx.fillStyle = fillCol;
+        ctx.beginPath();
+        ctx.roundRect(-halfW, -halfH, halfW * 2, halfH * 2, 10);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.44)';
+        ctx.beginPath();
+        ctx.roundRect(-halfW + 10, -halfH + 3, (halfW - 10) * 2, 5.5, 4);
+        ctx.fill();
+
+        if (isCracked) {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const drawCrackSet = (offsetX, offsetY, strokeStyle, width) => {
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            ctx.moveTo(-48 + offsetX, -halfH + offsetY);
+            ctx.lineTo(-42 + offsetX, -4 + offsetY);
+            ctx.lineTo(-50 + offsetX, 3 + offsetY);
+            ctx.lineTo(-40 + offsetX, halfH + offsetY);
+            ctx.moveTo(-42 + offsetX, -4 + offsetY);
+            ctx.lineTo(-27 + offsetX, -1 + offsetY);
+            ctx.lineTo(-20 + offsetX, 6 + offsetY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-4 + offsetX, -halfH + offsetY);
+            ctx.lineTo(2 + offsetX, -3 + offsetY);
+            ctx.lineTo(-6 + offsetX, 6 + offsetY);
+            ctx.lineTo(4 + offsetX, halfH + offsetY);
+            ctx.moveTo(2 + offsetX, -3 + offsetY);
+            ctx.lineTo(14 + offsetX, -7 + offsetY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(46 + offsetX, -halfH + offsetY);
+            ctx.lineTo(39 + offsetX, -2 + offsetY);
+            ctx.lineTo(49 + offsetX, 4 + offsetY);
+            ctx.lineTo(42 + offsetX, halfH + offsetY);
+            ctx.moveTo(39 + offsetX, -2 + offsetY);
+            ctx.lineTo(28 + offsetX, 4 + offsetY);
+            ctx.stroke();
+          };
+
+          drawCrackSet(1.5, 0.8, 'rgba(255, 245, 210, 0.85)', 2.4);
+          drawCrackSet(0, 0, '#1c103b', 3.4);
+
+          ctx.fillStyle = '#1c103b';
+          for (const [nx, ny, dir] of [[-48, -halfH, 1], [4, halfH, -1], [46, -halfH, 1]]) {
+            ctx.beginPath();
+            ctx.moveTo(nx - 5, ny);
+            ctx.lineTo(nx + 5, ny);
+            ctx.lineTo(nx, ny + dir * 6);
+            ctx.closePath();
+            ctx.fill();
+          }
         }
       }
       ctx.restore();
@@ -5558,12 +5779,18 @@ export class OhajikiGame {
     this.cornerPosts.forEach((cp) => {
       ctx.save();
       ctx.translate(cp.position.x, cp.position.y);
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath(); ctx.arc(0, 0, 15.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffe047';
-      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(-3.5, -3.5, 4, 0, Math.PI * 2); ctx.fill();
+      if (useRichPosts) {
+        ctx.fillStyle = 'rgba(18, 10, 44, 0.30)';
+        ctx.beginPath(); ctx.arc(0, 2.5, 16.5, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(this.cornerPostImg, -17, -17, 34, 34);
+      } else {
+        ctx.fillStyle = '#1c103b';
+        ctx.beginPath(); ctx.arc(0, 0, 15.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe047';
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-3.5, -3.5, 4, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
     });
   }
@@ -6904,12 +7131,16 @@ export class OhajikiGame {
         ctx.moveTo(22, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11);
         ctx.closePath(); ctx.fill(); ctx.stroke();
       } else if (fp.kind === 'corner_post') {
-        ctx.fillStyle = '#cbd5e1';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(-4, -4, 5, 0, Math.PI * 2); ctx.fill();
+        if (!this._legacyStageRender && this.cornerPostImg && this.cornerPostImg.complete && this.cornerPostImg.naturalWidth > 0) {
+          ctx.drawImage(this.cornerPostImg, -17, -17, 34, 34);
+        } else {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(-4, -4, 5, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (fp.kind === 'dash_pad') {
         ctx.fillStyle = '#00e5ff';
         ctx.strokeStyle = '#1c103b';
@@ -6918,10 +7149,14 @@ export class OhajikiGame {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill();
       } else if (fp.kind === 'wall') {
-        ctx.fillStyle = '#60a5fa';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.roundRect(-64, -14, 128, 28, 12); ctx.fill(); ctx.stroke();
+        if (!this._legacyStageRender && this.wallIntactImg && this.wallIntactImg.complete && this.wallIntactImg.naturalWidth > 0) {
+          ctx.drawImage(this.wallIntactImg, -74, -14, 148, 28);
+        } else {
+          ctx.fillStyle = '#60a5fa';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.roundRect(-64, -14, 128, 28, 12); ctx.fill(); ctx.stroke();
+        }
       } else {
         ctx.fillStyle = '#fffdf5';
         ctx.strokeStyle = '#1c103b';
@@ -6934,7 +7169,7 @@ export class OhajikiGame {
     });
   }
 
-  drawExtraVfx(ctx, now) {
+  drawExtraVfx(ctx, now, usePixiVfx = false) {
     if (this.speedBursts?.length) {
       this.speedBursts = this.speedBursts.filter((sb) => now >= sb.born - 5 && now - sb.born < sb.dur);
       this.speedBursts.forEach((sb) => drawComicSpeedBurst(ctx, sb, now));
@@ -6947,7 +7182,10 @@ export class OhajikiGame {
 
     if (this.ricochetFlashes?.length) {
       this.ricochetFlashes = this.ricochetFlashes.filter((rf) => now >= rf.born - 5 && now - rf.born < rf.dur);
-      this.ricochetFlashes.forEach((rf) => drawComicRicochetFlash(ctx, rf, now));
+      const hasPixiSpeedSpark = usePixiVfx && Boolean(this.pixiHost?.getTexture('speed_ricochet_spark'));
+      if (!hasPixiSpeedSpark) {
+        this.ricochetFlashes.forEach((rf) => drawComicRicochetFlash(ctx, rf, now));
+      }
     }
   }
 
@@ -7417,186 +7655,178 @@ export class OhajikiGame {
       }
       this._shakeLegacy = 0;
 
-      // 外周四隅のおもちゃ箱紙吹雪＆コミック星アクセント（リング外の落下空間を賑やかに！）
-      const cornerDecos = [
-        [62, 152, '#ffe047', 0.4, 18, 9], [118, 128, '#00c8ff', -0.5, 14, 8],
-        [44, 240, '#ff477e', 0.8, 16, 8], [936, 154, '#2ee6b8', -0.4, 18, 9],
-        [882, 126, '#ff477e', 0.6, 14, 8], [954, 246, '#ffe047', -0.7, 16, 8],
-        [64, 888, '#00c8ff', 0.5, 18, 9], [128, 944, '#ff477e', -0.3, 16, 8],
-        [52, 812, '#ffe047', -0.8, 14, 8], [932, 892, '#ffe047', -0.4, 18, 9],
-        [868, 946, '#2ee6b8', 0.5, 16, 8], [948, 816, '#ff477e', 0.7, 14, 8]
-      ];
-      ctx.save();
-      cornerDecos.forEach(([cx, cy, col, rot, w, h]) => {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rot);
-        ctx.fillStyle = col;
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(-w / 2, -h / 2, w, h, 3);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      });
-      ctx.restore();
-
-      // 2. 丸型土俵の立体ドロップシャドウ＋おもちゃ箱カラフルバラエティ外縁リング
-      ctx.save();
-      ctx.fillStyle = 'rgba(10, 5, 24, 0.68)';
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y + 12, WALL_RADIUS + 26, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 外枠の極太コミックアウトライン
-      ctx.fillStyle = '#1c103b';
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 25, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 20分割カラフルおもちゃ箱リム（シアン・イエロー・ピンク・パープルが交互に並ぶバラエティ台座！）
-      const rimColors = ['#ff477e', '#ffe047', '#00c8ff', '#7c3aed'];
-      const rimSegs = 20;
-      for (let s = 0; s < rimSegs; s++) {
-        const a0 = (s * Math.PI * 2) / rimSegs;
-        const a1 = ((s + 1) * Math.PI * 2) / rimSegs;
-        ctx.fillStyle = rimColors[s % rimColors.length];
-        ctx.beginPath();
-        ctx.moveTo(CENTER, ARENA_Y);
-        ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 20, a0, a1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      }
-
-      // リム内側リング溝（濃紺で締めて盤面をクッキリ浮かせる）
-      ctx.fillStyle = '#241848';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // 3. 丸型メイン土俵フィールド（標準クリーム木目調 ／ ツルツル氷の床 ／ ゴツゴツ石の床！）
-      const isIce = this.stageTheme === 'ice';
-      const isStone = this.stageTheme === 'stone';
-      const floorGrad = ctx.createRadialGradient(CENTER, ARENA_Y - 30, 40, CENTER, ARENA_Y, WALL_RADIUS - 12);
-      const stagePal = this.stageSpec?.palette;
-      const stops = stagePal?.floorStops || ['#fffaf0', '#f6e6c4', '#e7cb93'];
-      floorGrad.addColorStop(0, stops[0]);
-      floorGrad.addColorStop(isStone ? 0.68 : 0.74, stops[1]);
-      floorGrad.addColorStop(1, stops[2]);
-      ctx.fillStyle = floorGrad;
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // 土俵内のポップなコミック丸リング模様＆仕切り線（キャラの邪魔をしない絶妙なコントラスト！）
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 15, 0, Math.PI * 2);
-      ctx.clip();
-
-      // ゴツゴツ石の床専用：放射状の石畳目地・ゴツゴツ岩の亀裂・小石テクスチャ
-      if (isStone) {
-        ctx.save();
-        // 石畳の同心円目地
-        ctx.strokeStyle = 'rgba(54, 46, 38, 0.22)';
-        ctx.lineWidth = 3.5;
-        for (const sr of [145, 250, 355]) {
-          ctx.beginPath();
-          ctx.arc(CENTER, ARENA_Y, sr, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        // 放射状ブロック目地（レンガ状に互い違い）
-        const rings = [
-          { r0: 0, r1: 145, cnt: 6, off: 0.2 },
-          { r0: 145, r1: 250, cnt: 10, off: 0.52 },
-          { r0: 250, r1: 355, cnt: 14, off: 0.15 },
-          { r0: 355, r1: WALL_RADIUS, cnt: 18, off: 0.35 }
+      const floorCache = !this._legacyStageRender ? this.getOrBuildStageFloorCache() : null;
+      if (floorCache) {
+        // Phase 2 高精細オフスクリーンキャッシュ盤面（1回のdrawImageで60fps固定！）
+        ctx.drawImage(floorCache, 0, 0);
+      } else {
+        // 旧フラット描画フォールバック（Before比較・非ブラウザ環境用）
+        const cornerDecos = [
+          [62, 152, '#ffe047', 0.4, 18, 9], [118, 128, '#00c8ff', -0.5, 14, 8],
+          [44, 240, '#ff477e', 0.8, 16, 8], [936, 154, '#2ee6b8', -0.4, 18, 9],
+          [882, 126, '#ff477e', 0.6, 14, 8], [954, 246, '#ffe047', -0.7, 16, 8],
+          [64, 888, '#00c8ff', 0.5, 18, 9], [128, 944, '#ff477e', -0.3, 16, 8],
+          [52, 812, '#ffe047', -0.8, 14, 8], [932, 892, '#ffe047', -0.4, 18, 9],
+          [868, 946, '#2ee6b8', 0.5, 16, 8], [948, 816, '#ff477e', 0.7, 14, 8]
         ];
-        rings.forEach((rg) => {
-          for (let i = 0; i < rg.cnt; i++) {
-            const a = (i / rg.cnt) * Math.PI * 2 + rg.off;
-            ctx.beginPath();
-            ctx.moveTo(CENTER + Math.cos(a) * rg.r0, ARENA_Y + Math.sin(a) * rg.r0);
-            ctx.lineTo(CENTER + Math.cos(a) * rg.r1, ARENA_Y + Math.sin(a) * rg.r1);
-            ctx.stroke();
-          }
-        });
-        // ゴツゴツ小石・岩肌の明暗アクセント（固定シード配置でチカチカしない）
-        const pebbles = [
-          [-180, -140, 18, 11, 0.3], [195, -125, 22, 13, -0.4], [-240, 95, 20, 12, 0.6],
-          [225, 135, 17, 10, -0.2], [-90, -255, 19, 11, 0.1], [115, 245, 21, 12, 0.5],
-          [-285, -35, 16, 10, -0.5], [275, -15, 18, 11, 0.25], [-135, 210, 15, 9, -0.3],
-          [145, -230, 16, 10, 0.45], [-40, 155, 14, 8, 0.2], [55, -165, 15, 9, -0.6]
-        ];
-        pebbles.forEach(([ox, oy, rx, ry, rot], idx) => {
+        ctx.save();
+        cornerDecos.forEach(([cx, cy, col, rot, w, h]) => {
           ctx.save();
-          ctx.translate(CENTER + ox, ARENA_Y + oy);
+          ctx.translate(cx, cy);
           ctx.rotate(rot);
-          ctx.fillStyle = idx % 2 === 0 ? 'rgba(72, 63, 53, 0.16)' : 'rgba(255, 250, 242, 0.24)';
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.roundRect(-w / 2, -h / 2, w, h, 3);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(54, 46, 38, 0.18)';
-          ctx.lineWidth = 2;
           ctx.stroke();
           ctx.restore();
         });
         ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 5, 24, 0.68)';
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y + 12, WALL_RADIUS + 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1c103b';
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 25, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rimColors = ['#ff477e', '#ffe047', '#00c8ff', '#7c3aed'];
+        const rimSegs = 20;
+        for (let s = 0; s < rimSegs; s++) {
+          const a0 = (s * Math.PI * 2) / rimSegs;
+          const a1 = ((s + 1) * Math.PI * 2) / rimSegs;
+          ctx.fillStyle = rimColors[s % rimColors.length];
+          ctx.beginPath();
+          ctx.moveTo(CENTER, ARENA_Y);
+          ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 20, a0, a1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#241848';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const isIce = this.stageTheme === 'ice';
+        const isStone = this.stageTheme === 'stone';
+        const floorGrad = ctx.createRadialGradient(CENTER, ARENA_Y - 30, 40, CENTER, ARENA_Y, WALL_RADIUS - 12);
+        const stagePal = this.stageSpec?.palette;
+        const stops = stagePal?.floorStops || ['#fffaf0', '#f6e6c4', '#e7cb93'];
+        floorGrad.addColorStop(0, stops[0]);
+        floorGrad.addColorStop(isStone ? 0.68 : 0.74, stops[1]);
+        floorGrad.addColorStop(1, stops[2]);
+        ctx.fillStyle = floorGrad;
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y, WALL_RADIUS - 15, 0, Math.PI * 2);
+        ctx.clip();
+
+        if (isStone) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(54, 46, 38, 0.22)';
+          ctx.lineWidth = 3.5;
+          for (const sr of [145, 250, 355]) {
+            ctx.beginPath();
+            ctx.arc(CENTER, ARENA_Y, sr, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          const rings = [
+            { r0: 0, r1: 145, cnt: 6, off: 0.2 },
+            { r0: 145, r1: 250, cnt: 10, off: 0.52 },
+            { r0: 250, r1: 355, cnt: 14, off: 0.15 },
+            { r0: 355, r1: WALL_RADIUS, cnt: 18, off: 0.35 }
+          ];
+          rings.forEach((rg) => {
+            for (let i = 0; i < rg.cnt; i++) {
+              const a = (i / rg.cnt) * Math.PI * 2 + rg.off;
+              ctx.beginPath();
+              ctx.moveTo(CENTER + Math.cos(a) * rg.r0, ARENA_Y + Math.sin(a) * rg.r0);
+              ctx.lineTo(CENTER + Math.cos(a) * rg.r1, ARENA_Y + Math.sin(a) * rg.r1);
+              ctx.stroke();
+            }
+          });
+          const pebbles = [
+            [-180, -140, 18, 11, 0.3], [195, -125, 22, 13, -0.4], [-240, 95, 20, 12, 0.6],
+            [225, 135, 17, 10, -0.2], [-90, -255, 19, 11, 0.1], [115, 245, 21, 12, 0.5],
+            [-285, -35, 16, 10, -0.5], [275, -15, 18, 11, 0.25], [-135, 210, 15, 9, -0.3],
+            [145, -230, 16, 10, 0.45], [-40, 155, 14, 8, 0.2], [55, -165, 15, 9, -0.6]
+          ];
+          pebbles.forEach(([ox, oy, rx, ry, rot], idx) => {
+            ctx.save();
+            ctx.translate(CENTER + ox, ARENA_Y + oy);
+            ctx.rotate(rot);
+            ctx.fillStyle = idx % 2 === 0 ? 'rgba(72, 63, 53, 0.16)' : 'rgba(255, 250, 242, 0.24)';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(54, 46, 38, 0.18)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          });
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = stagePal?.outerDash || 'rgba(255, 71, 126, 0.26)';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([18, 14]);
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y, 336, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = stagePal?.innerRing || 'rgba(217, 119, 6, 0.22)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y, 214, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = stagePal?.emblemHalo || 'rgba(255, 166, 0, 0.12)';
+        ctx.beginPath();
+        ctx.arc(CENTER, ARENA_Y, 84, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const sr = k % 2 === 0 ? 58 : 26;
+          const sa = (k * Math.PI) / 5 - Math.PI / 2;
+          const sx = CENTER + Math.cos(sa) * sr;
+          const sy = ARENA_Y + Math.sin(sa) * sr;
+          if (k === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = stagePal?.emblemStar || 'rgba(255, 255, 255, 0.52)';
+        ctx.fill();
+
+        ctx.fillStyle = stagePal?.shikiriLine || 'rgba(28, 16, 59, 0.16)';
+        ctx.beginPath();
+        ctx.roundRect(CENTER - 46, ARENA_Y - 102, 92, 9, 4.5);
+        ctx.roundRect(CENTER - 46, ARENA_Y + 93, 92, 9, 4.5);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
       }
-
-      // 外周の破線セーフティサークル（統一パレット参照）
-      ctx.strokeStyle = stagePal?.outerDash || 'rgba(255, 71, 126, 0.26)';
-      ctx.lineWidth = 6;
-      ctx.setLineDash([18, 14]);
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, 336, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 内側の土俵ライン
-      ctx.strokeStyle = stagePal?.innerRing || 'rgba(217, 119, 6, 0.22)';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, 214, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 中央のおもちゃ箱スターエンブレム透かし
-      ctx.fillStyle = stagePal?.emblemHalo || 'rgba(255, 166, 0, 0.12)';
-      ctx.beginPath();
-      ctx.arc(CENTER, ARENA_Y, 84, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      for (let k = 0; k < 10; k++) {
-        const sr = k % 2 === 0 ? 58 : 26;
-        const sa = (k * Math.PI) / 5 - Math.PI / 2;
-        const sx = CENTER + Math.cos(sa) * sr;
-        const sy = ARENA_Y + Math.sin(sa) * sr;
-        if (k === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      }
-      ctx.closePath();
-      ctx.fillStyle = stagePal?.emblemStar || 'rgba(255, 255, 255, 0.52)';
-      ctx.fill();
-
-      // 相撲の仕切り線風ライン（1P/2Pの対峙位置をポップに演出）
-      ctx.fillStyle = stagePal?.shikiriLine || 'rgba(28, 16, 59, 0.16)';
-      ctx.beginPath();
-      ctx.roundRect(CENTER - 46, ARENA_Y - 102, 92, 9, 4.5);
-      ctx.roundRect(CENTER - 46, ARENA_Y + 93, 92, 9, 4.5);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.restore();
 
       this.drawShrinkingSuddenDeathRing(ctx, now);
       this.drawWallsAndBreachZones(ctx, now);
@@ -7798,17 +8028,14 @@ export class OhajikiGame {
           drawComicWeightHexArmor(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, b.armorHitRippleAt, now);
         }
 
-        // 必殺SP待機・ターボ待機：回転コミック弧＆ミニ4芒星オーラ（追加E）
+        // 必殺SP待機・ターボ待機（spArmed/spActiveShot時はPixiJS GPUのタイプ別・縁なし自然オーラへ委譲！）
         const isSpFull = this.getSpRemainingUses(b) > 0 && (b.spGauge || 0) >= 100;
-        if (b.spArmed || b.spActiveShot || isSpFull) {
-          drawComicStatusAura(
-            ctx,
-            b.position.x,
-            b.position.y + dropOffsetY,
-            drawHalf,
-            (b.spArmed || b.spActiveShot) ? 'sp_armed' : 'sp_full',
-            now
-          );
+        if (b.spArmed || b.spActiveShot) {
+          if (!usePixiVfx) {
+            drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'sp_armed', now);
+          }
+        } else if (isSpFull) {
+          drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'sp_full', now);
         } else if (b.turboReady) {
           drawComicStatusAura(ctx, b.position.x, b.position.y + dropOffsetY, drawHalf, 'turbo', now);
         }
@@ -8028,11 +8255,11 @@ export class OhajikiGame {
 
       this.drawProQuipBalloons(ctx, now);
       this.drawActiveRouletteOverlays(ctx, now);
-      this.drawExtraVfx(ctx, now);
+      this.drawExtraVfx(ctx, now, usePixiVfx);
       this.drawWallVoronoiShards(ctx, now);
       this.drawFlyingDestroyedProps(ctx, now);
       this.drawEmoteBalloons(ctx, now);
-      this.drawGiantSwingOverlay(ctx, now);
+      this.drawGiantSwingOverlay(ctx, now, usePixiVfx);
       this.drawTurnCutin(ctx, now);
       this.drawSpMaxCutin(ctx, now);
 
@@ -8112,7 +8339,7 @@ export class OhajikiGame {
     }
   }
 
-  spawnWallVoronoiShards(wall, impactVel = { x: 0, y: 0 }, isSp = false) {
+  spawnWallVoronoiShards(wall, impactVel = { x: 0, y: 0 }, isSp = false, wasIntact = false) {
     if (!wall || !this.wallShardPool) return;
     const now = performance.now();
     const cells = buildVoronoiRectShards(110, 14, isSp ? 6 : 5, 2);
@@ -8143,6 +8370,9 @@ export class OhajikiGame {
       s.angle = wall.angle || 0;
       s.vAngle = (Math.random() - 0.5) * (isSp ? 0.36 : 0.24);
       s.pts = cell.pts;
+      s.cellCx = cell.cx;
+      s.cellCy = cell.cy;
+      s.texKind = (wasIntact && !wall.isRepaired) ? 'intact' : 'cracked';
       s.color = fillCol;
       s.highlight = hiCol;
       s.born = now;
@@ -8152,6 +8382,9 @@ export class OhajikiGame {
 
   drawWallVoronoiShards(ctx, now) {
     if (!this.wallShardPool) return;
+    const intactReady = !this._legacyStageRender && Boolean(this.wallIntactImg && this.wallIntactImg.complete && this.wallIntactImg.naturalWidth > 0);
+    const crackedReady = !this._legacyStageRender && Boolean(this.wallCrackedImg && this.wallCrackedImg.complete && this.wallCrackedImg.naturalWidth > 0);
+
     this.wallShardPool.forEachActive((s) => {
       const age = now - s.born;
       if (age < 0 || age >= s.dur || !s.pts || s.pts.length < 3) {
@@ -8179,28 +8412,49 @@ export class OhajikiGame {
         ctx.lineTo(s.pts[i].x, s.pts[i].y);
       }
       ctx.closePath();
-      ctx.fillStyle = s.color;
-      ctx.fill();
-      ctx.lineWidth = 3.2;
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1c103b';
-      ctx.stroke();
 
-      // 破片のツヤハイライト（立体感）
-      ctx.beginPath();
-      ctx.moveTo(s.pts[0].x * 0.65, s.pts[0].y * 0.65);
-      ctx.lineTo(s.pts[1].x * 0.65, s.pts[1].y * 0.65);
-      ctx.lineTo(s.pts[2].x * 0.65, s.pts[2].y * 0.65);
-      ctx.closePath();
-      ctx.fillStyle = s.highlight;
-      ctx.fill();
+      const shardImg = (s.texKind === 'cracked' && crackedReady)
+        ? this.wallCrackedImg
+        : (intactReady ? this.wallIntactImg : null);
+
+      if (shardImg) {
+        // 実画像ボロノイ破片：元の3Dクッション壁テクスチャの該当断片をそのまま切り出して飛散！
+        ctx.save();
+        ctx.clip();
+        ctx.drawImage(shardImg, -113 - (s.cellCx || 0), -17 - (s.cellCy || 0), 226, 34);
+        // 断面ツヤハイライト
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.fill();
+        ctx.restore();
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = s.color;
+        ctx.fill();
+        ctx.lineWidth = 3.2;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1c103b';
+        ctx.stroke();
+
+        // 破片のツヤハイライト（立体感）
+        ctx.beginPath();
+        ctx.moveTo(s.pts[0].x * 0.65, s.pts[0].y * 0.65);
+        ctx.lineTo(s.pts[1].x * 0.65, s.pts[1].y * 0.65);
+        ctx.lineTo(s.pts[2].x * 0.65, s.pts[2].y * 0.65);
+        ctx.closePath();
+        ctx.fillStyle = s.highlight;
+        ctx.fill();
+      }
       ctx.restore();
     });
   }
 
-  drawGiantSwingOverlay(ctx, now) {
+  drawGiantSwingOverlay(ctx, now, usePixiVfx = false) {
     if (!this.activeSwing) return;
-    drawComicRollVortex(ctx, this.activeSwing, now);
+    const hasPixiVortex = usePixiVfx && Boolean(this.pixiHost?.getTexture('roll_vortex_swirl'));
+    drawComicRollVortex(ctx, this.activeSwing, now, { skipRibbons: hasPixiVortex });
   }
 
   drawSpCutinOverlay(ctx, now) {
@@ -8222,6 +8476,8 @@ export class OhajikiGame {
     battleShaderFX.clear();
     this.pixiHost?.destroy();
     this.pixiHost = null;
+    this._floorCacheCanvas = null;
+    this._floorCacheKey = '';
     this.overlayCanvas = null;
     this.overlayCtx = null;
     this.events?.clear();
