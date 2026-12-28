@@ -276,20 +276,20 @@ const GAME_INFO = {
     title: 'カベ穴シルエット抜け',
     voiceKey: 'prep_wallhole',
     img: '/assets/cards/card_wallhole.jpg',
-    rule: '奥から次々と迫ってくる立体カラー壁の穴（縦スリット・低空ジャンプバー・天空アーチ・隅穴・斜め脳カベ）に、横移動・ジャンプ・ポーズ回転でフィットして通り抜けろ！失敗すると下の赤ピットへ吹き飛んでクラッシュ！全6枚で競え！',
+    rule: '奥から無限に迫ってくる立体カラー壁の穴（実写シルエット・縦スリット・低空ジャンプバー・隅穴・斜め脳カベ）を、左右ドラッグ・30°回転・低空ジャンプで抜け続けろ！3回ミスして水プールへドボンすると敗北の無限耐久サバイバル！',
     ruleLines: [
-      '奥から迫る立体3Dカベの穴へ横移動・ジャンプ・回転で通り抜けよう！',
-      '引っかかると壁にキャラ魚拓を残して赤ピットへ吹き飛ぶ！全6枚で勝負！'
+      '奥から無限に迫る立体3Dカベの穴を、左右ドラッグ＆30°回転＆ジャンプで抜け続けろ！',
+      '引っかかると水プールへ豪快にドボン！先に♡3回ミスした方が負けの耐久勝負！'
     ],
     controls: [
-      { key: '① 左右ダッシュ＆ジャンプ', desc: '画面横ドラッグ or ◀▶ボタンで木製デッキ上を移動！<br>上フリック or ▲ジャンプボタンでバーや天空アーチを飛び越えよう。', svg: SVG_ILLUS.wallHoleFit },
-      { key: '② ポーズを回転してフィット', desc: '↺↻ボタン（PCはQ/Eキー）でキャラを傾けよう！<br>狭い縦スリットや斜め脳カベに合わせて華麗にすり抜けよう。', svg: SVG_ILLUS.bridgeRotate }
+      { key: '① 左右ドラッグ＆低空ジャンプ', desc: '画面を左右ドラッグ（PCは←→キー）で木製デッキ上を移動！<br>▲ジャンプボタン（上フリック／Space）で迫る低空バーを飛び越えよう。', svg: SVG_ILLUS.wallHoleFit },
+      { key: '② 双方向30°回転でフィット', desc: '↺回転／回転↻ボタン（PCはQ/Eキー）で30°刻みにピタッと回転！<br>実写シルエット壁や斜め脳カベに華麗にフィットさせよう。', svg: SVG_ILLUS.bridgeRotate }
     ],
     tips: [
-      '<strong>5種の立体カベを見極めろ：</strong>低空バーと天空アーチは「▲ JUMP!」が目印！タイミングよく跳び込もう。',
-      '<strong>床ガイド＆足元リング：</strong>足元のリングが緑に光れば通過OKの合図！斜め穴はポーズ回転でピタッと合わせよう。'
+      '<strong>実写シルエット＆斜め壁は30°刻み：</strong>壁の傾きも30°刻みなので、↺/↻ボタンを数回押せばピタッと一致！',
+      '<strong>低空ジャンプバーを見極めろ：</strong>バーが近づいたら▲ジャンプで素早く回避！足元リングが緑なら通過OK！'
     ],
-    tip: '奥から迫る3Dカベの穴に横移動・ジャンプ・回転でフィットせよ！足元リングが緑に光れば通過OK！'
+    tip: '左右ドラッグ＆双方向30°回転＆低空ジャンプで無限カベを突破せよ！3回ミスでドボン決着！'
   },
   findclone: {
     num: 'GAME 05',
@@ -919,10 +919,9 @@ function syncRuleButtonsUI() {
 
   const whChip = document.getElementById('wallhole-rule-summary-chip');
   if (whChip) {
-    whChip.textContent = `全${wallholeWalls}枚 / ${wallholeSpeed === 'fast' ? '爆速' : 'ふつう'}`;
+    whChip.textContent = `無限耐久(♡3) / ${wallholeSpeed === 'fast' ? '爆速' : 'ふつう'}`;
   }
-  document.getElementById('btn-wallhole-reset-std')?.classList.toggle('active-tool', wallholeWalls === 6 && wallholeSpeed === 'normal');
-  document.querySelectorAll('.wh-walls-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.whwalls) === wallholeWalls));
+  document.getElementById('btn-wallhole-reset-std')?.classList.toggle('active-tool', wallholeSpeed === 'normal');
   document.querySelectorAll('.wh-speed-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.whspeed === wallholeSpeed));
 
   const fcChip = document.getElementById('findclone-rule-summary-chip');
@@ -6679,10 +6678,9 @@ bindTapOrHoldActionButton(
 })();
 bindInstantActionButton('btn-rag-sp', () => activeGame?.actionSp?.());
 
-attachHoldRepeatButton('btn-wh-left', () => activeGame?.moveLeft?.(), 55);
-attachHoldRepeatButton('btn-wh-right', () => activeGame?.moveRight?.(), 55);
+bindInstantActionButton('btn-wh-rotl', () => activeGame?.rotateLeft?.());
 bindInstantActionButton('btn-wh-jump', () => activeGame?.jump?.());
-bindInstantActionButton('btn-wh-rotr', () => activeGame?.rotateSnap?.());
+bindInstantActionButton('btn-wh-rotr', () => activeGame?.rotateRight?.());
 
 window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;

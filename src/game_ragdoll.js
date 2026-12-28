@@ -4157,6 +4157,9 @@ export class RagdollBrawlGame {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
 
     const isIce = this.stageMode === 'ice';
 
@@ -4762,6 +4765,9 @@ export class RagdollBrawlGame {
       oCtx.save();
       oCtx.imageSmoothingEnabled = true;
       oCtx.imageSmoothingQuality = 'high';
+      oCtx.lineJoin = 'round';
+      oCtx.lineCap = 'round';
+      oCtx.miterLimit = 2;
       renderTopOverlays(oCtx);
       oCtx.restore();
 

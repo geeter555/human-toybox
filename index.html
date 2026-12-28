@@ -526,24 +526,17 @@
           </div>
 
           <div id="wallhole-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">カベ穴シルエット設定</div>
+            <div class="mp-label">カベ穴シルエット設定（無限耐久・♡3ミスで決着）</div>
             <div class="bridge-quick-bar">
               <button id="btn-wallhole-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
             <details id="wallhole-detail-accordion" class="rule-accordion">
               <summary class="rule-accordion-summary">
                 <span class="rule-acc-title">ルールを細かく変える</span>
-                <b id="wallhole-rule-summary-chip" class="rule-summary-chip">全6枚 / ふつう</b>
+                <b id="wallhole-rule-summary-chip" class="rule-summary-chip">無限耐久(♡3) / ふつう</b>
               </summary>
               <div class="rule-accordion-body">
-                <div class="mp-label">カベの総枚数</div>
-                <div class="density-rule-btns">
-                  <button class="mini-pill wh-walls-opt" data-whwalls="4">全4枚<small>サクッと勝負</small></button>
-                  <button class="mini-pill wh-walls-opt active-tool" data-whwalls="6">全6枚<small>スタンダード</small></button>
-                  <button class="mini-pill wh-walls-opt" data-whwalls="8">全8枚<small>耐久チャレンジ</small></button>
-                </div>
-
-                <div class="mp-label" style="margin-top:8px;">カベのスピード</div>
+                <div class="mp-label">カベのスピード</div>
                 <div class="turnmode-rule-btns">
                   <button class="mini-pill wh-speed-opt active-tool" data-whspeed="normal">ふつう<small>狙いやすい標準</small></button>
                   <button class="mini-pill wh-speed-opt" data-whspeed="fast">爆速<small>反射神経MAX!</small></button>
@@ -1511,13 +1504,12 @@
           </button>
         </div>
 
-        <!-- GAME 4: カベ穴シルエット抜け（奥から迫る3D脳カベ）シンプル4ボタン3D操作ドック -->
+        <!-- GAME 4: カベ穴シルエット抜け（奥から迫る3D脳カベ）双方向30°回転＋低空ジャンプ 3ボタン3D操作ドック（左右移動はドラッグ！） -->
         <div id="wallhole-controls" class="wallhole-controls-dock hidden">
           <div class="wallhole-btn-row">
-            <button id="btn-wh-left" class="wh-3d-btn wh-btn-move" type="button" aria-label="左へ移動"><span>◀</span></button>
-            <button id="btn-wh-right" class="wh-3d-btn wh-btn-move" type="button" aria-label="右へ移動"><span>▶</span></button>
-            <button id="btn-wh-jump" class="wh-3d-btn wh-btn-jump" type="button"><span>▲ ジャンプ</span></button>
-            <button id="btn-wh-rotr" class="wh-3d-btn wh-btn-rot" type="button"><span>↻ 回転</span></button>
+            <button id="btn-wh-rotl" class="wh-3d-btn wh-btn-rot" type="button" aria-label="左へ30度回転"><span>↺ 回転</span></button>
+            <button id="btn-wh-jump" class="wh-3d-btn wh-btn-jump" type="button" aria-label="ジャンプ"><span>▲ ジャンプ</span></button>
+            <button id="btn-wh-rotr" class="wh-3d-btn wh-btn-rot" type="button" aria-label="右へ30度回転"><span>回転 ↻</span></button>
           </div>
         </div>
 

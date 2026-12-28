@@ -614,6 +614,9 @@ export class FindCloneGame {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
 
     // 1. 全面背景
     const bg = ctx.createLinearGradient(0, 0, 0, view.cssH);

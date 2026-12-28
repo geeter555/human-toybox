@@ -145,6 +145,31 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 6: 全5ゲームのCanvas 2D文字トゲ（miter spike）防止ガード確認
+{
+  const gameFiles = [
+    'src/physics_ohajiki.js',
+    'src/game_bridge.js',
+    'src/game_ragdoll.js',
+    'src/game_wallhole.js',
+    'src/game_findclone.js'
+  ];
+  const missingGuards = [];
+  for (const rel of gameFiles) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const hasRoundJoin = /\.lineJoin\s*=\s*['"]round['"]/.test(src);
+    const hasMiterLimit = /\.miterLimit\s*=\s*2\b/.test(src);
+    if (!hasRoundJoin || !hasMiterLimit) {
+      missingGuards.push(`${rel}(round=${hasRoundJoin}, miter=${hasMiterLimit})`);
+    }
+  }
+  check(
+    '全5ゲームのCanvas描画で lineJoin="round" & miterLimit=2 を設定し文字トゲバグを永久防止',
+    missingGuards.length === 0,
+    missingGuards.join(', ')
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

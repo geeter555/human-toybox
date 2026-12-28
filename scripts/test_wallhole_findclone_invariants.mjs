@@ -154,47 +154,64 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const noHijack = g.lanes.p2.x === p2Before;
   g.onUp({ changedTouches: [{ identifier: 1 }, { identifier: 2 }] });
 
-  // 2.5) 3D迫り壁フィット判定（低空ジャンプバー＋新「実写シルエット壁」＆30°スナップ回転）
-  const lowBarWall = { type: 'low_bar', barH: 76, z: 0.01 };
+  // 2.5) 3D迫り壁フィット判定（低空ジャンプバー＋実写シルエット壁＆双方向30°スナップ回転）
+  const lowBarWall = { type: 'low_bar', barH: 64, z: 0.01 };
   g.lanes.p1.x = 0; g.lanes.p1.angle = 0; g.lanes.p1.jumpY = 0;
   const groundHitsBar = g.evaluateFighterFitsWall(f1, g.lanes.p1, lowBarWall) === false;
-  g.lanes.p1.jumpY = 110;
+  g.lanes.p1.jumpY = 82; // 低めジャンプ到達高度(約86px)以内でクリアできること！
   const jumpClearsBar = g.evaluateFighterFitsWall(f1, g.lanes.p1, lowBarWall) === true;
 
   const silWall = {
     type: 'photo_silhouette',
     holeX: 30,
     holeCenterH: 58,
-    tiltRad: Math.PI / 6, // +30°
+    tiltRad: -Math.PI / 6, // -30°
     fitToleranceX: 44,
     fitToleranceH: 44,
     fitToleranceAng: 0.44,
     z: 0.01
   };
-  g.lanes.p1.x = 30; g.lanes.p1.jumpY = 0; g.lanes.p1.angle = -Math.PI / 3; // 90°ズレ → 不一致
+  g.lanes.p1.x = 30; g.lanes.p1.jumpY = 0; g.lanes.p1.angle = Math.PI / 3; // +60° → 90°ズレで不一致
   const silRejectWrongAng = g.evaluateFighterFitsWall(f1, g.lanes.p1, silWall) === false;
   g.lanes.p1.angle = 0;
-  g.rotateSnap('p1'); // 1タップで+30°スナップ！
+  g.rotateLeft('p1'); // 1タップで厳密 -30° スナップ！
+  const rotLeftExact = Math.abs(g.lanes.p1.angle - (-Math.PI / 6)) < 1e-6;
   const silSnapFits = g.evaluateFighterFitsWall(f1, g.lanes.p1, silWall) === true;
-  const wall3dFitOk = groundHitsBar && jumpClearsBar && silRejectWrongAng && silSnapFits;
+  g.rotateRight('p1'); // 1タップで厳密 0° に戻る！
+  const rotRightExact = Math.abs(g.lanes.p1.angle) < 1e-6;
+  const wall3dFitOk = groundHitsBar && jumpClearsBar && silRejectWrongAng && rotLeftExact && silSnapFits && rotRightExact;
 
-  // 2.8) 2枚目の壁は必ず目玉の「実写シルエット壁」が出現する
+  // 2.8) 2枚目の壁は必ず目玉の「実写シルエット壁」＆無限耐久30ウェーブ連続スポーンで
+  //      天空アーチ/空中シルエットが一切出ず、全傾き角度が厳密30°刻みであること！
   g.wallIndex = 1;
   g.spawnNextWall();
   const secondIsPhotoSilhouette = g.currentWall?.type === 'photo_silhouette';
+  let noAerialOrSkyArch = true;
+  let allAngles30Deg = true;
+  const deg30 = Math.PI / 6;
+  for (let i = 0; i < 30; i++) {
+    g.spawnNextWall();
+    const w = g.currentWall;
+    if (w.type === 'sky_arch') noAerialOrSkyArch = false;
+    if (w.type === 'photo_silhouette' && (w.holeCenterH > 62 || w.cpuNeedsJump)) noAerialOrSkyArch = false;
+    if (w.type === 'photo_silhouette' || w.type === 'tilted_slot') {
+      const rem = Math.abs((w.tiltRad / deg30) - Math.round(w.tiltRad / deg30));
+      if (rem > 1e-5) allAngles30Deg = false;
+    }
+  }
 
-  // 3) ハート差勝敗が getMatchResultSummary().p1Won に正確に反映される
-  g.lanes.p1.passed = 3;
-  g.lanes.p2.passed = 3;
-  g.lanes.p1.hearts = 1;
-  g.lanes.p2.hearts = 3;
+  // 3) 無限耐久の勝敗判定（3回ミスで即敗北・残ハート優先・同数なら突破数）
+  g.lanes.p1.passed = 9;
+  g.lanes.p2.passed = 7;
+  g.lanes.p1.hearts = 0;
+  g.lanes.p2.hearts = 2;
   const summary = g.getMatchResultSummary();
   g.finishMatch();
   const heartTieBreakOk = summary.p1Won === false && finishedRes?.win === false;
 
-  // 4) 狭幅320px＆PC1280px描画（新photo_silhouette含む全6壁タイプ）で例外ゼロ
+  // 4) 狭幅320px＆PC1280px描画（全壁タイプ）で例外ゼロ
   let renderOk = true;
-  const testTypes = ['photo_silhouette', 'tall_slot', 'low_bar', 'sky_arch', 'corner_gap', 'tilted_slot'];
+  const testTypes = ['photo_silhouette', 'tall_slot', 'low_bar', 'corner_gap', 'tilted_slot'];
   for (const t of testTypes) {
     g.currentWall.type = t;
     for (const [w, h] of [[320, 568], [390, 844], [1280, 840]]) {
@@ -206,9 +223,9 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.destroy();
 
   check(
-    'GAME 04 3Dカベ穴：一時停止＋2P独立＋低空バー＆実写シルエット壁30°スナップ＋ハート差勝敗＋全6壁描画OK',
-    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && heartTieBreakOk && renderOk,
-    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
+    'GAME 04 3Dカベ穴：無限耐久＋双方向30°回転＋地上シルエット＆低空バー専用ジャンプ＋♡勝敗＋全壁描画OK',
+    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noAerialOrSkyArch && allAngles30Deg && heartTieBreakOk && renderOk,
+    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noAerial=${noAerialOrSkyArch}, ang30=${allAngles30Deg}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
   );
 }
 

@@ -2314,6 +2314,9 @@ export class KumitaisoBridgeGame {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
 
     const camSample = this.camShake ? this.camShake.sample(now, getAppSettings()) : { x: 0, y: 0, rot: 0, active: false };
     if (camSample.active) {
@@ -2668,6 +2671,9 @@ export class KumitaisoBridgeGame {
       oCtx.save();
       oCtx.imageSmoothingEnabled = true;
       oCtx.imageSmoothingQuality = 'high';
+      oCtx.lineJoin = 'round';
+      oCtx.lineCap = 'round';
+      oCtx.miterLimit = 2;
       renderTopOverlays(oCtx);
       oCtx.restore();
 

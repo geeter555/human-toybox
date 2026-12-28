@@ -40,6 +40,7 @@
    - `public/sw.js` の非ハッシュ静的アセットは必ず **Network-First（`cache: 'no-cache'`）** を維持し、旧 `Stale-While-Revalidate` に戻さないこと。
    - `public/sw.js` の `__HTB_SW_BUILD_STAMP__` と `vite.config.js` のビルド時自動採番プラグイン（`human-toybox-sw-stamp`）を維持し、毎回の本番ビルドで旧キャッシュを自動破棄させること。
    - 既存アセットを差し替えて本番プッシュした際は、Cloudflare Pages の実URL（`https://human-toybox.pages.dev/...`）の `Content-Length` や配信バンドルハッシュを確認し、旧ファイル配信のまま「反映済み」と誤報告しないこと。
+12. **Canvas 2D `strokeText` 文字トゲ（Miter Spike）永久防止ルール**：全ゲームのメイン `ctx` および `overlayCtx` では、毎フレームの `render()` 冒頭で必ず `ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.miterLimit = 2;` を設定すること。`lineJoin` が既定の `'miter'` のままだと、`Luckiest Guy` / `Lilita One` 等のポップフォントで太い縁取りを描いた際に `W` や `2` の鋭角から黒いトゲが飛び出す。`scripts/test_assets_and_docs.mjs` の自動回帰テストで全5ゲームのガード維持を常時検証すること。
 
 ## 今後の展望（検討中・忘備録）
 - 全ゲーム・全ルールの実装が完全に完了したタイミングで「遊び方ガイド」を最新仕様へ総仕上げする

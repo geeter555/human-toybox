@@ -59,8 +59,10 @@ const WALL_HEIGHT = 270;
 const WALL_THICK_Z = 0.088;
 const CHAR_RADIUS = 48;
 const CHAR_STAND_H = 54;
-const JUMP_INIT_VY = 14.8;
-const JUMP_GRAVITY = 0.72;
+// 低空バー回避専用のキレのある低めジャンプ（到達高度 約86px：barH=55..66を爽快に飛び越える）
+const JUMP_INIT_VY = 11.6;
+const JUMP_GRAVITY = 0.82;
+const ROTATE_STEP_RAD = Math.PI / 6; // 30°刻み（全シルエット・斜め壁・回転ボタンで厳密統一）
 
 // 動画（DODGE WALL / モジモジくん脳カベ）準拠のビビッドカラー＆影色パレット
 const WALL_PALETTES = [
@@ -90,7 +92,7 @@ export class WallHoleGame {
     this.p2AvatarImg = opts.p2AvatarImg || null;
     this.rng = mulberry32(Number(opts.matchSeed) || 202604);
 
-    this.totalWalls = Math.max(4, Math.min(8, Number(opts.wallholeWalls) || 6));
+    this.totalWalls = 0; // v13.1: 無限耐久ルール（0 = 無限／3回ミスで即決着）
     this.speedMode = opts.wallholeSpeed === 'fast' ? 'fast' : 'normal';
     this.speedMult = this.speedMode === 'fast' ? 1.28 : 1.0;
 
@@ -329,24 +331,23 @@ export class WallHoleGame {
     const slim2 = this.findSlimmestAngle(this.p2Fighter);
     const reqW = Math.max(74, Math.max(slim1.minWidth, slim2.minWidth));
 
-    // 6タイプの壁をバランスよく抽選：
+    // v13.1 無限耐久：全5種の地上系＋低空ジャンプバー壁をバランスよく展開！（天空アーチ・空中シルエット廃止）
     // 1枚目＝分かりやすい縦スリット/低空バー、2枚目＝必ず目玉の「実写シルエット壁」！
-    // 3枚目以降＝実写シルエット壁を高頻度で混ぜつつ全6種を多彩に展開！
     let type;
     if (this.wallIndex === 1) {
       type = this.rng() < 0.5 ? 'tall_slot' : 'low_bar';
     } else if (this.wallIndex === 2) {
       type = 'photo_silhouette';
     } else {
-      const seqPool = ['photo_silhouette', 'photo_silhouette', 'tall_slot', 'low_bar', 'sky_arch', 'corner_gap', 'tilted_slot'];
+      const seqPool = ['photo_silhouette', 'photo_silhouette', 'low_bar', 'low_bar', 'tall_slot', 'corner_gap', 'tilted_slot'];
       type = seqPool[Math.floor(this.rng() * seqPool.length)];
     }
     const palIndex = (this.wallIndex - 1) % WALL_PALETTES.length;
     const pal = WALL_PALETTES[palIndex];
 
-    // 徐々に迫り来るスピードがアップ（z=1.0 → 0.0 を約3.4秒→2.3秒で駆け抜ける爽快テンポ）
-    const baseSpeedZ = (0.0052 + this.wallIndex * 0.00052) * this.speedMult;
-    const tighten = Math.min(18, (this.wallIndex - 1) * 2.8);
+    // 無限耐久向けスピードカーブ（徐々に加速し、上限0.0112で爽快な限界スピードを維持）
+    const baseSpeedZ = Math.min(0.0112, 0.0052 + (this.wallIndex - 1) * 0.00038) * this.speedMult;
+    const tighten = Math.min(20, (this.wallIndex - 1) * 2.2);
 
     const wall = {
       num: this.wallIndex,
@@ -360,7 +361,7 @@ export class WallHoleGame {
       holeX: 0,
       holeW: 132,
       holeTop: 215,
-      barH: 76,
+      barH: 58,
       archBaseH: 48,
       archCenterH: 108,
       archR: 84,
@@ -375,57 +376,45 @@ export class WallHoleGame {
       cpuTargetX: 0,
       cpuTargetAng: 0,
       cpuNeedsJump: false,
-      cpuJumpZ: 0.22,
+      cpuJumpZ: 0.16,
       cpuJumped: false,
       hintText: ''
     };
 
     if (type === 'photo_silhouette') {
-      // 目玉ギミック：実写ポーズそのものをくり抜いた「実写シルエット脳カベ」！
-      // 30°刻み(-60°, -30°, 0°, +30°, +60°)から抽選するため、↻ボタン(30°刻み)でピタッと気持ちよく揃う！
+      // 目玉ギミック：実写ポーズそのものをくり抜いた「実写シルエット脳カベ」（地上固定・30°刻み厳密一致！）
       const snapAngles = [-Math.PI / 3, -Math.PI / 6, 0, Math.PI / 6, Math.PI / 3];
       wall.silhouetteFighter = (this.isLocal2P && this.wallIndex % 2 === 1) ? this.p2Fighter : this.p1Fighter;
       wall.tiltRad = snapAngles[Math.floor(this.rng() * snapAngles.length)];
       wall.holeX = Math.round((this.rng() - 0.5) * 190);
-      const aerialSilhouette = this.wallIndex >= 4 && this.rng() < 0.35;
-      wall.holeCenterH = aerialSilhouette ? CHAR_STAND_H + 56 : CHAR_STAND_H + 4;
+      wall.holeCenterH = CHAR_STAND_H + 4; // 常に地上配置（ジャンプ必須シルエットなし！）
       wall.holeW = Math.max(108, Math.round(reqW + 34));
       wall.holeH = 136;
       wall.fitToleranceX = Math.max(38, 48 - tighten * 0.45);
-      wall.fitToleranceH = aerialSilhouette ? 48 : 44;
+      wall.fitToleranceH = 44;
       wall.fitToleranceAng = 0.44;
-      wall.hintText = aerialSilhouette ? '実写ポーズ壁！回転＆ジャンプで抜けろ！' : '実写ポーズ壁！角度を合わせてフィット！';
+      wall.hintText = '実写ポーズ壁！左右ドラッグ＆30°回転でフィット！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 16;
       wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.16;
-      wall.cpuNeedsJump = aerialSilhouette;
-      wall.cpuJumpZ = 0.20 + this.rng() * 0.08;
+      wall.cpuNeedsJump = false;
+      wall.cpuJumpZ = 0.16;
     } else if (type === 'tall_slot') {
       wall.holeW = Math.max(106, Math.min(156, Math.round(reqW + 46 - tighten)));
       wall.holeX = Math.round((this.rng() - 0.5) * 250);
       wall.holeTop = 222;
-      wall.hintText = '左右に移動してスリットを通れ！';
+      wall.hintText = '左右ドラッグでスリットを通れ！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.18;
     } else if (type === 'low_bar') {
-      wall.barH = Math.round(64 + Math.min(20, this.wallIndex * 2.8));
+      // 低めジャンプ（到達高度約86px）で気持ちよく飛び越えられるバー高さ（55〜66px）
+      wall.barH = Math.round(54 + Math.min(12, this.wallIndex * 1.4));
       wall.holeX = 0;
       wall.holeW = RUNWAY_HALF_W * 2;
-      wall.hintText = 'タイミングよくジャンプで飛び越えろ！';
+      wall.hintText = 'タイミングよくジャンプでバーを飛び越えろ！';
       wall.cpuTargetX = Math.round((this.rng() - 0.5) * 160);
-      wall.cpuTargetAng = (this.rng() > 0.5 ? 1 : -1) * 0.25;
+      wall.cpuTargetAng = 0;
       wall.cpuNeedsJump = true;
-      wall.cpuJumpZ = 0.20 + this.rng() * 0.08;
-    } else if (type === 'sky_arch') {
-      wall.archR = Math.max(72, Math.round(92 - tighten * 0.45));
-      wall.archBaseH = 44;
-      wall.archCenterH = 98;
-      wall.holeX = Math.round((this.rng() - 0.5) * 200);
-      wall.holeW = wall.archR * 2;
-      wall.hintText = 'アーチの下へ移動してジャンプ！';
-      wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 24;
-      wall.cpuTargetAng = slim2.bestAng * 0.5;
-      wall.cpuNeedsJump = true;
-      wall.cpuJumpZ = 0.20 + this.rng() * 0.09;
+      wall.cpuJumpZ = 0.14 + this.rng() * 0.06;
     } else if (type === 'corner_gap') {
       const side = this.rng() > 0.5 ? 1 : -1;
       wall.holeW = Math.max(114, Math.min(158, Math.round(reqW + 48 - tighten)));
@@ -435,24 +424,25 @@ export class WallHoleGame {
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.2;
     } else {
-      // tilted_slot（モジモジくん斜め脳カベ！）
-      const tiltSign = this.rng() > 0.5 ? 1 : -1;
-      wall.tiltRad = tiltSign * (0.48 + this.rng() * 0.34); // 約27°〜47°
+      // tilted_slot（モジモジくん斜め脳カベ：こちらも30°刻み(-60°, -30°, +30°, +60°)で統一！）
+      const tiltedSnapAngles = [-Math.PI / 3, -Math.PI / 6, Math.PI / 6, Math.PI / 3];
+      wall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
       wall.holeW = Math.max(108, Math.min(148, Math.round(reqW + 44 - tighten)));
       wall.holeH = 194;
       wall.holeX = Math.round((this.rng() - 0.5) * 190);
       wall.holeCenterH = 96;
-      wall.hintText = '回転して斜めの脳カベにフィット！';
+      wall.hintText = '30°回転で斜めの脳カベにフィット！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 24;
-      wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.28;
+      wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.22;
     }
 
-    // CPUもたまにミスして赤ピットへ吹き飛ぶ人間味を演出（約22%でズレる）
-    if (this.rng() < 0.22) {
+    // 無限耐久で長引きすぎないよう、ウェーブが進むほどCPUも人間味のあるミス率が緩やかに上昇
+    const cpuMissChance = Math.min(0.42, 0.16 + Math.max(0, this.wallIndex - 2) * 0.028);
+    if (this.rng() < cpuMissChance) {
       if (wall.cpuNeedsJump) {
-        wall.cpuJumpZ = 0.04; // ジャンプ遅れで激突
+        wall.cpuJumpZ = 0.03; // ジャンプ遅れで激突
       } else {
-        wall.cpuTargetX += (this.rng() > 0.5 ? 1 : -1) * 78;
+        wall.cpuTargetX += (this.rng() > 0.5 ? 1 : -1) * 82;
       }
     }
 
@@ -466,29 +456,30 @@ export class WallHoleGame {
       return;
     }
     const lowHeart = this.lanes.p1.hearts <= 1 || this.lanes.p2.hearts <= 1;
-    const nearEnd = this.wallIndex >= this.totalWalls - 1;
-    if (lowHeart && nearEnd) setBgmIntensity('climax');
-    else if (lowHeart || nearEnd) setBgmIntensity('tension');
+    const highWave = this.wallIndex >= 8;
+    if (lowHeart && highWave) setBgmIntensity('climax');
+    else if (lowHeart || highWave) setBgmIntensity('tension');
     else setBgmIntensity('normal');
   }
 
-  // 操作API（シンプル4ボタン・キーボード・タッチ共通）
+  // 操作API（左右ドラッグ／キーボード移動 ＋ 双方向30°スナップ回転 ＋ 低空ジャンプ）
   moveLeft(key = this.myKey) { this.adjustLane(key, -24, 0); }
   moveRight(key = this.myKey) { this.adjustLane(key, 24, 0); }
-  rotateLeft(key = this.myKey) { this.adjustLane(key, 0, -Math.PI / 6); }
-  rotateRight(key = this.myKey) { this.adjustLane(key, 0, Math.PI / 6); }
-  // シンプル1ボタン回転：1タップで気持ちよく+30°スナップ（実写シルエット壁・斜め壁に即フィット！）
-  rotateSnap(key = this.myKey) {
+  rotateByStep(dir, key = this.myKey) {
     if (this.paused || this.readyLocked || this.finished) return;
     const ln = this.lanes[key];
     if (!ln || ln.knockback) return;
-    const step = Math.PI / 6; // 30°
-    let nextAng = Math.round((ln.angle + step) / step) * step;
-    if (nextAng > Math.PI) nextAng -= Math.PI * 2;
+    const step = ROTATE_STEP_RAD; // 30°刻み厳密スナップ
+    let nextAng = Math.round((ln.angle + dir * step) / step) * step;
+    while (nextAng > Math.PI) nextAng -= Math.PI * 2;
+    while (nextAng <= -Math.PI) nextAng += Math.PI * 2;
     ln.angle = nextAng;
     playSE('cursor', 0.46);
     this.sendOnlinePose(key, true);
   }
+  rotateLeft(key = this.myKey) { this.rotateByStep(-1, key); }
+  rotateRight(key = this.myKey) { this.rotateByStep(1, key); }
+  rotateSnap(key = this.myKey) { this.rotateRight(key); }
   moveUp(key = this.myKey) { this.jump(key); }
   moveDown(key = this.myKey) {
     if (this.paused || this.readyLocked || this.finished) return;
@@ -783,9 +774,8 @@ export class WallHoleGame {
     this.phaseMachine.transition(MATCH_PHASES.FINISH_ANIM);
     const l1 = this.lanes.p1;
     const l2 = this.lanes.p2;
-    const p1Score = l1.passed * 10 + l1.hearts * 3;
-    const p2Score = l2.passed * 10 + l2.hearts * 3;
-    const p1Won = p1Score >= p2Score;
+    // 無限耐久（3回ミスで負け）：残りハートが多い方が勝ち！同数なら突破数で決着！
+    const p1Won = l1.hearts !== l2.hearts ? (l1.hearts > l2.hearts) : (l1.passed >= l2.passed);
 
     const didIWin = this.isLocal2P ? p1Won : ((this.myKey === 'p1' && p1Won) || (this.myKey === 'p2' && !p1Won));
     this.callbacks.onFinish(didIWin ? 'YOU WIN!' : 'YOU LOSE...', didIWin);
@@ -913,16 +903,24 @@ export class WallHoleGame {
             this.evaluateWallPass('p1', this.p1Fighter, now);
             this.evaluateWallPass('p2', this.p2Fighter, now);
 
-            if (this.lanes.p1.hearts <= 0 || this.lanes.p2.hearts <= 0) {
+            const p1Dead = this.lanes.p1.hearts <= 0;
+            const p2Dead = this.lanes.p2.hearts <= 0;
+            if (p1Dead && p2Dead && this.lanes.p1.passed === this.lanes.p2.passed) {
+              // 同時3ミス完全同点 → 両者♡1復活でアツいサドンデス延長！
+              this.lanes.p1.hearts = 1;
+              this.lanes.p2.hearts = 1;
+              this.verbFlash = { text: 'サドンデス延長!!', born: now, dur: 980 };
+              playSE('confirm_big', 0.92);
+            } else if (p1Dead || p2Dead) {
               this.finishTimer = this.timers.setTimeout(() => {
                 if (this.running) this.finishMatch();
               }, 760);
             }
           }
 
-          // カメラを勢いよく通り過ぎたら次の壁へ！
+          // カメラを勢いよく通り過ぎたら次の壁へ！（無限耐久：どちらかが3回ミスするまで終わらない！）
           if (w.z < -0.32 && !this.finished) {
-            if (this.wallIndex >= this.totalWalls || this.lanes.p1.hearts <= 0 || this.lanes.p2.hearts <= 0) {
+            if (this.lanes.p1.hearts <= 0 || this.lanes.p2.hearts <= 0) {
               this.finishMatch();
             } else {
               this.spawnNextWall();
@@ -940,18 +938,18 @@ export class WallHoleGame {
   getMatchResultSummary() {
     const l1 = this.lanes.p1;
     const l2 = this.lanes.p2;
-    const p1Score = l1.passed * 10 + l1.hearts * 3;
-    const p2Score = l2.passed * 10 + l2.hearts * 3;
-    const p1Won = p1Score >= p2Score;
+    const p1Won = l1.hearts !== l2.hearts ? (l1.hearts > l2.hearts) : (l1.passed >= l2.passed);
+    const winnerName = p1Won ? this.p1Name : this.p2Name;
+    const winnerHearts = p1Won ? l1.hearts : l2.hearts;
     return {
       p1Name: this.p1Name,
       p2Name: this.p2Name,
       p1Wins: l1.passed,
       p2Wins: l2.passed,
       p1Won,
-      targetWins: this.totalWalls,
+      targetWins: Math.max(1, l1.passed, l2.passed),
       turnMode: 'turn',
-      funnyAward: `3D脳カベ突破賞：${p1Won ? this.p1Name : this.p2Name}（突破 ${Math.max(l1.passed, l2.passed)}/${this.totalWalls}枚）`,
+      funnyAward: `3D脳カベ耐久王：${winnerName}（突破 ${Math.max(l1.passed, l2.passed)}枚 / 残♡${winnerHearts}）`,
       wallsPassed: this.lanes[this.myKey]?.passed || l1.passed,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
@@ -1017,16 +1015,32 @@ export class WallHoleGame {
   drawHeart(ctx, cx, cy, r, filled) {
     ctx.save();
     ctx.translate(cx, cy);
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
     ctx.beginPath();
-    ctx.moveTo(0, r * 0.72);
-    ctx.bezierCurveTo(-r * 1.25, -r * 0.15, -r * 0.85, -r * 1.05, 0, -r * 0.35);
-    ctx.bezierCurveTo(r * 0.85, -r * 1.05, r * 1.25, -r * 0.15, 0, r * 0.72);
+    ctx.moveTo(0, r * 0.78);
+    ctx.bezierCurveTo(-r * 1.28, -r * 0.14, -r * 0.88, -r * 1.06, 0, -r * 0.34);
+    ctx.bezierCurveTo(r * 0.88, -r * 1.06, r * 1.28, -r * 0.14, 0, r * 0.78);
     ctx.closePath();
-    ctx.fillStyle = filled ? '#ff2d55' : 'rgba(20, 11, 46, 0.45)';
+    if (filled) {
+      const hg = ctx.createLinearGradient(0, -r * 0.9, 0, r * 0.8);
+      hg.addColorStop(0, '#ff6b8b');
+      hg.addColorStop(0.55, '#ff244e');
+      hg.addColorStop(1, '#c70a32');
+      ctx.fillStyle = hg;
+    } else {
+      ctx.fillStyle = 'rgba(20, 11, 46, 0.48)';
+    }
     ctx.fill();
     ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.9;
     ctx.stroke();
+    if (filled) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.36, -r * 0.32, r * 0.24, r * 0.14, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -1742,16 +1756,21 @@ export class WallHoleGame {
     const { cssW, isCompact, hudTopY, hudCardH, toolsReserveRight } = view;
     const appSt = getAppSettings();
     const emblemImg = getWallHoleAsset('hud_emblem');
-    const emblemW = isCompact ? 114 : 162;
-    const emblemH = isCompact ? 50 : 70;
+    const emblemW = isCompact ? 104 : 148;
+    const emblemH = isCompact ? 54 : 74;
     const sideSafe = isCompact ? 6 : Math.max(114, toolsReserveRight || 114);
     const cardGap = isCompact ? 6 : 16;
     const maxCardW = isCompact
       ? Math.floor((cssW - sideSafe * 2 - emblemW - cardGap * 2) / 2)
-      : Math.min(276, Math.floor((cssW / 2 - sideSafe) - emblemW / 2 - cardGap));
+      : Math.min(268, Math.floor((cssW / 2 - sideSafe) - emblemW / 2 - cardGap));
     const cardW = Math.max(106, maxCardW);
     const leftX = cssW / 2 - emblemW / 2 - cardGap - cardW;
     const rightX = cssW / 2 + emblemW / 2 + cardGap;
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
 
     const drawCard = (x, key, dispName, fighter, isP1) => {
       const ln = this.lanes[key];
@@ -1805,54 +1824,40 @@ export class WallHoleGame {
         drawAvatarInsideRect(ctx, avInfo, avX + 2, avY + 2, avSz - 4, avSz - 4, 6);
       }
 
-      const textX = isP1 ? avX + avSz + 7 : x + 10;
-      const textW = Math.max(36, cardW - avSz - 24);
+      const textX = isP1 ? avX + avSz + 8 : x + 10;
+      const textW = Math.max(44, cardW - avSz - 24);
       const nameStr = appSt.colorblindAssist ? `${isP1 ? '★' : '◆'}${dispName}` : dispName;
-      ctx.font = `900 ${isCompact ? 11.5 : 14.5}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `900 ${isCompact ? 11.5 : 15}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = isP1 ? 'left' : 'right';
+      ctx.textBaseline = 'alphabetic';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 3.4;
       ctx.fillStyle = '#ffffff';
       const nx = isP1 ? textX : textX + textW;
-      ctx.strokeText(nameStr, nx, hudTopY + (isCompact ? 18 : 22), textW);
-      ctx.fillText(nameStr, nx, hudTopY + (isCompact ? 18 : 22), textW);
+      ctx.strokeText(nameStr, nx, hudTopY + (isCompact ? 19 : 23), textW);
+      ctx.fillText(nameStr, nx, hudTopY + (isCompact ? 19 : 23), textW);
 
-      const hr = isCompact ? Math.min(4.8, Math.max(3.6, textW / 18)) : 7.0;
-      const hGap = isCompact ? hr * 2.35 : 17.0;
-      const hy = hudTopY + (isCompact ? 37 : 44);
+      // v13.1: プレイヤーHUDは「3つのハート」のみを大きくくっきり表示！（突破数0/6表記を廃止）
+      const hr = isCompact ? Math.min(6.6, Math.max(5.0, textW / 12.5)) : 9.2;
+      const hGap = isCompact ? hr * 2.55 : 23.5;
+      const hy = hudTopY + (isCompact ? 40 : 47);
       for (let i = 0; i < 3; i++) {
-        const hx = isP1 ? textX + hr + i * hGap : textX + textW - hr - (2 - i) * hGap;
+        const hx = isP1 ? textX + hr + 2 + i * hGap : textX + textW - hr - 2 - (2 - i) * hGap;
         this.drawHeart(ctx, hx, hy, hr, i < ln.hearts);
       }
-
-      let popSc = 1.0;
-      if (ln.passPopAt > 0 && !appSt.reduceFlash) {
-        const age = (now - ln.passPopAt) / 340;
-        if (age >= 0 && age < 1) popSc = 1 + (1 - EASINGS.easeOutElastic(age)) * (isCompact ? 0.22 : 0.36);
-      }
-      const scoreX = isP1 ? textX + textW : textX;
-      const scoreY = isCompact ? (hudTopY + hudCardH - 8) : (hudTopY + hudCardH - 12);
-      ctx.save();
-      ctx.translate(scoreX, scoreY);
-      ctx.scale(popSc, popSc);
-      ctx.font = `900 ${isCompact ? 14 : 22}px "Lilita One", sans-serif`;
-      ctx.textAlign = isP1 ? 'right' : 'left';
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = isCompact ? 3.8 : 4.8;
-      ctx.fillStyle = '#ffe047';
-      ctx.strokeText(`${ln.passed}/${this.totalWalls}`, 0, 0);
-      ctx.fillText(`${ln.passed}/${this.totalWalls}`, 0, 0);
-      ctx.restore();
       ctx.restore();
     };
 
     drawCard(leftX, 'p1', this.p1Name, this.p1Fighter, true);
     drawCard(rightX, 'p2', this.p2Name, this.p2Fighter, false);
 
-    // 中央 3D光沢ゴールド WALL エンブレム（GAME 01〜03 統一デザイン！）
+    // 中央 3D光沢ゴールド WALL エンブレム（v13.1: 2段構成「WALL」＋ウェーブ数字のみ／トゲ0保証！）
     const ex = cssW / 2 - emblemW / 2;
     const ey = hudTopY + (hudCardH - emblemH) / 2;
     ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
     if (emblemImg) {
       ctx.drawImage(emblemImg, ex, ey, emblemW, emblemH);
     } else {
@@ -1864,14 +1869,26 @@ export class WallHoleGame {
       ctx.fill();
       ctx.stroke();
     }
-    ctx.font = `900 ${isCompact ? 15 : 21}px "Luckiest Guy", "Lilita One", sans-serif`;
+    const cx = cssW / 2;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+
+    // 1段目：WALL ラベル
+    ctx.font = `900 ${isCompact ? 10 : 12.5}px "M PLUS Rounded 1c", "Lilita One", sans-serif`;
     ctx.strokeStyle = '#1c103b';
-    ctx.lineWidth = isCompact ? 4.0 : 5.0;
+    ctx.lineWidth = isCompact ? 3.2 : 3.8;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeText('WALL', cx, ey + emblemH * 0.30);
+    ctx.fillText('WALL', cx, ey + emblemH * 0.30);
+
+    // 2段目：何回目かのウェーブ数字のみ（将来のスコアアタック対応）
+    ctx.font = `900 ${isCompact ? 20 : 28}px "Lilita One", "M PLUS Rounded 1c", sans-serif`;
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = isCompact ? 4.4 : 5.4;
     ctx.fillStyle = '#fff5a8';
-    ctx.strokeText(`WALL ${this.wallIndex}/${this.totalWalls}`, cssW / 2, ey + emblemH / 2 + 1, emblemW - 22);
-    ctx.fillText(`WALL ${this.wallIndex}/${this.totalWalls}`, cssW / 2, ey + emblemH / 2 + 1, emblemW - 22);
+    ctx.strokeText(`${this.wallIndex}`, cx, ey + emblemH * 0.66, emblemW - 24);
+    ctx.fillText(`${this.wallIndex}`, cx, ey + emblemH * 0.66, emblemW - 24);
+    ctx.restore();
     ctx.restore();
   }
 
@@ -1881,6 +1898,9 @@ export class WallHoleGame {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
 
     // 1. カメラシェイク適用
     ctx.save();

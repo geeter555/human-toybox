@@ -8294,7 +8294,7 @@ body.findclone-battle-active .ready-cutin {
 
 .wallhole-controls-dock {
   flex: 0 0 auto;
-  width: min(96vw, 540px);
+  width: min(96vw, 520px);
   padding: 8px 10px 6px;
   position: relative;
   z-index: 4;
@@ -8302,8 +8302,8 @@ body.findclone-battle-active .ready-cutin {
 .wallhole-btn-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr 1.65fr 1.25fr;
-  gap: 8px;
+  grid-template-columns: 1.15fr 1.6fr 1.15fr;
+  gap: 10px;
 }
 .wh-3d-btn {
   position: relative;
