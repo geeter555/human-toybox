@@ -45,12 +45,20 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-          if (id.includes('pixi.js') || id.includes('@pixi')) return 'vendor-pixi';
-          if (id.includes('matter-js') || id.includes('planck') || id.includes('poly-decomp')) return 'vendor-physics';
-          if (id.includes('@mediapipe')) return 'vendor-ai';
-          if (id.includes('peerjs')) return 'vendor-peer';
-          if (id.includes('gsap') || id.includes('lottie-web')) return 'vendor-anim';
+          const norm = id.replace(/\\/g, '/');
+          if (norm.includes('/node_modules/')) {
+            if (norm.includes('/pixi.js/') || norm.includes('/@pixi/')) return 'vendor-pixi';
+            if (norm.includes('/matter-js/') || norm.includes('/planck/') || norm.includes('/poly-decomp/')) return 'vendor-physics';
+            if (norm.includes('/@mediapipe/')) return 'vendor-ai';
+            if (norm.includes('/peerjs/')) return 'vendor-peer';
+            if (norm.includes('/gsap/') || norm.includes('/lottie-web/')) return 'vendor-anim';
+            return;
+          }
+          if (norm.includes('/src/physics_ohajiki.js') || norm.includes('/src/ohajiki_vfx.js')) return 'game-ohajiki';
+          if (norm.includes('/src/game_ragdoll.js') || norm.includes('/src/pixi_ragdoll_vfx.js') || norm.includes('/src/pose_rig.js')) return 'game-ragdoll';
+          if (norm.includes('/src/game_wallhole.js') || norm.includes('/src/pixi_wallhole_vfx.js')) return 'game-wallhole';
+          if (norm.includes('/src/game_bridge.js') || norm.includes('/src/pixi_tower_vfx.js')) return 'game-bridge';
+          if (norm.includes('/src/cutout.js') || norm.includes('/src/tower_physics.js')) return 'cutout-core';
         }
       }
     }

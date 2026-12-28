@@ -221,6 +221,40 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 9: 変顔合成（extractFaceOvalCanvas / composeBodyWithHurtFace）のエッジケース安全検証
+{
+  const mkStubCtx = () => new Proxy(
+    {
+      save() {}, restore() {}, drawImage() {}, translate() {}, scale() {},
+      beginPath() {}, arc() {}, fill() {},
+      createRadialGradient() { return { addColorStop() {} }; }
+    },
+    { get(t, p) { return p in t ? t[p] : () => {}; } }
+  );
+  const origDoc = globalThis.document;
+  globalThis.document = {
+    createElement() { return { width: 0, height: 0, getContext: () => mkStubCtx() }; }
+  };
+  const { extractFaceOvalCanvas, composeBodyWithHurtFace } = await import('../src/cutout.js');
+  const cases = [
+    { w: 1920, h: 1080, face: { x: 0.5, y: 0.3, r: 0.14, normalized: true } },
+    { w: 1080, h: 1920, face: { x: 0.5, y: 0.15, r: 0.10, normalized: true } },
+    { w: 600, h: 600, face: { x: 0.5, y: 0.04, r: 0.12, normalized: true } },
+    { w: 512, h: 512, face: null }
+  ];
+  let allOk = true;
+  for (const c of cases) {
+    const oval = extractFaceOvalCanvas({ width: c.w, height: c.h, naturalWidth: c.w, naturalHeight: c.h }, c.face, 256);
+    const comp = composeBodyWithHurtFace({ width: 768, height: 768, getContext: () => mkStubCtx() }, oval, c.face);
+    if (oval.width !== 256 || oval.height !== 256 || comp.width !== 768 || comp.height !== 768) allOk = false;
+  }
+  globalThis.document = origDoc;
+  check(
+    '変顔合成エッジケース（16:9 / 9:16 / 顔上端寄り / 顔座標nullフォールバック）で例外ゼロ＆出力寸法厳守',
+    allOk
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

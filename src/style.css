@@ -10365,6 +10365,13 @@ h3,
   background: linear-gradient(180deg, #ffe97d 0%, #ffc93c 100%);
   transform: translateY(-1px);
 }
+@media (max-width: 380px) {
+  .ctrl-tab-btn {
+    font-size: 0.66rem;
+    padding: 7px 2px;
+    white-space: nowrap;
+  }
+}
 .ctrl-guide-pane {
   display: grid;
   gap: 8px;
