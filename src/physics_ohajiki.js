@@ -5857,26 +5857,7 @@ export class OhajikiGame {
     aoGrad.addColorStop(1, 'rgba(28, 16, 59, 0.22)');
     fctx.fillStyle = aoGrad;
     fctx.fillRect(CENTER - floorR, ARENA_Y - floorR, floorR * 2, floorR * 2);
-
-    // 戦術距離が直感的に分かる繊細なセーフティ破線サークル（高精細床の質感を邪魔しない控えめ透過）
-    fctx.strokeStyle = theme === 'ice'
-      ? 'rgba(14, 116, 144, 0.22)'
-      : (theme === 'stone' ? 'rgba(146, 64, 14, 0.22)' : 'rgba(217, 70, 126, 0.22)');
-    fctx.lineWidth = 4.5;
-    fctx.setLineDash([18, 14]);
-    fctx.beginPath();
-    fctx.arc(CENTER, ARENA_Y, 336, 0, Math.PI * 2);
-    fctx.stroke();
-    fctx.setLineDash([]);
-
-    // 1P/2Pの対峙位置を示すすっきりした仕切りライン
-    fctx.fillStyle = theme === 'ice'
-      ? 'rgba(14, 116, 144, 0.18)'
-      : 'rgba(60, 38, 20, 0.14)';
-    fctx.beginPath();
-    fctx.roundRect(CENTER - 44, ARENA_Y - 102, 88, 7, 3.5);
-    fctx.roundRect(CENTER - 44, ARENA_Y + 95, 88, 7, 3.5);
-    fctx.fill();
+    // v12.31: 全3ステージ（通常・氷・ゴツゴツ石）とも外周の点線サークル＆キャラ対峙目印線を廃止し、床デザインをスッキリ見せる
     fctx.restore();
 
     // 盤面内縁の繊細なクリームハイライトライン
@@ -8349,14 +8330,6 @@ export class OhajikiGame {
           ctx.restore();
         }
 
-        ctx.strokeStyle = stagePal?.outerDash || 'rgba(255, 71, 126, 0.26)';
-        ctx.lineWidth = 6;
-        ctx.setLineDash([18, 14]);
-        ctx.beginPath();
-        ctx.arc(CENTER, ARENA_Y, 336, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
         ctx.strokeStyle = stagePal?.innerRing || 'rgba(217, 119, 6, 0.22)';
         ctx.lineWidth = 5;
         ctx.beginPath();
@@ -8378,12 +8351,6 @@ export class OhajikiGame {
         }
         ctx.closePath();
         ctx.fillStyle = stagePal?.emblemStar || 'rgba(255, 255, 255, 0.52)';
-        ctx.fill();
-
-        ctx.fillStyle = stagePal?.shikiriLine || 'rgba(28, 16, 59, 0.16)';
-        ctx.beginPath();
-        ctx.roundRect(CENTER - 46, ARENA_Y - 102, 92, 9, 4.5);
-        ctx.roundRect(CENTER - 46, ARENA_Y + 93, 92, 9, 4.5);
         ctx.fill();
         ctx.restore();
 
