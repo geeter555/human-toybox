@@ -383,16 +383,16 @@ const GAME_INFO = {
         group: '出題コース',
         items: [
           ['ミックス', '実写シルエット・斜め壁・ハードル＆サメをバランスよく出題'],
-          ['シルエット祭り', 'ツイン実写シルエット壁だけが連続出現するポーズ見極め勝負！'],
-          ['ハードル＆サメ', 'キャンディハードル・2連ハードル・サメ背ビレのジャンプ特化コース！']
+          ['シルエット祭り', '出現間隔が短い高密度コース！360°＆天井無しジャンプのツイン実写シルエットが連発！'],
+          ['ハードル＆サメ', '3連ハードル＆サメ×ハードル複合コンボが連続する高密度ジャンプ特化コース！']
         ]
       },
       {
         group: 'ライフ数（ミス許容）',
         items: [
-          ['♡1 一撃', '1回ミスで即決着の緊張サドンデス！'],
-          ['♡3 標準', '王道バランスの耐久サバイバル'],
-          ['♡5 じっくり', '後半の超高速スピードアップ域までじっくり挑戦！']
+          ['❤️1', '1回ミスで即決着の緊張サドンデス！'],
+          ['❤️3', '王道バランスの耐久サバイバル'],
+          ['❤️5', '後半の超高速スピードアップ域までじっくり挑戦！']
         ]
       }
     ],
@@ -1050,7 +1050,7 @@ function syncRuleButtonsUI() {
     const courseLbl = wallholeCourse === 'silhouette'
       ? 'シルエット祭り'
       : (wallholeCourse === 'action' ? 'ハードル＆サメ' : 'ミックス');
-    const livesLbl = wallholeLives === 1 ? '♡1 一撃' : (wallholeLives === 5 ? '♡5 じっくり' : '♡3 標準');
+    const livesLbl = wallholeLives === 1 ? '❤️1' : (wallholeLives === 5 ? '❤️5' : '❤️3');
     whChip.textContent = `${courseLbl} / ${livesLbl}${cpuDiffChipSuffix}`;
   }
   const isWhStd = wallholeCourse === 'mix' && wallholeLives === 3;

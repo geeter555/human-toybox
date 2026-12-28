@@ -182,18 +182,17 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const wall3dFitOk = groundHitsBar && jumpClearsBar && silRejectWrongAng && rotLeftExact && silSnapFits && rotRightExact;
 
   // 2.8) 2枚目の壁は必ず目玉の「実写シルエット壁」＆無限耐久30ウェーブ連続スポーンで
-  //      天空アーチ/空中シルエットが一切出ず、全傾き角度が厳密30°刻みであること！
+  //      天空アーチが一切出ず、全傾き角度が厳密30°刻み（人型シルエットは360°全12方向）であること！
   g.wallIndex = 1;
   g.spawnNextWall();
   const secondIsPhotoSilhouette = g.currentWall?.type === 'photo_silhouette';
-  let noAerialOrSkyArch = true;
+  let noSkyArch = true;
   let allAngles30Deg = true;
   const deg30 = Math.PI / 6;
   for (let i = 0; i < 30; i++) {
     g.spawnNextWall();
     const w = g.currentWall;
-    if (w.type === 'sky_arch') noAerialOrSkyArch = false;
-    if (w.type === 'photo_silhouette' && (w.holeCenterH > 62 || w.cpuNeedsJump)) noAerialOrSkyArch = false;
+    if (w.type === 'sky_arch') noSkyArch = false;
     if (w.type === 'photo_silhouette' || w.type === 'tilted_slot') {
       const rem = Math.abs((w.tiltRad / deg30) - Math.round(w.tiltRad / deg30));
       if (rem > 1e-5) allAngles30Deg = false;
@@ -255,8 +254,8 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
 
   check(
     'GAME 04 3Dカベ穴：無限耐久＋双方向30°回転＋2連ハードル＆サメ背ビレ＋サドンデス延長READY/GO＋全7壁描画OK',
-    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noAerialOrSkyArch && allAngles30Deg && v132ExtrasOk && heartTieBreakOk && renderOk,
-    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noAerial=${noAerialOrSkyArch}, ang30=${allAngles30Deg}, v132=${v132ExtrasOk}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
+    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noSkyArch && allAngles30Deg && v132ExtrasOk && heartTieBreakOk && renderOk,
+    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noSkyArch=${noSkyArch}, ang30=${allAngles30Deg}, v132=${v132ExtrasOk}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
   );
 
   // 5) v14.0 案Bトイブロックトンネル奥スタート＋3色ランダム壁＆ハードル＋5回成功ごと一定間隔スピードアップ＋サメ左右往復＋JUMPのみガイド
@@ -343,14 +342,51 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const tw = gSil.currentWall;
   const p1Slot = tw.twinHoles.find((s) => s.owner === 'p1');
   const p2Slot = tw.twinHoles.find((s) => s.owner === 'p2');
-  gSil.lanes.p1.x = p1Slot.holeX; gSil.lanes.p1.angle = p1Slot.tiltRad; gSil.lanes.p1.jumpY = 0;
+  const testJumpY = tw.isJumpSilhouette ? 76 : 0;
+  gSil.lanes.p1.x = p1Slot.holeX; gSil.lanes.p1.angle = p1Slot.tiltRad; gSil.lanes.p1.jumpY = testJumpY;
   const p1FitsOwn = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, tw) === true;
   gSil.lanes.p1.x = p2Slot.holeX; gSil.lanes.p1.angle = p2Slot.tiltRad;
   const p1RejectsOpp = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, tw) === false;
-  gSil.lanes.p2.x = p2Slot.holeX; gSil.lanes.p2.angle = p2Slot.tiltRad; gSil.lanes.p2.jumpY = 0;
+  gSil.lanes.p2.x = p2Slot.holeX; gSil.lanes.p2.angle = p2Slot.tiltRad; gSil.lanes.p2.jumpY = testJumpY;
   const p2FitsOwn = gSil.evaluateFighterFitsWall(f2, gSil.lanes.p2, tw) === true;
   gSil.lanes.p2.x = p1Slot.holeX; gSil.lanes.p2.angle = p1Slot.tiltRad;
   const p2RejectsOpp = gSil.evaluateFighterFitsWall(f2, gSil.lanes.p2, tw) === false;
+
+  // v14.3 360°ランダム回転（±60°超の角度が出現）＋天井無しジャンプシルエット（地上NG・遅れジャンプjumpY=36 OK・高跳びjumpY=120 OK！）＋高密度spawnZ検証
+  let sawWide360Angle = false;
+  let sawJumpSil = false;
+  let sawGroundSil = false;
+  const denseSilSpawnOk = gSil.currentWall.z < 1.50;
+  for (let i = 0; i < 36; i++) {
+    gSil.spawnNextWall();
+    const w = gSil.currentWall;
+    if (w.isJumpSilhouette) sawJumpSil = true;
+    else sawGroundSil = true;
+    for (const sl of w.twinHoles || []) {
+      if (Math.abs(sl.tiltRad) > Math.PI / 3 + 0.05) sawWide360Angle = true;
+    }
+  }
+  const openTopJumpWall = {
+    type: 'photo_silhouette',
+    isJumpSilhouette: true,
+    holeCenterH: 128,
+    fitToleranceX: 54,
+    fitToleranceH: 52,
+    fitToleranceAng: 0.50,
+    twinHoles: [
+      { owner: 'p1', fighter: f1, holeX: -115, holeCenterH: 128, tiltRad: Math.PI }, // 180°逆さま！
+      { owner: 'p2', fighter: f2, holeX: 115, holeCenterH: 128, tiltRad: Math.PI / 2 }
+    ]
+  };
+  gSil.lanes.p1.x = -115; gSil.lanes.p1.angle = -Math.PI; // -180° === +180°
+  gSil.lanes.p1.jumpY = 0;
+  const openTopRejectsGround = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === false;
+  gSil.lanes.p1.jumpY = 36; // 多少遅れたジャンプでも通過OK！
+  const openTopLateJumpOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
+  gSil.lanes.p1.jumpY = 86; // 頂点付近通過OK！
+  const openTopApexOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
+  gSil.lanes.p1.jumpY = 120; // 天井無しなので上抜けも完全OK！
+  const openTopNoCeilingOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
 
   // 狭幅320pxでも♡5HUDが例外なく描画できること
   let lives5RenderOk = true;
@@ -371,13 +407,14 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
   const lives1InitOk = gMirror.maxHearts === 1 && gMirror.lanes.p1.hearts === 1 && gMirror.lanes.p2.hearts === 1;
   const mw = gMirror.currentWall;
-  gMirror.lanes.p1.x = mw.twinHoles[0].holeX; gMirror.lanes.p1.angle = mw.twinHoles[0].tiltRad; gMirror.lanes.p1.jumpY = 0;
+  const mJumpY = mw.isJumpSilhouette ? 76 : 0;
+  gMirror.lanes.p1.x = mw.twinHoles[0].holeX; gMirror.lanes.p1.angle = mw.twinHoles[0].tiltRad; gMirror.lanes.p1.jumpY = mJumpY;
   const mirrorFit0 = gMirror.evaluateFighterFitsWall(f1, gMirror.lanes.p1, mw) === true;
-  gMirror.lanes.p1.x = mw.twinHoles[1].holeX; gMirror.lanes.p1.angle = mw.twinHoles[1].tiltRad;
+  gMirror.lanes.p1.x = mw.twinHoles[1].holeX; gMirror.lanes.p1.angle = mw.twinHoles[1].tiltRad; gMirror.lanes.p1.jumpY = mJumpY;
   const mirrorFit1 = gMirror.evaluateFighterFitsWall(f1, gMirror.lanes.p1, mw) === true;
   gMirror.destroy();
 
-  // actionコース：ハードル・2連ハードル・サメ背ビレのみ出題されること
+  // actionコース：高密度（3連ハードル＆サメ×ハードル複合コンボ含む）＋全描画例外ゼロ検証
   const gAct = new WallHoleGame(
     makeStubCanvas(720, 720),
     f1,
@@ -385,22 +422,31 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
     { onTurn() {}, onFinish() {} },
     { isLocal2P: false, wallholeCourse: 'action', wallholeLives: 3, matchSeed: 2026144 }
   );
+  const denseActSpawnOk = gAct.currentWall.z < 1.52;
   let allActionOnly = true;
+  let sawTripleHurdle = false;
+  let sawSharkHurdleCombo = false;
+  let actRenderOk = true;
   const actTypes = new Set();
-  for (let i = 0; i < 20; i++) {
-    const wt = gAct.currentWall.type;
-    actTypes.add(wt);
-    if (!['low_bar', 'double_hurdle', 'shark_fin'].includes(wt)) allActionOnly = false;
+  for (let i = 0; i < 30; i++) {
+    const w = gAct.currentWall;
+    actTypes.add(w.type);
+    if (!['low_bar', 'double_hurdle', 'triple_hurdle', 'shark_hurdle_combo', 'shark_fin'].includes(w.type)) allActionOnly = false;
+    if (w.type === 'triple_hurdle' && w.seqItems?.length === 3) sawTripleHurdle = true;
+    if (w.type === 'shark_hurdle_combo' && w.seqItems?.some((it) => it.kind === 'shark') && w.seqItems?.some((it) => it.kind === 'hurdle')) sawSharkHurdleCombo = true;
+    try { gAct.render(virtualNowMs + i * 50); } catch (_) { actRenderOk = false; }
     gAct.spawnNextWall();
   }
   gAct.destroy();
 
   check(
-    'v14.2 GAME 04 新ルール（出題コース/ライフ♡1・♡5）＆ツイン並列白枠シルエット壁（自穴判定＆左右ランダム）',
+    'v14.2/v14.3 GAME 04 新ルール＆ツイン白枠360°天井無しジャンプ穴＆高密度コース（3連ハードル・サメ複合）',
     lives5InitOk && lives1InitOk && allSilhouette && twinSepOk && sawLeftP1 && sawRightP1 &&
       p1FitsOwn && p1RejectsOpp && p2FitsOwn && p2RejectsOpp && mirrorFit0 && mirrorFit1 &&
-      allActionOnly && actTypes.size >= 2 && lives5RenderOk,
-    `l5=${lives5InitOk}, l1=${lives1InitOk}, sil=${allSilhouette}, sep=${twinSepOk}, lr=${sawLeftP1}/${sawRightP1}, fit=${p1FitsOwn}/${p1RejectsOpp}/${p2FitsOwn}/${p2RejectsOpp}, mirror=${mirrorFit0}/${mirrorFit1}, act=${allActionOnly}(${Array.from(actTypes).join(',')}), r5=${lives5RenderOk}`
+      sawWide360Angle && sawJumpSil && sawGroundSil && denseSilSpawnOk &&
+      openTopRejectsGround && openTopLateJumpOk && openTopApexOk && openTopNoCeilingOk &&
+      allActionOnly && denseActSpawnOk && sawTripleHurdle && sawSharkHurdleCombo && actRenderOk && lives5RenderOk,
+    `l5=${lives5InitOk}, l1=${lives1InitOk}, sil=${allSilhouette}, sep=${twinSepOk}, 360=${sawWide360Angle}, jumpSil=${sawJumpSil}/${sawGroundSil}, openTop=${openTopRejectsGround}/${openTopLateJumpOk}/${openTopApexOk}/${openTopNoCeilingOk}, act=${allActionOnly}(triple=${sawTripleHurdle},combo=${sawSharkHurdleCombo},dense=${denseActSpawnOk},render=${actRenderOk})`
   );
 }
 
