@@ -7,7 +7,7 @@
  * 2. 明示的な7層シーングラフ（背景→床→ギミック→キャラ下オーラ→キャラ→VFX→オーバーレイ／HUD）により、
  *    Nano Banana 実画像パーツを60fpsでキャラの前後どちらにも自在にサンドイッチ配置可能。
  * 3. スマホ（iOS WKWebView / Android WebView）での webglcontextlost 監視・バックグラウンド停止・
- *    画面離脱時の完全 destroy({ children: true, texture: true }) を標準実装。
+ *    画面離脱時の完全 destroy({ children: true, texture: false })（グローバルAssetsキャッシュ保護）を標準実装。
  * 4. Node.js 自動回帰テスト環境では安全にノーオペレーション化し、全60件以上のテストを100%高速維持。
  */
 

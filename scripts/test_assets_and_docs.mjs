@@ -212,11 +212,12 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     /@media\s*\(max-width:\s*820px\)[\s\S]*?\.wh-3d-btn\.wh-btn-hand\s*\{[\s\S]*?display:\s*inline-flex/.test(cssSrc);
   const noStale30Deg = !/30°回転|斜め壁は30°刻み/.test(mainSrc);
   const noStale12Shots = !indexHtml.includes('12ショット経過');
+  const noStalePoseDiv3 = !mainSrc.includes('技写真${regCount}/3') && mainSrc.includes('技写真${regCount}/6');
 
   check(
-    'nightly/2026-12-29 変顔ローダー定義・顔モザイク再保護・PC案Aドック詳細度・ガイド旧数値(30°/12手)一掃',
-    hasLoadImageFromFile && preservesCensorMeta && handBtnSpecificityOk && noStale30Deg && noStale12Shots,
-    `loader=${hasLoadImageFromFile}, censorMeta=${preservesCensorMeta}, handCss=${handBtnSpecificityOk}, no30=${noStale30Deg}, no12=${noStale12Shots}`
+    'nightly/2026-12-29 変顔ローダー定義・顔モザイク再保護・PC案Aドック詳細度・ガイド旧数値(30°/12手/技3枠)一掃',
+    hasLoadImageFromFile && preservesCensorMeta && handBtnSpecificityOk && noStale30Deg && noStale12Shots && noStalePoseDiv3,
+    `loader=${hasLoadImageFromFile}, censorMeta=${preservesCensorMeta}, handCss=${handBtnSpecificityOk}, no30=${noStale30Deg}, no12=${noStale12Shots}, pose6=${noStalePoseDiv3}`
   );
 }
 

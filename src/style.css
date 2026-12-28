@@ -5941,6 +5941,45 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   text-shadow: 0 4px 0 #1c103b;
   flex: 0 0 auto;
 }
+@media (max-width: 420px) {
+  .blt-stage {
+    gap: 10px;
+    padding: 10px;
+    max-width: 96vw;
+  }
+  .blt-badge {
+    padding: 10px 12px !important;
+    max-width: 95vw;
+  }
+  .blt-badge strong {
+    font-size: clamp(0.92rem, 4.4vw, 1.32rem) !important;
+    -webkit-text-stroke: 4px #1c103b !important;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .blt-vs-strip {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .blt-fighter-chip {
+    max-width: 88vw;
+    width: min(82vw, 250px);
+    padding: 5px 12px 5px 7px;
+    justify-content: center;
+  }
+  .blt-fighter-chip img {
+    width: 38px;
+    height: 38px;
+  }
+  .blt-fighter-chip span {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .blt-vs-pill {
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+}
 .blt-rotate-hint {
   display: inline-flex;
   align-items: center;

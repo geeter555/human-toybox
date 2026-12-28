@@ -128,6 +128,8 @@ export class WallHoleGame {
       y: startX, // 互換用エイリアス
       jumpY: 0,
       jumpVy: 0,
+      jumpBufferUntil: 0,
+      jumpBufferTapPt: null,
       angle: 0,
       hearts: this.maxHearts,
       passed: 0,
@@ -944,7 +946,10 @@ export class WallHoleGame {
     if (this.paused || this.readyLocked || this.finished) return false;
     const ln = this.lanes[key];
     if (!ln || ln.knockback) return false;
+    const now = performance.now();
     if (ln.jumpY <= 4) {
+      ln.jumpBufferUntil = 0;
+      ln.jumpBufferTapPt = null;
       ln.jumpVy = JUMP_INIT_VY;
       ln.jumpY = Math.max(ln.jumpY, 1);
       playSE('jump', 0.72);
@@ -955,6 +960,9 @@ export class WallHoleGame {
       this.sendOnlinePose(key, true);
       return true;
     }
+    // 3連ハードル＆複合コンボの爽快操作：着地直前120ms以内の入力を先行予約し、着地フレームで即ジャンプ！
+    ln.jumpBufferUntil = now + 120;
+    ln.jumpBufferTapPt = (tapPt && Number.isFinite(tapPt.x) && Number.isFinite(tapPt.y)) ? { x: tapPt.x, y: tapPt.y } : null;
     return false;
   }
 
@@ -1413,6 +1421,7 @@ export class WallHoleGame {
     if (this.suddenDeathSeq?.startAt) this.suddenDeathSeq.startAt += delta;
     for (const ln of [this.lanes.p1, this.lanes.p2]) {
       if (!ln) continue;
+      if (ln.jumpBufferUntil > 0) ln.jumpBufferUntil += delta;
       if (ln.hurtUntil > 0) ln.hurtUntil += delta;
       if (ln.passPopAt > 0) ln.passPopAt += delta;
       if (ln.balloon?.born) ln.balloon.born += delta;
@@ -1475,6 +1484,8 @@ export class WallHoleGame {
               ln.knockback = null;
               ln.jumpY = 0;
               ln.jumpVy = 0;
+              ln.jumpBufferUntil = 0;
+              ln.jumpBufferTapPt = null;
             }
             continue;
           }
@@ -1492,6 +1503,15 @@ export class WallHoleGame {
             if (ln.jumpY <= 0) {
               ln.jumpY = 0;
               ln.jumpVy = 0;
+              if (ln.jumpBufferUntil > 0 && now <= ln.jumpBufferUntil && !this.readyLocked && !this.finished && !ln.knockback) {
+                const bufTapPt = ln.jumpBufferTapPt;
+                ln.jumpBufferUntil = 0;
+                ln.jumpBufferTapPt = null;
+                this.jump(key, bufTapPt);
+              } else if (now > (ln.jumpBufferUntil || 0)) {
+                ln.jumpBufferUntil = 0;
+                ln.jumpBufferTapPt = null;
+              }
             }
           }
         }

@@ -683,6 +683,40 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
 }
 
+// Test 8: GAME 04 着地直前120msジャンプ先行入力バッファ＆ポーズ時間シフト（本番startループ駆動）
+{
+  const origRaf = globalThis.requestAnimationFrame;
+  let capturedStep = null;
+  globalThis.requestAnimationFrame = (fn) => { capturedStep = fn; return 1; };
+  const cv = makeStubCanvas(390, 844);
+  const g = new WallHoleGame(cv, makeF('f1', 'P1'), makeF('f2', 'P2'), { onTurn() {}, onFinish() {} }, { matchSeed: 992 });
+  g.readyLocked = false;
+  g.lanes.p1.jumpY = 10;
+  g.lanes.p1.jumpVy = -14;
+  // 着地直前の空中タップ → 先行予約され即ジャンプはfalse
+  const immediate = g.jump('p1', { x: 195, y: 500 });
+  const bufferedAt = g.lanes.p1.jumpBufferUntil;
+  // ポーズを挟んでも予約期限がシフトされること
+  g.setPaused(true);
+  virtualNowMs += 500;
+  g.setPaused(false);
+  const shiftedOk = g.lanes.p1.jumpBufferUntil >= bufferedAt + 480;
+  // 本番 start() の requestAnimationFrame step を1フレーム進めると自動で再ジャンプ発火すること
+  g.start();
+  virtualNowMs += 17;
+  if (capturedStep) capturedStep();
+  const autoJumped = g.lanes.p1.jumpVy > 0 && g.lanes.p1.jumpBufferUntil === 0;
+  g.running = false;
+  g.destroy();
+  globalThis.requestAnimationFrame = origRaf;
+
+  check(
+    'GAME 04 先行入力バッファ(120ms)：着地直前入力の予約・ポーズシフト・着地即再ジャンプ発火',
+    !immediate && shiftedOk && autoJumped,
+    `immediate=${immediate}, shiftedOk=${shiftedOk}, autoJumped=${autoJumped}`
+  );
+}
+
 console.log(`\n結果: ${pass} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

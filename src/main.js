@@ -3250,13 +3250,17 @@ function renderGamePrepScreen() {
       if (selectedGame === 'ragdoll') {
         const ragProf = getRagdollSpProfile(fighter);
         const regCount = ACTION_POSE_KEYS.filter((k) => Boolean(fighter.actionDataUrls?.[k] || fighter.actionImgs?.[k])).length;
-        const poseNote = regCount > 0 ? `・技写真${regCount}/3` : '';
+        const poseNote = regCount > 0 ? `・技写真${regCount}/6` : '';
         spBadge.innerHTML = `<span class="sp-dot" style="background:${ragProf.color}"></span><span class="sp-btxt">必殺：${ragProf.short}${poseNote}</span>`;
         spBadge.title = `【${ragProf.statLabel}】特性：${ragProf.passiveDesc} ／ SP：${ragProf.name}（${ragProf.spDesc}）`;
-      } else {
+      } else if (selectedGame === 'ohajiki') {
         const spProf = getFighterSpProfile(fighter);
         spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">必殺：${spProf.short}</span>`;
         spBadge.title = `【${spProf.statLabel}】${spProf.name}：${spProf.desc}`;
+      } else {
+        const spProf = getFighterSpProfile(fighter);
+        spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">タイプ：${spProf.statLabel}</span>`;
+        spBadge.title = `一番高い能力値タイプ：${spProf.statLabel}`;
       }
     }
   };
