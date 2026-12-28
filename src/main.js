@@ -364,7 +364,7 @@ const GAME_INFO = {
   },
   wallhole: {
     num: 'GAME 04',
-    title: 'どきどきパニックレース',
+    title: 'ドキドキしょうがいパニック',
     voiceKey: 'prep_wallhole',
     img: '/assets/cards/card_wallhole.jpg',
     rule: '奥から無限に迫ってくる立体カラー壁の穴（ツイン実写シルエット・縦スリット・ハードル＆サメ・斜め脳カベ）を、左右ドラッグ・30°回転・低空ジャンプで抜け続けろ！設定ライフ分のミスで水プールへドボンすると敗北の無限耐久サバイバル！',
@@ -2339,7 +2339,7 @@ const LOBBY_DOG_HINTS = {
   ohajiki: 'おはじきスマッシュ！ラウンド先取戦で大激突！',
   bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
   ragdoll: 'ぼこすかタイマンバトル！弱・強・持続ガードとタイプ別必殺技でK.O.せよ！',
-  wallhole: 'どきどきパニックレース！迫るカベ穴・ハードル・サメをかわし続けろ！',
+  wallhole: 'ドキドキしょうがいパニック！迫るカベ穴・ハードル・サメをかわし続けろ！',
   findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲！',
   grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めろ！'
 };
@@ -3619,7 +3619,7 @@ function renderFullDeckScreen() {
     document.getElementById('deck-quip-fall').value = tQuips.fall;
 
     document.getElementById('btn-toggle-hurt-preview').textContent =
-      showingHurtPreview ? '通常ポーズに戻す' : ((target.hurtDataUrl || target.hurtImg || target.hurtCanvas) ? '登録変顔を見る' : '変顔未登録');
+      showingHurtPreview ? '通常に戻す' : ((target.hurtDataUrl || target.hurtImg || target.hurtCanvas) ? '変顔を見る' : '変顔未登録');
   }
 }
 
@@ -4363,7 +4363,7 @@ function openCutoutEditor(editDeckIndex = null) {
   currentMaskObj = null;
   hurtCutoutSource = null;
   hurtFaceOnlySource = null;
-  syncHurtFaceUI('自動マンガ変顔', null);
+  syncHurtFaceUI('未登録（自動）', null);
   undoStack = [];
   redoStack = [];
   transformBaseCutCanvas = null;
@@ -4396,16 +4396,16 @@ function openCutoutEditor(editDeckIndex = null) {
       hc.width = WORK_SIZE; hc.height = WORK_SIZE;
       hc.getContext('2d').drawImage(existingHurt, 0, 0, WORK_SIZE, WORK_SIZE);
       hurtCutoutSource = hc;
-      syncHurtFaceUI('登録済み変顔', null);
+      syncHurtFaceUI('登録済', null);
     } else {
-      syncHurtFaceUI('自動マンガ変顔', null);
+      syncHurtFaceUI('未登録（自動）', null);
     }
     document.getElementById('fighter-custom-name').value = targetFighter.title || '';
     const allowShareEl = document.getElementById('chk-allow-share');
     if (allowShareEl) allowShareEl.checked = targetFighter.allowShare !== false;
     document.getElementById('cutout-status').textContent = `「${targetFighter.title}」を再編集中！詳細編集で拡大修正や顔隠しができます`;
   } else {
-    document.getElementById('hurt-photo-badge').textContent = '自動マンガ変顔';
+    document.getElementById('hurt-photo-badge').textContent = '未登録（自動）';
     document.getElementById('fighter-custom-name').value = '';
     document.getElementById('cutout-status').textContent = 'カメラ起動・写真選択で取り込むと自動でAI切り抜きされます！';
     const baseSrc = getFighterCleanDrawable(getP1Fighter());
@@ -5373,17 +5373,17 @@ document.getElementById('hurt-photo-input').addEventListener('change', async (e)
   const inputEl = e.target;
   const file = inputEl.files?.[0];
   if (!file) return;
-  syncHurtFaceUI('顔だけ自動抽出中...', null);
+  syncHurtFaceUI('抽出中...', null);
   try {
     const { faceCanvas, faceDataUrl, detectedBy } = await extractHurtFaceFromFile(file, 256);
     if (hurtFaceOnlySource) { hurtFaceOnlySource.width = 0; hurtFaceOnlySource.height = 0; }
     hurtFaceOnlySource = faceCanvas;
     hurtCutoutSource = null;
-    syncHurtFaceUI(detectedBy === 'ai-face' ? '顔だけ抽出完了！' : '顔セット完了！', faceDataUrl);
+    syncHurtFaceUI(detectedBy === 'ai-face' ? '登録OK!' : 'セット済', faceDataUrl);
     playSE('confirm', 0.72);
   } catch (_) {
     inputEl.value = '';
-    syncHurtFaceUI(hurtFaceOnlySource || hurtCutoutSource ? '変顔セット済' : '自動マンガ変顔', null);
+    syncHurtFaceUI(hurtFaceOnlySource || hurtCutoutSource ? '登録済' : '未登録（自動）', null);
     playSE('buzz', 0.85);
     showShareToast('変顔写真の読み込みに失敗しました。別の写真でお試しください！');
   }
@@ -5394,7 +5394,7 @@ document.getElementById('btn-clear-hurt-face')?.addEventListener('click', () => 
   hurtCutoutSource = null;
   const inp = document.getElementById('hurt-photo-input');
   if (inp) inp.value = '';
-  syncHurtFaceUI('自動マンガ変顔', null);
+  syncHurtFaceUI('未登録（自動）', null);
 });
 
 async function saveCutoutFighterToDeck(forceAsNew = false) {
@@ -6972,8 +6972,40 @@ bindTapOrHoldActionButton(
 bindInstantActionButton('btn-rag-sp', () => activeGame?.actionSp?.());
 
 bindInstantActionButton('btn-wh-rotl', () => activeGame?.rotateLeft?.());
-bindInstantActionButton('btn-wh-jump', () => activeGame?.jump?.());
 bindInstantActionButton('btn-wh-rotr', () => activeGame?.rotateRight?.());
+// v15.0 ドキドキしょうがいパニック スマホ案B 利き手（右寄せ／左寄せ）ワンタップ切替＆自動保存
+const WH_HAND_STORAGE_KEY = 'human_toybox_wh_left_handed_v1';
+function applyWallHoleHandPreference(isLeft) {
+  const dock = document.getElementById('wallhole-controls');
+  if (dock) dock.classList.toggle('is-left-handed', Boolean(isLeft));
+  const btn = document.getElementById('btn-wh-hand-toggle');
+  if (btn) btn.setAttribute('aria-pressed', isLeft ? 'true' : 'false');
+}
+applyWallHoleHandPreference(localStorage.getItem(WH_HAND_STORAGE_KEY) === '1');
+document.getElementById('btn-wh-hand-toggle')?.addEventListener('click', () => {
+  const next = localStorage.getItem(WH_HAND_STORAGE_KEY) !== '1';
+  try { localStorage.setItem(WH_HAND_STORAGE_KEY, next ? '1' : '0'); } catch (_) {}
+  applyWallHoleHandPreference(next);
+  playSE('cursor', 0.65);
+});
+
+// v15.0 操作方法ガイド（📱スマホ / 🖱️マウス / ⌨️キーボード タブ切替）
+function setCtrlGuideTab(tabKey) {
+  document.querySelectorAll('.ctrl-tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.ctrlTab === tabKey);
+  });
+  document.querySelectorAll('.ctrl-guide-pane').forEach((p) => {
+    p.classList.toggle('hidden', p.dataset.ctrlPane !== tabKey);
+  });
+}
+document.querySelectorAll('.ctrl-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setCtrlGuideTab(btn.dataset.ctrlTab || 'touch');
+    playSE('cursor', 0.55);
+  });
+});
+// 初期タブは端末に合わせて自動最適化（タッチ端末=スマホ / PC=マウス）
+setCtrlGuideTab((window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 820) ? 'touch' : 'mouse');
 
 window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;
@@ -6981,7 +7013,7 @@ window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-  // GAME 03 ぼこすかタイマンバトル：弱(A/Q)・強(S/E)・ガード(D)・SP(Space) キー操作
+  // GAME 03 ぼこすかタイマンバトル：左手(A/Q/S/E/D/Space)＋シングル時は右手(J/U/K/O/L/Enter)両対応！
   if (activeGame.actionPunch) {
     if (e.repeat) return;
     const k = e.key.toLowerCase();
@@ -7001,15 +7033,17 @@ window.addEventListener('keydown', (e) => {
       if (k === 'l' || e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); activeGame.local2PAction('guard'); return; }
       if (k === 'u' || e.key === 'Enter') { e.preventDefault(); activeGame.local2PAction('sp'); return; }
     } else {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); activeGame.actionPunch(); return; }
-      if (e.key === 'ArrowDown') { e.preventDefault(); activeGame.actionKick(); return; }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+      if (k === 'j' || e.key === 'ArrowLeft') { e.preventDefault(); activeGame.actionPunch(); return; }
+      if (k === 'u') { activeGame.actionUpper?.(); return; }
+      if (k === 'k' || e.key === 'ArrowDown') { e.preventDefault(); activeGame.actionKick(); return; }
+      if (k === 'o') { activeGame.actionThrow?.(); return; }
+      if (k === 'l' || e.key === 'ArrowUp' || e.key === 'ArrowRight') {
         e.preventDefault();
         if (activeGame.actionGuardHold) activeGame.actionGuardHold(true);
         else activeGame.actionGuard();
         return;
       }
-      if (e.key === 'Enter') { e.preventDefault(); activeGame.actionSp(); return; }
+      if (k === 'i' || e.key === 'Enter') { e.preventDefault(); activeGame.actionSp(); return; }
     }
     return;
   }
@@ -7026,12 +7060,30 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'q' || e.key === 'Q') { activeGame.rotateLeft?.(); }
   if (e.key === 'e' || e.key === 'E') { activeGame.rotateRight?.(); }
   if (e.key === 'w' || e.key === 'W') {
-    if (activeGame.jump && !e.repeat) activeGame.jump();
+    if (activeGame.dropCurrentHuman) activeGame.rotateLeft?.();
+    else if (activeGame.jump && !e.repeat) activeGame.jump();
     else activeGame.moveUp?.();
   }
-  if (e.key === 's' || e.key === 'S') { activeGame.moveDown?.(); }
+  if (e.key === 's' || e.key === 'S') {
+    if (activeGame.dropCurrentHuman) activeGame.rotateRight?.();
+    else activeGame.moveDown?.();
+  }
+  // ドキドキしょうがいパニック：方向キー右手派でも自然に45°回転できる Z/X および ,/. を追加！
+  if (activeGame.jump && !activeGame.dropCurrentHuman) {
+    if (e.key === 'z' || e.key === 'Z' || e.key === ',') activeGame.rotateLeft?.();
+    if (e.key === 'x' || e.key === 'X' || e.key === '.') activeGame.rotateRight?.();
+  }
   if (e.key === 'f' || e.key === 'F') { activeGame.harisenSlap?.(); }
-  if (e.key === ' ') { e.preventDefault(); activeGame.jump?.(); activeGame.dropKick?.(); activeGame.dropCurrentHuman?.(); }
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (activeGame.activateSpecial) {
+      document.getElementById('btn-sp')?.click();
+    } else {
+      activeGame.jump?.();
+      activeGame.dropKick?.();
+      activeGame.dropCurrentHuman?.();
+    }
+  }
 
   if (activeGame.isLocal2P && activeGame.local2PMove) {
     if (e.key === 'ArrowLeft') {
@@ -7076,7 +7128,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (activeGame?.actionGuardHold) {
     const k = e.key.toLowerCase();
-    const isP1GuardKey = k === 'd' || k === 'c' || k === 'w' || (!activeGame.isLocal2P && (e.key === 'ArrowUp' || e.key === 'ArrowRight'));
+    const isP1GuardKey = k === 'd' || k === 'c' || k === 'w' || (!activeGame.isLocal2P && (k === 'l' || e.key === 'ArrowUp' || e.key === 'ArrowRight'));
     if (isP1GuardKey) {
       activeGame.actionGuardHold(false);
     }

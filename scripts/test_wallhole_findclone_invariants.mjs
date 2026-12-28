@@ -430,55 +430,68 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   gSil.lanes.p1.jumpY = 82;
   const jumpRectClearsAir = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, jumpRectWall) === true;
 
-  // v14.5/v14.6 ミックス段階複合化（Lv.2+で wall_action_combo＆jump_slot＆tilted_slot が歪みゼロ・描画例外ゼロ！）
+  // v15.0 ミックス完全ランダム連続生成（Lv.3で2〜3連複合＆クリア不可の壁→壁直結0件＆jump_slot/tilted_slot歪みゼロ！）
   const gMixEsc = new WallHoleGame(
     makeStubCanvas(720, 720),
     f1,
     f2,
     { onTurn() {}, onFinish() {} },
-    { isLocal2P: false, wallholeCourse: 'mix', wallholeLives: 3, matchSeed: 2026145 }
+    { isLocal2P: false, wallholeCourse: 'mix', wallholeLives: 3, matchSeed: 2026150 }
   );
   gMixEsc.lanes.p1.passed = 15; // Lv.3 突入！
   let sawMixWallAction = false;
-  let sawMixTripleOrShark = false;
+  let sawMix3Combo = false;
   let sawJumpSlot = false;
+  let noBackToBackWalls = true;
   let tiltedRectClean = true;
   let mixEscRenderOk = true;
-  for (let i = 0; i < 40; i++) {
+  const checkTiltedGate = (tw) => {
+    const hw = tw.holeW * 0.5;
+    const hh = tw.holeH * 0.5;
+    const c = Math.cos(tw.tiltRad);
+    const s = Math.sin(tw.tiltRad);
+    const tLh = tw.holeCenterH + hw * s + hh * c;
+    const tRh = tw.holeCenterH - hw * s + hh * c;
+    const lhFL = (-hw * s - tw.holeCenterH) / c;
+    const lhFR = (hw * s - tw.holeCenterH) / c;
+    const fLx = tw.holeX - hw * c + lhFL * s;
+    const fRx = tw.holeX + hw * c + lhFR * s;
+    if (tLh < 4 || tLh > 268 || tRh < 4 || tRh > 268 || fLx < -256 || fRx > 256 || fLx >= fRx) return false;
+    gMixEsc.lanes.p1.x = tw.holeX;
+    gMixEsc.lanes.p1.angle = tw.tiltRad;
+    gMixEsc.lanes.p1.jumpY = 0;
+    if (!gMixEsc.evaluateFighterFitsWall(f1, gMixEsc.lanes.p1, tw)) return false;
+    if (!gMixEsc.isPointInsideCutout((fLx + fRx) * 0.5, 2, tw, 0)) return false;
+    return true;
+  };
+  for (let i = 0; i < 60; i++) {
     gMixEsc.spawnNextWall();
     const w = gMixEsc.currentWall;
-    if (w.type === 'wall_action_combo' && w.seqItems?.some((it) => it.kind === 'wall')) sawMixWallAction = true;
-    if (w.type === 'triple_hurdle' || w.type === 'shark_hurdle_combo') sawMixTripleOrShark = true;
+    if (w.type === 'wall_action_combo' && Array.isArray(w.seqItems)) {
+      if (w.seqItems.some((it) => it.kind === 'wall')) sawMixWallAction = true;
+      if (w.seqItems.length >= 3) sawMix3Combo = true;
+      for (let j = 1; j < w.seqItems.length; j++) {
+        if (w.seqItems[j - 1].kind === 'wall' && w.seqItems[j].kind === 'wall') noBackToBackWalls = false;
+      }
+      for (const it of w.seqItems) {
+        if (it.kind === 'wall' && it.wallSpec) {
+          if (it.wallSpec.type === 'jump_slot') {
+            sawJumpSlot = true;
+            if ((it.wallSpec.holeTop - it.wallSpec.holeBottom) !== 132) tiltedRectClean = false;
+          }
+          if (it.wallSpec.type === 'tilted_slot' && !checkTiltedGate(it.wallSpec)) tiltedRectClean = false;
+        }
+      }
+    }
     if (w.type === 'jump_slot') {
       sawJumpSlot = true;
       if ((w.holeTop - w.holeBottom) !== 132) tiltedRectClean = false;
     }
-    if (w.type === 'tilted_slot') {
-      // v14.8 地上接地面オープン斜めゲート：床貫通＆天井2角が壁内[4, 268]・床入口2点が壁幅[-256, +256]内＆45°一致で地上通過OK！
-      const hw = w.holeW * 0.5;
-      const hh = w.holeH * 0.5;
-      const c = Math.cos(w.tiltRad);
-      const s = Math.sin(w.tiltRad);
-      const tLh = w.holeCenterH + hw * s + hh * c;
-      const tRh = w.holeCenterH - hw * s + hh * c;
-      const lhFL = (-hw * s - w.holeCenterH) / c;
-      const lhFR = (hw * s - w.holeCenterH) / c;
-      const fLx = w.holeX - hw * c + lhFL * s;
-      const fRx = w.holeX + hw * c + lhFR * s;
-      if (tLh < 4 || tLh > 268 || tRh < 4 || tRh > 268 || fLx < -256 || fRx > 256 || fLx >= fRx) {
-        tiltedRectClean = false;
-      }
-      // 地上キャラを穴位置・穴角度へ合わせればジャンプ無しでスッポリ通過OK＆床面(h=2)が開いていること！
-      gMixEsc.lanes.p1.x = w.holeX;
-      gMixEsc.lanes.p1.angle = w.tiltRad;
-      gMixEsc.lanes.p1.jumpY = 0;
-      if (!gMixEsc.evaluateFighterFitsWall(f1, gMixEsc.lanes.p1, w)) tiltedRectClean = false;
-      if (!gMixEsc.isPointInsideCutout((fLx + fRx) * 0.5, 2, w, 0)) tiltedRectClean = false;
-    }
+    if (w.type === 'tilted_slot' && !checkTiltedGate(w)) tiltedRectClean = false;
     try { gMixEsc.render(virtualNowMs + i * 40); } catch (_) { mixEscRenderOk = false; }
   }
   gMixEsc.destroy();
-  const mixEscOk = sawMixWallAction && sawMixTripleOrShark && sawJumpSlot && tiltedRectClean && jumpRectRejectsGround && jumpRectClearsAir && mixEscRenderOk;
+  const mixEscOk = sawMixWallAction && sawMix3Combo && noBackToBackWalls && sawJumpSlot && tiltedRectClean && jumpRectRejectsGround && jumpRectClearsAir && mixEscRenderOk;
 
   // 狭幅320pxでも♡5HUDが例外なく描画できること
   let lives5RenderOk = true;

@@ -507,6 +507,19 @@ export class KumitaisoBridgeGame {
     return minY;
   }
 
+  // v15.0: カメラ＆全体ズーム基準用の「着地済みタワー頂上Y」（落下中の1体を除外して投下時のカメラブレ・ズーム戻りを完全根絶！）
+  getSettledTopTowerY() {
+    const settledHumans = (this.waitingSettle && this.stackedHumans.length > 0)
+      ? this.stackedHumans.slice(0, -1)
+      : this.stackedHumans;
+    let minY = PEDESTAL_TOP_Y;
+    for (const h of settledHumans) {
+      const topOfBody = h.bounds ? h.bounds.min.y : (h.position.y - 46 * this.sizeScale);
+      if (topOfBody < minY) minY = topOfBody;
+    }
+    return minY;
+  }
+
   getCurrentTowerHeightMeters() {
     if (this.stackedHumans.length === 0) return 0;
     const settledHumans = this.waitingSettle
@@ -560,9 +573,9 @@ export class KumitaisoBridgeGame {
       ? Math.min(cssW / 580, cssH / 700)
       : Math.min(cssH / 730, cssW / 720);
 
-    // 全体ズームアウト時：台座〜タワー頂上＋投下位置まですべてメイン画面へ収めるスケールを算出
-    const topY = this.getTopTowerY();
-    const overviewWorldTop = Math.min(PEDESTAL_TOP_Y - 380, topY - 210);
+    // 全体ズームアウト時：着地済みタワー頂上基準でスケールを完全固定（投下中に落下キャラでズームが一瞬戻る／ブレるバグを根絶！）
+    const settledTopY = this.getSettledTopTowerY();
+    const overviewWorldTop = Math.min(PEDESTAL_TOP_Y - 380, settledTopY - 210);
     const overviewWorldH = Math.max(460, (LAVA_Y + 30) - overviewWorldTop);
     const availH = Math.max(220, cssH - hudSafeBottomPx - 48);
     const overviewScale = Math.min(normalScale, availH / overviewWorldH);
@@ -594,7 +607,7 @@ export class KumitaisoBridgeGame {
   }
 
   getDropWorldY(view) {
-    const topY = this.getTopTowerY();
+    const topY = this.getSettledTopTowerY();
     const desired = topY - Math.round(154 * Math.max(0.95, this.sizeScale));
     const minScreenY = view.hudSafeBottomPx + Math.round(62 * this.sizeScale * view.scale);
     const minWorldY = this.cameraY + (minScreenY - view.originY) / view.scale;
@@ -877,10 +890,24 @@ export class KumitaisoBridgeGame {
       }
     };
 
+    this.onWheel = (e) => {
+      if (this.paused || !this.canIControlNow()) return;
+      if (e.cancelable) e.preventDefault();
+      if ((e.deltaY || 0) < 0) this.rotateLeft();
+      else if ((e.deltaY || 0) > 0) this.rotateRight();
+    };
+    this.onContextMenu = (e) => {
+      if (this.paused) return;
+      e.preventDefault();
+      if (this.canIControlNow()) this.rotateLeft();
+    };
+
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerup', this.onPointerUp);
     this.canvas.addEventListener('pointercancel', this.onPointerUp);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.canvas.addEventListener('contextmenu', this.onContextMenu);
   }
 
   getCpuProfile() {
@@ -1263,13 +1290,14 @@ export class KumitaisoBridgeGame {
       }
     }
 
-    // 全体ズームアウト補間（0=通常追従 / 1=土台〜頂上まで一望！）
+    // 全体ズームアウト補間（0=通常追従 / 1=土台〜頂上まで一望！ユーザー選択状態を投下中も完全固定！）
     const targetZoom = this.overviewZoom ? 1 : 0;
     this.zoomLerp += (targetZoom - this.zoomLerp) * 0.14;
 
-    // 滑らか自動カメラ上昇（全体ズーム時は土台が見える cameraY=0 へ戻す）
+    // v15.0 滑らか自動カメラ上昇：着地済み頂上(settledTopY)基準にすることで、
+    // 高高度でキャラを投下しても「落下中の1体に引っ張られてカメラが上下ブレする」現象を完全根絶！
     const view = this.computeViewLayout();
-    const topY = this.getTopTowerY();
+    const topY = this.getSettledTopTowerY();
     const desiredTopScreenY = view.hudSafeBottomPx + Math.round(236 * view.scale);
     const followCamY = Math.min(0, topY - (desiredTopScreenY - view.originY) / view.scale);
     const targetCamY = followCamY * (1 - this.zoomLerp);
@@ -3045,5 +3073,7 @@ export class KumitaisoBridgeGame {
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
     this.canvas.removeEventListener('pointercancel', this.onPointerUp);
+    this.canvas.removeEventListener('wheel', this.onWheel);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
   }
 }

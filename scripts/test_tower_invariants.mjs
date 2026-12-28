@@ -251,6 +251,43 @@ test('落下敗北判定：台座外へ投下すると即座にFINISH演出＆�
   g.destroy();
 });
 
+test('v15.0 全体カメラ固定＆高高度投下時のカメラブレゼロ保証', () => {
+  // 1) 全体表示ONで投下しても overviewZoom・scale・cameraY がブレず完全固定されること
+  const gOv = createTowerGame({ bridgeStage: 'standard', rosterPool: ROSTER_5 });
+  gOv.toggleOverviewZoom();
+  stepTowerFrames(gOv, 40);
+  const scaleBefore = gOv.computeViewLayout().scale;
+  const camBefore = gOv.cameraY;
+  gOv.cursorX = 360;
+  gOv.dropCurrentHuman();
+  assert(gOv.overviewZoom === true, '投下直後に全体表示(overviewZoom)が解除された');
+  stepTowerFrames(gOv, 18); // 落下中
+  const scaleMidFall = gOv.computeViewLayout().scale;
+  assert(Math.abs(scaleMidFall - scaleBefore) < 0.002, `全体表示で投下中にスケールがブレた (${scaleBefore.toFixed(4)} -> ${scaleMidFall.toFixed(4)})`);
+  assert(Math.abs(gOv.cameraY - camBefore) < 0.5, `全体表示で投下中にcameraYがブレた (${camBefore.toFixed(1)} -> ${gOv.cameraY.toFixed(1)})`);
+  gOv.destroy();
+
+  // 2) 高高度（タワーが既に高い状態）で通常カメラ投下しても、落下中にカメラが上へ引っ張られて戻るブレが起きないこと
+  const gHi = createTowerGame({ bridgeStage: 'standard', rosterPool: ROSTER_5 });
+  // 疑似的に高高度に着地済みキャラが存在する状態を作る
+  gHi.stackedHumans.push({ position: { x: 360, y: 120 }, bounds: { min: { y: 40 }, max: { y: 180 } } });
+  for (let i = 0; i < 60; i++) {
+    virtualNowMs += 16;
+    gHi.updateTimerAndCamera(virtualNowMs);
+  }
+  const hiCamBefore = gHi.cameraY;
+  gHi.cursorX = 360;
+  gHi.dropCurrentHuman();
+  let maxDrift = 0;
+  for (let i = 0; i < 20; i++) {
+    virtualNowMs += 16;
+    gHi.updateTimerAndCamera(virtualNowMs);
+    maxDrift = Math.max(maxDrift, Math.abs(gHi.cameraY - hiCamBefore));
+  }
+  assert(maxDrift < 2.5, `高高度投下中にカメラがブレた (maxDrift=${maxDrift.toFixed(2)}px)`);
+  gHi.destroy();
+});
+
 test('PixiJS GPU VFX＆ポーズ時間シフト＆HUD安全余白計算が正しく機能する', () => {
   const g = createTowerGame({ bridgeStage: 'seesaw', rosterPool: ROSTER_5 });
   g.spawnWaterSplash(360, 648);

@@ -303,12 +303,12 @@
 
         <button class="lobby-game-card" data-game="wallhole">
           <div class="card-thumb-wrap">
-            <img src="/assets/cards/card_wallhole.jpg" alt="どきどきパニックレース" />
+            <img src="/assets/cards/card_wallhole.jpg" alt="ドキドキしょうがいパニック" />
             <span class="card-number">GAME 04</span>
             <span class="card-record-pill hidden" data-rec-game="wallhole"></span>
           </div>
           <div class="card-body">
-            <strong>どきどきパニックレース</strong>
+            <strong>ドキドキしょうがいパニック</strong>
             <small>迫るカベ穴・ハードル・サメを突破！<wbr>引っかかると水プールへドボン！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約1分</span><span class="card-meta-pill pill-genre">反射アクション</span></div>
           </div>
@@ -496,7 +496,7 @@
           </div>
 
           <div id="wallhole-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">どきどきパニックレース設定</div>
+            <div class="mp-label">ドキドキしょうがいパニック設定</div>
             <div class="bridge-quick-bar">
               <button id="btn-wallhole-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
@@ -684,12 +684,14 @@
         <div class="card-panel has-ctx-help">
           <button type="button" class="ctx-help-btn" data-help-topic="deck_detail" title="変顔写真の効果・パラメータの見方を見る" aria-label="キャラ詳細のヘルプ">?</button>
           <div class="fighter-header">
-            <span id="detail-fighter-title" class="title-chip">手足バタバタ風車</span>
+            <div class="fighter-header-title-row">
+              <span id="detail-fighter-title" class="title-chip">手足バタバタ風車</span>
+            </div>
             <div class="detail-hurt-actions">
-              <button id="btn-toggle-hurt-preview" class="mini-pill">ダメージ顔を見る</button>
+              <button id="btn-toggle-hurt-preview" class="mini-pill" type="button">変顔を見る</button>
               <label class="mini-pill deck-hurt-upload-btn" style="cursor:pointer;" title="変顔写真から顔だけを自動抽出して登録">
                 <input type="file" id="deck-hurt-face-input" accept="image/*" hidden />
-                <span>変顔(顔だけ)変更</span>
+                <span>変顔を変更</span>
               </label>
             </div>
           </div>
@@ -1056,13 +1058,15 @@
           <!-- 変顔（顔だけ登録）＆名前＆登録 -->
           <div class="tool-box" data-cutout-tab="save">
             <div class="hurt-and-name">
-              <label class="mini-pill" style="cursor:pointer;">
+              <label class="mini-pill hurt-upload-pill" style="cursor:pointer;">
                 <input type="file" id="hurt-photo-input" accept="image/*" hidden />
-                <span>＋変顔（顔だけ登録・任意）</span>
+                <span>＋変顔(顔のみ)</span>
               </label>
-              <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
-              <span id="hurt-photo-badge" class="hurt-badge">自動マンガ変顔</span>
-              <button id="btn-clear-hurt-face" type="button" class="mini-pill hidden">解除</button>
+              <div class="hurt-face-status-group">
+                <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
+                <span id="hurt-photo-badge" class="hurt-badge">未登録（自動）</span>
+                <button id="btn-clear-hurt-face" type="button" class="mini-pill hurt-clear-btn hidden" aria-label="変顔を解除">×</button>
+              </div>
             </div>
             <input type="text" id="fighter-custom-name" maxlength="12" placeholder="キャラ名（空欄ならポーズから自動命名）" />
             <label class="consent-line">
@@ -1539,12 +1543,14 @@
           </button>
         </div>
 
-        <!-- GAME 4: どきどきパニックレース（奥から迫る3Dカベ）双方向45°回転＋ジャンプ 3ボタン3D操作ドック（左右移動はドラッグ・画面タップでもジャンプ可！） -->
+        <!-- GAME 4: ドキドキしょうがいパニック（PC=案Aワイド2分割／スマホ=案B利き手寄せコンパクト回転パッド＋左右切替！ジャンプは画面タップ） -->
         <div id="wallhole-controls" class="wallhole-controls-dock hidden">
           <div class="wallhole-btn-row">
-            <button id="btn-wh-rotl" class="wh-3d-btn wh-btn-rot" type="button" aria-label="左へ45度回転"><span>↺ 回転</span></button>
-            <button id="btn-wh-jump" class="wh-3d-btn wh-btn-jump" type="button" aria-label="ジャンプ"><span>▲ ジャンプ</span></button>
-            <button id="btn-wh-rotr" class="wh-3d-btn wh-btn-rot" type="button" aria-label="右へ45度回転"><span>回転 ↻</span></button>
+            <button id="btn-wh-hand-toggle" class="wh-3d-btn wh-btn-hand" type="button" aria-label="右利き・左利き切替" title="右利き／左利き切替"><span>⇄</span></button>
+            <div class="wh-rot-pair">
+              <button id="btn-wh-rotl" class="wh-3d-btn wh-btn-rot" type="button" aria-label="左へ45度回転"><span>↺ 左45°</span></button>
+              <button id="btn-wh-rotr" class="wh-3d-btn wh-btn-rot" type="button" aria-label="右へ45度回転"><span>右45° ↻</span></button>
+            </div>
           </div>
         </div>
 
@@ -1637,6 +1643,90 @@
             </div>
           </details>
 
+          <!-- 1.5. 全5ゲーム操作方法ガイド（スマホ／マウス／キーボード図解） -->
+          <details class="help-accordion" open>
+            <summary class="help-accordion-summary">🎮 各ゲームの操作方法（スマホ・マウス・キーボード図解）</summary>
+            <div class="help-accordion-body">
+              <div class="ctrl-guide-tabs" role="tablist" aria-label="操作デバイス切替">
+                <button type="button" class="ctrl-tab-btn active" data-ctrl-tab="touch">📱 スマホ</button>
+                <button type="button" class="ctrl-tab-btn" data-ctrl-tab="mouse">🖱️ マウス</button>
+                <button type="button" class="ctrl-tab-btn" data-ctrl-tab="key">⌨️ キーボード</button>
+              </div>
+
+              <!-- 📱 スマホ図解 -->
+              <div class="ctrl-guide-pane" data-ctrl-pane="touch">
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><circle cx="24" cy="28" r="12" fill="#38bdf8" stroke="#1c103b" stroke-width="2.5"/><path d="M24 28 L56 42" stroke="#ff477e" stroke-width="3" stroke-dasharray="4 3"/><polygon points="58,43 49,44 53,36" fill="#ff477e"/><path d="M24 28 L10 18" stroke="#ffe047" stroke-width="3.5" stroke-linecap="round"/><circle cx="58" cy="43" r="6" fill="#fff" stroke="#1c103b" stroke-width="2"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 01 おはじきスマッシュ</strong><p>画面どこでも<b>引っ張って離す</b>＝発射（元に戻すとキャンセル）／右下<b>SPボタン</b>で必殺！</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="16" y="42" width="46" height="8" rx="3" fill="#f59e0b" stroke="#1c103b" stroke-width="2"/><circle cx="39" cy="18" r="9" fill="#38bdf8" stroke="#1c103b" stroke-width="2"/><path d="M16 18 L26 18 M52 18 L62 18" stroke="#1c103b" stroke-width="2.2" stroke-linecap="round"/><path d="M39 29 L39 39" stroke="#ff477e" stroke-width="2.5" stroke-dasharray="3 2"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 02 ぐらぐらタワーバトル</strong><p><b>横ドラッグ</b>＝位置調整／<b>画面タップ・回転ボタン</b>＝15°回転／<b>投下ボタン</b>＝落下／右下<b>全体図</b>＝カメラ固定切替</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="4" y="6" width="70" height="46" rx="8" fill="#1e293b" stroke="#1c103b" stroke-width="2"/><circle cx="17" cy="36" r="10" fill="#38bdf8" stroke="#fff" stroke-width="2"/><text x="17" y="39" text-anchor="middle" fill="#fff" font-size="8" font-weight="900">守</text><circle cx="48" cy="38" r="8" fill="#ffe047" stroke="#fff" stroke-width="2"/><text x="48" y="41" text-anchor="middle" fill="#1c103b" font-size="8" font-weight="900">弱</text><circle cx="64" cy="30" r="8" fill="#ff477e" stroke="#fff" stroke-width="2"/><text x="64" y="33" text-anchor="middle" fill="#fff" font-size="8" font-weight="900">強</text><circle cx="62" cy="14" r="6" fill="#a855f7" stroke="#fff" stroke-width="1.5"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 03 ぼこすかタイマンバトル（横画面）</strong><p>左手<b>ガード</b>（長押し持続・ジャスト反撃・空中受身）／右手<b>弱</b>（3連・長押しアッパー）・<b>強</b>（キック・長押し投げ）・<b>SP</b></p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><polygon points="22,12 56,12 68,40 10,40" fill="#f3cf98" stroke="#1c103b" stroke-width="2"/><circle cx="39" cy="25" r="7" fill="none" stroke="#00b4ff" stroke-width="2.2"/><path d="M34 25 L39 19 L44 25" fill="none" stroke="#ff6a00" stroke-width="2.5" stroke-linecap="round"/><rect x="8" y="43" width="14" height="11" rx="3" fill="#475569"/><rect x="38" y="43" width="16" height="11" rx="3" fill="#9333ea"/><rect x="56" y="43" width="16" height="11" rx="3" fill="#9333ea"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 04 ドキドキしょうがいパニック</strong><p><b>横ドラッグ</b>＝移動／<b>画面タップ</b>＝ジャンプ／右下<b>↺・↻</b>＝45°回転（左端<b>⇄</b>で左利き切替）</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><circle cx="20" cy="22" r="7" fill="#94a3b8"/><circle cx="56" cy="20" r="7" fill="#94a3b8"/><circle cx="39" cy="34" r="10" fill="#ffe047" stroke="#ff2a6d" stroke-width="2.8"/><path d="M35 34 L38 38 L44 30" fill="none" stroke="#1c103b" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 05 増殖！ニセモノキャラさがし</strong><p>上部「お題」と完全一致する<b>本物キャラを早押しタップ</b>！</p></div>
+                </div>
+              </div>
+
+              <!-- 🖱️ マウス図解 -->
+              <div class="ctrl-guide-pane hidden" data-ctrl-pane="mouse">
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="26" y="8" width="26" height="40" rx="12" fill="#fff" stroke="#1c103b" stroke-width="2.5"/><path d="M26 24 L52 24 M39 8 L39 24" stroke="#1c103b" stroke-width="2"/><path d="M27 18 A11 11 0 0 1 38 9 L38 23 L27 23 Z" fill="#38bdf8"/><path d="M56 32 L68 32" stroke="#ff477e" stroke-width="3" stroke-linecap="round"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 01 おはじきスマッシュ</strong><p><b>左ドラッグ→離す</b>＝発射（元位置へ戻すとキャンセル）／右下<b>SPボタン</b>クリックで必殺</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="26" y="8" width="26" height="40" rx="12" fill="#fff" stroke="#1c103b" stroke-width="2.5"/><path d="M26 24 L52 24 M39 8 L39 24" stroke="#1c103b" stroke-width="2"/><rect x="36" y="13" width="6" height="9" rx="3" fill="#a855f7"/><path d="M40 9 A11 11 0 0 1 51 18 L51 23 L40 23 Z" fill="#ffe047"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 02 ぐらぐらタワーバトル</strong><p><b>左ドラッグ</b>＝位置調整／<b>左クリック・右クリック・ホイール</b>＝15°回転／<b>投下ボタン</b>＝落下／右下<b>全体図</b>クリック＝固定切替</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><circle cx="18" cy="30" r="10" fill="#38bdf8" stroke="#1c103b" stroke-width="2"/><circle cx="42" cy="30" r="10" fill="#ffe047" stroke="#1c103b" stroke-width="2"/><circle cx="62" cy="30" r="10" fill="#ff477e" stroke="#1c103b" stroke-width="2"/><text x="18" y="33" text-anchor="middle" fill="#fff" font-size="8" font-weight="900">守</text><text x="42" y="33" text-anchor="middle" fill="#1c103b" font-size="8" font-weight="900">弱</text><text x="62" y="33" text-anchor="middle" fill="#fff" font-size="8" font-weight="900">強</text></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 03 ぼこすかタイマンバトル</strong><p>画面下部の丸ボタンを<b>クリック／長押し</b>（キーボード併用がさらに快適！）</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="26" y="8" width="26" height="40" rx="12" fill="#fff" stroke="#1c103b" stroke-width="2.5"/><path d="M26 24 L52 24 M39 8 L39 24" stroke="#1c103b" stroke-width="2"/><path d="M27 18 A11 11 0 0 1 38 9 L38 23 L27 23 Z" fill="#38bdf8"/><path d="M40 9 A11 11 0 0 1 51 18 L51 23 L40 23 Z" fill="#a855f7"/><rect x="36" y="13" width="6" height="9" rx="3" fill="#ffe047"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 04 ドキドキしょうがいパニック</strong><p><b>左ドラッグ</b>＝移動／<b>左クリック</b>＝ジャンプ／<b>右クリック・ホイール・下ボタン</b>＝45°回転</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><polygon points="28,12 28,44 37,35 45,47 50,44 42,32 54,32" fill="#fff" stroke="#1c103b" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 05 増殖！ニセモノキャラさがし</strong><p>上部「お題」と完全一致する<b>本物キャラを左クリック</b>！</p></div>
+                </div>
+              </div>
+
+              <!-- ⌨️ キーボード図解 -->
+              <div class="ctrl-guide-pane hidden" data-ctrl-pane="key">
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="10" y="20" width="58" height="20" rx="5" fill="#fff8d6" stroke="#1c103b" stroke-width="2.2"/><text x="39" y="34" text-anchor="middle" fill="#1c103b" font-size="10" font-weight="900">SPACE</text></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 01 おはじきスマッシュ</strong><p>発射はマウス操作 ／ <kbd>Space</kbd>＝SP必殺発動</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="8" y="8" width="18" height="16" rx="4" fill="#e9d5ff" stroke="#1c103b" stroke-width="2"/><text x="17" y="20" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">Q</text><rect x="52" y="8" width="18" height="16" rx="4" fill="#e9d5ff" stroke="#1c103b" stroke-width="2"/><text x="61" y="20" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">E</text><rect x="8" y="30" width="18" height="16" rx="4" fill="#bae6fd" stroke="#1c103b" stroke-width="2"/><text x="17" y="42" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">A</text><rect x="52" y="30" width="18" height="16" rx="4" fill="#bae6fd" stroke="#1c103b" stroke-width="2"/><text x="61" y="42" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">D</text><rect x="29" y="30" width="20" height="16" rx="4" fill="#ffe047" stroke="#1c103b" stroke-width="2"/><text x="39" y="41" text-anchor="middle" fill="#1c103b" font-size="7" font-weight="900">SP</text></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 02 ぐらぐらタワーバトル</strong><p><kbd>A</kbd><kbd>D</kbd>／<kbd>←</kbd><kbd>→</kbd> 移動 ・ <kbd>Q</kbd><kbd>E</kbd>／<kbd>W</kbd><kbd>S</kbd>／<kbd>↑</kbd><kbd>↓</kbd> 15°回転 ・ <kbd>Space</kbd>／<kbd>Enter</kbd> 投下 ・ <kbd>Z</kbd> 全体図</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="8" y="8" width="18" height="16" rx="4" fill="#fde68a" stroke="#1c103b" stroke-width="2"/><text x="17" y="19" text-anchor="middle" fill="#1c103b" font-size="8" font-weight="900">Q</text><rect x="30" y="8" width="18" height="16" rx="4" fill="#fbcfe8" stroke="#1c103b" stroke-width="2"/><text x="39" y="19" text-anchor="middle" fill="#1c103b" font-size="8" font-weight="900">E</text><rect x="8" y="29" width="18" height="16" rx="4" fill="#ffe047" stroke="#1c103b" stroke-width="2"/><text x="17" y="40" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">A</text><rect x="30" y="29" width="18" height="16" rx="4" fill="#ff85a2" stroke="#1c103b" stroke-width="2"/><text x="39" y="40" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">S</text><rect x="52" y="29" width="18" height="16" rx="4" fill="#7dd3fc" stroke="#1c103b" stroke-width="2"/><text x="61" y="40" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">D</text></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 03 ぼこすかタイマンバトル</strong><p>左手 <kbd>A</kbd>弱 <kbd>Q</kbd>アッパー <kbd>S</kbd>強 <kbd>E</kbd>投げ <kbd>D</kbd>ガード(長押し) <kbd>Space</kbd>SP ／ 右手 <kbd>J</kbd><kbd>U</kbd><kbd>K</kbd><kbd>O</kbd><kbd>L</kbd><kbd>Enter</kbd></p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><rect x="8" y="8" width="18" height="16" rx="4" fill="#e9d5ff" stroke="#1c103b" stroke-width="2"/><text x="17" y="20" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">Q</text><rect x="30" y="8" width="18" height="16" rx="4" fill="#ffe047" stroke="#1c103b" stroke-width="2"/><text x="39" y="20" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">W</text><rect x="52" y="8" width="18" height="16" rx="4" fill="#e9d5ff" stroke="#1c103b" stroke-width="2"/><text x="61" y="20" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">E</text><rect x="8" y="30" width="18" height="16" rx="4" fill="#bae6fd" stroke="#1c103b" stroke-width="2"/><text x="17" y="42" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">A</text><rect x="52" y="30" width="18" height="16" rx="4" fill="#bae6fd" stroke="#1c103b" stroke-width="2"/><text x="61" y="42" text-anchor="middle" fill="#1c103b" font-size="9" font-weight="900">D</text></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 04 ドキドキしょうがいパニック</strong><p><kbd>A</kbd><kbd>D</kbd>／<kbd>←</kbd><kbd>→</kbd> 移動 ・ <kbd>Q</kbd><kbd>E</kbd>／<kbd>Z</kbd><kbd>X</kbd>／<kbd>,</kbd><kbd>.</kbd> 45°回転 ・ <kbd>W</kbd>／<kbd>↑</kbd>／<kbd>Space</kbd> ジャンプ</p></div>
+                </div>
+                <div class="ctrl-game-card">
+                  <div class="ctrl-svg-box"><svg viewBox="0 0 78 58"><text x="39" y="33" text-anchor="middle" fill="#1c103b" font-size="11" font-weight="900">マウス専用</text></svg></div>
+                  <div class="ctrl-game-copy"><strong>GAME 05 増殖！ニセモノキャラさがし</strong><p>マウスで本物キャラをクリックしてプレイしてください！</p></div>
+                </div>
+              </div>
+            </div>
+          </details>
+
           <!-- 3. GAME 01 おはじきスマッシュ徹底ガイド -->
           <details class="help-accordion">
             <summary class="help-accordion-summary">3. GAME 01 おはじきスマッシュ徹底ガイド</summary>
@@ -1670,7 +1760,7 @@
                   <br>・<strong>設定オプション：</strong>台座（標準台座：王道バランス幅／極細台座：スリル満点!／シーソー台座：グラグラ傾く!）・サイズ（ミニキャラ：超高層タワー!／通常サイズ：標準バランス／デカキャラ：すぐ大惨事!）・強風（無風：王道バランス戦／6体目〜強風：後半スリルUP／開幕から強風：最初から嵐!）・持ち時間（20秒：スタンダード／30秒：ゆったり／無制限：じっくり狙う）</li>
                 <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆2.4秒で一定速自然回復・割れると2.5秒ピヨリスタン）・全空中打ち上げ対応の受身ガード（TECH!）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。
                   <br>・<strong>設定オプション：</strong>勝利条件（1本勝負：一撃決着!／2本先取：スタンダード／3本先取：長期大乱闘!）・ステージ（標準アリーナ：王道タイマン／ツルツル氷：超スリップ格闘!）</li>
-                <li><strong>GAME 04 どきどきパニックレース：</strong>奥のトイブロック・トンネルから迫る立体3Dカベの穴（ツイン実写シルエット・地上＆天井四角穴・斜め長方形）やハードル・サメを、左右ドラッグ・双方向45°回転・画面タップ（または▲ボタン）ジャンプで突破！実写シルエット壁では<strong>1P・2Pの2つの白枠シルエット穴（全360°・45°刻み＆ジャンプ穴あり）</strong>が並んで登場するので、自分のポーズ穴を見極めて飛び込め！設定ライフ分のミスで水プールへドボンすると決着の無限耐久サバイバル（5回成功ごとに自動スピードアップ＆複合コンボ解禁）。
+                <li><strong>GAME 04 ドキドキしょうがいパニック：</strong>奥のトイブロック・トンネルから迫る立体3Dカベの穴（ツイン実写シルエット・地上＆天井四角穴・床貫通斜めゲート）やハードル・サメを、左右ドラッグ・双方向45°回転・画面タップジャンプで突破！後ろに障害物が控える壁はうっすら透けて見え、ミックスは全種完全ランダム連続生成で毎回スリル満点！設定ライフ分のミスで水プールへドボンすると決着の無限耐久サバイバル（5回成功ごとに自動スピードアップ）。
                   <br>・<strong>設定オプション：</strong>出題コース（ミックス：全種バランス出題／シルエット祭り：高密度でツイン実写シルエット連発!／ハードル＆サメ：3連ハードル＆サメ複合コンボの高密度ジャンプ特化!）・ライフ数（❤️1：1回ミス即決着!／❤️3：王道バランス／❤️5：後半の超高速域までじっくり挑戦!）</li>
                 <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。
                   <br>・<strong>設定オプション：</strong>勝利条件（2本先取：サクッと／3本先取：スタンダード／5本先取：長期戦!）</li>

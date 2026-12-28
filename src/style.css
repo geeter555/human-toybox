@@ -8461,6 +8461,7 @@ body.findclone-battle-active .ready-cutin {
   padding-top: 44px;
 }
 
+/* v15.0: ドキドキしょうがいパニック操作ドック（PC=案Aワイド2分割 / スマホ<=820px=案B利き手寄せコンパクト回転パッド＋[⇄]切替） */
 .wallhole-controls-dock {
   flex: 0 0 auto;
   width: min(96vw, 520px);
@@ -8470,9 +8471,28 @@ body.findclone-battle-active .ready-cutin {
 }
 .wallhole-btn-row {
   width: 100%;
-  display: grid;
-  grid-template-columns: 1.15fr 1.6fr 1.15fr;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 10px;
+}
+.wh-rot-pair {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.wh-btn-hand {
+  display: none; /* PC（案A）では非表示 */
+  flex: 0 0 auto;
+  width: 50px !important;
+  min-width: 50px !important;
+  background: linear-gradient(180deg, #5a6a9c 0%, #37436b 100%);
+  box-shadow: 0 5px 0 #1e2645, 0 6px 12px rgba(24, 30, 60, 0.32);
+  font-size: 1.05rem;
+}
+.wh-btn-hand:active {
+  box-shadow: 0 2px 0 #1e2645, 0 3px 6px rgba(24, 30, 60, 0.24);
 }
 .wh-3d-btn {
   position: relative;
@@ -8547,10 +8567,37 @@ body.findclone-battle-active .battle-stamp-dock {
   }
   .wallhole-controls-dock {
     width: 96vw;
-    padding: 6px 6px 4px;
+    padding: 6px 8px 5px;
   }
+  /* スマホ専用：案B（利き手寄せコンパクト回転パッド＋[⇄]ワンタップ左右切替！） */
   .wallhole-btn-row {
-    gap: 6px;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .wh-btn-hand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px !important;
+    min-width: 48px !important;
+    min-height: 48px;
+    padding: 4px;
+    order: 0;
+  }
+  .wh-rot-pair {
+    flex: 0 1 218px;
+    max-width: 226px;
+    gap: 8px;
+    margin-left: auto;
+    order: 1;
+  }
+  .wallhole-controls-dock.is-left-handed .wh-rot-pair {
+    margin-left: 0;
+    margin-right: auto;
+    order: 0;
+  }
+  .wallhole-controls-dock.is-left-handed .wh-btn-hand {
+    order: 1;
   }
   .wh-3d-btn {
     min-height: 48px;
@@ -10009,25 +10056,40 @@ h3,
 
 #screen-deck .fighter-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
-  padding-right: 40px; /* 右上 ? ヘルプマークと非干渉 */
-  flex-wrap: nowrap;
+  padding-right: 0;
+}
+#screen-deck .fighter-header-title-row {
+  display: flex;
+  align-items: center;
+  padding-right: 40px; /* 右上 ? ヘルプマークと絶対非干渉 */
+  min-width: 0;
 }
 #screen-deck .fighter-header .title-chip {
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#screen-deck #btn-toggle-hurt-preview {
-  flex-shrink: 0;
-  min-height: 34px;
+#screen-deck .detail-hurt-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+#screen-deck .detail-hurt-actions .mini-pill {
+  width: 100%;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   white-space: nowrap;
+  padding: 5px 8px;
+  font-size: 0.76rem;
 }
 
 #screen-deck .quip-save-btn {
@@ -10127,17 +10189,31 @@ h3,
   flex-wrap: wrap;
 }
 #screen-cutout .hurt-and-name {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
-#screen-cutout .hurt-and-name .mini-pill {
+#screen-cutout .hurt-and-name .hurt-upload-pill {
+  flex: 1 1 140px;
   min-height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-align: center;
+  white-space: nowrap;
+}
+#screen-cutout .hurt-face-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+#screen-cutout .hurt-clear-btn {
+  min-height: 30px !important;
+  padding: 2px 9px !important;
+  font-size: 0.72rem !important;
 }
 
 @media (max-width: 680px) {
@@ -10180,16 +10256,19 @@ h3,
     font-size: 0.64rem;
   }
   #screen-deck .fighter-header {
-    padding-right: 36px;
+    padding-right: 0;
     gap: 6px;
   }
-  #screen-deck .fighter-header .title-chip {
-    font-size: 0.74rem;
-    padding: 4px 9px;
+  #screen-deck .fighter-header-title-row {
+    padding-right: 36px;
   }
-  #screen-deck #btn-toggle-hurt-preview {
+  #screen-deck .fighter-header .title-chip {
+    font-size: 0.76rem;
+    padding: 4px 10px;
+  }
+  #screen-deck .detail-hurt-actions .mini-pill {
     font-size: 0.72rem;
-    padding: 5px 8px;
+    padding: 5px 6px;
   }
   .detail-rename-row {
     grid-template-columns: minmax(0, 1fr) 82px;
@@ -10217,11 +10296,112 @@ h3,
     min-height: 36px;
   }
   #screen-cutout .hurt-and-name {
-    grid-template-columns: 1fr;
     gap: 6px;
   }
-  #screen-cutout .hurt-and-name .hurt-badge {
-    justify-self: start;
+}
+
+/* =========================================================================
+   v15.0 全5ゲーム操作方法ガイド（スマホ・マウス・キーボード図解タブ）
+   ========================================================================= */
+.ctrl-guide-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ctrl-tab-btn {
+  border: 2.5px solid #1c103b;
+  border-radius: 12px;
+  background: #f1f6ff;
+  color: #1c103b;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 7px 6px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #1c103b;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+.ctrl-tab-btn.active {
+  background: linear-gradient(180deg, #ffe97d 0%, #ffc93c 100%);
+  transform: translateY(-1px);
+}
+.ctrl-guide-pane {
+  display: grid;
+  gap: 8px;
+}
+.ctrl-guide-pane.hidden {
+  display: none !important;
+}
+.ctrl-game-card {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  background: #ffffff;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  padding: 8px 10px;
+  box-shadow: 0 3px 0 rgba(28, 16, 59, 0.18);
+}
+.ctrl-svg-box {
+  width: 82px;
+  height: 62px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #e8f7ff 0%, #d4eeff 100%);
+  border: 2px solid #9ad3f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ctrl-svg-box svg {
+  width: 78px;
+  height: 58px;
+  display: block;
+}
+.ctrl-game-copy {
+  min-width: 0;
+}
+.ctrl-game-copy strong {
+  display: block;
+  font-size: 0.80rem;
+  color: #1c103b;
+  margin-bottom: 3px;
+}
+.ctrl-game-copy p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.48;
+  color: #362c54;
+}
+.ctrl-game-copy kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 1px;
+  font-family: 'Lilita One', 'M PLUS Rounded 1c', sans-serif;
+  font-size: 0.70rem;
+  font-weight: 800;
+  color: #1c103b;
+  background: #fff8d6;
+  border: 1.8px solid #1c103b;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #1c103b;
+  vertical-align: middle;
+}
+@media (max-width: 520px) {
+  .ctrl-game-card {
+    grid-template-columns: 70px minmax(0, 1fr);
+    gap: 8px;
+    padding: 7px 8px;
+  }
+  .ctrl-svg-box {
+    width: 70px;
+    height: 54px;
+  }
+  .ctrl-svg-box svg {
+    width: 66px;
+    height: 50px;
   }
 }
 

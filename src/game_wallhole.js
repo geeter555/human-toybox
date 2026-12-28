@@ -440,35 +440,19 @@ export class WallHoleGame {
     } else if (this.wallIndex === 2) {
       type = 'photo_silhouette';
     } else {
-      // v14.5 ミックス：スピードLv上昇に応じて全ギミック複合コンボが段階解禁＆徐々に難易度アップ！
-      let seqPool;
-      if (this.speedLevel === 0) {
-        seqPool = [
-          'photo_silhouette', 'photo_silhouette',
-          'low_bar', 'double_hurdle', 'shark_fin',
-          'tall_slot', 'jump_slot', 'corner_gap', 'tilted_slot'
-        ];
-      } else if (this.speedLevel === 1) {
-        seqPool = [
-          'photo_silhouette', 'photo_silhouette',
-          'shark_hurdle_combo', 'double_hurdle', 'shark_fin',
-          'tall_slot', 'jump_slot', 'corner_gap', 'tilted_slot'
-        ];
-      } else if (this.speedLevel === 2) {
-        seqPool = [
-          'photo_silhouette', 'wall_action_combo', 'wall_action_combo',
-          'triple_hurdle', 'shark_hurdle_combo', 'double_hurdle',
-          'tall_slot', 'jump_slot', 'tilted_slot'
-        ];
+      // v15.0 ミックス完全ランダム連続生成（クリア不可除外バリデータ付き！）
+      // 全7種ギミック（人型シルエット地上＆ジャンプ・地上四角穴・天井四角穴・端スリム穴・床貫通斜めゲート・ハードル・サメ）
+      // をスピードLvに応じて単発〜3連コンボまで完全ランダムに組み合わせる！
+      const allSingles = [
+        'photo_silhouette', 'tall_slot', 'jump_slot', 'corner_gap', 'tilted_slot', 'low_bar', 'shark_fin'
+      ];
+      const rRoll = this.rng();
+      const comboChance = this.speedLevel === 0 ? 0.30 : (this.speedLevel === 1 ? 0.58 : (this.speedLevel === 2 ? 0.80 : 0.90));
+      if (rRoll < comboChance) {
+        type = 'wall_action_combo';
       } else {
-        // Lv.3+ クライマックス：全ギミック総動員の複合連続ラッシュ！
-        seqPool = [
-          'wall_action_combo', 'wall_action_combo', 'wall_action_combo',
-          'triple_hurdle', 'shark_hurdle_combo', 'shark_hurdle_combo',
-          'photo_silhouette', 'jump_slot', 'tilted_slot', 'tall_slot'
-        ];
+        type = allSingles[Math.floor(this.rng() * allSingles.length)];
       }
-      type = seqPool[Math.floor(this.rng() * seqPool.length)];
     }
 
     // v14.0: 赤・黄・水色の3色からランダム選択！（キャンディロールハードルも3色ランダム！）
@@ -675,111 +659,185 @@ export class WallHoleGame {
       wall.cpuNeedsJump = true;
       wall.cpuJumpZ = 0.14 + this.rng() * 0.05;
     } else if (type === 'wall_action_combo') {
-      // v14.5 ミックスLv.2+解禁：全ギミック複合連続出し（ハードル／サメ ⇄ 四角壁／斜め壁／実写シルエット壁！）
-      const hazardFirst = this.rng() < 0.5;
-      const hazardIsShark = this.rng() < 0.5;
-      const subWallKinds = this.speedLevel >= 3
-        ? ['photo_silhouette', 'tilted_slot', 'tall_slot', 'corner_gap']
-        : ['tall_slot', 'tilted_slot', 'corner_gap'];
-      const subKind = subWallKinds[Math.floor(this.rng() * subWallKinds.length)];
-      const subPal = pickRandomPalette();
-      const subWall = {
-        num: this.wallIndex * 100 + 1,
-        type: subKind,
-        palette: subPal,
-        holeX: 0,
-        holeW: Math.max(128, Math.min(174, Math.round(reqW + 66 - tighten))),
-        holeTop: 132,
-        holeCenterH: 98,
-        holeH: 196,
-        tiltRad: 0,
-        isJumpSilhouette: false,
-        twinHoles: null,
-        fitToleranceX: Math.max(46, 56 - tighten * 0.4),
-        fitToleranceH: 52,
-        fitToleranceAng: 0.50,
-        splatsOnWall: []
-      };
-      let subCpuX = 0;
-      let subCpuAng = 0;
-      let subCpuJump = false;
-      if (subKind === 'photo_silhouette') {
-        const p1OnLeft = this.rng() < 0.5;
-        const leftX = Math.round(-115 + (this.rng() - 0.5) * 22);
-        const rightX = Math.round(115 + (this.rng() - 0.5) * 22);
-        const p1Tilt = FULL_360_SNAP_ANGLES[Math.floor(this.rng() * FULL_360_SNAP_ANGLES.length)];
-        const p2Tilt = FULL_360_SNAP_ANGLES[Math.floor(this.rng() * FULL_360_SNAP_ANGLES.length)];
-        const p1Slot = { owner: 'p1', fighter: this.p1Fighter, holeX: p1OnLeft ? leftX : rightX, holeCenterH: CHAR_STAND_H + 4, tiltRad: p1Tilt };
-        const p2Slot = { owner: 'p2', fighter: this.p2Fighter, holeX: p1OnLeft ? rightX : leftX, holeCenterH: CHAR_STAND_H + 4, tiltRad: p2Tilt };
-        subWall.twinHoles = p1OnLeft ? [p1Slot, p2Slot] : [p2Slot, p1Slot];
-        subWall.silhouetteFighter = this.p1Fighter;
-        subWall.holeX = p1Slot.holeX;
-        subWall.tiltRad = p1Slot.tiltRad;
-        subWall.holeCenterH = CHAR_STAND_H + 4;
-        subWall.holeW = Math.max(122, Math.round(reqW + 46));
-        subWall.holeH = 148;
-        subCpuX = p2Slot.holeX + (this.rng() - 0.5) * 14;
-        subCpuAng = p2Slot.tiltRad + (this.rng() - 0.5) * 0.14;
-      } else if (subKind === 'tilted_slot') {
-        const tiltedSnapAngles = [-Math.PI / 4, Math.PI / 4];
-        subWall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
-        subWall.holeW = Math.max(118, Math.min(136, Math.round(reqW + 50 - tighten * 0.5)));
-        subWall.holeH = 148;
-        subWall.holeCenterH = 58; // v14.8 地上キャラ重心(54)に合わせた床貫通斜めゲート！
-        const minX = subWall.tiltRad < 0 ? -125 : -85;
-        const maxX = subWall.tiltRad < 0 ? 85 : 125;
-        subWall.holeX = Math.round(minX + this.rng() * (maxX - minX));
-        subCpuX = subWall.holeX + (this.rng() - 0.5) * 20;
-        subCpuAng = subWall.tiltRad + (this.rng() - 0.5) * 0.14;
-      } else if (subKind === 'corner_gap') {
-        const side = this.rng() > 0.5 ? 1 : -1;
-        subWall.holeX = side * Math.round(RUNWAY_HALF_W - subWall.holeW * 0.5 - 10);
-        subWall.holeTop = 132;
-        subCpuX = subWall.holeX + (this.rng() - 0.5) * 18;
-        subCpuAng = slim2.bestAng;
-      } else {
-        subWall.holeX = Math.round((this.rng() - 0.5) * 224);
-        subWall.holeTop = 132;
-        subCpuX = subWall.holeX + (this.rng() - 0.5) * 18;
-        subCpuAng = slim2.bestAng;
+      // v15.0 完全ランダム複合コンボ生成器（全ギミック横断＋クリア不可組み合わせ自動除外＆安全間隔計算！）
+      const comboLen = (this.speedLevel >= 2 && this.rng() < (this.speedLevel >= 3 ? 0.52 : 0.34)) ? 3 : 2;
+      const wallSubKinds = ['photo_silhouette', 'photo_silhouette_jump', 'tall_slot', 'jump_slot', 'corner_gap', 'tilted_slot'];
+      const actionSubKinds = ['hurdle', 'shark'];
+      const allPartKinds = [...actionSubKinds, ...wallSubKinds];
+
+      // クリア不可除外ルール：
+      // 1) 「壁 → 壁」の直結は後ろの穴が視認困難＆回転2連で理不尽になりやすいため禁止（必ず間にポール/サメを挟むか、壁は最大1枚！）
+      // 2) 少なくとも1つは特徴的な組み合わせにし、完全ランダムで多彩な並びを生成！
+      const chosenKinds = [];
+      let wallCount = 0;
+      for (let idx = 0; idx < comboLen; idx++) {
+        const prev = idx > 0 ? chosenKinds[idx - 1] : null;
+        const prevIsWall = prev && wallSubKinds.includes(prev);
+        const allowWall = !prevIsWall && wallCount < 1;
+        const pool = allowWall ? allPartKinds : actionSubKinds;
+        const picked = pool[Math.floor(this.rng() * pool.length)];
+        chosenKinds.push(picked);
+        if (wallSubKinds.includes(picked)) wallCount++;
       }
 
       wall.barH = Math.round(52 + Math.min(9, this.speedLevel * 1.5));
-      const mkHazard = (offZ) => (hazardIsShark
-        ? { kind: 'shark', offsetZ: offZ, palette: pal, sharkDir: this.rng() < 0.5 ? 1 : -1, sharkPhase0: this.rng() * Math.PI * 2, resolved: false, cpuJumped: false }
-        : { kind: 'hurdle', offsetZ: offZ, palette: pal, resolved: false, cpuJumped: false });
-      const mkWallItem = (offZ) => ({
-        kind: 'wall',
-        offsetZ: offZ,
-        wallSpec: subWall,
-        cpuTargetX: subCpuX,
-        cpuTargetAng: subCpuAng,
-        cpuNeedsJump: subCpuJump,
-        resolved: false,
-        cpuJumped: false
-      });
 
-      // 着地→横移動・回転に十分な安全間隔を確保しつつ緊張感のある連続コンボ！
-      const gapAfterHazard = Math.max(0.72, Math.min(1.05, baseSpeedZ * (subKind === 'photo_silhouette' ? 88 : 74)));
-      const gapAfterWall = Math.max(0.46, Math.min(0.68, baseSpeedZ * 48));
-      if (hazardFirst) {
-        wall.hurdleGapZ = gapAfterHazard;
-        wall.seqItems = [mkHazard(0), mkWallItem(gapAfterHazard)];
-        wall.cpuTargetX = subCpuX;
-        wall.cpuTargetAng = subCpuAng;
-      } else {
-        wall.hurdleGapZ = gapAfterWall;
-        wall.seqItems = [mkWallItem(0), mkHazard(gapAfterWall)];
-        wall.cpuTargetX = subCpuX;
-        wall.cpuTargetAng = subCpuAng;
+      const buildSubWallSpec = (subKindRaw, seqIdx) => {
+        const isJumpSil = subKindRaw === 'photo_silhouette_jump';
+        const subKind = isJumpSil ? 'photo_silhouette' : subKindRaw;
+        const subPal = pickRandomPalette();
+        const subWall = {
+          num: this.wallIndex * 100 + seqIdx + 1,
+          type: subKind,
+          palette: subPal,
+          holeX: 0,
+          holeW: Math.max(128, Math.min(174, Math.round(reqW + 66 - tighten))),
+          holeBottom: 0,
+          holeTop: 132,
+          holeCenterH: 58,
+          holeH: 148,
+          tiltRad: 0,
+          isJumpSilhouette: isJumpSil,
+          twinHoles: null,
+          fitToleranceX: Math.max(46, 56 - tighten * 0.4),
+          fitToleranceH: 52,
+          fitToleranceAng: 0.48,
+          splatsOnWall: []
+        };
+        let subCpuX = 0;
+        let subCpuAng = 0;
+        let subCpuJump = false;
+        if (subKind === 'photo_silhouette') {
+          const p1OnLeft = this.rng() < 0.5;
+          const leftX = Math.round(-115 + (this.rng() - 0.5) * 22);
+          const rightX = Math.round(115 + (this.rng() - 0.5) * 22);
+          const p1Tilt = FULL_360_SNAP_ANGLES[Math.floor(this.rng() * FULL_360_SNAP_ANGLES.length)];
+          const p2Tilt = FULL_360_SNAP_ANGLES[Math.floor(this.rng() * FULL_360_SNAP_ANGLES.length)];
+          const cH = isJumpSil ? (CHAR_STAND_H + 74) : (CHAR_STAND_H + 4);
+          const p1Slot = { owner: 'p1', fighter: this.p1Fighter, holeX: p1OnLeft ? leftX : rightX, holeCenterH: cH, tiltRad: p1Tilt };
+          const p2Slot = { owner: 'p2', fighter: this.p2Fighter, holeX: p1OnLeft ? rightX : leftX, holeCenterH: cH, tiltRad: p2Tilt };
+          subWall.twinHoles = p1OnLeft ? [p1Slot, p2Slot] : [p2Slot, p1Slot];
+          subWall.silhouetteFighter = this.p1Fighter;
+          subWall.holeX = p1Slot.holeX;
+          subWall.tiltRad = p1Slot.tiltRad;
+          subWall.holeCenterH = cH;
+          subWall.holeW = Math.max(122, Math.round(reqW + 46));
+          subWall.holeH = 148;
+          subCpuX = p2Slot.holeX + (this.rng() - 0.5) * 14;
+          subCpuAng = p2Slot.tiltRad + (this.rng() - 0.5) * 0.14;
+          subCpuJump = isJumpSil;
+        } else if (subKind === 'jump_slot') {
+          subWall.holeW = Math.max(126, Math.min(176, Math.round(reqW + 66 - tighten)));
+          subWall.holeX = Math.round((this.rng() - 0.5) * 220);
+          subWall.holeBottom = 74;
+          subWall.holeTop = 206;
+          subCpuX = subWall.holeX + (this.rng() - 0.5) * 20;
+          subCpuAng = slim2.bestAng;
+          subCpuJump = true;
+        } else if (subKind === 'tilted_slot') {
+          const tiltedSnapAngles = [-Math.PI / 4, Math.PI / 4];
+          subWall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
+          subWall.holeW = Math.max(118, Math.min(136, Math.round(reqW + 50 - tighten * 0.5)));
+          subWall.holeH = 148;
+          subWall.holeCenterH = 58;
+          const minX = subWall.tiltRad < 0 ? -125 : -85;
+          const maxX = subWall.tiltRad < 0 ? 85 : 125;
+          subWall.holeX = Math.round(minX + this.rng() * (maxX - minX));
+          subCpuX = subWall.holeX + (this.rng() - 0.5) * 20;
+          subCpuAng = subWall.tiltRad + (this.rng() - 0.5) * 0.14;
+        } else if (subKind === 'corner_gap') {
+          const side = this.rng() > 0.5 ? 1 : -1;
+          subWall.holeX = side * Math.round(RUNWAY_HALF_W - subWall.holeW * 0.5 - 10);
+          subWall.holeTop = 132;
+          subCpuX = subWall.holeX + (this.rng() - 0.5) * 18;
+          subCpuAng = slim2.bestAng;
+        } else {
+          subWall.holeX = Math.round((this.rng() - 0.5) * 224);
+          subWall.holeTop = 132;
+          subCpuX = subWall.holeX + (this.rng() - 0.5) * 18;
+          subCpuAng = slim2.bestAng;
+        }
+        return { subWall, subCpuX, subCpuAng, subCpuJump };
+      };
+
+      const isAirborneKind = (k) => k === 'hurdle' || k === 'shark' || k === 'jump_slot' || k === 'photo_silhouette_jump';
+      const computeSafeGapZ = (prevK, nextK) => {
+        if (wallSubKinds.includes(nextK)) {
+          // 後ろが壁（特に回転やジャンプを伴う壁）なら着地＋位置・角度合わせに十分な安全猶予を確保！
+          const isComplex = nextK === 'photo_silhouette' || nextK === 'photo_silhouette_jump' || nextK === 'tilted_slot';
+          return Math.max(0.72, Math.min(1.06, baseSpeedZ * (isComplex ? 88 : 74)));
+        }
+        if (wallSubKinds.includes(prevK)) {
+          // 壁の直後にポール／サメ：後ろが透けて見える＆壁抜け直後に着地→再ジャンプできる適正距離！
+          const prevAir = isAirborneKind(prevK);
+          return Math.max(prevAir ? 0.54 : 0.48, Math.min(0.76, baseSpeedZ * (prevAir ? 58 : 50)));
+        }
+        // ポール／サメ連続：着地＋再ジャンプできる爽快リズム間隔（最低0.55秒以上のクリア保証）
+        return Math.max(0.36, Math.min(0.62, safeComboGapZ));
+      };
+
+      const seqItems = [];
+      let accZ = 0;
+      let firstWallSpec = null;
+      let firstWallCpuX = Math.round((this.rng() - 0.5) * 140);
+      let firstWallCpuAng = 0;
+      for (let idx = 0; idx < chosenKinds.length; idx++) {
+        const k = chosenKinds[idx];
+        if (idx > 0) accZ += computeSafeGapZ(chosenKinds[idx - 1], k);
+        if (k === 'shark') {
+          seqItems.push({
+            kind: 'shark',
+            offsetZ: accZ,
+            palette: pickRandomPalette(),
+            sharkDir: this.rng() < 0.5 ? 1 : -1,
+            sharkPhase0: this.rng() * Math.PI * 2,
+            resolved: false,
+            cpuJumped: false
+          });
+        } else if (k === 'hurdle') {
+          seqItems.push({
+            kind: 'hurdle',
+            offsetZ: accZ,
+            palette: pickRandomPalette(),
+            resolved: false,
+            cpuJumped: false
+          });
+        } else {
+          const built = buildSubWallSpec(k, idx);
+          if (!firstWallSpec) {
+            firstWallSpec = built.subWall;
+            firstWallCpuX = built.subCpuX;
+            firstWallCpuAng = built.subCpuAng;
+          }
+          seqItems.push({
+            kind: 'wall',
+            offsetZ: accZ,
+            wallSpec: built.subWall,
+            cpuTargetX: built.subCpuX,
+            cpuTargetAng: built.subCpuAng,
+            cpuNeedsJump: built.subCpuJump,
+            resolved: false,
+            cpuJumped: false
+          });
+        }
       }
-      wall.holeX = subWall.holeX;
-      wall.holeW = subWall.holeW;
-      wall.holeTop = subWall.holeTop;
-      wall.tiltRad = subWall.tiltRad;
+
+      wall.seqItems = seqItems;
+      wall.hurdleGapZ = seqItems.length > 1 ? seqItems[1].offsetZ : 0.48;
+      wall.cpuTargetX = firstWallCpuX;
+      wall.cpuTargetAng = firstWallCpuAng;
+      if (firstWallSpec) {
+        wall.holeX = firstWallSpec.holeX;
+        wall.holeW = firstWallSpec.holeW;
+        wall.holeTop = firstWallSpec.holeTop;
+        wall.tiltRad = firstWallSpec.tiltRad;
+      } else {
+        wall.holeX = 0;
+        wall.holeW = RUNWAY_HALF_W * 2;
+      }
       wall.cpuNeedsJump = true;
       wall.cpuJumpZ = 0.15 + this.rng() * 0.04;
-      wall.hintText = '複合コンボ！カベ抜け＆ジャンプを連続で決めろ！';
+      wall.hintText = '複合ランダムコンボ！カベ抜け＆ジャンプを連続で決めろ！';
     } else if (type === 'shark_fin') {
       // v14.0 左右に動き続ける暗めリアルカラー3Dサメ背ビレハザード！
       wall.barH = Math.round(52 + Math.min(9, this.speedLevel * 1.5));
@@ -1120,6 +1178,18 @@ export class WallHoleGame {
       this.dragging = this.activeDrags.size > 0;
     };
 
+    this.onWheel = (e) => {
+      if (this.paused || this.readyLocked || this.finished) return;
+      if (e.cancelable) e.preventDefault();
+      if ((e.deltaY || 0) < 0) this.rotateLeft();
+      else if ((e.deltaY || 0) > 0) this.rotateRight();
+    };
+    this.onContextMenu = (e) => {
+      if (this.paused || this.readyLocked || this.finished) return;
+      e.preventDefault();
+      this.rotateRight();
+    };
+
     this.canvas.addEventListener('mousedown', this.onDown);
     window.addEventListener('mousemove', this.onMove);
     window.addEventListener('mouseup', this.onUp);
@@ -1127,6 +1197,8 @@ export class WallHoleGame {
     window.addEventListener('touchmove', this.onMove, { passive: false });
     window.addEventListener('touchend', this.onUp);
     window.addEventListener('touchcancel', this.onCancel);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.canvas.addEventListener('contextmenu', this.onContextMenu);
   }
 
   unlockAfterGo() {
@@ -2179,16 +2251,17 @@ export class WallHoleGame {
     const R = RUNWAY_HALF_W;
     const H = WALL_HEIGHT;
 
-    // 共通ヘルパー：立体マット3D壁本体（実写シルエット／キャラ身長四角ドア／斜め壁）を任意Zで描画！
-    const drawWallBodyAtZ = (subW, wz) => {
+    // 共通ヘルパー：立体マット3D壁本体（後ろに障害物がある壁だけほんのり半透過で透け表示し、白縁取りはクッキリ維持！）
+    const drawWallBodyAtZ = (subW, wz, bodyAlphaScale = 1.0) => {
       if (wz > WALL_SPAWN_Z + 0.14 || wz < -0.14) return;
       const wAlpha = wz < -0.01 ? Math.max(0, 1 - (-0.01 - wz) / 0.10) : tunnelFadeIn(wz);
       if (wAlpha <= 0.02) return;
       const wPal = subW.palette || pal;
       const wzB = wz + WALL_THICK_Z;
+      const bodyAlpha = wAlpha * bodyAlphaScale;
 
       ctx.save();
-      ctx.globalAlpha = wAlpha;
+      ctx.globalAlpha = bodyAlpha;
       // 立体壁の足元ソフト接地影
       const shL = this.project(L, 0, wz, view);
       const shR = this.project(R, 0, wz, view);
@@ -2279,6 +2352,7 @@ export class WallHoleGame {
         ctx.lineWidth = Math.max(1.2, 2.2 * fBL.p);
         ctx.stroke();
 
+        ctx.globalAlpha = wAlpha;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = Math.max(3.8, 8.6 * oBL.p);
         ctx.beginPath();
@@ -2333,7 +2407,8 @@ export class WallHoleGame {
         ctx.lineWidth = Math.max(1.2, 2.2 * botP.p);
         ctx.stroke();
 
-        // 通り抜ける天井四角穴の全周4辺に太線白縁取り！
+        // 通り抜ける天井四角穴の全周4辺に太線白縁取り！（透け壁でも穴の形は100%くっきり！）
+        ctx.globalAlpha = wAlpha;
         const oBL = this.project(hL, hBot, wz, view);
         const oTL = this.project(hL, hTop, wz, view);
         const oTR = this.project(hR, hTop, wz, view);
@@ -2448,6 +2523,7 @@ export class WallHoleGame {
         ctx.stroke();
 
         // 床面は開け、斜めゲートの3辺（左斜め→屋根→右斜め）のみ太線白縁取り！
+        ctx.globalAlpha = wAlpha;
         const [gFL, gTL, gTR, gFR] = getTiltedGatePoints(wz);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
@@ -2485,7 +2561,10 @@ export class WallHoleGame {
         if (it.kind === 'shark') {
           drawSharkHazardAtZ(iz, it.sharkDir, it.sharkPhase0);
         } else if (it.kind === 'wall' && it.wallSpec) {
-          drawWallBodyAtZ(it.wallSpec, iz);
+          // v15.0: 後ろに未解決のポール／サメ等の障害物がある壁だけほんのり半透過（透け表示）して後ろを見やすくする！
+          const hasObstacleBehind = items.some((other, otherIdx) => otherIdx > i && !other.resolved);
+          const alphaScale = hasObstacleBehind ? (it.wallSpec.type === 'photo_silhouette' ? 0.68 : 0.60) : 1.0;
+          drawWallBodyAtZ(it.wallSpec, iz, alphaScale);
         } else {
           drawCandyHurdleAtZ(iz, it.palette || pal);
         }
@@ -3126,6 +3205,8 @@ export class WallHoleGame {
     window.removeEventListener('touchmove', this.onMove);
     window.removeEventListener('touchend', this.onUp);
     window.removeEventListener('touchcancel', this.onCancel);
+    this.canvas.removeEventListener('wheel', this.onWheel);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
     this.activeDrags?.clear();
     this.canvas.width = 1080;
     this.canvas.height = 1080;
