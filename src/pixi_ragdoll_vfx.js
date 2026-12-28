@@ -14,6 +14,7 @@ export const RAGDOLL_PIXI_VFX_ASSETS = {
   crescent_slash: '/assets/vfx/ragdoll/vfx_crescent_slash_soft.png',
   double_claw: '/assets/vfx/ragdoll/vfx_double_claw_soft.png',
   cross_glint: '/assets/vfx/ragdoll/vfx_cross_glint_soft.png',
+  diamond_flash: '/assets/vfx/ragdoll/vfx_diamond_flash_soft.png',
   burst_outer: '/assets/vfx/ohajiki/burst_outer_soft.png',
   burst_core: '/assets/vfx/ohajiki/burst_core_soft.png',
   shock_ring: '/assets/vfx/ohajiki/shock_ring_soft.png',
@@ -94,6 +95,7 @@ export function renderRagdollPixiVfx(pixiHost, game, view, now) {
   const texCrescent = pixiHost.getTexture('crescent_slash');
   const texClaw = pixiHost.getTexture('double_claw');
   const texCrossGlint = pixiHost.getTexture('cross_glint');
+  const texDiamondFlash = pixiHost.getTexture('diamond_flash');
   const texBurstOuter = pixiHost.getTexture('burst_outer');
   const texBurstCore = pixiHost.getTexture('burst_core');
   const texShockRing = pixiHost.getTexture('shock_ring');
@@ -119,50 +121,66 @@ export function renderRagdollPixiVfx(pixiHost, game, view, now) {
     const isHurt = now < f.hurtUntil || f.hp <= 0;
 
     // (A) 3すくみ予備動作テレグラフ：
-    //     ・強攻撃（キック／投げ）：案A（黄金十字の一点収束キラッ！＋内向き収束リング）＋案B（オレンジ全身リム発光はdrawFighter側）
-    //     ・弱攻撃（パンチ／アッパー）：弱・案2（ローズピンク全身リム発光のみ！十字キラッは出さず明確区別！）
+    //     ・強攻撃（キック／投げ）：案Aひし形フラッシュ × 動き案2（ギュッと溜め⇒ドパッ閃光・コンパクトサイズ！）＋全身リム発光
+    //     ・弱攻撃（パンチ／アッパー）：弱・案2（ローズピンク全身リム発光のみ！ひし形フラッシュは出さず明確区別！）
     if (act && ph.phase === 'startup' && (act.kind === 'kick' || act.kind === 'throw')) {
       const prog = clamp01(ph.progress);
-      const tx = f.x + f.facing * 26;
+      const tx = f.x + f.facing * 28;
       const ty = f.y - 16;
+      const diaTex = texDiamondFlash || texCrossGlint || texBurstCore;
+      const baseDiam = 148; // 少し小さめ＆くっきり視認できるコンパクト黄金サイズ！
+      const easeOutBack = (t) => {
+        const x = clamp01(t);
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+      };
 
-      // 1) 外側から一点へギュッと縮む内向き収束リング（攻撃時の拡大波紋と真逆の動き！）
-      const ring = vfxPool.acquire(texShockRing);
-      if (ring) {
-        ring.position.set(tx, ty);
-        const ringDiam = 166 - easeOutCubic(prog) * 114;
-        const rs = ringDiam / Math.max(1, texShockRing.width);
-        ring.scale.set(rs, rs);
-        ring.rotation = -prog * 1.4 * f.facing;
-        ring.tint = 0xffae24;
-        ring.alpha = Math.min(0.86, 0.35 + Math.sin(prog * Math.PI) * 0.60);
-        ring.blendMode = 'normal';
+      const dia = vfxPool.acquire(diaTex);
+      if (dia) {
+        dia.position.set(tx, ty);
+        let sc = 1.0;
+        let rot = 0;
+        let al = 1.0;
+        if (prog < 0.52) {
+          // Phase 1: 外側から一点へギュッと収束タメ！
+          const u = easeOutCubic(prog / 0.52);
+          sc = 1.12 - 0.68 * u; // 1.12 -> 0.44
+          rot = 0.32 * (1 - u) * f.facing;
+          al = 0.34 + 0.56 * u;
+        } else if (prog < 0.84) {
+          // Phase 2: 臨界点で「ドパッ！」と一気に弾け光る2段階フラッシュ！
+          const u = (prog - 0.52) / 0.32;
+          sc = 0.44 + easeOutBack(Math.min(1, u * 1.32)) * 0.62; // 0.44 -> ~1.06
+          rot = 0;
+          al = 0.98;
+        } else {
+          // Phase 3: 攻撃発生直前にキレよくフェードアウト
+          const u = (prog - 0.84) / 0.16;
+          sc = 1.06 + 0.12 * u;
+          rot = 0;
+          al = Math.max(0, 1 - u);
+        }
+        const gs = (baseDiam * sc) / Math.max(1, diaTex.width);
+        dia.scale.set(gs, gs);
+        dia.rotation = rot;
+        dia.tint = prog >= 0.52 ? 0xffffff : 0xffe48a;
+        dia.alpha = al;
+        dia.blendMode = 'normal';
       }
 
-      // 2) 黄金の4芒星十字レンズフレア（一点収束キラッ！）
-      const glintTex = texCrossGlint || texBurstCore;
-      const glint = vfxPool.acquire(glintTex);
-      if (glint) {
-        glint.position.set(tx, ty);
-        const pop = prog < 0.32 ? (0.42 + easeOutCubic(prog / 0.32) * 0.78) : (1.20 - (prog - 0.32) * 0.28);
-        const diam = 176 * pop;
-        const gs = diam / Math.max(1, glintTex.width);
-        glint.scale.set(gs, gs);
-        glint.rotation = (prog - 0.5) * 0.22 * f.facing;
-        glint.tint = 0xfff3b0;
-        glint.alpha = Math.min(0.98, 0.55 + Math.sin(prog * Math.PI) * 0.45);
-        glint.blendMode = 'normal';
-      }
-
-      // 中心の極小ホットハイライト
-      const core = vfxPool.acquire(texBurstCore);
-      if (core) {
-        core.position.set(tx, ty);
-        const cs = (58 * (0.75 + 0.35 * Math.sin(prog * Math.PI))) / Math.max(1, texBurstCore.width);
-        core.scale.set(cs, cs);
-        core.tint = 0xffe46b;
-        core.alpha = 0.52;
-        core.blendMode = 'add';
+      // 2段階フラッシュ頂点（52%〜84%）のキラッと白熱コア閃光！
+      if (prog >= 0.50 && prog <= 0.90) {
+        const fu = (prog - 0.50) / 0.40;
+        const core = vfxPool.acquire(texBurstCore);
+        if (core) {
+          core.position.set(tx, ty);
+          const cs = (72 * (0.65 + 0.55 * Math.sin(fu * Math.PI))) / Math.max(1, texBurstCore.width);
+          core.scale.set(cs, cs);
+          core.tint = 0xfff4a8;
+          core.alpha = 0.68 * Math.sin(fu * Math.PI);
+          core.blendMode = 'add';
+        }
       }
     }
 

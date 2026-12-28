@@ -431,13 +431,13 @@ export class RagdollBrawlGame {
       };
     }
     if (kind === 'guard') {
-      // ガード完全持続（長押し中は時間切れなし！ジャスト受付も広めで気持ちよく反撃可能）
+      // v13.5 全タイプ完全統一ガード仕様（発生0ms・完全持続・全キャラ同一ジャスト受付480ms＆硬直！）
       return {
         startupMs: 0,
-        activeMs: isWeightType ? 680 : 580,
-        minActiveMs: isWeightType ? 230 : 190,
-        justWindowMs: isWeightType ? 580 : 480,
-        recoveryMs: isWeightType ? 145 : 165
+        activeMs: 580,
+        minActiveMs: 190,
+        justWindowMs: 480,
+        recoveryMs: 155
       };
     }
     // sp: タイプ別必殺技！
@@ -1095,10 +1095,9 @@ export class RagdollBrawlGame {
 
         defAct.counterTriggered = true;
         this.statsCounters[def.owner].counters++;
-        const isDefWeight = def.typeKey === 'weight';
-        const isDefRoll = def.typeKey === 'roll';
         const atkHasArmor = now < (atk.armorUntil || 0);
-        const rawCounterDmg = isDefWeight ? 11 : 9;
+        // v13.5 ジャストガード反撃も全タイプ同一基準に完全統一！（ダメージ9・ノックバック11.5・基本SP14）
+        const rawCounterDmg = 9;
         const counterDmg = Math.max(4, Math.round(rawCounterDmg * (atkHasArmor ? 0.65 : 1.0)));
 
         atk.hp = Math.max(0, atk.hp - counterDmg);
@@ -1109,12 +1108,12 @@ export class RagdollBrawlGame {
         atk.punchComboStep = 0;
         atk.punchComboUntil = 0;
 
-        const kb = (11.5 * (isDefWeight ? 1.25 : 1.0)) * (this.stageMode === 'ice' ? 1.32 : 1.0) * (atkHasArmor ? 0.45 : 1.0);
+        const kb = 11.5 * (this.stageMode === 'ice' ? 1.32 : 1.0) * (atkHasArmor ? 0.45 : 1.0);
         atk.vx = dir * kb;
         atk.vy = -4.2 * (atkHasArmor ? 0.4 : 1.0);
         atk.angVel = dir * 0.14;
 
-        this.addSpGauge(def, isDefRoll ? 16 : 14);
+        this.addSpGauge(def, 14);
         this.addSpGauge(atk, 3);
 
         this.flashes.push({ x: def.x + def.facing * 45, y: my, born: now, size: 285, style: 'parry', facing: def.facing });

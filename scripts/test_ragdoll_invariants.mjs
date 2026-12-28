@@ -244,7 +244,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
     gWgt.p2.maxHp === 118 && gPow.p1.maxHp === 100 &&
     tSpd.startupMs < tPow.startupMs &&
     tSpd.recoveryMs < tPow.recoveryMs &&
-    tGuardWgt.activeMs > tGuardSpd.activeMs &&
+    tGuardWgt.activeMs === tGuardSpd.activeMs &&
     gRoll.p1.spGauge > gPow.p1.spGauge + 4,
     `wgtHp=${gWgt.p2.maxHp}, spdSt=${tSpd.startupMs}<${tPow.startupMs}, rollSp=${gRoll.p1.spGauge.toFixed(1)}>${gPow.p1.spGauge.toFixed(1)}`
   );
@@ -1108,6 +1108,30 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
     'v13.4 回避案①：アッパー⇒空中強の無限ハメ完全防止（自動無敵）＆空中ガード受身TECH!で即スタン解除→着地即ガード',
     antiLoopOk && techWindowOpen && techTriggered && stunCleared && landedInGuard,
     `antiLoop=${antiLoopOk}, techWin=${techWindowOpen}, techTrig=${techTriggered}, stunClr=${stunCleared}, landGuard=${landedInGuard}`
+  );
+}
+
+// Test 27: v13.5 ガード性能の全4タイプ完全統一（発生・持続・ジャスト窓・硬直・反撃ダメージがPOWER/WEIGHT/SPEED/ROLL全一致！）
+{
+  const typeFighters = [F_POWER(), F_WEIGHT(), F_SPEED(), F_ROLL()];
+  const guardTimings = [];
+  const counterDmgs = [];
+  for (const tf of typeFighters) {
+    const { g } = createMatch('standard', { f1: tf, f2: F_POWER() });
+    guardTimings.push(JSON.stringify(g.getActionTimings(g.p1, 'guard')));
+    g.triggerAction('p1', 'guard');
+    advanceMs(g, 32);
+    g.triggerAction('p2', 'punch');
+    advanceMs(g, 360);
+    counterDmgs.push(g.p2.maxHp - g.p2.hp);
+    g.destroy();
+  }
+  const allTimingsEqual = guardTimings.every((s) => s === guardTimings[0]);
+  const allCounterDmgEqual = counterDmgs.every((d) => d === counterDmgs[0] && d === 9);
+  check(
+    'v13.5 ガード性能の全4タイプ完全統一（発生/持続/ジャスト窓/硬直/反撃ダメージ9HPが全タイプ一致）',
+    allTimingsEqual && allCounterDmgEqual,
+    `timings=${new Set(guardTimings).size}種, counterDmgs=[${counterDmgs.join(',')}]`
   );
 }
 
