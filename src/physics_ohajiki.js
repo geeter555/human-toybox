@@ -63,7 +63,9 @@ const CAT_WALL = 0x0004;
 const MASK_NORMAL = 0xFFFFFFFF;
 const MASK_SP_PASS_GIMMICK = 0xFFFFFFFF & ~CAT_GIMMICK; // ギミック貫通（壁とは衝突する：SPEED反射＆POWER被弾相手）
 const MASK_SP_PASS = 0xFFFFFFFF & ~(CAT_GIMMICK | CAT_WALL); // ギミック＋壁の両方を貫通粉砕
-const SUDDEN_DEATH_TURNS = 12; // 12ショット経過で全壁崩壊＋外周リング縮小サドンデス！
+const SUDDEN_DEATH_TURNS = 20; // 20ショット（各自10手）経過で全壁崩壊＋外周リング縮小サドンデス！
+const SUDDEN_DEATH_WARN_TURNS = 5; // 残り5ターン以下で画面警告＋カウントダウン強調表示！
+const ROLL_MAX_HOLE_AIM_DIST = 520; // ROLL必殺の開いた穴／ヒビ壁ロックオン射程（端から端スナイプを防止！）
 const ONLINE_TURN_SEC = 12.0;  // オンライン通信対戦のみ1手12秒
 const SIMUL_AIM_SEC = 6.0;     // 同時発射モードの狙いカウントダウン6秒
 
@@ -291,6 +293,8 @@ export class OhajikiGame {
 
     // 試合全体の制限時間なし！ターン経過でサドンデス＆外周リング縮小
     this.climaxTriggered = false;
+    this.sdWarningBanner = null;
+    this.lastSdWarnedRem = null;
     this.currentRingOutRadius = RING_OUT_RADIUS;
     this.shotTimer = null;
     this.hurryWarned = false;
@@ -3630,8 +3634,9 @@ export class OhajikiGame {
     if (attacker.rouletteHold) { attacker.rouletteHold = null; attacker.lastRouletteAt = now; }
     if (defender.rouletteHold) { defender.rouletteHold = null; defender.lastRouletteAt = now; }
 
-    // ターゲット方向選定：割れた壁の穴（正面から最も綺麗に抜ける穴を最優先！） ＞ ヒビ割れ壁 ＞ 一番近い壁
-    const findBestWallAngle = (filterFn, preferCleanEntry = false) => {
+    // ターゲット方向選定：射程内（ROLL_MAX_HOLE_AIM_DIST=540px以内）の開いた穴 ＞ 射程内のヒビ壁 ＞ 一番近い壁
+    // ※端から反対側の端（650px超）への過剰スナイプを防止しつつ、中距離〜中央からの穴狙い撃ちは確実に成立させる！
+    const findBestWallAngle = (filterFn, preferCleanEntry = false, maxDist = Infinity) => {
       let bestScore = Infinity;
       let bestAng = null;
       for (const w of this.walls) {
@@ -3643,6 +3648,7 @@ export class OhajikiGame {
         const vx = wx - cx;
         const vy = wy - cy;
         const d = Math.hypot(vx, vy);
+        if (d > maxDist) continue;
         const nx = Math.cos(w.theta);
         const ny = Math.sin(w.theta);
         // 投擲ベクトルと穴の外向き法線の整合度（1.0=真正面、小さいほど浅い角度で隣壁に引っ掛かりやすい）
@@ -3657,14 +3663,14 @@ export class OhajikiGame {
       }
       return bestAng;
     };
-    let targetAngle = findBestWallAngle((w) => w.hp <= 0, true);
+    let targetAngle = findBestWallAngle((w) => w.hp <= 0, true, ROLL_MAX_HOLE_AIM_DIST);
     let targetKind = 'hole';
     if (targetAngle === null) {
-      targetAngle = findBestWallAngle((w) => w.hp === 1, true);
+      targetAngle = findBestWallAngle((w) => w.hp === 1, true, ROLL_MAX_HOLE_AIM_DIST);
       targetKind = 'cracked';
     }
     if (targetAngle === null) {
-      targetAngle = findBestWallAngle(() => true, false) ?? Math.atan2(defender.position.y - ARENA_Y, defender.position.x - CENTER);
+      targetAngle = findBestWallAngle(() => true, false, Infinity) ?? Math.atan2(defender.position.y - ARENA_Y, defender.position.x - CENTER);
       targetKind = 'wall';
     }
 
@@ -3774,13 +3780,13 @@ export class OhajikiGame {
       this.addPopup('ヨロイ35%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
     }
 
-    // ゴツゴツ石床など摩擦が強いステージでも開いた穴へ確実に放り込めるよう空気抵抗補正を付与！
+    // ゴツゴツ石床など摩擦が強いステージでも射程内の開いた穴へしっかり放り込みつつ、端から端への過剰飛距離を抑えた適正バランス！
     const dragComp = Math.sqrt(Math.max(1.0, this.getStageDragMult()));
     const rawThrowSpd = Math.max(
-      targetKind === 'hole' ? 30 * dragComp : 26 * dragComp,
-      (26 + (defender.damage / 100) * 14) * dragComp
+      targetKind === 'hole' ? 24.5 * dragComp : 23.0 * dragComp,
+      (22.5 + (defender.damage / 100) * 13.5) * dragComp
     );
-    const throwSpd = Math.min(hasArmor ? 9.2 : 46, rawThrowSpd * (hasArmor ? 0.26 : 1.0));
+    const throwSpd = Math.min(hasArmor ? 8.8 : 37.5, rawThrowSpd * (hasArmor ? 0.26 : 1.0));
     const throwVx = Math.cos(targetAngle) * throwSpd;
     const throwVy = Math.sin(targetAngle) * throwSpd;
     Matter.Body.setPosition(defender, {
@@ -4026,22 +4032,22 @@ export class OhajikiGame {
       p1Card = { x: cssW / 2 - cardGap / 2 - cardW, y: cardY, w: cardW, h: cardH };
       p2Card = { x: cssW / 2 + cardGap / 2, y: cardY, w: cardW, h: cardH };
 
-      const arenaMinTop = cardY + cardH + 10;
+      const arenaMinTop = cardY + cardH + 28;
       const arenaAvailH = Math.max(200, cssH - arenaMinTop - 4);
       arenaDiameter = Math.min(cssW - 4, arenaAvailH);
       arenaCx = cssW / 2;
       // 縦に余裕のある縦長スマホでは土俵を上下均等バランスで中央配置し、下部の無駄余白を解消！
       const extraV = Math.max(0, arenaAvailH - arenaDiameter);
       arenaCy = arenaMinTop + extraV * 0.54 + arenaDiameter / 2;
-      subPillY = cardY + cardH + Math.min(18, Math.max(6, (arenaCy - arenaDiameter / 2 - (cardY + cardH)) * 0.45));
+      subPillY = cardY + cardH + 14;
     } else {
-      // PC・横画面：中央に3D光沢ROUNDエンブレム＋丸型土俵、左右に1P/2Pカード（右上設定ボタンと全解像度で完全非干渉！）
+      // PC・横画面：中央に3D光沢ROUNDエンブレム＋残ターンピル＋丸型土俵、左右に1P/2Pカード（右上設定ボタンと全解像度で完全非干渉！）
       const roundY = 4;
       const roundH = Math.min(84, Math.max(54, cssH * 0.122));
       const roundW = roundH * 2.28;
       roundRect = { x: (cssW - roundW) / 2, y: roundY, w: roundW, h: roundH };
 
-      const arenaMinTop = roundY + roundH + 6;
+      const arenaMinTop = roundY + roundH + 28;
       const arenaAvailH = Math.max(240, cssH - arenaMinTop - 4);
       arenaDiameter = Math.min(cssW - 12, arenaAvailH);
       const arenaR = arenaDiameter / 2;
@@ -4634,6 +4640,7 @@ export class OhajikiGame {
     if (this.activeSwing?.startAt) this.activeSwing.startAt += delta;
     if (this.activeSwing?.lastTickAt) this.activeSwing.lastTickAt += delta;
     if (this.turnCutin?.born) this.turnCutin.born += delta;
+    if (this.sdWarningBanner?.born) this.sdWarningBanner.born += delta;
     if (this.finishZoom?.startAt) this.finishZoom.startAt += delta;
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
@@ -4854,6 +4861,8 @@ export class OhajikiGame {
     }
     if (this.p1Wins % 3 === 0) {
       this.climaxTriggered = false;
+      this.sdWarningBanner = null;
+      this.lastSdWarnedRem = null;
       this.currentRingOutRadius = RING_OUT_RADIUS;
       this.roundTurnCount = 0;
       this.restoreAllWallsFull();
@@ -5074,6 +5083,8 @@ export class OhajikiGame {
       this.roundIndex++;
       this.roundTurnCount = 0;
       this.climaxTriggered = false;
+      this.sdWarningBanner = null;
+      this.lastSdWarnedRem = null;
       this.currentRingOutRadius = RING_OUT_RADIUS;
       this.activeItems = [];
       if (this.p1) this.p1._lastItemCheckPos = null;
@@ -5315,15 +5326,36 @@ export class OhajikiGame {
   }
 
   advanceSuddenDeathState() {
+    const remToSd = Math.max(0, SUDDEN_DEATH_TURNS - this.roundTurnCount);
+    // 残り5ターン以下（5〜1ターン）に入ったら画面警告バナー＆警戒SEを発火！
+    if (
+      !this.climaxTriggered &&
+      this.chaosMode !== 'hundred_slash' &&
+      this.chaosMode !== 'giant_raid' &&
+      remToSd >= 1 &&
+      remToSd <= SUDDEN_DEATH_WARN_TURNS &&
+      this.lastSdWarnedRem !== remToSd
+    ) {
+      this.lastSdWarnedRem = remToSd;
+      const now = performance.now();
+      this.sdWarningBanner = {
+        rem: remToSd,
+        born: now,
+        dur: remToSd === SUDDEN_DEATH_WARN_TURNS ? 1650 : 1250
+      };
+      playSE(remToSd <= 2 ? 'bumper' : 'cursor', remToSd <= 2 ? 0.85 : 0.78);
+    }
+
     if (this.roundTurnCount >= SUDDEN_DEATH_TURNS) {
+      this.sdWarningBanner = null;
       if (!this.climaxTriggered) {
         this.climaxTriggered = true;
         this.collapseAllRemainingWalls();
         setBgmIntensity('climax');
         playJingle('sudden_death', 0.62);
       }
-      // 12ターン目はまず全壁崩壊のみ（リング急縮小による理不尽な即死を防止！）
-      // 14ターン目以降、2ターンごとに穏やかに -16px ずつ縮小する
+      // 20ターン目はまず全壁崩壊のみ（リング急縮小による理不尽な即死を防止！）
+      // 22ターン目以降、2ターンごとに穏やかに -16px ずつ縮小する
       const overSteps = Math.max(0, Math.floor((this.roundTurnCount - SUDDEN_DEATH_TURNS) / 2));
       const nextR = Math.max(255, RING_OUT_RADIUS - overSteps * 16);
       this.currentRingOutRadius = nextR;
@@ -7177,19 +7209,28 @@ export class OhajikiGame {
     ctx.fillText(centerMainTxt, 0, 0, maxRoundTextW);
     ctx.restore();
 
-    // サブ通知ピル（カウントダウン／サドンデス直前／ハプニングなど必要な時のみ表示）
+    // サブ通知ピル（残ターン常時表示 ＋ 残り5ターン以下で脈動レッド×ゴールド警告カプセル！）
+    const now = performance.now();
     const pillY = layout.subPillY;
-    const drawSubPill = (w, fill, txtFill, txt, fontCss) => {
-      const ph = 22;
+    const drawSubPill = (w, fill, txtFill, txt, fontCss, opts = {}) => {
+      const ph = opts.h || 22;
+      ctx.save();
+      if (opts.pulseGlow) {
+        ctx.shadowColor = opts.pulseGlow;
+        ctx.shadowBlur = opts.pulseBlur || 12;
+      }
       ctx.fillStyle = fill;
-      ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.roundRect(roundCx - w / 2, pillY - ph / 2, w, ph, ph / 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = opts.borderCol || '#1c103b';
+      ctx.lineWidth = opts.borderW || 2.4;
+      ctx.beginPath(); ctx.roundRect(roundCx - w / 2, pillY - ph / 2, w, ph, ph / 2); ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.stroke();
       ctx.font = fontCss;
       ctx.fillStyle = txtFill;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(txt, roundCx, pillY + 0.5, w - 12);
+      ctx.fillText(txt, roundCx, pillY + 0.5, w - 14);
+      ctx.restore();
     };
 
     if (this.shotTimer !== null) {
@@ -7200,17 +7241,101 @@ export class OhajikiGame {
     } else if (this.streamerCounterOn && !is100) {
       drawSubPill(196, '#ff6a00', '#ffffff', `通算 ${this.streamerStreakBase}人斬り!`, 'bold 11.5px "M PLUS Rounded 1c", sans-serif');
     } else if (this.climaxTriggered) {
-      drawSubPill(168, '#ff2442', '#ffe047', 'SUDDEN DEATH!!', '400 12px "Reggae One", "M PLUS Rounded 1c", sans-serif');
-    } else {
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.012);
+      drawSubPill(176, '#e11d48', '#ffe047', 'SUDDEN DEATH!!', '400 12px "Reggae One", "M PLUS Rounded 1c", sans-serif', {
+        borderCol: '#ffe066',
+        pulseGlow: `rgba(255, 42, 95, ${0.45 + pulse * 0.45})`,
+        pulseBlur: 12 + pulse * 6
+      });
+    } else if (isRaid) {
+      drawSubPill(188, 'rgba(24, 30, 78, 0.88)', '#ffffff', `護衛残り ${this.raidAllies.length}体 / ボス ${this.p1.damage}%`, 'bold 11.5px "M PLUS Rounded 1c", sans-serif', {
+        borderCol: 'rgba(255, 224, 118, 0.85)'
+      });
+    } else if (!is100) {
       const remToSd = Math.max(1, SUDDEN_DEATH_TURNS - this.roundTurnCount);
-      if (isRaid || remToSd <= 3) {
-        const subHint = isRaid
-          ? `護衛残り ${this.raidAllies.length}体 / ボス ${this.p1.damage}%`
-          : `サドンデスまであと${remToSd}手!`;
-        drawSubPill(174, remToSd <= 3 && !isRaid ? '#ff477e' : 'rgba(255, 255, 255, 0.94)', remToSd <= 3 && !isRaid ? '#ffffff' : '#1c103b', subHint, 'bold 11.5px "M PLUS Rounded 1c", sans-serif');
+      const isWarn = remToSd <= SUDDEN_DEATH_WARN_TURNS;
+      if (isWarn) {
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.014);
+        const warnFill = pulse > 0.5 ? '#dc2626' : '#f43f5e';
+        const warnTxt = `⚠ サドンデスまで あと${remToSd}ターン!`;
+        drawSubPill(218, warnFill, '#fff9d6', warnTxt, '900 11.5px "M PLUS Rounded 1c", sans-serif', {
+          h: 23,
+          borderCol: '#ffe066',
+          borderW: 2.5,
+          pulseGlow: `rgba(255, 56, 86, ${0.45 + pulse * 0.45})`,
+          pulseBlur: 12 + pulse * 6
+        });
+      } else {
+        const calmTxt = `サドンデスまで 残り${remToSd}ターン`;
+        drawSubPill(184, 'rgba(24, 32, 82, 0.86)', '#e2f1ff', calmTxt, '800 11px "M PLUS Rounded 1c", sans-serif', {
+          h: 21,
+          borderCol: 'rgba(255, 224, 118, 0.72)',
+          borderW: 1.8
+        });
       }
     }
     ctx.restore();
+
+    // 残り5ターン以下突入時の画面警告バナー（土俵上部へ配置し turnCutin ＆ HUD と完全0px非干渉！）
+    if (this.sdWarningBanner && !this.climaxTriggered && !this.koSequence && !this.coinToss) {
+      const wb = this.sdWarningBanner;
+      const el = now - wb.born;
+      if (el >= wb.dur) {
+        this.sdWarningBanner = null;
+      } else if (el >= 0) {
+        const p = el / wb.dur;
+        const alpha = p < 0.14 ? (p / 0.14) : (p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1);
+        const popSc = p < 0.14 ? (0.84 + 0.16 * easeOutBack(p / 0.14)) : 1;
+        const bannerW = Math.min(layout.cssW - 24, 392);
+        const bannerH = 54;
+        const bannerY = Math.round(layout.arenaCy - layout.arenaDiameter * 0.26);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(roundCx, bannerY);
+        ctx.scale(popSc, popSc);
+
+        ctx.shadowColor = 'rgba(180, 14, 46, 0.52)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 4;
+        const bg = ctx.createLinearGradient(-bannerW / 2, -bannerH / 2, bannerW / 2, bannerH / 2);
+        bg.addColorStop(0, '#991b1b');
+        bg.addColorStop(0.5, '#e11d48');
+        bg.addColorStop(1, '#991b1b');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.roundRect(-bannerW / 2, -bannerH / 2, bannerW, bannerH, 16);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        ctx.strokeStyle = '#180d36';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(-bannerW / 2 + 2.5, -bannerH / 2 + 2.5, bannerW - 5, bannerH - 5, 13.5);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.font = '900 11px "Luckiest Guy", "M PLUS Rounded 1c", sans-serif';
+        ctx.strokeStyle = '#180d36';
+        ctx.lineWidth = 3.2;
+        ctx.fillStyle = '#ffe066';
+        ctx.strokeText('WARNING!! SUDDEN DEATH APPROACHING', 0, -12, bannerW - 24);
+        ctx.fillText('WARNING!! SUDDEN DEATH APPROACHING', 0, -12, bannerW - 24);
+
+        ctx.font = '900 18.5px "M PLUS Rounded 1c", sans-serif';
+        ctx.lineWidth = 4.6;
+        ctx.fillStyle = '#ffffff';
+        const mainWarn = `サドンデスまで あと ${wb.rem} ターン！`;
+        ctx.strokeText(mainWarn, 0, 10, bannerW - 24);
+        ctx.fillText(mainWarn, 0, 10, bannerW - 24);
+        ctx.restore();
+      }
+    }
   }
 
   drawProQuipBalloons(ctx, now) {

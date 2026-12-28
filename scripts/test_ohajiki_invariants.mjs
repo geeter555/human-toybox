@@ -362,11 +362,11 @@ test('ROLL ジャイアントスイング：開いた穴＋進路上バンパー
     holeWall.hp = 0;
     holeWall._removed = true;
     Matter.Composite.remove(g.engine.world, holeWall);
-    // わざと中心からズレた位置で掴み、さらに穴との直線上にバンパーともち床を配置！
+    // 射程内(520px以内)の中心からズレた位置で掴み、さらに穴との直線上にバンパーともち床を配置！
     const hx = CENTER + Math.cos(holeWall.theta) * 426;
     const hy = ARENA_Y + Math.sin(holeWall.theta) * 426;
-    const grabX = CENTER + 145;
-    const grabY = ARENA_Y + 110;
+    const grabX = CENTER + 125;
+    const grabY = ARENA_Y + 20;
     const midX = (grabX + hx) * 0.5;
     const midY = (grabY + hy) * 0.5;
     const obstacleBumper = Matter.Bodies.circle(midX, midY, 30, { isStatic: true, restitution: 1.2, label: 'bumper' });
@@ -801,15 +801,15 @@ test('フィニッシュズーム1ショット1回制限：氷床ロングスラ
 test('早期負け判定防止：サドンデス縮小で土俵上の静止キャラが即死しない＆リム上(d=466)で誤敗北しない', () => {
   virtualNowMs += 3000;
   const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
-  // 1) 土俵のフチ(d=418)に静止している状態で12ターン目サドンデス＆14ターン目縮小が起きても即負けしない！
+  // 1) 土俵のフチ(d=418)に静止している状態で20ターン目サドンデス＆26ターン目縮小が起きても即負けしない！
   Matter.Body.setPosition(g.p1, { x: CENTER + 418, y: ARENA_Y });
   Matter.Body.setPosition(g.p2, { x: CENTER - 120, y: ARENA_Y });
-  g.roundTurnCount = 12;
+  g.roundTurnCount = 20;
   g.advanceSuddenDeathState();
   g.checkLogic(virtualNowMs);
-  assert(!g.koSequence && g.p2Wins === 0, '12ターン目サドンデス突入で土俵上のキャラが即死した');
+  assert(!g.koSequence && g.p2Wins === 0, '20ターン目サドンデス突入で土俵上のキャラが即死した');
 
-  g.roundTurnCount = 18;
+  g.roundTurnCount = 26;
   g.advanceSuddenDeathState();
   g.checkLogic(virtualNowMs);
   assert(!g.koSequence && g.p2Wins === 0, 'サドンデス縮小で静止キャラが即死した');
@@ -1134,6 +1134,48 @@ test('CPU難易度3段階（weak / normal / strong）：設定保持と出力・
   const pullS = gS.computeCpuAimVector().pullDist;
   assert(Number.isFinite(pullW) && pullW > 0 && Number.isFinite(pullS) && pullS > 0, 'CPUショットベクトル算出に失敗');
   gW.destroy(); gN.destroy(); gS.destroy();
+});
+
+// --- TEST 31 (v12.28): ROLL必殺の端から端スナイプ抑止(520px射程制限) ＆ サドンデス20ターン化＋残り5ターン警告バナー ---
+test('v12.28 ROLL必殺の端から端スナイプ制限(520px射程) ＆ サドンデス20ターン化＋残り5ターン警告バナー', () => {
+  virtualNowMs += 2000;
+  // 1) 上端にのみ開いた穴がある状態で、反対側の下端(約670px先)で掴んだ場合は穴ロックオンせず近場壁へ投げる（0%なら生存！）
+  const gFar = createTestGame(F_ROLL, F_WEIGHT, { clearObstacles: true });
+  const topHole = gFar.walls[7];
+  topHole.hp = 0;
+  topHole._removed = true;
+  Matter.Composite.remove(gFar.engine.world, topHole);
+  Matter.Body.setPosition(gFar.p1, { x: CENTER, y: ARENA_Y + 230 });
+  Matter.Body.setPosition(gFar.p2, { x: CENTER + 24, y: ARENA_Y + 250 });
+  gFar.p2.damage = 0;
+  gFar.startGiantSwing(gFar.p1, gFar.p2, virtualNowMs);
+  assert(gFar.activeSwing?.targetKind === 'wall', `反対端(約670px先)の穴をロックオンしてしまった (kind=${gFar.activeSwing?.targetKind})`);
+  for (let k = 0; k < 140 && gFar.activeSwing; k++) {
+    virtualNowMs += FIXED_DT;
+    gFar.updateGiantSwing(virtualNowMs);
+  }
+  const rFar = runUntilSettledOrOut(gFar, 120);
+  assert(!rFar.p2Out, '反対端0%の相手がROLL必殺で端から端スナイプKOされてしまった');
+
+  // 2) サドンデスは14ターンでは未発動＆未警告、15ターン（残り5ターン）で警告バナー発火、20ターンでサドンデス突入！
+  const gSd = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  gSd.roundTurnCount = 14;
+  gSd.advanceSuddenDeathState();
+  assert(!gSd.climaxTriggered && !gSd.sdWarningBanner, '14ターン(残り6)でサドンデスまたは警告が誤発火した');
+
+  gSd.roundTurnCount = 15; // 残り5ターン！
+  gSd.advanceSuddenDeathState();
+  assert(!gSd.climaxTriggered && gSd.sdWarningBanner?.rem === 5, `15ターン(残り5)で警告バナーが発火しなかった (${JSON.stringify(gSd.sdWarningBanner)})`);
+
+  gSd.roundTurnCount = 19; // 残り1ターン！
+  gSd.advanceSuddenDeathState();
+  assert(!gSd.climaxTriggered && gSd.sdWarningBanner?.rem === 1, '19ターン(残り1)で警告が更新されなかった');
+
+  gSd.roundTurnCount = 20; // サドンデス突入！
+  gSd.advanceSuddenDeathState();
+  assert(gSd.climaxTriggered && !gSd.sdWarningBanner, '20ターン到達でサドンデスが発動しなかった');
+  gFar.destroy();
+  gSd.destroy();
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
