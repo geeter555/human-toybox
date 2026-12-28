@@ -26,6 +26,12 @@ export function getTiledObjectLayer(mapJson, layerName) {
   return Array.isArray(layer?.objects) ? layer.objects : [];
 }
 
+export const DEFAULT_OHAJIKI_FINISH_ZOOM_PROFILE = {
+  zeroBounce: { slowScale: 0.97, angleScale: 0.98, angleRad: 0.015, minExitSpd: 0.35, maxKoTimeMs: 2600 },
+  oneBounce: { enabled: true, minStartSpd: 7.0, slowScale: 0.94, angleScale: 0.96, angleRad: 0.032, minExitSpd: 1.2, minAngleExitSpd: 0.9, maxKoTimeMs: 2300 },
+  spPierce: { slowScale: 0.98, angleScale: 0.985, angleRad: 0.014, minExitSpd: 0.4, maxKoTimeMs: 2600 }
+};
+
 export function listOhajikiStageIds() {
   return Object.keys(ohajikiStagesBundle?.maps || { standard: true });
 }
@@ -45,6 +51,12 @@ export function getOhajikiStageSpec(themeKey = 'standard') {
 
   const stageId = props.stageId || 'standard';
   const paletteKey = props.paletteKey || stageId;
+  const rawFz = mapJson?.finishZoomProfile || {};
+  const finishZoomProfile = {
+    zeroBounce: { ...DEFAULT_OHAJIKI_FINISH_ZOOM_PROFILE.zeroBounce, ...(rawFz.zeroBounce || {}) },
+    oneBounce: { ...DEFAULT_OHAJIKI_FINISH_ZOOM_PROFILE.oneBounce, ...(rawFz.oneBounce || {}) },
+    spPierce: { ...DEFAULT_OHAJIKI_FINISH_ZOOM_PROFILE.spPierce, ...(rawFz.spPierce || {}) }
+  };
 
   return {
     id: stageId,
@@ -54,6 +66,7 @@ export function getOhajikiStageSpec(themeKey = 'standard') {
     restitutionMult: Number(props.restitutionMult) || 1.0,
     shotSpeedMult: Number(props.shotSpeedMult) || 1.0,
     spShotSpeedMult: Number(props.spShotSpeedMult) || 1.0,
+    finishZoomProfile,
     palette: getOhajikiPalette(paletteKey),
     arena: {
       centerX: Number(arenaObj?.x) || 500,

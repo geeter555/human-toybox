@@ -3081,6 +3081,7 @@ export class OhajikiGame {
     let lastBounceOtherId = null;
     let lastBounceTimeMs = -9999;
     let hitAtkAfterStart = false;
+    let piercedWall = false;
     let abortedByObstacleOrBounce = false;
 
     const registerBounce = (other) => {
@@ -3153,6 +3154,7 @@ export class OhajikiGame {
             const outX = Math.cos(w.theta);
             const outY = Math.sin(w.theta);
             if (canPierce) {
+              piercedWall = true;
               simSpVictimUntilMs = Math.min(simSpVictimUntilMs, simTimeMs + 260);
               simSpVictim.canPierceIntactWall = true;
               const pierceSpd = Math.max(22.0, spd * 0.96);
@@ -3180,6 +3182,7 @@ export class OhajikiGame {
           const heavyBreak = this.chaosMode === 'one_hit' || (simDef.damage >= 90 && spd >= heavyThreshold);
           w.simHp -= heavyBreak ? 2 : 1;
           if (w.simHp <= 0 && heavyBreak) {
+            piercedWall = true;
             w.simHp = 0;
             w.isSensor = true;
             w._predRemoved = true;
@@ -3308,44 +3311,94 @@ export class OhajikiGame {
           bounces: bounceCount,
           hitAtk: hitAtkAfterStart,
           exitSpd: curSpd,
-          margin: dDef - this.currentRingOutRadius
+          margin: dDef - this.currentRingOutRadius,
+          koTimeMs: simTimeMs,
+          piercedWall
         };
       }
       if (curSpd < 0.26 && shotAgeMs >= 260) {
-        return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
+        return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0, koTimeMs: simTimeMs, piercedWall };
       }
     }
-    return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0 };
+    return { ko: false, bounces: bounceCount, exitSpd: 0, margin: 0, koTimeMs: simTimeMs, piercedWall };
+  }
+
+  getFinishZoomProfile() {
+    return this.stageSpec?.finishZoomProfile || {
+      zeroBounce: { slowScale: 0.97, angleScale: 0.98, angleRad: 0.015, minExitSpd: 0.35, maxKoTimeMs: 2600 },
+      oneBounce: { enabled: true, minStartSpd: 7.0, slowScale: 0.94, angleScale: 0.96, angleRad: 0.032, minExitSpd: 1.2, minAngleExitSpd: 0.9, maxKoTimeMs: 2300 },
+      spPierce: { slowScale: 0.98, angleScale: 0.985, angleRad: 0.014, minExitSpd: 0.4, maxKoTimeMs: 2600 }
+    };
   }
 
   predictDefenderRingOut(defender, postVx, postVy, attacker = null) {
-    // v12.29: 0バウンド一直線（穴端・ギリ速度も取りこぼさない緩和マージン）＋
-    // 1バウンド反射KO（壁・バンパー・柱・角ポール1回反射のみ・厳格マージンで詐欺ズーム0件保証）の二段構え判定！
+    // v12.30: 統一物理シャドウ × ステージ別(standard/ice/stone)＆ケース別(spPierce/0バウンド/1バウンド)プロファイル分離判定！
+    // ・石床(高摩擦2.85): 穴際ギリ落下まで爽快にキャッチ（0B 速度98.5% / 脱出0.15）
+    // ・氷床(超低摩擦0.38): 2.2秒超のノロノロ長距離ドリフトを除外＆1B厳格化で詐欺ズーム＆気まずい間を同時解消
+    // ・標準土俵: 現行の黄金バランス（0B緩和＋1B厳格）を維持
+    // ・必殺壁貫通／ROLL投げ: 専用一直線プロファイル(spPierce)で取りこぼしゼロ
+    const profile = this.getFinishZoomProfile();
     const base = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 1.0);
     if (!base.ko || base.hitAtk || base.bounces > 1) return false;
 
     const ang = Math.atan2(postVy, postVx);
     const spd = Math.hypot(postVx, postVy);
+    const nowTs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const isSpVictimActive = Boolean(defender.spVictim && nowTs <= defender.spVictim.until);
 
     if (base.bounces === 0) {
-      // 0バウンド一直線：速度-3%・角度±0.86°・脱出速度0.35以上で安全通過確認（旧-5%/±1.6°/0.5から大幅緩和しつつ誤発動ゼロ）
-      const safeSlow = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 0.97);
-      if (!safeSlow.ko || safeSlow.hitAtk || safeSlow.bounces > 0 || safeSlow.exitSpd < 0.35) return false;
-      for (const da of [-0.015, 0.015]) {
-        const chk = this.runRingOutShadowRollout(defender, Math.cos(ang + da) * spd, Math.sin(ang + da) * spd, attacker, 0.98);
+      const cfg = (isSpVictimActive || base.piercedWall)
+        ? profile.spPierce
+        : profile.zeroBounce;
+      if (base.koTimeMs > cfg.maxKoTimeMs) return false;
+
+      const safeSlow = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, cfg.slowScale);
+      if (
+        !safeSlow.ko ||
+        safeSlow.hitAtk ||
+        safeSlow.bounces > 0 ||
+        safeSlow.exitSpd < cfg.minExitSpd ||
+        safeSlow.koTimeMs > cfg.maxKoTimeMs + 350
+      ) {
+        return false;
+      }
+      for (const da of [-cfg.angleRad, cfg.angleRad]) {
+        const chk = this.runRingOutShadowRollout(
+          defender,
+          Math.cos(ang + da) * spd,
+          Math.sin(ang + da) * spd,
+          attacker,
+          cfg.angleScale
+        );
         if (!chk.ko || chk.hitAtk || chk.bounces > 0) return false;
       }
       return true;
     }
 
-    // 1バウンド反射KO（壁・バンパー・柱・角ポールで1回だけ跳ねてそのまま穴へ落下）：
-    // 反射後の角度増幅を防ぐため、初速7.0以上・速度-6%・角度±1.83°・脱出速度1.2以上の厳格マージンで詐欺ズームを完全封殺！
-    if (spd < 7.0) return false;
-    const safeSlow1 = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 0.94);
-    if (!safeSlow1.ko || safeSlow1.hitAtk || safeSlow1.bounces > 1 || safeSlow1.exitSpd < 1.2) return false;
-    for (const da of [-0.032, 0.032]) {
-      const chk = this.runRingOutShadowRollout(defender, Math.cos(ang + da) * spd, Math.sin(ang + da) * spd, attacker, 0.96);
-      if (!chk.ko || chk.hitAtk || chk.bounces > 1 || chk.exitSpd < 0.9) return false;
+    // 1バウンド反射KO（ステージ別の反射リスクに応じた専用厳格プロファイル）
+    const cfg1 = profile.oneBounce;
+    if (!cfg1 || !cfg1.enabled) return false;
+    if (spd < cfg1.minStartSpd || base.koTimeMs > cfg1.maxKoTimeMs) return false;
+
+    const safeSlow1 = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, cfg1.slowScale);
+    if (
+      !safeSlow1.ko ||
+      safeSlow1.hitAtk ||
+      safeSlow1.bounces > 1 ||
+      safeSlow1.exitSpd < cfg1.minExitSpd ||
+      safeSlow1.koTimeMs > cfg1.maxKoTimeMs + 350
+    ) {
+      return false;
+    }
+    for (const da of [-cfg1.angleRad, cfg1.angleRad]) {
+      const chk = this.runRingOutShadowRollout(
+        defender,
+        Math.cos(ang + da) * spd,
+        Math.sin(ang + da) * spd,
+        attacker,
+        cfg1.angleScale
+      );
+      if (!chk.ko || chk.hitAtk || chk.bounces > 1 || chk.exitSpd < cfg1.minAngleExitSpd) return false;
     }
     return true;
   }

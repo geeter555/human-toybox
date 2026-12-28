@@ -1368,6 +1368,140 @@ test('v12.29 200回ランダム0/1バウンド詐欺ズーム0件 ＆ CPUタイ�
   gLay.destroy();
 });
 
+// --- TEST 33 (v12.30): ステージ別(standard/ice/stone)＆ケース別 Finish Zoom プロファイル分離 ＆ 全3ステージ300回ストレス ---
+test('v12.30 ステージ別(standard/ice/stone)＆ケース別Finish Zoomプロファイル分離 ＆ 全3ステージ300回詐欺ズーム0件', () => {
+  // 1) 各ステージ固有プロファイルが ohajiki_stages.json から正しくロードされ差別化されていること
+  const gStd = createTestGame(F_POWER, F_SPEED, { stageType: 'standard', clearObstacles: true });
+  const gIce = createTestGame(F_POWER, F_SPEED, { stageType: 'ice', clearObstacles: true });
+  const gStn = createTestGame(F_POWER, F_SPEED, { stageType: 'stone', clearObstacles: true });
+  const pStd = gStd.getFinishZoomProfile();
+  const pIce = gIce.getFinishZoomProfile();
+  const pStn = gStn.getFinishZoomProfile();
+  assert(pStn.zeroBounce.slowScale > pStd.zeroBounce.slowScale && pStd.zeroBounce.slowScale > pIce.zeroBounce.slowScale,
+    `0B slowScale のステージ差別化が崩れている (stone=${pStn.zeroBounce.slowScale}, std=${pStd.zeroBounce.slowScale}, ice=${pIce.zeroBounce.slowScale})`);
+  assert(pStn.zeroBounce.minExitSpd < pStd.zeroBounce.minExitSpd && pStd.zeroBounce.minExitSpd < pIce.zeroBounce.minExitSpd,
+    `0B minExitSpd のステージ差別化が崩れている (stone=${pStn.zeroBounce.minExitSpd}, std=${pStd.zeroBounce.minExitSpd}, ice=${pIce.zeroBounce.minExitSpd})`);
+  assert(pIce.oneBounce.minStartSpd > pStd.oneBounce.minStartSpd && pIce.zeroBounce.maxKoTimeMs < pStd.zeroBounce.maxKoTimeMs,
+    `氷床の1B初速＆到達時間上限の厳格化が反映されていない`);
+
+  // 2) 氷床ノロノロ長距離ドリフト除外（3秒以上かけてゆっくり滑るKOは気まずい間＆誤差防止のためズーム対象外！）
+  gIce.walls.forEach((w) => {
+    if (w.position.x > CENTER + 240) { w.hp = 0; w._removed = true; Matter.Composite.remove(gIce.engine.world, w); }
+  });
+  Matter.Body.setPosition(gIce.p1, { x: CENTER - 260, y: ARENA_Y + 180 });
+  Matter.Body.setPosition(gIce.p2, { x: CENTER - 220, y: ARENA_Y });
+  // ゆっくり長距離（約700px）を3秒超かけて滑る速度を探索
+  let slowDriftChecked = false;
+  for (let spd = 2.6; spd <= 5.2; spd += 0.2) {
+    const r = gIce.runRingOutShadowRollout(gIce.p2, spd, 0, gIce.p1, 1.0);
+    if (r.ko && r.bounces === 0 && r.koTimeMs > pIce.zeroBounce.maxKoTimeMs) {
+      assert(!gIce.predictDefenderRingOut(gIce.p2, spd, 0, gIce.p1),
+        `氷床の超スロードリフト(koTime=${Math.round(r.koTimeMs)}ms)でフィニッシュズームが誤許可された！`);
+      slowDriftChecked = true;
+      break;
+    }
+  }
+  assert(slowDriftChecked, '氷床スロードリフト検証条件を構成できなかった');
+
+  // 3) 石床の穴際ギリ転がり落ちキャッチ（標準より低い脱出速度0.20〜0.32帯でも石床なら確実に拾い＆100%場外KO！）
+  gStn.walls.forEach((w) => {
+    if (w.position.x > CENTER + 240) { w.hp = 0; w._removed = true; Matter.Composite.remove(gStn.engine.world, w); }
+  });
+  Matter.Body.setPosition(gStn.p1, { x: CENTER - 220, y: ARENA_Y + 180 });
+  Matter.Body.setPosition(gStn.p2, { x: CENTER + 320, y: ARENA_Y });
+  let stoneEdgeCaught = false;
+  for (let spd = 6.0; spd <= 24.0; spd += 0.08) {
+    const r = gStn.runRingOutShadowRollout(gStn.p2, spd, 0, gStn.p1, 1.0);
+    if (r.ko && r.bounces === 0 && r.exitSpd >= 0.20 && r.exitSpd < 1.2) {
+      if (gStn.predictDefenderRingOut(gStn.p2, spd, 0, gStn.p1)) {
+        Matter.Body.setVelocity(gStn.p2, { x: spd, y: 0 });
+        const act = runUntilSettledOrOut(gStn, 160);
+        assert(act.p2Out, `石床の穴際ギリ判定(exitSpd=${r.exitSpd.toFixed(2)})が実機で落ちなかった（詐欺ズーム）`);
+        stoneEdgeCaught = true;
+        break;
+      }
+    }
+  }
+  assert(stoneEdgeCaught, '石床の穴際ギリ転がり落ち確定KOでフィニッシュズームが拾えなかった');
+  gStd.destroy(); gIce.destroy(); gStn.destroy();
+
+  // 4) 全3ステージ（standard / ice / stone 各100回＝計300回）ランダム多障害物ストレス検証 → 詐欺ズーム0件！
+  let seed = 20261230;
+  const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const fighters = [F_POWER, F_SPEED, F_WEIGHT, F_ROLL];
+  const stageStats = {};
+
+  for (const st of ['standard', 'ice', 'stone']) {
+    let zooms = 0, kos = 0, fakes = 0, z0 = 0, z1 = 0;
+    const fakeList = [];
+    for (let i = 0; i < 100; i++) {
+      virtualNowMs += 2600;
+      const f1 = fighters[i % 4];
+      const f2 = fighters[(i + 1 + Math.floor(rand() * 3)) % 4];
+      const g = createTestGame(f1, f2, { stageType: st, clearObstacles: true });
+      const openCount = 1 + (i % 3);
+      const openIndices = new Set();
+      for (let k = 0; k < openCount; k++) openIndices.add(Math.floor(rand() * g.walls.length));
+      g.walls.forEach((w, idx) => {
+        if (openIndices.has(idx)) { w.hp = 0; w._removed = true; Matter.Composite.remove(g.engine.world, w); }
+        else w.hp = rand() < 0.35 ? 1 : 2;
+      });
+      if (i % 2 === 1) {
+        const bAng = rand() * Math.PI * 2;
+        const bDist = 90 + rand() * 140;
+        const bump = Matter.Bodies.circle(CENTER + Math.cos(bAng) * bDist, ARENA_Y + Math.sin(bAng) * bDist, 31, {
+          isStatic: true, restitution: 1.25, label: 'bumper'
+        });
+        bump.collisionFilter = { category: 0x0002, mask: 0xFFFFFFFF };
+        g.bumpers.push(bump);
+        Matter.Composite.add(g.engine.world, bump);
+      }
+      const defAng = rand() * Math.PI * 2;
+      const defR = 50 + rand() * 210;
+      const dx2 = CENTER + Math.cos(defAng) * defR;
+      const dy2 = ARENA_Y + Math.sin(defAng) * defR;
+      Matter.Body.setPosition(g.p2, { x: dx2, y: dy2 });
+      g.p2.damage = Math.floor(rand() * 200);
+      const shotAng = rand() * Math.PI * 2;
+      const p1Dist = 115 + rand() * 75;
+      let p1x = dx2 - Math.cos(shotAng) * p1Dist;
+      let p1y = dy2 - Math.sin(shotAng) * p1Dist;
+      if (Math.hypot(p1x - CENTER, p1y - ARENA_Y) > 270) {
+        const ca = Math.atan2(p1y - ARENA_Y, p1x - CENTER);
+        p1x = CENTER + Math.cos(ca) * 250;
+        p1y = ARENA_Y + Math.sin(ca) * 250;
+      }
+      Matter.Body.setPosition(g.p1, { x: p1x, y: p1y });
+      const aimAng = Math.atan2(dy2 - p1y, dx2 - p1x) + (rand() - 0.5) * 0.14;
+      const pull = 75 + rand() * 49;
+      let bType = -1;
+      const origP = g.predictDefenderRingOut.bind(g);
+      g.predictDefenderRingOut = (def, vx, vy, atk) => {
+        const ok = origP(def, vx, vy, atk);
+        if (ok) bType = g.runRingOutShadowRollout(def, vx, vy, atk, 1.0).bounces;
+        return ok;
+      };
+      const shot = g.computeVelocityForShot(g.p1, Math.cos(aimAng) * pull, Math.sin(aimAng) * pull, pull, false);
+      g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+      const res = runUntilSettledOrOut(g, st === 'ice' ? 420 : 240);
+      if (res.p2Out) kos++;
+      if (res.zoomTriggered) {
+        zooms++;
+        if (bType === 0) z0++; else if (bType === 1) z1++;
+        if (!res.p2Out) {
+          fakes++;
+          fakeList.push(`#${i}(b=${bType},dmg=${g.p2.damage})`);
+        }
+      }
+      g.destroy();
+    }
+    stageStats[st] = { kos, zooms, z0, z1, fakes };
+    assert(fakes === 0, `[${st}] 100回ランダムで詐欺ズームが ${fakes} 件発生: ${fakeList.join(', ')}`);
+    assert(zooms >= 4, `[${st}] 100回ランダムでズーム発動が少なすぎる (${zooms})`);
+  }
+  console.log(`    [v12.30 3ステージ計300回ストレス] standard=${JSON.stringify(stageStats.standard)} | ice=${JSON.stringify(stageStats.ice)} | stone=${JSON.stringify(stageStats.stone)}`);
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);
