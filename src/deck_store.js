@@ -52,9 +52,10 @@ export async function loadSavedDeck() {
         const upgraded = await generateStarterFighterAsync(sIdx);
         upgraded.id = f.id || upgraded.id;
         if (f.quips) upgraded.quips = f.quips;
+        // v14.6: 公式プリセット（6種技ポーズ＋変顔）を優先適用し、プリセット側が空の枠だけ旧登録を引き継ぐ
         if (f.actionDataUrls) {
           for (const k of ['punch', 'kick', 'guard', 'upper', 'throw', 'sp']) {
-            if (f.actionDataUrls[k]) {
+            if (f.actionDataUrls[k] && !upgraded.actionDataUrls?.[k]) {
               if (!upgraded.actionDataUrls) upgraded.actionDataUrls = {};
               if (!upgraded.actionImgs) upgraded.actionImgs = {};
               upgraded.actionDataUrls[k] = f.actionDataUrls[k];

@@ -14,7 +14,7 @@ export const DEFAULT_BORDER_OPTS = {
   outlineMode: 'thin'   // 'none' | 'thin' | 'bold'
 };
 export const BORDER_STYLE_VERSION = 2;
-export const STARTER_PHOTO_VERSION = 4;
+export const STARTER_PHOTO_VERSION = 5;
 
 export const QUIP_ICON_OPTIONS = ['💢', '🔥', '😱', '😎', '👑', '💀', '🤣', '⚡'];
 
@@ -1735,10 +1735,14 @@ export const STARTER_ROSTER = [
     index: 0,
     title: '手足バタバタ風車',
     imgUrl: '/assets/starters/starter_roll.png',
+    hurtImgUrl: '/assets/starters/presets/roll_hurt.png',
     actionImgUrls: {
-      punch: '/assets/starters/action_roll_punch.png',
-      kick: '/assets/starters/action_roll_kick.png',
-      guard: '/assets/starters/action_roll_guard.png'
+      punch: '/assets/starters/presets/roll_punch.png',
+      kick: '/assets/starters/presets/roll_kick.png',
+      guard: '/assets/starters/presets/roll_guard.png',
+      upper: '/assets/starters/presets/roll_upper.png',
+      throw: '/assets/starters/presets/roll_throw.png',
+      sp: '/assets/starters/presets/roll_sp.png'
     },
     dominantStat: 'spin',
     reason: '【バラエティ骨格診断】大の字ジャンプの広がりが扇風機レベル！ぶつかるたびゴロゴロ巻き込むROLL特化の遠心力お化け！',
@@ -1748,6 +1752,15 @@ export const STARTER_ROSTER = [
     index: 1,
     title: '四股踏み重戦車',
     imgUrl: '/assets/starters/starter_weight.png',
+    hurtImgUrl: '/assets/starters/presets/weight_hurt.png',
+    actionImgUrls: {
+      punch: '/assets/starters/presets/weight_punch.png',
+      kick: '/assets/starters/presets/weight_kick.png',
+      guard: '/assets/starters/presets/weight_guard.png',
+      upper: '/assets/starters/presets/weight_upper.png',
+      throw: '/assets/starters/presets/weight_throw.png',
+      sp: '/assets/starters/presets/weight_sp.png'
+    },
     dominantStat: 'weight',
     reason: '【バラエティ骨格診断】どっしり四股踏みの圧が異常！ちょっとやそっとじゃ吹っ飛ばないWEIGHT特化の重戦車ボディ！',
     quips: PRO_WRESTLING_PRESETS.king
@@ -1756,6 +1769,15 @@ export const STARTER_ROSTER = [
     index: 2,
     title: '必殺ストライカー',
     imgUrl: '/assets/starters/starter_power.png',
+    hurtImgUrl: '/assets/starters/presets/power_hurt.png',
+    actionImgUrls: {
+      punch: '/assets/starters/presets/power_punch.png',
+      kick: '/assets/starters/presets/power_kick.png',
+      guard: '/assets/starters/presets/power_guard.png',
+      upper: '/assets/starters/presets/power_upper.png',
+      throw: '/assets/starters/presets/power_throw.png',
+      sp: '/assets/starters/presets/power_sp.png'
+    },
     dominantStat: 'power',
     reason: '【バラエティ骨格診断】突き出た横蹴りが完全に凶器！触れた相手をギミックごと弾き飛ばすPOWER特化シルエット！',
     quips: PRO_WRESTLING_PRESETS.comedian
@@ -1764,6 +1786,15 @@ export const STARTER_ROSTER = [
     index: 3,
     title: '音速ピーン直立マン',
     imgUrl: '/assets/starters/starter_speed.png',
+    hurtImgUrl: '/assets/starters/presets/speed_hurt.png',
+    actionImgUrls: {
+      punch: '/assets/starters/presets/speed_punch.png',
+      kick: '/assets/starters/presets/speed_kick.png',
+      guard: '/assets/starters/presets/speed_guard.png',
+      upper: '/assets/starters/presets/speed_upper.png',
+      throw: '/assets/starters/presets/speed_throw.png',
+      sp: '/assets/starters/presets/speed_sp.png'
+    },
     dominantStat: 'speed',
     reason: '【バラエティ骨格診断】空気抵抗ゼロの真顔ピーン直立！壁反射でカッ飛ぶSPEED特化の超音速フォルム！',
     quips: PRO_WRESTLING_PRESETS.listener
@@ -1811,7 +1842,10 @@ function ensureDominantStarterStat(stats, domKey) {
 export async function generateStarterFighterAsync(index = 0) {
   const entry = STARTER_ROSTER[Math.abs(index) % STARTER_ROSTER.length];
   try {
-    const loadedImg = await decodeImageFromUrl(entry.imgUrl);
+    const [loadedImg, loadedHurtImg] = await Promise.all([
+      decodeImageFromUrl(entry.imgUrl),
+      entry.hurtImgUrl ? decodeImageFromUrl(entry.hurtImgUrl).catch(() => null) : Promise.resolve(null)
+    ]);
     if (!loadedImg || (loadedImg.naturalWidth || 0) < 32) {
       throw new Error('Starter image decode failed');
     }
@@ -1822,21 +1856,36 @@ export async function generateStarterFighterAsync(index = 0) {
     rctx.imageSmoothingEnabled = true;
     rctx.imageSmoothingQuality = 'high';
     rctx.drawImage(loadedImg, 0, 0, STICKER_SIZE, STICKER_SIZE);
+
+    let hurtRaw = null;
+    if (loadedHurtImg && (loadedHurtImg.naturalWidth || 0) >= 32) {
+      hurtRaw = document.createElement('canvas');
+      hurtRaw.width = STICKER_SIZE;
+      hurtRaw.height = STICKER_SIZE;
+      const hctx = hurtRaw.getContext('2d');
+      hctx.imageSmoothingEnabled = true;
+      hctx.imageSmoothingQuality = 'high';
+      hctx.drawImage(loadedHurtImg, 0, 0, STICKER_SIZE, STICKER_SIZE);
+    }
+
     const built = buildStickerAndStats(raw, {
       customTitle: entry.title,
-      quips: entry.quips
+      quips: entry.quips,
+      hurtSourceCanvas: hurtRaw
     });
     releaseTempCanvas(raw);
+    if (hurtRaw) releaseTempCanvas(hurtRaw);
     built.stats = ensureDominantStarterStat(built.stats, entry.dominantStat);
     built.poseReason = entry.reason;
     built.starterPhotoVersion = STARTER_PHOTO_VERSION;
-    // デフォルト技ポーズ写真（GAME 03 格ゲー用）が設定されていれば自動プリロード＆ステッカー化！
+
+    // プリセット4体すべてに公式カスタム技ポーズ6種（GAME 03 格ゲー用）を並列プリロード＆ステッカー化！
     if (entry.actionImgUrls) {
       built.actionDataUrls = {};
       built.actionImgs = {};
-      for (const actKey of ACTION_POSE_KEYS) {
+      await Promise.all(ACTION_POSE_KEYS.map(async (actKey) => {
         const url = entry.actionImgUrls[actKey];
-        if (!url) continue;
+        if (!url) return;
         try {
           const actImg = await decodeImageFromUrl(url);
           if (actImg && (actImg.naturalWidth || 0) >= 32) {
@@ -1853,7 +1902,7 @@ export async function generateStarterFighterAsync(index = 0) {
             built.actionImgs[actKey] = st.img;
           }
         } catch (_) { /* ignore */ }
-      }
+      }));
     }
     return built;
   } catch (_) {

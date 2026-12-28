@@ -270,6 +270,18 @@ export class WallHoleGame {
       );
     }
 
+    if (wall.type === 'jump_slot') {
+      // v14.6 天井四角穴（ジャンプで抜ける四角穴）：地上四角穴と同サイズ（幅holeW × 高さ132）をジャンプ頂点付近に配置！
+      const hBot = Number.isFinite(wall.holeBottom) ? wall.holeBottom : 74;
+      const hTop = Number.isFinite(wall.holeTop) ? wall.holeTop : (hBot + 132);
+      return (
+        px >= wall.holeX - wall.holeW / 2 - pad &&
+        px <= wall.holeX + wall.holeW / 2 + pad &&
+        ph >= hBot - pad &&
+        ph <= hTop + pad
+      );
+    }
+
     if (wall.type === 'corner_gap') {
       // v14.5 地上四角穴（隅っこ穴）：ジャンプ無しで越えられるキャラ身長サイズ（holeTop ≈ 132）
       return (
@@ -426,26 +438,26 @@ export class WallHoleGame {
         seqPool = [
           'photo_silhouette', 'photo_silhouette',
           'low_bar', 'double_hurdle', 'shark_fin',
-          'tall_slot', 'corner_gap', 'tilted_slot'
+          'tall_slot', 'jump_slot', 'corner_gap', 'tilted_slot'
         ];
       } else if (this.speedLevel === 1) {
         seqPool = [
           'photo_silhouette', 'photo_silhouette',
           'shark_hurdle_combo', 'double_hurdle', 'shark_fin',
-          'tall_slot', 'corner_gap', 'tilted_slot'
+          'tall_slot', 'jump_slot', 'corner_gap', 'tilted_slot'
         ];
       } else if (this.speedLevel === 2) {
         seqPool = [
           'photo_silhouette', 'wall_action_combo', 'wall_action_combo',
           'triple_hurdle', 'shark_hurdle_combo', 'double_hurdle',
-          'tall_slot', 'tilted_slot'
+          'tall_slot', 'jump_slot', 'tilted_slot'
         ];
       } else {
         // Lv.3+ クライマックス：全ギミック総動員の複合連続ラッシュ！
         seqPool = [
           'wall_action_combo', 'wall_action_combo', 'wall_action_combo',
           'triple_hurdle', 'shark_hurdle_combo', 'shark_hurdle_combo',
-          'photo_silhouette', 'tilted_slot', 'tall_slot'
+          'photo_silhouette', 'jump_slot', 'tilted_slot', 'tall_slot'
         ];
       }
       type = seqPool[Math.floor(this.rng() * seqPool.length)];
@@ -564,6 +576,17 @@ export class WallHoleGame {
       wall.hintText = '左右ドラッグでスリットを通れ！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.18;
+    } else if (type === 'jump_slot') {
+      // v14.6 天井四角穴：地上四角穴と完全に同じサイズ（幅holeW × 高さ132）をジャンプ頂点付近（74..206）に配置！
+      wall.holeW = Math.max(126, Math.min(176, Math.round(reqW + 66 - tighten)));
+      wall.holeX = Math.round((this.rng() - 0.5) * 224);
+      wall.holeBottom = 74;
+      wall.holeTop = 74 + 132; // 206（地上四角穴と完全同一高さ132！）
+      wall.hintText = 'ジャンプで天井四角穴へ飛び込め！';
+      wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 20;
+      wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.15;
+      wall.cpuNeedsJump = true;
+      wall.cpuJumpZ = Math.max(0.14, baseSpeedZ * 19);
     } else if (type === 'low_bar') {
       wall.barH = Math.round(54 + Math.min(10, this.speedLevel * 1.8));
       wall.holeX = 0;
@@ -692,8 +715,11 @@ export class WallHoleGame {
       } else if (subKind === 'tilted_slot') {
         const tiltedSnapAngles = [-Math.PI / 3, -Math.PI / 6, Math.PI / 6, Math.PI / 3];
         subWall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
+        subWall.holeW = Math.max(114, Math.min(134, Math.round(reqW + 46 - tighten * 0.6)));
+        subWall.holeH = 148;
+        const rotHalfH = Math.abs(subWall.holeW * 0.5 * Math.sin(subWall.tiltRad)) + Math.abs(subWall.holeH * 0.5 * Math.cos(subWall.tiltRad));
+        subWall.holeCenterH = Math.max(96, Math.ceil(rotHalfH + 6));
         subWall.holeX = Math.round((this.rng() - 0.5) * 180);
-        subWall.holeH = 208;
         subCpuX = subWall.holeX + (this.rng() - 0.5) * 20;
         subCpuAng = subWall.tiltRad + (this.rng() - 0.5) * 0.18;
       } else if (subKind === 'corner_gap') {
@@ -766,13 +792,15 @@ export class WallHoleGame {
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.2;
     } else {
+      // v14.6 tilted_slot（斜め長方形穴）：全4頂点が床(0)〜壁上端(270)内に完全収まる綺麗な幾何学長方形！
       const tiltedSnapAngles = [-Math.PI / 3, -Math.PI / 6, Math.PI / 6, Math.PI / 3];
       wall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
-      wall.holeW = Math.max(126, Math.min(168, Math.round(reqW + 62 - tighten)));
-      wall.holeH = 208;
+      wall.holeW = Math.max(114, Math.min(134, Math.round(reqW + 46 - tighten * 0.6)));
+      wall.holeH = 148;
+      const rotHalfH = Math.abs(wall.holeW * 0.5 * Math.sin(wall.tiltRad)) + Math.abs(wall.holeH * 0.5 * Math.cos(wall.tiltRad));
+      wall.holeCenterH = Math.max(96, Math.ceil(rotHalfH + 6));
       wall.holeX = Math.round((this.rng() - 0.5) * 184);
-      wall.holeCenterH = 98;
-      wall.hintText = '30°回転で斜めの脳カベにフィット！';
+      wall.hintText = '30°回転で斜め長方形の穴にフィット！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 24;
       wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.22;
     }
@@ -2163,6 +2191,66 @@ export class WallHoleGame {
         ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
         ctx.lineTo(oTR.x, oTR.y); ctx.lineTo(oBR.x, oBR.y);
         ctx.stroke();
+      } else if (subW.type === 'jump_slot') {
+        // v14.6 天井四角穴（ジャンプで抜ける四角穴）：地上四角穴と完全同サイズ（幅holeW × 高さ132）を空中にくっきり抜くマット3D壁！
+        const hL = Math.max(L + 8, subW.holeX - subW.holeW / 2);
+        const hR = Math.min(R - 8, subW.holeX + subW.holeW / 2);
+        const hBot = Number.isFinite(subW.holeBottom) ? subW.holeBottom : 74;
+        const hTop = Math.min(H - 12, Number.isFinite(subW.holeTop) ? subW.holeTop : (hBot + 132));
+        const buildJumpRectPath = (zPlane) => {
+          const pBL = this.project(L, 0, zPlane, view);
+          const pBR = this.project(R, 0, zPlane, view);
+          const pTR = this.project(R, H, zPlane, view);
+          const pTL = this.project(L, H, zPlane, view);
+          const oBL = this.project(hL, hBot, zPlane, view);
+          const oBR = this.project(hR, hBot, zPlane, view);
+          const oTR = this.project(hR, hTop, zPlane, view);
+          const oTL = this.project(hL, hTop, zPlane, view);
+          ctx.beginPath();
+          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
+          ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
+          ctx.closePath();
+          ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oBR.x, oBR.y);
+          ctx.lineTo(oTR.x, oTR.y); ctx.lineTo(oTL.x, oTL.y);
+          ctx.closePath();
+        };
+        const fTL = this.project(L, H, wz, view);
+        const fTR = this.project(R, H, wz, view);
+        const bTL = this.project(L, H, wzB, view);
+        const bTR = this.project(R, H, wzB, view);
+        if (bTL.y < fTL.y) {
+          ctx.fillStyle = wPal.top;
+          ctx.beginPath();
+          ctx.moveTo(fTL.x, fTL.y); ctx.lineTo(fTR.x, fTR.y);
+          ctx.lineTo(bTR.x, bTR.y); ctx.lineTo(bTL.x, bTL.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        for (let layer = 4; layer >= 1; layer--) {
+          buildJumpRectPath(wz + (WALL_THICK_Z * layer) / 4);
+          ctx.fillStyle = wPal.side;
+          ctx.fill('evenodd');
+        }
+        buildJumpRectPath(wz);
+        const botP = this.project(0, 0, wz, view);
+        ctx.fillStyle = wPal.front;
+        ctx.fill('evenodd');
+        ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
+        ctx.lineWidth = Math.max(1.2, 2.2 * botP.p);
+        ctx.stroke();
+
+        // 通り抜ける天井四角穴の全周4辺に太線白縁取り！
+        const oBL = this.project(hL, hBot, wz, view);
+        const oTL = this.project(hL, hTop, wz, view);
+        const oTR = this.project(hR, hTop, wz, view);
+        const oBR = this.project(hR, hBot, wz, view);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(3.8, 8.6 * oBL.p);
+        ctx.beginPath();
+        ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
+        ctx.lineTo(oTR.x, oTR.y); ctx.lineTo(oBR.x, oBR.y);
+        ctx.closePath();
+        ctx.stroke();
       } else if (subW.type === 'sky_arch') {
         const buildWallWithArchPath = (zPlane) => {
           const pBL = this.project(L, 0, zPlane, view);
@@ -2213,13 +2301,16 @@ export class WallHoleGame {
           const hh = subW.holeH * 0.5;
           const c = Math.cos(subW.tiltRad);
           const s = Math.sin(subW.tiltRad);
+          // v14.6: 4頂点を個別に床クランプせず中心Yを安全確保することで、歪みゼロの綺麗な平行長方形を厳密維持！
+          const rotHalfH = Math.abs(hw * s) + Math.abs(hh * c);
+          const safeCenterH = Math.max(rotHalfH + 6, Math.min(H - rotHalfH - 6, subW.holeCenterH || 104));
           const local = [
             { x: -hw, h: -hh }, { x: hw, h: -hh },
             { x: hw, h: hh }, { x: -hw, h: hh }
           ];
           return local.map((pt) => {
             const wx = subW.holeX + pt.x * c - pt.h * s;
-            const wh = Math.max(4, subW.holeCenterH + pt.x * s + pt.h * c);
+            const wh = safeCenterH + pt.x * s + pt.h * c;
             return this.project(wx, wh, zPlane, view);
           });
         };

@@ -385,12 +385,18 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const openTopLateJumpOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
   gSil.lanes.p1.jumpY = 86; // 頂点付近通過OK！
   const openTopApexOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
-  // v14.5 地上四角穴（tall_slot / corner_gap）はキャラ身長フィット（holeTop=132）：地上立ち通過OK＆頭上ジャンプ激突！
+  // v14.5/v14.6 地上四角穴(holeTop=132)＆天井四角穴(jump_slot: 74..206 同サイズ132)＆斜め長方形穴（歪みゼロ）検証！
   const rectSlotWall = { type: 'tall_slot', holeX: 0, holeW: 150, holeTop: 132, z: 0.01 };
   gSil.lanes.p1.x = 0; gSil.lanes.p1.angle = 0; gSil.lanes.p1.jumpY = 0;
   const openTopRectOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, rectSlotWall) === true;
 
-  // v14.5 ミックス段階複合化（Lv.2+で wall_action_combo＆triple_hurdle＆shark_hurdle_combo が解禁され描画例外ゼロ！）
+  const jumpRectWall = { type: 'jump_slot', holeX: 0, holeW: 150, holeBottom: 74, holeTop: 206, z: 0.01 };
+  gSil.lanes.p1.x = 0; gSil.lanes.p1.angle = 0; gSil.lanes.p1.jumpY = 0;
+  const jumpRectRejectsGround = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, jumpRectWall) === false;
+  gSil.lanes.p1.jumpY = 82;
+  const jumpRectClearsAir = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, jumpRectWall) === true;
+
+  // v14.5/v14.6 ミックス段階複合化（Lv.2+で wall_action_combo＆jump_slot＆tilted_slot が歪みゼロ・描画例外ゼロ！）
   const gMixEsc = new WallHoleGame(
     makeStubCanvas(720, 720),
     f1,
@@ -401,16 +407,26 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   gMixEsc.lanes.p1.passed = 15; // Lv.3 突入！
   let sawMixWallAction = false;
   let sawMixTripleOrShark = false;
+  let sawJumpSlot = false;
+  let tiltedRectClean = true;
   let mixEscRenderOk = true;
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 40; i++) {
     gMixEsc.spawnNextWall();
     const w = gMixEsc.currentWall;
     if (w.type === 'wall_action_combo' && w.seqItems?.some((it) => it.kind === 'wall')) sawMixWallAction = true;
     if (w.type === 'triple_hurdle' || w.type === 'shark_hurdle_combo') sawMixTripleOrShark = true;
+    if (w.type === 'jump_slot') {
+      sawJumpSlot = true;
+      if ((w.holeTop - w.holeBottom) !== 132) tiltedRectClean = false;
+    }
+    if (w.type === 'tilted_slot') {
+      const rotHalfH = Math.abs(w.holeW * 0.5 * Math.sin(w.tiltRad)) + Math.abs(w.holeH * 0.5 * Math.cos(w.tiltRad));
+      if (w.holeCenterH - rotHalfH < 2 || w.holeCenterH + rotHalfH > 268) tiltedRectClean = false;
+    }
     try { gMixEsc.render(virtualNowMs + i * 40); } catch (_) { mixEscRenderOk = false; }
   }
   gMixEsc.destroy();
-  const mixEscOk = sawMixWallAction && sawMixTripleOrShark && mixEscRenderOk;
+  const mixEscOk = sawMixWallAction && sawMixTripleOrShark && sawJumpSlot && tiltedRectClean && jumpRectRejectsGround && jumpRectClearsAir && mixEscRenderOk;
 
   // 狭幅320pxでも♡5HUDが例外なく描画できること
   let lives5RenderOk = true;
