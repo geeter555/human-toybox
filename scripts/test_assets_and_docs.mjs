@@ -170,6 +170,31 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 7: 準備画面のルールボタン＆CPU強さボタンに <small> 説明文が残存せず、ヘルプへ移設維持されていること
+{
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const prepRuleStart = indexHtml.indexOf('id="ohajiki-rule-picker"');
+  const prepRuleEnd = indexHtml.indexOf('<!-- 右パネル：デッキから使うキャラを選ぶ');
+  const prepRuleSection = (prepRuleStart >= 0 && prepRuleEnd > prepRuleStart)
+    ? indexHtml.slice(prepRuleStart, prepRuleEnd)
+    : '';
+  const hasSmallInRuleBtns = /<button\b[^>]*>[\s\S]*?<small>[\s\S]*?<\/button>/.test(prepRuleSection);
+  const cpuBtnsExact =
+    prepRuleSection.includes('data-cpudiff="weak" type="button">よわい</button>') &&
+    prepRuleSection.includes('data-cpudiff="normal" type="button">ふつう</button>') &&
+    prepRuleSection.includes('data-cpudiff="strong" type="button">つよい</button>');
+  const hasHelpRuleOptions =
+    mainJs.includes('COMMON_CPU_DIFF_RULE_OPTION') &&
+    mainJs.includes('ルール・設定オプション説明') &&
+    (mainJs.match(/ruleOptions:\s*\[/g) || []).length >= 6;
+  check(
+    '準備画面の全ルールボタン・CPU強さボタンから説明文(<small>)を排除しヘルプ内へ移設維持',
+    prepRuleSection.length > 0 && !hasSmallInRuleBtns && cpuBtnsExact && hasHelpRuleOptions,
+    `hasSmall=${hasSmallInRuleBtns}, cpuBtnsExact=${cpuBtnsExact}, hasHelpRuleOptions=${hasHelpRuleOptions}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

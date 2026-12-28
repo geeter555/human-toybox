@@ -6383,6 +6383,120 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn .stamp-svg-badge
   color: #1c103b;
 }
 
+/* 準備画面ルール・設定オプション解説（ヘルプモーダル移設分） */
+.ctx-rule-opts-grid {
+  display: grid;
+  gap: 8px;
+}
+.ctx-rule-opt-group {
+  background: #ffffff;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  padding: 8px 11px;
+  display: grid;
+  gap: 5px;
+}
+.ctx-rule-opt-group-title {
+  font-family: var(--font-heading);
+  font-size: 0.77rem;
+  color: #1c103b;
+  border-bottom: 1.5px dashed #d6e4ff;
+  padding-bottom: 3px;
+}
+.ctx-rule-opt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ctx-rule-opt-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #2b2149;
+}
+.ctx-rule-opt-pill {
+  display: inline-block;
+  background: #eef6ff;
+  border: 1.8px solid #1c103b;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #1c103b;
+  white-space: nowrap;
+}
+.ctx-rule-opt-desc {
+  font-weight: 700;
+}
+
+/* 準備画面ルールボタン＆CPU強さボタンの1行スッキリ統一レイアウト */
+.cpu-diff-opt-btn,
+.tier-tab-btn,
+.chaos-opt-btn,
+.win-opt-btn,
+.stage-opt-btn,
+.bigmode-opt-btn,
+.density-opt-btn,
+.bridge-stage-opt,
+.bridge-size-opt,
+.bridge-wind-opt,
+.bridge-time-opt,
+.rag-wins-opt,
+.rag-stage-opt,
+.wh-speed-opt,
+.fc-wins-opt,
+.fc-crowd-opt,
+.gp-course-btn {
+  min-height: 36px;
+  padding: 7px 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+  font-weight: 800;
+}
+#cpu-diff-rule-subblock .cpu-diff-opt-btn {
+  border-radius: 14px !important;
+  font-size: 0.8rem !important;
+  width: 100%;
+}
+@media (max-width: 640px) {
+  .cpu-diff-opt-btn,
+  .tier-tab-btn,
+  .chaos-opt-btn,
+  .win-opt-btn,
+  .stage-opt-btn,
+  .bigmode-opt-btn,
+  .density-opt-btn,
+  .bridge-stage-opt,
+  .bridge-size-opt,
+  .bridge-wind-opt,
+  .bridge-time-opt,
+  .rag-wins-opt,
+  .rag-stage-opt,
+  .wh-speed-opt,
+  .fc-wins-opt,
+  .fc-crowd-opt,
+  .gp-course-btn {
+    min-height: 34px;
+    padding: 6px 4px !important;
+  }
+  .ctx-rule-opt-list li {
+    font-size: 0.73rem;
+    gap: 6px;
+  }
+  .ctx-rule-opt-pill {
+    font-size: 0.67rem;
+    padding: 1px 7px;
+  }
+}
+
 .ctx-param-stack {
   display: grid;
   gap: 7px;

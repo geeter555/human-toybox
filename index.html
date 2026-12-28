@@ -379,18 +379,18 @@
           <div id="ohajiki-rule-picker" class="mp-info-block">
             <div class="mp-label">遊び方スタイル</div>
             <div class="style-tier-tabs">
-              <button id="btn-tier-normal" class="mini-pill tier-tab-btn active-tool" type="button">ふつうに遊ぶ<small>すぐ遊べる標準ルール</small></button>
-              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">カオスモード<small>一撃必殺・罠地獄・100人斬り</small></button>
+              <button id="btn-tier-normal" class="mini-pill tier-tab-btn active-tool" type="button">ふつうに遊ぶ</button>
+              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">カオスモード</button>
             </div>
 
             <div id="chaos-drawer-panel" class="chaos-drawer-panel hidden">
               <div class="chaos-mode-grid">
-                <button class="mini-pill chaos-opt-btn" data-chaos="one_hit">全員超吹っ飛び<small>開幕300%一撃必殺</small></button>
-                <button class="mini-pill chaos-opt-btn" data-chaos="gimmick_hell">ギミック地獄<small>罠18個＋毎手アイテム</small></button>
-                <button class="mini-pill chaos-opt-btn" data-chaos="hundred_slash">100人斬り耐久<small>連続乱入サバイバル</small></button>
+                <button class="mini-pill chaos-opt-btn" data-chaos="one_hit">全員超吹っ飛び</button>
+                <button class="mini-pill chaos-opt-btn" data-chaos="gimmick_hell">ギミック地獄</button>
+                <button class="mini-pill chaos-opt-btn" data-chaos="hundred_slash">100人斬り耐久</button>
                 <button class="mini-pill chaos-opt-btn chaos-wide-btn active-tool" data-chaos="standard">標準バランスに戻す</button>
               </div>
-              <div id="chaos-mode-desc" class="chaos-desc-banner">勝利数・ステージ・サイズ・罠数を自由に選べる標準バトル！</div>
+              <div id="chaos-mode-desc" class="chaos-desc-banner hidden">勝利数・ステージ・サイズ・罠数を自由に選べる標準バトル！</div>
 
               <div class="streamer-counter-bar">
                 <button id="btn-toggle-streamer-counter" class="mini-pill">通算人斬り表示: OFF</button>
@@ -412,34 +412,34 @@
                 <div id="win-rule-subblock">
                   <div id="win-rule-label" class="mp-label">勝利条件（時間無制限）</div>
                   <div class="stock-rule-btns">
-                    <button class="mini-pill win-opt-btn" data-wins="1">★1勝<small>一発勝負</small></button>
-                    <button class="mini-pill win-opt-btn" data-wins="2">★2勝<small>サクッと</small></button>
-                    <button class="mini-pill win-opt-btn active-tool" data-wins="3">★3勝<small>おすすめ</small></button>
-                    <button class="mini-pill win-opt-btn" data-wins="4">★4勝<small>じっくり</small></button>
-                    <button class="mini-pill win-opt-btn" data-wins="5">★5勝<small>タイトル戦</small></button>
+                    <button class="mini-pill win-opt-btn" data-wins="1">★1勝</button>
+                    <button class="mini-pill win-opt-btn" data-wins="2">★2勝</button>
+                    <button class="mini-pill win-opt-btn active-tool" data-wins="3">★3勝</button>
+                    <button class="mini-pill win-opt-btn" data-wins="4">★4勝</button>
+                    <button class="mini-pill win-opt-btn" data-wins="5">★5勝</button>
                   </div>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">ステージ選択</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill stage-opt-btn active-tool" data-stage="standard">標準土俵<small>王道バランス床</small></button>
-                  <button class="mini-pill stage-opt-btn" data-stage="ice">ツルツル氷の床<small>超スリップ滑走</small></button>
-                  <button class="mini-pill stage-opt-btn" data-stage="stone">ゴツゴツ石の床<small>重摩擦・低速戦</small></button>
+                  <button class="mini-pill stage-opt-btn active-tool" data-stage="standard">標準土俵</button>
+                  <button class="mini-pill stage-opt-btn" data-stage="ice">ツルツル氷の床</button>
+                  <button class="mini-pill stage-opt-btn" data-stage="stone">ゴツゴツ石の床</button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">キャラサイズ</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill bigmode-opt-btn" data-sizemode="mini">ミニキャラ<small>極小・軽快高速</small></button>
-                  <button class="mini-pill bigmode-opt-btn active-tool" data-sizemode="normal">通常サイズ<small>標準バランス</small></button>
-                  <button class="mini-pill bigmode-opt-btn" data-sizemode="big">デカキャラ<small>開幕から超巨大</small></button>
+                  <button class="mini-pill bigmode-opt-btn" data-sizemode="mini">ミニキャラ</button>
+                  <button class="mini-pill bigmode-opt-btn active-tool" data-sizemode="normal">通常サイズ</button>
+                  <button class="mini-pill bigmode-opt-btn" data-sizemode="big">デカキャラ</button>
                 </div>
 
                 <div id="density-rule-subblock">
                   <div class="mp-label" style="margin-top:8px;">罠ギミック数（全5種からランダム分散）</div>
                   <div class="density-rule-btns">
-                    <button class="mini-pill density-opt-btn" data-density="low">少（5個）<small>ランダム5個配置</small></button>
-                    <button class="mini-pill density-opt-btn active-tool" data-density="normal">普通（8個）<small>ランダム8個配置</small></button>
-                    <button class="mini-pill density-opt-btn" data-density="high">多（12個）<small>ランダム12個配置</small></button>
+                    <button class="mini-pill density-opt-btn" data-density="low">少（5個）</button>
+                    <button class="mini-pill density-opt-btn active-tool" data-density="normal">普通（8個）</button>
+                    <button class="mini-pill density-opt-btn" data-density="high">多（12個）</button>
                   </div>
                 </div>
               </div>
@@ -460,30 +460,30 @@
               <div class="rule-accordion-body">
                 <div class="mp-label">台座ステージ選択</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill bridge-stage-opt active-tool" data-bstage="standard">標準台座<small>王道バランス幅</small></button>
-                  <button class="mini-pill bridge-stage-opt" data-bstage="narrow">極細台座<small>スリル満点!</small></button>
-                  <button class="mini-pill bridge-stage-opt" data-bstage="seesaw">シーソー台座<small>グラグラ傾く!</small></button>
+                  <button class="mini-pill bridge-stage-opt active-tool" data-bstage="standard">標準台座</button>
+                  <button class="mini-pill bridge-stage-opt" data-bstage="narrow">極細台座</button>
+                  <button class="mini-pill bridge-stage-opt" data-bstage="seesaw">シーソー台座</button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">キャラサイズ</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill bridge-size-opt" data-bsize="mini">ミニキャラ<small>超高層タワー!</small></button>
-                  <button class="mini-pill bridge-size-opt active-tool" data-bsize="normal">通常サイズ<small>標準バランス</small></button>
-                  <button class="mini-pill bridge-size-opt" data-bsize="big">デカキャラ<small>すぐ大惨事!</small></button>
+                  <button class="mini-pill bridge-size-opt" data-bsize="mini">ミニキャラ</button>
+                  <button class="mini-pill bridge-size-opt active-tool" data-bsize="normal">通常サイズ</button>
+                  <button class="mini-pill bridge-size-opt" data-bsize="big">デカキャラ</button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">強風ハプニング</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill bridge-wind-opt active-tool" data-bwind="off">無風<small>王道バランス戦</small></button>
-                  <button class="mini-pill bridge-wind-opt" data-bwind="late">6体目〜強風<small>後半スリルUP</small></button>
-                  <button class="mini-pill bridge-wind-opt" data-bwind="always">開幕から強風<small>最初から嵐!</small></button>
+                  <button class="mini-pill bridge-wind-opt active-tool" data-bwind="off">無風</button>
+                  <button class="mini-pill bridge-wind-opt" data-bwind="late">6体目〜強風</button>
+                  <button class="mini-pill bridge-wind-opt" data-bwind="always">開幕から強風</button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">1手の持ち時間</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill bridge-time-opt active-tool" data-btime="20">20秒<small>スタンダード</small></button>
-                  <button class="mini-pill bridge-time-opt" data-btime="30">30秒<small>ゆったり</small></button>
-                  <button class="mini-pill bridge-time-opt" data-btime="0">無制限<small>じっくり狙う</small></button>
+                  <button class="mini-pill bridge-time-opt active-tool" data-btime="20">20秒</button>
+                  <button class="mini-pill bridge-time-opt" data-btime="30">30秒</button>
+                  <button class="mini-pill bridge-time-opt" data-btime="0">無制限</button>
                 </div>
               </div>
             </details>
@@ -502,15 +502,15 @@
               <div class="rule-accordion-body">
                 <div class="mp-label">勝利条件（先取本数）</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill rag-wins-opt" data-rwins="1">1本勝負<small>一撃決着!</small></button>
-                  <button class="mini-pill rag-wins-opt active-tool" data-rwins="2">2本先取<small>スタンダード</small></button>
-                  <button class="mini-pill rag-wins-opt" data-rwins="3">3本先取<small>長期大乱闘!</small></button>
+                  <button class="mini-pill rag-wins-opt" data-rwins="1">1本勝負</button>
+                  <button class="mini-pill rag-wins-opt active-tool" data-rwins="2">2本先取</button>
+                  <button class="mini-pill rag-wins-opt" data-rwins="3">3本先取</button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">ステージ（穴なし・地続き）</div>
                 <div class="turnmode-rule-btns">
-                  <button class="mini-pill rag-stage-opt active-tool" data-rstage="standard">標準アリーナ<small>王道タイマン</small></button>
-                  <button class="mini-pill rag-stage-opt" data-rstage="ice">ツルツル氷<small>超スリップ格闘!</small></button>
+                  <button class="mini-pill rag-stage-opt active-tool" data-rstage="standard">標準アリーナ</button>
+                  <button class="mini-pill rag-stage-opt" data-rstage="ice">ツルツル氷</button>
                 </div>
               </div>
             </details>
@@ -529,8 +529,8 @@
               <div class="rule-accordion-body">
                 <div class="mp-label">カベのスピード</div>
                 <div class="turnmode-rule-btns">
-                  <button class="mini-pill wh-speed-opt active-tool" data-whspeed="normal">ふつう<small>狙いやすい標準</small></button>
-                  <button class="mini-pill wh-speed-opt" data-whspeed="fast">爆速<small>反射神経MAX!</small></button>
+                  <button class="mini-pill wh-speed-opt active-tool" data-whspeed="normal">ふつう</button>
+                  <button class="mini-pill wh-speed-opt" data-whspeed="fast">爆速</button>
                 </div>
               </div>
             </details>
@@ -549,15 +549,15 @@
               <div class="rule-accordion-body">
                 <div class="mp-label">勝利条件（先取本数）</div>
                 <div class="density-rule-btns">
-                  <button class="mini-pill fc-wins-opt" data-fcwins="2">2本先取<small>サクッと</small></button>
-                  <button class="mini-pill fc-wins-opt active-tool" data-fcwins="3">3本先取<small>スタンダード</small></button>
-                  <button class="mini-pill fc-wins-opt" data-fcwins="5">5本先取<small>長期戦!</small></button>
+                  <button class="mini-pill fc-wins-opt" data-fcwins="2">2本先取</button>
+                  <button class="mini-pill fc-wins-opt active-tool" data-fcwins="3">3本先取</button>
+                  <button class="mini-pill fc-wins-opt" data-fcwins="5">5本先取</button>
                 </div>
 
                 <div class="mp-label" style="margin-top:8px;">ニセモノ群衆の数</div>
                 <div class="turnmode-rule-btns">
-                  <button class="mini-pill fc-crowd-opt active-tool" data-fccrowd="normal">標準群衆<small>見極めやすい</small></button>
-                  <button class="mini-pill fc-crowd-opt" data-fccrowd="chaos">カオス大群<small>目がチカチカ大混乱!</small></button>
+                  <button class="mini-pill fc-crowd-opt active-tool" data-fccrowd="normal">標準群衆</button>
+                  <button class="mini-pill fc-crowd-opt" data-fccrowd="chaos">カオス大群</button>
                 </div>
               </div>
             </details>
@@ -566,18 +566,18 @@
           <div id="gp-rule-picker" class="mp-info-block hidden">
             <div class="mp-label">グランプリ連戦コース選択</div>
             <div class="turnmode-rule-btns">
-              <button class="mini-pill gp-course-btn active-tool" data-gpcourse="3">厳選3種目ツアー<small>おはじき→タワー→ニセモノ探し</small></button>
-              <button class="mini-pill gp-course-btn" data-gpcourse="5">全5種目フル制覇！<small>全5ゲーム通しで真の王者決定</small></button>
+              <button class="mini-pill gp-course-btn active-tool" data-gpcourse="3">厳選3種目ツアー</button>
+              <button class="mini-pill gp-course-btn" data-gpcourse="5">全5種目フル制覇！</button>
             </div>
           </div>
 
           <!-- 全ゲーム共通：CPUのつよさ（シングル対戦時のみ表示・自動保存） -->
           <div id="cpu-diff-rule-subblock" class="mp-info-block">
-            <div class="mp-label">CPUのつよさ（全ゲーム共通・シングル対戦）</div>
+            <div class="mp-label">CPUのつよさ</div>
             <div class="density-rule-btns">
-              <button class="mini-pill cpu-diff-opt-btn" data-cpudiff="weak" type="button">よわい<small>のんびり入門</small></button>
-              <button class="mini-pill cpu-diff-opt-btn active-tool" data-cpudiff="normal" type="button">ふつう<small>白熱バランス</small></button>
-              <button class="mini-pill cpu-diff-opt-btn" data-cpudiff="strong" type="button">つよい<small>ガチ本気AI</small></button>
+              <button class="mini-pill cpu-diff-opt-btn" data-cpudiff="weak" type="button">よわい</button>
+              <button class="mini-pill cpu-diff-opt-btn active-tool" data-cpudiff="normal" type="button">ふつう</button>
+              <button class="mini-pill cpu-diff-opt-btn" data-cpudiff="strong" type="button">つよい</button>
             </div>
           </div>
         </div>
@@ -1617,7 +1617,13 @@
                   <br>・<strong>完全回復：</strong>ダメージ％が一気に0%へ全回復！
                   <br>・<strong>SP MAX（超レア）：</strong>出現率が低いレアアイテム。拾った瞬間に必殺ゲージ100%満タン！</li>
                 <li><strong>全5種ステージギミック（バトルごとにランダム分散配置）：</strong>星バンパー（強反発）／ミニ支柱（軌道変化）／ネバネバもちもち床（強ブレーキ）／ルーレットマス（ランダム方向へ高速射出）／巨大ハリセン（自動スパーン反撃）。</li>
-                <li><strong>ルール＆ステージカスタマイズ：</strong>勝利数（★1〜5勝）、ステージ（<strong>標準土俵 / ツルツル氷の床 / ゴツゴツ石の床</strong>）、キャラサイズ（<strong>ミニ / 通常 / デカ</strong>）、罠数（5/8/12個）に加え、<strong>カオスモード（全員超吹っ飛び・ギミック地獄・100人斬り耐久）</strong>も遊べます。</li>
+                <li><strong>ルール＆ステージカスタマイズ：</strong>
+                  <br>・<strong>遊び方スタイル：</strong>ふつうに遊ぶ（すぐ遊べる標準ルール）／カオスモード（一撃必殺・罠地獄・100人斬り）
+                  <br>・<strong>カオスモード詳細：</strong>全員超吹っ飛び（開幕300%一撃必殺）／ギミック地獄（罠18個＋毎手アイテム）／100人斬り耐久（連続乱入サバイバル）
+                  <br>・<strong>勝利条件：</strong>★1勝（一発勝負）／★2勝（サクッと）／★3勝（おすすめ）／★4勝（じっくり）／★5勝（タイトル戦）
+                  <br>・<strong>ステージ：</strong>標準土俵（王道バランス床）／ツルツル氷の床（超スリップ滑走）／ゴツゴツ石の床（重摩擦・低速戦）
+                  <br>・<strong>キャラサイズ：</strong>ミニキャラ（極小・軽快高速）／通常サイズ（標準バランス）／デカキャラ（開幕から超巨大）
+                  <br>・<strong>罠ギミック数：</strong>少（ランダム5個配置）／普通（ランダム8個配置）／多（ランダム12個配置）</li>
                 <li><strong>クッション壁破壊＆サドンデス：</strong>外周の壁はダメージでヒビ→ボロノイ破片になって崩壊（5ターン後修復）。12ショット経過で全壁崩壊＆リング縮小のサドンデスへ突入します。</li>
               </ul>
             </div>
@@ -1628,11 +1634,17 @@
             <summary class="help-accordion-summary">4. GAME 02〜05 ＆ H-1グランプリ攻略</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！ルールで<strong>台座（標準 / 極細 / 最大傾斜25°シーソー）</strong>・降るキャラ・サイズ・強風・持ち時間（20秒/30秒/無制限）を変更できます。</li>
-                <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆2.4秒で一定速自然回復）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。ルールで<strong>先取本数（1〜3本）＆ステージ（標準アリーナ / ツルツル氷）</strong>を選択可能。</li>
-                <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転＆上下スライドでフィット！キャラ左側のラインが<strong>緑色</strong>に光っていれば通過OKの合図。引っかかるとキャラ魚拓を残してライフ減少。ルールで<strong>総枚数（4/6/8枚）＆スピード（ふつう/爆速）</strong>を変更可能。</li>
-                <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。ルールで<strong>先取本数（2/3/5本）＆群衆数（標準/カオス大群）</strong>を選択可能。</li>
-                <li><strong>PARTY GP H-1グランプリ：</strong>厳選3種目ツアー、または全5種目フル制覇コースを連戦して総合チャンピオンを決定！</li>
+                <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！
+                  <br>・<strong>設定オプション：</strong>台座（標準台座：王道バランス幅／極細台座：スリル満点!／シーソー台座：グラグラ傾く!）・サイズ（ミニキャラ：超高層タワー!／通常サイズ：標準バランス／デカキャラ：すぐ大惨事!）・強風（無風：王道バランス戦／6体目〜強風：後半スリルUP／開幕から強風：最初から嵐!）・持ち時間（20秒：スタンダード／30秒：ゆったり／無制限：じっくり狙う）</li>
+                <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆2.4秒で一定速自然回復・割れると2.5秒ピヨリスタン）・全空中打ち上げ対応の受身ガード（TECH!）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。
+                  <br>・<strong>設定オプション：</strong>勝利条件（1本勝負：一撃決着!／2本先取：スタンダード／3本先取：長期大乱闘!）・ステージ（標準アリーナ：王道タイマン／ツルツル氷：超スリップ格闘!）</li>
+                <li><strong>GAME 04 カベ穴シルエット抜け：</strong>奥から迫る立体3Dカベの隙間にポーズを左右ドラッグ・双方向30°回転・低空ジャンプでフィット！足元リングが<strong>緑色</strong>に光っていれば通過OKの合図。3回ミス（♡3）で水プールへドボンすると決着の無限耐久サバイバル！
+                  <br>・<strong>設定オプション：</strong>カベのスピード（ふつう：狙いやすい標準／爆速：反射神経MAX!）</li>
+                <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。
+                  <br>・<strong>設定オプション：</strong>勝利条件（2本先取：サクッと／3本先取：スタンダード／5本先取：長期戦!）・ニセモノ群衆の数（標準群衆：見極めやすい／カオス大群：目がチカチカ大混乱!）</li>
+                <li><strong>PARTY GP H-1グランプリ：</strong>多彩な種目を連戦して総合チャンピオンを決定！
+                  <br>・<strong>連戦コース：</strong>厳選3種目ツアー（おはじき→タワー→ニセモノ探し）／全5種目フル制覇！（全5ゲーム通しで真の王者決定）</li>
+                <li><strong>全ゲーム共通「CPUのつよさ」（シングル対戦）：</strong>よわい（のんびり入門）／ふつう（白熱バランス）／つよい（ガチ本気AI）の3段階からいつでも切り替え可能（自動保存）。</li>
               </ul>
             </div>
           </details>
