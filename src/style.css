@@ -1950,18 +1950,19 @@ body.in-title-mode #app {
 }
 .quip-input-row {
   display: grid;
-  grid-template-columns: 54px 1fr;
+  grid-template-columns: 74px 1fr;
   align-items: center;
   gap: 6px;
 }
 .quip-tag {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: bold;
   color: #ffffff;
   border: 2px solid #1c103b;
   border-radius: 8px;
   padding: 2px 4px;
   text-align: center;
+  white-space: nowrap;
 }
 .atk-qtag  { background: #ff4d00; }
 .hit-qtag  { background: #0077ff; }

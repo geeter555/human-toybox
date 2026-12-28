@@ -385,8 +385,10 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const openTopLateJumpOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
   gSil.lanes.p1.jumpY = 86; // 頂点付近通過OK！
   const openTopApexOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
-  gSil.lanes.p1.jumpY = 120; // 天井無しなので上抜けも完全OK！
-  const openTopNoCeilingOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
+  // v14.4 四角穴（tall_slot / corner_gap）は天井なしオープン・トップで高さ制限なく通過OK！
+  const rectSlotWall = { type: 'tall_slot', holeX: 0, holeW: 150, holeTop: 270, z: 0.01 };
+  gSil.lanes.p1.x = 0; gSil.lanes.p1.angle = 0; gSil.lanes.p1.jumpY = 86;
+  const openTopRectOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, rectSlotWall) === true;
 
   // 狭幅320pxでも♡5HUDが例外なく描画できること
   let lives5RenderOk = true;
@@ -440,13 +442,13 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   gAct.destroy();
 
   check(
-    'v14.2/v14.3 GAME 04 新ルール＆ツイン白枠360°天井無しジャンプ穴＆高密度コース（3連ハードル・サメ複合）',
+    'v14.2/v14.4 GAME 04 新ルール＆ツイン白枠360°ジャンプ穴（閉シルエット＋天井なし四角穴）＆高密度コース',
     lives5InitOk && lives1InitOk && allSilhouette && twinSepOk && sawLeftP1 && sawRightP1 &&
       p1FitsOwn && p1RejectsOpp && p2FitsOwn && p2RejectsOpp && mirrorFit0 && mirrorFit1 &&
       sawWide360Angle && sawJumpSil && sawGroundSil && denseSilSpawnOk &&
-      openTopRejectsGround && openTopLateJumpOk && openTopApexOk && openTopNoCeilingOk &&
+      openTopRejectsGround && openTopLateJumpOk && openTopApexOk && openTopRectOk &&
       allActionOnly && denseActSpawnOk && sawTripleHurdle && sawSharkHurdleCombo && actRenderOk && lives5RenderOk,
-    `l5=${lives5InitOk}, l1=${lives1InitOk}, sil=${allSilhouette}, sep=${twinSepOk}, 360=${sawWide360Angle}, jumpSil=${sawJumpSil}/${sawGroundSil}, openTop=${openTopRejectsGround}/${openTopLateJumpOk}/${openTopApexOk}/${openTopNoCeilingOk}, act=${allActionOnly}(triple=${sawTripleHurdle},combo=${sawSharkHurdleCombo},dense=${denseActSpawnOk},render=${actRenderOk})`
+    `l5=${lives5InitOk}, l1=${lives1InitOk}, sil=${allSilhouette}, sep=${twinSepOk}, 360=${sawWide360Angle}, jumpSil=${sawJumpSil}/${sawGroundSil}, jumpFit=${openTopRejectsGround}/${openTopLateJumpOk}/${openTopApexOk}/${openTopRectOk}, act=${allActionOnly}(triple=${sawTripleHurdle},combo=${sawSharkHurdleCombo},dense=${denseActSpawnOk},render=${actRenderOk})`
   );
 }
 

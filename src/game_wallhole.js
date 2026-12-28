@@ -262,20 +262,18 @@ export class WallHoleGame {
     }
 
     if (wall.type === 'tall_slot') {
-      // 縦スリット扉：holeX ± holeW/2、高さ 0..holeTop
+      // v14.4 四角穴（縦スリット）：天井なしオープン・トップ！横位置が穴内なら高さ上限なしで通過OK
       return (
         px >= wall.holeX - wall.holeW / 2 - pad &&
-        px <= wall.holeX + wall.holeW / 2 + pad &&
-        ph <= wall.holeTop + pad
+        px <= wall.holeX + wall.holeW / 2 + pad
       );
     }
 
     if (wall.type === 'corner_gap') {
-      // 隅っこ穴：端寄りの矩形穴
+      // v14.4 四角穴（隅っこ穴）：天井なしオープン・トップ！横位置が穴内なら通過OK
       return (
         px >= wall.holeX - wall.holeW / 2 - pad &&
-        px <= wall.holeX + wall.holeW / 2 + pad &&
-        ph <= wall.holeTop + pad
+        px <= wall.holeX + wall.holeW / 2 + pad
       );
     }
 
@@ -302,7 +300,7 @@ export class WallHoleGame {
     }
 
     if (wall.type === 'photo_silhouette') {
-      // v14.3 ツイン並列シルエット壁：地上版は楕円包含、天井無しジャンプ版は穴下端より上なら天井なしで通過OK！
+      // v14.4 ツイン並列シルエット壁：地上版・ジャンプ版ともに閉じたフルシルエット形状（形をくっきり判別！）
       const holes = (Array.isArray(wall.twinHoles) && wall.twinHoles.length > 0)
         ? wall.twinHoles
         : [{ holeX: wall.holeX, holeCenterH: wall.holeCenterH, tiltRad: wall.tiltRad }];
@@ -310,12 +308,6 @@ export class WallHoleGame {
         const dx = px - sl.holeX;
         const baseH = sl.holeCenterH ?? wall.holeCenterH;
         const dh = ph - baseH;
-        if (wall.isJumpSilhouette) {
-          if (Math.abs(dx) <= (wall.holeW * 0.56) + pad && ph >= baseH - (wall.holeH * 0.52) - pad) {
-            return true;
-          }
-          continue;
-        }
         const c = Math.cos(-(sl.tiltRad || 0));
         const s = Math.sin(-(sl.tiltRad || 0));
         const rx = dx * c - dh * s;
@@ -356,9 +348,9 @@ export class WallHoleGame {
         const dx = Math.abs((lane.x || 0) - sl.holeX);
         const targetH = sl.holeCenterH ?? wall.holeCenterH;
         const angDiff = Math.abs(normalizeAngleDiff(lane.angle || 0, sl.tiltRad || 0));
-        // 天井無しジャンプシルエット：穴の下端さえ超えていれば上方向は完全開放（多少遅れ・早めジャンプでも抜ける！）
+        // ジャンプシルエット：天井ありフルシルエットで形を判別しつつ、ジャンプ頂点〜多少遅め(jumpY>=32)まで幅広く通過OK！
         const heightOk = wall.isJumpSilhouette
-          ? (ch >= targetH - 42)
+          ? (ch >= targetH - 42 && ch <= targetH + 54)
           : (Math.abs(ch - targetH) <= tolH);
         if (dx <= tolX && heightOk && angDiff <= tolAng) return true;
       }
@@ -532,7 +524,7 @@ export class WallHoleGame {
       wall.fitToleranceH = 52;
       wall.fitToleranceAng = 0.50;
       wall.hintText = isJumpSil
-        ? '天井無しジャンプシルエット！360°回転＆ジャンプで飛び込め！'
+        ? 'ジャンプシルエット！360°回転＆ジャンプで飛び込め！'
         : '2つの白枠シルエットから自分のポーズを見極めてフィット！';
       wall.cpuTargetX = p2Slot.holeX + (this.rng() - 0.5) * 14;
       wall.cpuTargetAng = p2Slot.tiltRad + (this.rng() - 0.5) * 0.14;
@@ -541,7 +533,7 @@ export class WallHoleGame {
     } else if (type === 'tall_slot') {
       wall.holeW = Math.max(126, Math.min(176, Math.round(reqW + 66 - tighten)));
       wall.holeX = Math.round((this.rng() - 0.5) * 236);
-      wall.holeTop = 228;
+      wall.holeTop = WALL_HEIGHT; // v14.4 四角穴は天井なし開放！
       wall.hintText = '左右ドラッグでスリットを通れ！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.18;
@@ -640,7 +632,7 @@ export class WallHoleGame {
       const side = this.rng() > 0.5 ? 1 : -1;
       wall.holeW = Math.max(132, Math.min(176, Math.round(reqW + 68 - tighten)));
       wall.holeX = side * Math.round(RUNWAY_HALF_W - wall.holeW * 0.5 - 10);
-      wall.holeTop = 160;
+      wall.holeTop = WALL_HEIGHT; // v14.4 四角穴は天井なし開放！
       wall.hintText = side < 0 ? '左端の穴へ急いで駆け込め！' : '右端の穴へ急いで駆け込め！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.2;
@@ -1642,23 +1634,15 @@ export class WallHoleGame {
     };
 
     // 全周均等膨張マスク（2つの穴すべてを足先・腕先までムラなく少し大きめ＆均一極太白縁にする！）
-    // v14.3: 天井無しジャンプ穴（isJumpSilhouette）時は、シルエットを上方向（y=0）へ連続スイープして完全天井無しノッチ化！
+    // v14.4: ジャンプ人型穴も天井を抜かずフルシルエットのままくり抜くことでポーズ判別性を100%維持！
     const drawAllDilatedShapes = (g, radiusPx) => {
       const steps = 14;
-      const stampSlot = (sl, ox, oy) => {
-        drawSingleCutout(g, sl, ox, oy);
-        if (wall.isJumpSilhouette) {
-          for (let upY = 10; upY <= H; upY += 10) {
-            drawSingleCutout(g, sl, ox, oy - upY);
-          }
-        }
-      };
       for (const sl of holes) {
-        stampSlot(sl, 0, 0);
+        drawSingleCutout(g, sl, 0, 0);
         if (radiusPx <= 0.5) continue;
         for (let i = 0; i < steps; i++) {
           const a = (Math.PI * 2 * i) / steps;
-          stampSlot(sl, Math.cos(a) * radiusPx, Math.sin(a) * radiusPx);
+          drawSingleCutout(g, sl, Math.cos(a) * radiusPx, Math.sin(a) * radiusPx);
         }
       }
     };
@@ -1983,84 +1967,43 @@ export class WallHoleGame {
     } else if (wall.type === 'shark_fin') {
       drawSharkHazardAtZ(zF, wall.sharkDir, wall.sharkPhase0);
     } else if (wall.type === 'tall_slot' || wall.type === 'corner_gap') {
+      // v14.4 四角穴（縦スリット・端抜け穴）：天井なしオープン・トップ立体3D壁（左右ブロック独立描画でつなぎ目ゼロ！）
       const hL = Math.max(L, wall.holeX - wall.holeW / 2);
       const hR = Math.min(R, wall.holeX + wall.holeW / 2);
-      // v14.1: つなぎ目ゼロの完全一枚板ポリゴン＋3D奥行き内壁＆上面（光沢なしマット立体3D！）
-      const fBL = this.project(L, 0, zF, view);
-      const fTL = this.project(L, H, zF, view);
-      const fTR = this.project(R, H, zF, view);
-      const fBR = this.project(R, 0, zF, view);
+      const drawOpenTopPillar = (x1, x2) => {
+        if (x2 <= x1 + 2) return;
+        drawSlab3D(x1, x2, 0, H);
+        const pBL = this.project(x1, 0, zF, view);
+        const pTL = this.project(x1, H, zF, view);
+        const pTR = this.project(x2, H, zF, view);
+        const pBR = this.project(x2, 0, zF, view);
+        ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
+        ctx.lineWidth = Math.max(1.2, 2.2 * pBL.p);
+        ctx.beginPath();
+        ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
+        ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
+        ctx.closePath();
+        ctx.stroke();
+      };
+      drawOpenTopPillar(L, hL);
+      drawOpenTopPillar(hR, R);
+
+      // 通り抜ける四角スロットの左右内縁に「太線白縁取り」（天井なし！）
       const oBL = this.project(hL, 0, zF, view);
-      const oTL = this.project(hL, wall.holeTop, zF, view);
-      const oTR = this.project(hR, wall.holeTop, zF, view);
+      const oTL = this.project(hL, H, zF, view);
+      const oTR = this.project(hR, H, zF, view);
       const oBR = this.project(hR, 0, zF, view);
-
-      const bTL = this.project(L, H, zB, view);
-      const bTR = this.project(R, H, zB, view);
-      const boBL = this.project(hL, 0, zB, view);
-      const boTL = this.project(hL, wall.holeTop, zB, view);
-      const boTR = this.project(hR, wall.holeTop, zB, view);
-      const boBR = this.project(hR, 0, zB, view);
-
-      // 1) 上面（カメラより低い場合）
-      if (bTL.y < fTL.y) {
-        ctx.fillStyle = pal.top;
-        ctx.beginPath();
-        ctx.moveTo(fTL.x, fTL.y); ctx.lineTo(fTR.x, fTR.y);
-        ctx.lineTo(bTR.x, bTR.y); ctx.lineTo(bTL.x, bTL.y);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // 2) 穴の上部裏側厚み（下面）
-      if (boTL.y > oTL.y) {
-        ctx.fillStyle = pal.side;
-        ctx.beginPath();
-        ctx.moveTo(oTL.x, oTL.y); ctx.lineTo(oTR.x, oTR.y);
-        ctx.lineTo(boTR.x, boTR.y); ctx.lineTo(boTL.x, boTL.y);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // 3) 穴の左内壁（左壁の右側面）
-      if (hL > L + 2 && boBL.x < oBL.x) {
-        ctx.fillStyle = pal.side;
-        ctx.beginPath();
-        ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
-        ctx.lineTo(boTL.x, boTL.y); ctx.lineTo(boBL.x, boBL.y);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // 4) 穴の右内壁（右壁の左側面）
-      if (hR < R - 2 && boBR.x > oBR.x) {
-        ctx.fillStyle = pal.side;
-        ctx.beginPath();
-        ctx.moveTo(oBR.x, oBR.y); ctx.lineTo(oTR.x, oTR.y);
-        ctx.lineTo(boTR.x, boTR.y); ctx.lineTo(boBR.x, boBR.y);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // 5) 手前正面を一枚のシームレスポリゴンでマット塗り（変なつなぎ目ゼロ！）
-      ctx.fillStyle = pal.front;
-      ctx.beginPath();
-      ctx.moveTo(fBL.x, fBL.y);
-      ctx.lineTo(fTL.x, fTL.y);
-      ctx.lineTo(fTR.x, fTR.y);
-      ctx.lineTo(fBR.x, fBR.y);
-      ctx.lineTo(oBR.x, oBR.y);
-      ctx.lineTo(oTR.x, oTR.y);
-      ctx.lineTo(oTL.x, oTL.y);
-      ctx.lineTo(oBL.x, oBL.y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
-      ctx.lineWidth = Math.max(1.2, 2.2 * fBL.p);
-      ctx.stroke();
-
-      // 6) 通り抜ける穴の「太線白縁取り」！
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = Math.max(3.8, 8.6 * oBL.p);
       ctx.beginPath();
-      ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
-      ctx.lineTo(oTR.x, oTR.y); ctx.lineTo(oBR.x, oBR.y);
+      if (hL > L + 2) {
+        ctx.moveTo(oBL.x, oBL.y);
+        ctx.lineTo(oTL.x, oTL.y);
+      }
+      if (hR < R - 2) {
+        ctx.moveTo(oBR.x, oBR.y);
+        ctx.lineTo(oTR.x, oTR.y);
+      }
       ctx.stroke();
     } else if (wall.type === 'sky_arch') {
       const buildWallWithArchPath = (zPlane) => {

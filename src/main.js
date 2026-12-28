@@ -338,7 +338,7 @@ const GAME_INFO = {
     tips: [
       '<strong>跳びアッパー＆空中追撃・着地狩り：</strong>弱長押し離しの跳びアッパーは地上投げを回避し、命中後は空中キック追撃（+20%）が繋がる！逆に空振り・ガードされると着地狩り（PUNISH +15%）の大ピンチ！',
       '<strong>受身ガード（TECH!）＆ガブレピヨリ：</strong>相手の攻撃で空中に浮いた時はガードで即受身（TECH!）可能！逆にガードを割られると2.5秒ピヨリスタンになるので要注意！',
-      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「殴る・蹴る・ガード」の実写写真を登録＆詳細編集すると、大画面でオリジナル技ポーズが炸裂します！'
+      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「弱攻撃・強攻撃・ガード」の実写写真を登録＆詳細編集すると、大画面でオリジナル技ポーズが炸裂します！'
     ],
     ruleOptions: [
       {
@@ -383,7 +383,7 @@ const GAME_INFO = {
         group: '出題コース',
         items: [
           ['ミックス', '実写シルエット・斜め壁・ハードル＆サメをバランスよく出題'],
-          ['シルエット祭り', '出現間隔が短い高密度コース！360°＆天井無しジャンプのツイン実写シルエットが連発！'],
+          ['シルエット祭り', '出現間隔が短い高密度コース！360°＆ジャンプ穴を含むツイン実写シルエットが連発！'],
           ['ハードル＆サメ', '3連ハードル＆サメ×ハードル複合コンボが連続する高密度ジャンプ特化コース！']
         ]
       },
@@ -2160,7 +2160,7 @@ const CONTEXT_HELP_TOPICS = {
       <ul class="ctx-help-list">
         <li><strong>変顔写真の効果：</strong><br>作成時に「ぶつかった時の変顔写真」を登録しておくと、激突した瞬間や落下KO時に<strong>自動で変顔写真へ切替</strong>！（未登録時は自動マンガ変顔）</li>
         <li><strong>登録変顔を見る：</strong><br>キャラ右上のボタンから、通常ポーズと登録変顔をいつでも見比べられます。</li>
-        <li><strong>一言吹き出し設定：</strong><br>激突時・被弾時・落下時の3枠を、最大12文字で自由に設定できます。</li>
+        <li><strong>一言吹き出し設定：</strong><br>「攻撃・成功」「被弾・ミス」「KO・負け」の3枠を、全ゲーム共通で最大12文字まで自由に設定できます。</li>
       </ul>
     `
   },
@@ -3683,8 +3683,8 @@ document.getElementById('btn-detail-reedit')?.addEventListener('click', () => {
   openCutoutEditor(detailIdx);
 });
 
-// GAME 03 カスタム技ポーズ（殴る・蹴る・ガード）写真登録・詳細編集・解除
-const ACTION_POSE_LABELS = { punch: '殴る', kick: '蹴る', guard: 'ガード' };
+// GAME 03 カスタム技ポーズ（弱攻撃・強攻撃・ガード）写真登録・詳細編集・解除
+const ACTION_POSE_LABELS = { punch: '弱攻撃', kick: '強攻撃', guard: 'ガード' };
 let actionPoseEditContext = null; // null | { fighterIdx, actKey }
 
 async function openActionPoseInPhotoEditor(fighterIdx, actKey) {
