@@ -430,8 +430,8 @@ export class OhajikiGame {
     };
     this.stageFloorImgs = {
       standard: mkImg('/assets/stage/ohajiki/floor_standard.jpg'),
-      ice: mkImg('/assets/stage/ohajiki/floor_ice.jpg'),
-      stone: mkImg('/assets/stage/ohajiki/floor_stone.jpg')
+      ice: mkImg('/assets/stage/ohajiki/floor_ice.jpg?v=1232'),
+      stone: mkImg('/assets/stage/ohajiki/floor_stone.jpg?v=1232')
     };
     this.wallIntactImg = mkImg('/assets/stage/ohajiki/wall_intact.png');
     this.wallCrackedImg = mkImg('/assets/stage/ohajiki/wall_cracked.png');

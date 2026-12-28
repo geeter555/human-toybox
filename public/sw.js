@@ -5,7 +5,7 @@
  * - 外部API / PeerJS / CDNモデル / POST通信: パススルー（干渉しない）
  */
 
-const CACHE_VERSION = 'human-toybox-v3.8.1';
+const CACHE_VERSION = 'human-toybox-v3.8.2';
 const CORE_SHELL = [
   '/',
   '/index.html',
