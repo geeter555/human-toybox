@@ -73,11 +73,11 @@ const JUMP_INIT_VY = 11.6;
 const JUMP_GRAVITY = 0.82;
 const ROTATE_STEP_RAD = Math.PI / 6; // 30°刻み（全シルエット・斜め壁・回転ボタンで厳密統一）
 
-// v14.0 案B準拠：継ぎ目なし光沢ソフトクッション3色パレット（赤・黄・水色ランダム＋太線白縁取り！）
+// v14.1 案B準拠：光沢なしマット立体3D・赤黄水色3色パレット（つなぎ目ゼロ＋太線白縁取り！）
 const WALL_PALETTES = [
-  { id: 'red',    front: '#ff4757', side: '#c71f37', top: '#ff8a96', rim: '#ffffff', hurdleAsset: 'hurdle_red',    label: 'レッドウォール' },
-  { id: 'yellow', front: '#ffca28', side: '#c88a00', top: '#ffe97d', rim: '#ffffff', hurdleAsset: 'hurdle_yellow', label: 'イエローウォール' },
-  { id: 'blue',   front: '#29b6f6', side: '#0277bd', top: '#80deff', rim: '#ffffff', hurdleAsset: 'hurdle_blue',   label: 'スカイウォール' }
+  { id: 'red',    front: '#ef3e4a', side: '#b82532', top: '#ff6b76', rim: '#ffffff', hurdleAsset: 'hurdle_red',    label: 'レッドウォール' },
+  { id: 'yellow', front: '#f5bd1f', side: '#bc8408', top: '#ffd85e', rim: '#ffffff', hurdleAsset: 'hurdle_yellow', label: 'イエローウォール' },
+  { id: 'blue',   front: '#29a8e8', side: '#1574ad', top: '#63c6f7', rim: '#ffffff', hurdleAsset: 'hurdle_blue',   label: 'スカイウォール' }
 ];
 
 export class WallHoleGame {
@@ -100,8 +100,8 @@ export class WallHoleGame {
     this.rng = mulberry32(Number(opts.matchSeed) || 202604);
 
     this.totalWalls = 0; // v13.1: 無限耐久ルール（0 = 無限／3回ミスで即決着）
-    this.speedMode = opts.wallholeSpeed === 'fast' ? 'fast' : 'normal';
-    this.speedMult = this.speedMode === 'fast' ? 1.28 : 1.0;
+    this.speedMode = 'default'; // v14.1: 旧「爆速」水準をデフォルト固定（ユーザー選択廃止）
+    this.speedMult = 1.0;
 
     this.readyLocked = true;
     this.finished = false;
@@ -340,9 +340,9 @@ export class WallHoleGame {
   }
 
   computeStepSpeedZ(level = this.getCurrentSpeedLevel()) {
-    // v14.0: 5回成功ごとに一定間隔（+0.00125ずつ・最大Lv.7まで）でスピードアップ！
+    // v14.1: 旧「爆速」水準(0.00795)をデフォルト基準とし、5回成功ごとに一定間隔(+0.00160ずつ)で段階スピードアップ！
     const clampedLv = Math.max(0, Math.min(6, level));
-    return (0.0062 + clampedLv * 0.00125) * this.speedMult;
+    return 0.00795 + clampedLv * 0.00160;
   }
 
   spawnNextWall() {
@@ -692,16 +692,11 @@ export class WallHoleGame {
       if (e.cancelable) e.preventDefault();
       const applyDrag = (st, pt) => {
         const dxPx = pt.x - st.pt.x;
-        const dyFromStart = pt.y - st.startPt.y;
         st.pt = pt;
         const deckPxW = Math.max(160, (this.lastView?.deckHalfPx0 || 180) * 2);
         const worldDx = (dxPx / deckPxW) * (RUNWAY_HALF_W * 2) * 1.15;
         this.adjustLane(st.targetKey, worldDx, 0);
-        // 上方向へスッとフリックでジャンプ！
-        if (!st.jumped && dyFromStart <= -28) {
-          st.jumped = true;
-          this.jump(st.targetKey);
-        }
+        // v14.1: ジャンプ暴発防止のため上スワイプジャンプを撤去（ジャンプは専用ボタン／Spaceキーのみ！）
       };
 
       if (e.touches) {
@@ -1485,36 +1480,9 @@ export class WallHoleGame {
       c.height = H;
       const g = c.getContext('2d');
 
-      if (isFront) {
-        // ブロック継ぎ目なしの滑らかなソフトクッション3Dトイ質感（赤・黄・水色）
-        const grad = g.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, pal.top || pal.front);
-        grad.addColorStop(0.28, pal.front);
-        grad.addColorStop(0.78, pal.front);
-        grad.addColorStop(1, pal.side || pal.front);
-        g.fillStyle = grad;
-      } else {
-        g.fillStyle = fillStyle;
-      }
+      // v14.1: 光沢・継ぎ目なしのクリーンなマット立体3Dカラー（正面・側面ともに均一マット仕上げ）
+      g.fillStyle = isFront ? pal.front : fillStyle;
       g.fillRect(0, 0, W, H);
-
-      if (isFront) {
-        // 柔らかい上端クッションハイライト＆斜めツヤ反射（継ぎ目なし！）
-        const topGloss = g.createLinearGradient(0, 0, 0, H * 0.26);
-        topGloss.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
-        topGloss.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
-        g.fillStyle = topGloss;
-        g.fillRect(0, 0, W, H * 0.26);
-
-        g.save();
-        g.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        g.beginPath();
-        g.moveTo(W * 0.08, 0); g.lineTo(W * 0.28, 0);
-        g.lineTo(W * 0.14, H); g.lineTo(-W * 0.04, H);
-        g.closePath();
-        g.fill();
-        g.restore();
-      }
 
       // 実写シルエットを全周均等に少し大きめ（+5.5px膨張）でくり抜く！
       g.save();
@@ -1523,7 +1491,7 @@ export class WallHoleGame {
       g.restore();
 
       if (isFront) {
-        // v14.0: 穴の全周にムラのない極太の白い縁取り（+7.5px）を描画！
+        // v14.0/v14.1: 穴の全周にムラのない極太の白い縁取り（+7.5px）を描画！
         const rimC = document.createElement('canvas');
         rimC.width = W;
         rimC.height = H;
@@ -1536,13 +1504,10 @@ export class WallHoleGame {
         drawDilatedShape(rg, HOLE_EXPAND_PX);
         g.drawImage(rimC, 0, 0);
 
-        // 立体クッション枠の柔らかい白内光＆ソフト縁
-        g.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-        g.lineWidth = 6;
-        g.strokeRect(4, 4, W - 8, H - 8);
-        g.strokeStyle = 'rgba(28, 16, 59, 0.30)';
-        g.lineWidth = 3.5;
-        g.strokeRect(1, 1, W - 2, H - 2);
+        // 外枠は主張しすぎないマット立体エッジのみ
+        g.strokeStyle = 'rgba(28, 16, 59, 0.24)';
+        g.lineWidth = 3;
+        g.strokeRect(1.5, 1.5, W - 3, H - 3);
       }
 
       return c;
@@ -1574,7 +1539,7 @@ export class WallHoleGame {
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // ユーティリティ：3D立体直方体（継ぎ目なしのツヤありソフトクッション壁！）
+    // ユーティリティ：3D立体直方体（光沢なしマット3D・単一パーツ用）
     const drawSlab3D = (x1, x2, h1, h2) => {
       if (x2 <= x1 + 1 || h2 <= h1 + 1) return;
       const fBL = this.project(x1, h1, zF, view);
@@ -1620,13 +1585,8 @@ export class WallHoleGame {
         ctx.fill();
       }
 
-      // 手前正面（継ぎ目なし光沢ソフトクッション3Dグラデーション！）
-      const fg = ctx.createLinearGradient(fTL.x, fTL.y, fBL.x, fBL.y);
-      fg.addColorStop(0, pal.top || pal.front);
-      fg.addColorStop(0.28, pal.front);
-      fg.addColorStop(0.80, pal.front);
-      fg.addColorStop(1, pal.side || pal.front);
-      ctx.fillStyle = fg;
+      // 手前正面（光沢なしクリーンマット塗り！）
+      ctx.fillStyle = pal.front;
       ctx.beginPath();
       ctx.moveTo(fBL.x, fBL.y);
       ctx.lineTo(fBR.x, fBR.y);
@@ -1634,9 +1594,6 @@ export class WallHoleGame {
       ctx.lineTo(fTL.x, fTL.y);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-      ctx.lineWidth = Math.max(1.2, 2.4 * fBL.p);
-      ctx.stroke();
     };
 
     // 共通ヘルパー：3色キャンディロールハードル（赤・黄・水色PNG）を3D透視座標へリッチ描画＋「JUMP」ガイドのみ！
@@ -1867,18 +1824,79 @@ export class WallHoleGame {
     } else if (wall.type === 'tall_slot' || wall.type === 'corner_gap') {
       const hL = Math.max(L, wall.holeX - wall.holeW / 2);
       const hR = Math.min(R, wall.holeX + wall.holeW / 2);
-      // 上部の梁＋左壁＋右壁（継ぎ目なし！）
-      drawSlab3D(L, R, wall.holeTop, H);
-      drawSlab3D(L, hL, 0, wall.holeTop);
-      drawSlab3D(hR, R, 0, wall.holeTop);
-
-      // v14.0: 通り抜ける穴に「太線白縁取り」をくっきり描画！
+      // v14.1: つなぎ目ゼロの完全一枚板ポリゴン＋3D奥行き内壁＆上面（光沢なしマット立体3D！）
+      const fBL = this.project(L, 0, zF, view);
+      const fTL = this.project(L, H, zF, view);
+      const fTR = this.project(R, H, zF, view);
+      const fBR = this.project(R, 0, zF, view);
       const oBL = this.project(hL, 0, zF, view);
       const oTL = this.project(hL, wall.holeTop, zF, view);
       const oTR = this.project(hR, wall.holeTop, zF, view);
       const oBR = this.project(hR, 0, zF, view);
+
+      const bTL = this.project(L, H, zB, view);
+      const bTR = this.project(R, H, zB, view);
+      const boBL = this.project(hL, 0, zB, view);
+      const boTL = this.project(hL, wall.holeTop, zB, view);
+      const boTR = this.project(hR, wall.holeTop, zB, view);
+      const boBR = this.project(hR, 0, zB, view);
+
+      // 1) 上面（カメラより低い場合）
+      if (bTL.y < fTL.y) {
+        ctx.fillStyle = pal.top;
+        ctx.beginPath();
+        ctx.moveTo(fTL.x, fTL.y); ctx.lineTo(fTR.x, fTR.y);
+        ctx.lineTo(bTR.x, bTR.y); ctx.lineTo(bTL.x, bTL.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 2) 穴の上部裏側厚み（下面）
+      if (boTL.y > oTL.y) {
+        ctx.fillStyle = pal.side;
+        ctx.beginPath();
+        ctx.moveTo(oTL.x, oTL.y); ctx.lineTo(oTR.x, oTR.y);
+        ctx.lineTo(boTR.x, boTR.y); ctx.lineTo(boTL.x, boTL.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 3) 穴の左内壁（左壁の右側面）
+      if (hL > L + 2 && boBL.x < oBL.x) {
+        ctx.fillStyle = pal.side;
+        ctx.beginPath();
+        ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
+        ctx.lineTo(boTL.x, boTL.y); ctx.lineTo(boBL.x, boBL.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 4) 穴の右内壁（右壁の左側面）
+      if (hR < R - 2 && boBR.x > oBR.x) {
+        ctx.fillStyle = pal.side;
+        ctx.beginPath();
+        ctx.moveTo(oBR.x, oBR.y); ctx.lineTo(oTR.x, oTR.y);
+        ctx.lineTo(boTR.x, boTR.y); ctx.lineTo(boBR.x, boBR.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 5) 手前正面を一枚のシームレスポリゴンでマット塗り（変なつなぎ目ゼロ！）
+      ctx.fillStyle = pal.front;
+      ctx.beginPath();
+      ctx.moveTo(fBL.x, fBL.y);
+      ctx.lineTo(fTL.x, fTL.y);
+      ctx.lineTo(fTR.x, fTR.y);
+      ctx.lineTo(fBR.x, fBR.y);
+      ctx.lineTo(oBR.x, oBR.y);
+      ctx.lineTo(oTR.x, oTR.y);
+      ctx.lineTo(oTL.x, oTL.y);
+      ctx.lineTo(oBL.x, oBL.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
+      ctx.lineWidth = Math.max(1.2, 2.2 * fBL.p);
+      ctx.stroke();
+
+      // 6) 通り抜ける穴の「太線白縁取り」！
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(3.5, 8.2 * oBL.p);
+      ctx.lineWidth = Math.max(3.8, 8.6 * oBL.p);
       ctx.beginPath();
       ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
       ctx.lineTo(oTR.x, oTR.y); ctx.lineTo(oBR.x, oBR.y);
@@ -1920,19 +1938,13 @@ export class WallHoleGame {
         ctx.fill('evenodd');
       }
       buildWallWithArchPath(zF);
-      const topP = this.project(0, H, zF, view);
       const botP = this.project(0, 0, zF, view);
-      const fg = ctx.createLinearGradient(0, topP.y, 0, botP.y);
-      fg.addColorStop(0, pal.top || pal.front);
-      fg.addColorStop(0.28, pal.front);
-      fg.addColorStop(0.80, pal.front);
-      fg.addColorStop(1, pal.side || pal.front);
-      ctx.fillStyle = fg;
+      ctx.fillStyle = pal.front;
       ctx.fill('evenodd');
 
       // 太線白縁取り！
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(3.5, 8.2 * botP.p);
+      ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
       ctx.beginPath();
       const abL = this.project(wall.holeX - wall.archR, wall.archBaseH, zF, view);
       const abR = this.project(wall.holeX + wall.archR, wall.archBaseH, zF, view);
@@ -1951,7 +1963,7 @@ export class WallHoleGame {
       ctx.closePath();
       ctx.stroke();
     } else {
-      // tilted_slot（斜め脳カベ穴：継ぎ目なし3色ソフトクッション＋太線白縁取り！）
+      // tilted_slot（斜め脳カベ穴：光沢なしマット立体3D＋太線白縁取り！）
       const getTiltedHoleCorners = (zPlane) => {
         const hw = wall.holeW * 0.5;
         const hh = wall.holeH * 0.5;
@@ -1993,23 +2005,17 @@ export class WallHoleGame {
         ctx.fill('evenodd');
       }
       buildWallWithTiltedPath(zF);
-      const topP = this.project(0, H, zF, view);
       const botP = this.project(0, 0, zF, view);
-      const fg = ctx.createLinearGradient(0, topP.y, 0, botP.y);
-      fg.addColorStop(0, pal.top || pal.front);
-      fg.addColorStop(0.28, pal.front);
-      fg.addColorStop(0.80, pal.front);
-      fg.addColorStop(1, pal.side || pal.front);
-      ctx.fillStyle = fg;
+      ctx.fillStyle = pal.front;
       ctx.fill('evenodd');
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = Math.max(1.5, 2.8 * botP.p);
+      ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
+      ctx.lineWidth = Math.max(1.2, 2.2 * botP.p);
       ctx.stroke();
 
       // 通り抜ける斜め穴の太線白縁取り！
       const hc = getTiltedHoleCorners(zF);
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(3.5, 8.2 * botP.p);
+      ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
       ctx.beginPath();
       ctx.moveTo(hc[0].x, hc[0].y);
       ctx.lineTo(hc[1].x, hc[1].y);

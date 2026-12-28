@@ -280,7 +280,7 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
     if (w.type === 'shark_fin' && w.sharkMode !== 'patrol') allSharksPatrol = false;
   }
   const all3ColorsSeen = colorSet.has('red') && colorSet.has('yellow') && colorSet.has('blue');
-  // 5回成功ごとの一定間隔スピードアップ検証（0回・4回は同速、5回で+1段、10回でさらに同一増分で+2段！）
+  // 5回成功ごとの一定間隔スピードアップ検証（旧爆速水準0.00795スタート・0回/4回は同速・5回で+1段・10回でさらに同一増分で+2段！）
   g14.lanes.p1.passed = 0; g14.lanes.p2.passed = 0; g14.speedLevel = 0;
   g14.spawnNextWall(); const spd0 = g14.currentWall.speedZ;
   g14.lanes.p1.passed = 4; g14.spawnNextWall(); const spd4 = g14.currentWall.speedZ;
@@ -289,16 +289,25 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const d1 = spd5 - spd0;
   const d2 = spd10 - spd5;
   const stepSpeedOk =
+    spd0 >= 0.0078 &&
     Math.abs(spd4 - spd0) < 1e-6 &&
-    d1 > 0.0008 &&
+    d1 > 0.0012 &&
     Math.abs(d2 - d1) < 1e-6 &&
     g14.speedLevel === 2;
+
+  // v14.1 上スワイプしてもジャンプ暴発しないこと（ジャンプはボタン専用！）
+  g14.lanes.p1.jumpY = 0; g14.lanes.p1.jumpVy = 0;
+  g14.render(virtualNowMs);
+  g14.onDown({ cancelable: true, preventDefault() {}, clientX: 200, clientY: 500 });
+  g14.onMove({ cancelable: true, preventDefault() {}, clientX: 240, clientY: 380 }); // 上方向へ120pxドラッグ！
+  g14.onUp({});
+  const noSwipeJump = g14.lanes.p1.jumpY === 0 && g14.lanes.p1.jumpVy === 0;
   g14.destroy();
 
   check(
-    'v14.0 GAME 04 案B刷新：トンネル奥スタート(z>=1.55)＋赤黄水3色ランダム＋サメ左右往復＋5回成功ごと一定間隔スピードアップ',
-    spawnedFarInTunnel && only3Colors && all3ColorsSeen && allSharksPatrol && stepSpeedOk,
-    `z=${spawnedFarInTunnel}, colors=${Array.from(colorSet).join('/')}, patrol=${allSharksPatrol}, spds=[${spd0.toFixed(5)},${spd4.toFixed(5)},${spd5.toFixed(5)},${spd10.toFixed(5)}]`
+    'v14.0/v14.1 GAME 04 案B刷新：トンネル奥スタート＋赤黄水マット3色＋爆速基準5回毎加速＋上スワイプジャンプ廃止',
+    spawnedFarInTunnel && only3Colors && all3ColorsSeen && allSharksPatrol && stepSpeedOk && noSwipeJump,
+    `z=${spawnedFarInTunnel}, colors=${Array.from(colorSet).join('/')}, patrol=${allSharksPatrol}, spds=[${spd0.toFixed(5)},${spd4.toFixed(5)},${spd5.toFixed(5)},${spd10.toFixed(5)}], noSwipeJump=${noSwipeJump}`
   );
 }
 
