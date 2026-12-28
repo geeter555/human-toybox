@@ -258,6 +258,48 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
     blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noAerialOrSkyArch && allAngles30Deg && v132ExtrasOk && heartTieBreakOk && renderOk,
     `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noAerial=${noAerialOrSkyArch}, ang30=${allAngles30Deg}, v132=${v132ExtrasOk}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
   );
+
+  // 5) v14.0 案Bトイブロックトンネル奥スタート＋3色ランダム壁＆ハードル＋5回成功ごと一定間隔スピードアップ＋サメ左右往復＋JUMPのみガイド
+  const g14 = new WallHoleGame(
+    makeStubCanvas(720, 720),
+    f1,
+    f2,
+    { onTurn() {}, onFinish() {} },
+    { isLocal2P: false, wallholeSpeed: 'normal', matchSeed: 202614 }
+  );
+  g14.unlockAfterGo();
+  const spawnedFarInTunnel = g14.currentWall && g14.currentWall.z >= 1.55;
+  const colorSet = new Set();
+  let only3Colors = true;
+  let allSharksPatrol = true;
+  for (let i = 0; i < 40; i++) {
+    g14.spawnNextWall();
+    const w = g14.currentWall;
+    colorSet.add(w.palette?.id);
+    if (!['red', 'yellow', 'blue'].includes(w.palette?.id)) only3Colors = false;
+    if (w.type === 'shark_fin' && w.sharkMode !== 'patrol') allSharksPatrol = false;
+  }
+  const all3ColorsSeen = colorSet.has('red') && colorSet.has('yellow') && colorSet.has('blue');
+  // 5回成功ごとの一定間隔スピードアップ検証（0回・4回は同速、5回で+1段、10回でさらに同一増分で+2段！）
+  g14.lanes.p1.passed = 0; g14.lanes.p2.passed = 0; g14.speedLevel = 0;
+  g14.spawnNextWall(); const spd0 = g14.currentWall.speedZ;
+  g14.lanes.p1.passed = 4; g14.spawnNextWall(); const spd4 = g14.currentWall.speedZ;
+  g14.lanes.p1.passed = 5; g14.spawnNextWall(); const spd5 = g14.currentWall.speedZ;
+  g14.lanes.p1.passed = 10; g14.spawnNextWall(); const spd10 = g14.currentWall.speedZ;
+  const d1 = spd5 - spd0;
+  const d2 = spd10 - spd5;
+  const stepSpeedOk =
+    Math.abs(spd4 - spd0) < 1e-6 &&
+    d1 > 0.0008 &&
+    Math.abs(d2 - d1) < 1e-6 &&
+    g14.speedLevel === 2;
+  g14.destroy();
+
+  check(
+    'v14.0 GAME 04 案B刷新：トンネル奥スタート(z>=1.55)＋赤黄水3色ランダム＋サメ左右往復＋5回成功ごと一定間隔スピードアップ',
+    spawnedFarInTunnel && only3Colors && all3ColorsSeen && allSharksPatrol && stepSpeedOk,
+    `z=${spawnedFarInTunnel}, colors=${Array.from(colorSet).join('/')}, patrol=${allSharksPatrol}, spds=[${spd0.toFixed(5)},${spd4.toFixed(5)},${spd5.toFixed(5)},${spd10.toFixed(5)}]`
+  );
 }
 
 // --- GAME 05 Tests ---
