@@ -53,7 +53,7 @@ export async function loadSavedDeck() {
         upgraded.id = f.id || upgraded.id;
         if (f.quips) upgraded.quips = f.quips;
         if (f.actionDataUrls) {
-          for (const k of ['punch', 'kick', 'guard']) {
+          for (const k of ['punch', 'kick', 'guard', 'upper', 'throw', 'sp']) {
             if (f.actionDataUrls[k]) {
               if (!upgraded.actionDataUrls) upgraded.actionDataUrls = {};
               if (!upgraded.actionImgs) upgraded.actionImgs = {};

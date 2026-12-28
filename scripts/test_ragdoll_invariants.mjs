@@ -377,17 +377,20 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   const f = makeFighter('custom1', '技持ちキャラ');
   f.img = fakeFighterImg;
   f.actionImgs.kick = fakeFighterImg;
+  f.actionImgs.sp = fakeFighterImg;
 
   const avWithProfile = resolvePlayerAvatar(fakeProfile, f, false);
   const avWithoutProfile = resolvePlayerAvatar(null, f, false);
   check(
-    'プレイヤー画像フォールバック＋実況音声OFF＋技ポーズAPI確認',
+    'プレイヤー画像フォールバック＋実況音声OFF＋技ポーズAPI確認（全6枠）',
     avWithProfile.isProfile && avWithProfile.img === fakeProfile &&
     !avWithoutProfile.isProfile && avWithoutProfile.img === fakeFighterImg &&
     COMMENTARY_VOICE_ENABLED === false &&
-    ACTION_POSE_KEYS.join(',') === 'punch,kick,guard' &&
+    ACTION_POSE_KEYS.join(',') === 'punch,kick,guard,upper,throw,sp' &&
     getFighterActionDrawable(f, 'kick') === fakeFighterImg &&
-    getFighterActionDrawable(f, 'punch') === null
+    getFighterActionDrawable(f, 'sp') === fakeFighterImg &&
+    getFighterActionDrawable(f, 'punch') === null &&
+    getFighterActionDrawable(f, 'upper') === null
   );
 
   const defL = getDefaultRagdollLayout();

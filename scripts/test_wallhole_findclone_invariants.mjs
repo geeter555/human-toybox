@@ -385,10 +385,32 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const openTopLateJumpOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
   gSil.lanes.p1.jumpY = 86; // 頂点付近通過OK！
   const openTopApexOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, openTopJumpWall) === true;
-  // v14.4 四角穴（tall_slot / corner_gap）は天井なしオープン・トップで高さ制限なく通過OK！
-  const rectSlotWall = { type: 'tall_slot', holeX: 0, holeW: 150, holeTop: 270, z: 0.01 };
-  gSil.lanes.p1.x = 0; gSil.lanes.p1.angle = 0; gSil.lanes.p1.jumpY = 86;
+  // v14.5 地上四角穴（tall_slot / corner_gap）はキャラ身長フィット（holeTop=132）：地上立ち通過OK＆頭上ジャンプ激突！
+  const rectSlotWall = { type: 'tall_slot', holeX: 0, holeW: 150, holeTop: 132, z: 0.01 };
+  gSil.lanes.p1.x = 0; gSil.lanes.p1.angle = 0; gSil.lanes.p1.jumpY = 0;
   const openTopRectOk = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, rectSlotWall) === true;
+
+  // v14.5 ミックス段階複合化（Lv.2+で wall_action_combo＆triple_hurdle＆shark_hurdle_combo が解禁され描画例外ゼロ！）
+  const gMixEsc = new WallHoleGame(
+    makeStubCanvas(720, 720),
+    f1,
+    f2,
+    { onTurn() {}, onFinish() {} },
+    { isLocal2P: false, wallholeCourse: 'mix', wallholeLives: 3, matchSeed: 2026145 }
+  );
+  gMixEsc.lanes.p1.passed = 15; // Lv.3 突入！
+  let sawMixWallAction = false;
+  let sawMixTripleOrShark = false;
+  let mixEscRenderOk = true;
+  for (let i = 0; i < 30; i++) {
+    gMixEsc.spawnNextWall();
+    const w = gMixEsc.currentWall;
+    if (w.type === 'wall_action_combo' && w.seqItems?.some((it) => it.kind === 'wall')) sawMixWallAction = true;
+    if (w.type === 'triple_hurdle' || w.type === 'shark_hurdle_combo') sawMixTripleOrShark = true;
+    try { gMixEsc.render(virtualNowMs + i * 40); } catch (_) { mixEscRenderOk = false; }
+  }
+  gMixEsc.destroy();
+  const mixEscOk = sawMixWallAction && sawMixTripleOrShark && mixEscRenderOk;
 
   // 狭幅320pxでも♡5HUDが例外なく描画できること
   let lives5RenderOk = true;
@@ -442,13 +464,13 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   gAct.destroy();
 
   check(
-    'v14.2/v14.4 GAME 04 新ルール＆ツイン白枠360°ジャンプ穴（閉シルエット＋天井なし四角穴）＆高密度コース',
+    'v14.2/v14.5 GAME 04 新ルール＆ツイン白枠360°＆キャラ身長四角穴＆ミックス段階複合コンボ',
     lives5InitOk && lives1InitOk && allSilhouette && twinSepOk && sawLeftP1 && sawRightP1 &&
       p1FitsOwn && p1RejectsOpp && p2FitsOwn && p2RejectsOpp && mirrorFit0 && mirrorFit1 &&
       sawWide360Angle && sawJumpSil && sawGroundSil && denseSilSpawnOk &&
-      openTopRejectsGround && openTopLateJumpOk && openTopApexOk && openTopRectOk &&
+      openTopRejectsGround && openTopLateJumpOk && openTopApexOk && openTopRectOk && mixEscOk &&
       allActionOnly && denseActSpawnOk && sawTripleHurdle && sawSharkHurdleCombo && actRenderOk && lives5RenderOk,
-    `l5=${lives5InitOk}, l1=${lives1InitOk}, sil=${allSilhouette}, sep=${twinSepOk}, 360=${sawWide360Angle}, jumpSil=${sawJumpSil}/${sawGroundSil}, jumpFit=${openTopRejectsGround}/${openTopLateJumpOk}/${openTopApexOk}/${openTopRectOk}, act=${allActionOnly}(triple=${sawTripleHurdle},combo=${sawSharkHurdleCombo},dense=${denseActSpawnOk},render=${actRenderOk})`
+    `l5=${lives5InitOk}, l1=${lives1InitOk}, sil=${allSilhouette}, sep=${twinSepOk}, 360=${sawWide360Angle}, jumpSil=${sawJumpSil}/${sawGroundSil}, jumpFit=${openTopRejectsGround}/${openTopLateJumpOk}/${openTopApexOk}/${openTopRectOk}, mixEsc=${mixEscOk}, act=${allActionOnly}(triple=${sawTripleHurdle},combo=${sawSharkHurdleCombo},dense=${denseActSpawnOk},render=${actRenderOk})`
   );
 }
 

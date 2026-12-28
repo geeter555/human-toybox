@@ -262,18 +262,20 @@ export class WallHoleGame {
     }
 
     if (wall.type === 'tall_slot') {
-      // v14.4 四角穴（縦スリット）：天井なしオープン・トップ！横位置が穴内なら高さ上限なしで通過OK
+      // v14.5 地上四角穴（縦スリット）：ジャンプ無しで越えられるキャラ身長サイズ（holeTop ≈ 132）
       return (
         px >= wall.holeX - wall.holeW / 2 - pad &&
-        px <= wall.holeX + wall.holeW / 2 + pad
+        px <= wall.holeX + wall.holeW / 2 + pad &&
+        ph <= wall.holeTop + pad
       );
     }
 
     if (wall.type === 'corner_gap') {
-      // v14.4 四角穴（隅っこ穴）：天井なしオープン・トップ！横位置が穴内なら通過OK
+      // v14.5 地上四角穴（隅っこ穴）：ジャンプ無しで越えられるキャラ身長サイズ（holeTop ≈ 132）
       return (
         px >= wall.holeX - wall.holeW / 2 - pad &&
-        px <= wall.holeX + wall.holeW / 2 + pad
+        px <= wall.holeX + wall.holeW / 2 + pad &&
+        ph <= wall.holeTop + pad
       );
     }
 
@@ -397,7 +399,7 @@ export class WallHoleGame {
       this.callbacks.onTurn?.(`スピードアップ!! Lv.${nextLv + 1} 突入!!`);
     }
 
-    // v14.3 出題コース（ミックス / シルエット祭り / ハードル＆サメ）に応じた高密度プール！
+    // v14.5 出題コース（ミックス段階複合化 / シルエット祭り / ハードル＆サメ）に応じたプール！
     let type;
     if (this.courseMode === 'silhouette') {
       type = 'photo_silhouette';
@@ -418,11 +420,34 @@ export class WallHoleGame {
     } else if (this.wallIndex === 2) {
       type = 'photo_silhouette';
     } else {
-      const seqPool = [
-        'photo_silhouette', 'photo_silhouette',
-        'low_bar', 'double_hurdle', 'shark_fin',
-        'tall_slot', 'corner_gap', 'tilted_slot'
-      ];
+      // v14.5 ミックス：スピードLv上昇に応じて全ギミック複合コンボが段階解禁＆徐々に難易度アップ！
+      let seqPool;
+      if (this.speedLevel === 0) {
+        seqPool = [
+          'photo_silhouette', 'photo_silhouette',
+          'low_bar', 'double_hurdle', 'shark_fin',
+          'tall_slot', 'corner_gap', 'tilted_slot'
+        ];
+      } else if (this.speedLevel === 1) {
+        seqPool = [
+          'photo_silhouette', 'photo_silhouette',
+          'shark_hurdle_combo', 'double_hurdle', 'shark_fin',
+          'tall_slot', 'corner_gap', 'tilted_slot'
+        ];
+      } else if (this.speedLevel === 2) {
+        seqPool = [
+          'photo_silhouette', 'wall_action_combo', 'wall_action_combo',
+          'triple_hurdle', 'shark_hurdle_combo', 'double_hurdle',
+          'tall_slot', 'tilted_slot'
+        ];
+      } else {
+        // Lv.3+ クライマックス：全ギミック総動員の複合連続ラッシュ！
+        seqPool = [
+          'wall_action_combo', 'wall_action_combo', 'wall_action_combo',
+          'triple_hurdle', 'shark_hurdle_combo', 'shark_hurdle_combo',
+          'photo_silhouette', 'tilted_slot', 'tall_slot'
+        ];
+      }
       type = seqPool[Math.floor(this.rng() * seqPool.length)];
     }
 
@@ -433,10 +458,12 @@ export class WallHoleGame {
 
     const baseSpeedZ = this.computeStepSpeedZ(this.speedLevel);
     const tighten = Math.min(12, this.speedLevel * 2.0);
-    // v14.3: 「シルエット祭り」「ハードル＆サメ」はミックスより出現距離を手前寄り（高密度テンポ）へ！
+    // v14.5: ミックスもLv上昇で段階的に出現距離を短縮しテンポUP！
     const spawnZ = this.courseMode === 'silhouette'
       ? 1.46
-      : (this.courseMode === 'action' ? 1.48 : WALL_SPAWN_Z);
+      : (this.courseMode === 'action'
+          ? 1.48
+          : Math.max(1.46, WALL_SPAWN_Z - this.speedLevel * 0.06));
 
     const wall = {
       num: this.wallIndex,
@@ -533,7 +560,7 @@ export class WallHoleGame {
     } else if (type === 'tall_slot') {
       wall.holeW = Math.max(126, Math.min(176, Math.round(reqW + 66 - tighten)));
       wall.holeX = Math.round((this.rng() - 0.5) * 236);
-      wall.holeTop = WALL_HEIGHT; // v14.4 四角穴は天井なし開放！
+      wall.holeTop = 132; // v14.5 地上四角穴：ジャンプ無しで越えられるキャラ身長フィット高さ！
       wall.hintText = '左右ドラッグでスリットを通れ！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.18;
@@ -616,6 +643,108 @@ export class WallHoleGame {
       wall.cpuTargetAng = 0;
       wall.cpuNeedsJump = true;
       wall.cpuJumpZ = 0.14 + this.rng() * 0.05;
+    } else if (type === 'wall_action_combo') {
+      // v14.5 ミックスLv.2+解禁：全ギミック複合連続出し（ハードル／サメ ⇄ 四角壁／斜め壁／実写シルエット壁！）
+      const hazardFirst = this.rng() < 0.5;
+      const hazardIsShark = this.rng() < 0.5;
+      const subWallKinds = this.speedLevel >= 3
+        ? ['photo_silhouette', 'tilted_slot', 'tall_slot', 'corner_gap']
+        : ['tall_slot', 'tilted_slot', 'corner_gap'];
+      const subKind = subWallKinds[Math.floor(this.rng() * subWallKinds.length)];
+      const subPal = pickRandomPalette();
+      const subWall = {
+        num: this.wallIndex * 100 + 1,
+        type: subKind,
+        palette: subPal,
+        holeX: 0,
+        holeW: Math.max(128, Math.min(174, Math.round(reqW + 66 - tighten))),
+        holeTop: 132,
+        holeCenterH: 98,
+        holeH: 196,
+        tiltRad: 0,
+        isJumpSilhouette: false,
+        twinHoles: null,
+        fitToleranceX: Math.max(46, 56 - tighten * 0.4),
+        fitToleranceH: 52,
+        fitToleranceAng: 0.50,
+        splatsOnWall: []
+      };
+      let subCpuX = 0;
+      let subCpuAng = 0;
+      let subCpuJump = false;
+      if (subKind === 'photo_silhouette') {
+        const p1OnLeft = this.rng() < 0.5;
+        const leftX = Math.round(-115 + (this.rng() - 0.5) * 22);
+        const rightX = Math.round(115 + (this.rng() - 0.5) * 22);
+        const p1Tilt = FULL_360_SNAP_ANGLES[Math.floor(this.rng() * FULL_360_SNAP_ANGLES.length)];
+        const p2Tilt = FULL_360_SNAP_ANGLES[Math.floor(this.rng() * FULL_360_SNAP_ANGLES.length)];
+        const p1Slot = { owner: 'p1', fighter: this.p1Fighter, holeX: p1OnLeft ? leftX : rightX, holeCenterH: CHAR_STAND_H + 4, tiltRad: p1Tilt };
+        const p2Slot = { owner: 'p2', fighter: this.p2Fighter, holeX: p1OnLeft ? rightX : leftX, holeCenterH: CHAR_STAND_H + 4, tiltRad: p2Tilt };
+        subWall.twinHoles = p1OnLeft ? [p1Slot, p2Slot] : [p2Slot, p1Slot];
+        subWall.silhouetteFighter = this.p1Fighter;
+        subWall.holeX = p1Slot.holeX;
+        subWall.tiltRad = p1Slot.tiltRad;
+        subWall.holeCenterH = CHAR_STAND_H + 4;
+        subWall.holeW = Math.max(122, Math.round(reqW + 46));
+        subWall.holeH = 148;
+        subCpuX = p2Slot.holeX + (this.rng() - 0.5) * 14;
+        subCpuAng = p2Slot.tiltRad + (this.rng() - 0.5) * 0.14;
+      } else if (subKind === 'tilted_slot') {
+        const tiltedSnapAngles = [-Math.PI / 3, -Math.PI / 6, Math.PI / 6, Math.PI / 3];
+        subWall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
+        subWall.holeX = Math.round((this.rng() - 0.5) * 180);
+        subWall.holeH = 208;
+        subCpuX = subWall.holeX + (this.rng() - 0.5) * 20;
+        subCpuAng = subWall.tiltRad + (this.rng() - 0.5) * 0.18;
+      } else if (subKind === 'corner_gap') {
+        const side = this.rng() > 0.5 ? 1 : -1;
+        subWall.holeX = side * Math.round(RUNWAY_HALF_W - subWall.holeW * 0.5 - 10);
+        subWall.holeTop = 132;
+        subCpuX = subWall.holeX + (this.rng() - 0.5) * 18;
+        subCpuAng = slim2.bestAng;
+      } else {
+        subWall.holeX = Math.round((this.rng() - 0.5) * 224);
+        subWall.holeTop = 132;
+        subCpuX = subWall.holeX + (this.rng() - 0.5) * 18;
+        subCpuAng = slim2.bestAng;
+      }
+
+      wall.barH = Math.round(52 + Math.min(9, this.speedLevel * 1.5));
+      const mkHazard = (offZ) => (hazardIsShark
+        ? { kind: 'shark', offsetZ: offZ, palette: pal, sharkDir: this.rng() < 0.5 ? 1 : -1, sharkPhase0: this.rng() * Math.PI * 2, resolved: false, cpuJumped: false }
+        : { kind: 'hurdle', offsetZ: offZ, palette: pal, resolved: false, cpuJumped: false });
+      const mkWallItem = (offZ) => ({
+        kind: 'wall',
+        offsetZ: offZ,
+        wallSpec: subWall,
+        cpuTargetX: subCpuX,
+        cpuTargetAng: subCpuAng,
+        cpuNeedsJump: subCpuJump,
+        resolved: false,
+        cpuJumped: false
+      });
+
+      // 着地→横移動・回転に十分な安全間隔を確保しつつ緊張感のある連続コンボ！
+      const gapAfterHazard = Math.max(0.72, Math.min(1.05, baseSpeedZ * (subKind === 'photo_silhouette' ? 88 : 74)));
+      const gapAfterWall = Math.max(0.46, Math.min(0.68, baseSpeedZ * 48));
+      if (hazardFirst) {
+        wall.hurdleGapZ = gapAfterHazard;
+        wall.seqItems = [mkHazard(0), mkWallItem(gapAfterHazard)];
+        wall.cpuTargetX = subCpuX;
+        wall.cpuTargetAng = subCpuAng;
+      } else {
+        wall.hurdleGapZ = gapAfterWall;
+        wall.seqItems = [mkWallItem(0), mkHazard(gapAfterWall)];
+        wall.cpuTargetX = subCpuX;
+        wall.cpuTargetAng = subCpuAng;
+      }
+      wall.holeX = subWall.holeX;
+      wall.holeW = subWall.holeW;
+      wall.holeTop = subWall.holeTop;
+      wall.tiltRad = subWall.tiltRad;
+      wall.cpuNeedsJump = true;
+      wall.cpuJumpZ = 0.15 + this.rng() * 0.04;
+      wall.hintText = '複合コンボ！カベ抜け＆ジャンプを連続で決めろ！';
     } else if (type === 'shark_fin') {
       // v14.0 左右に動き続ける暗めリアルカラー3Dサメ背ビレハザード！
       wall.barH = Math.round(52 + Math.min(9, this.speedLevel * 1.5));
@@ -632,7 +761,7 @@ export class WallHoleGame {
       const side = this.rng() > 0.5 ? 1 : -1;
       wall.holeW = Math.max(132, Math.min(176, Math.round(reqW + 68 - tighten)));
       wall.holeX = side * Math.round(RUNWAY_HALF_W - wall.holeW * 0.5 - 10);
-      wall.holeTop = WALL_HEIGHT; // v14.4 四角穴は天井なし開放！
+      wall.holeTop = 132; // v14.5 地上四角穴：ジャンプ無しで越えられるキャラ身長フィット高さ！
       wall.hintText = side < 0 ? '左端の穴へ急いで駆け込め！' : '右端の穴へ急いで駆け込め！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.2;
@@ -927,9 +1056,10 @@ export class WallHoleGame {
   evaluateWallPass(key, fighter, now, opts = {}) {
     const ln = this.lanes[key];
     const w = this.currentWall;
-    // 連発コンボ（2連・3連ハードル／サメ複合）の2本目以降：直前ヒットで吹き飛び中なら2重ハート減少させない公正ガード！
+    // 連発コンボ（2連・3連ハードル／サメ複合／壁複合）の2本目以降：直前ヒットで吹き飛び中なら2重ハート減少させない公正ガード！
     if (opts.isFollowupCombo && ln.knockback) return;
-    const cleanFit = this.evaluateFighterFitsWall(fighter, ln, w);
+    const evalTarget = opts.evalWall || w;
+    const cleanFit = this.evaluateFighterFitsWall(fighter, ln, evalTarget);
     const q = sanitizeFighterQuips(fighter.quips, key === 'p1' ? 0 : 1);
     const isSharkHit = opts.itemKind === 'shark' || w.type === 'shark_fin';
 
@@ -1179,16 +1309,26 @@ export class WallHoleGame {
           if (!this.isOnline && !this.isLocal2P && !this.lanes.p2.knockback) {
             const l2 = this.lanes.p2;
             const cpuProf = this.getCpuDifficultyProfile();
-            const dx = w.cpuTargetX - l2.x;
+            const activeSeq = (Array.isArray(w.seqItems) && w.seqItems.length > 0)
+              ? (w.seqItems.find((it) => !it.resolved) || w.seqItems[w.seqItems.length - 1])
+              : null;
+            const desiredX = (activeSeq && activeSeq.kind === 'wall' && typeof activeSeq.cpuTargetX === 'number')
+              ? activeSeq.cpuTargetX
+              : w.cpuTargetX;
+            const desiredAng = (activeSeq && activeSeq.kind === 'wall' && typeof activeSeq.cpuTargetAng === 'number')
+              ? activeSeq.cpuTargetAng
+              : w.cpuTargetAng;
+            const dx = desiredX - l2.x;
             l2.x += dx * Math.min(0.24, cpuProf.moveLerp * dtScale);
             l2.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, l2.x));
             l2.y = l2.x;
-            const angDelta = normalizeAngleDiff(w.cpuTargetAng, l2.angle);
+            const angDelta = normalizeAngleDiff(desiredAng, l2.angle);
             l2.angle += angDelta * Math.min(0.32, cpuProf.angLerp * 1.15 * dtScale);
             if (Array.isArray(w.seqItems) && w.seqItems.length > 0) {
               for (const it of w.seqItems) {
                 const iz = w.z + it.offsetZ;
-                if (!it.cpuJumped && iz <= w.cpuJumpZ && iz > -0.02 && l2.jumpY <= 2) {
+                const needsJ = it.kind === 'wall' ? Boolean(it.cpuNeedsJump) : true;
+                if (needsJ && !it.cpuJumped && iz <= w.cpuJumpZ && iz > -0.02 && l2.jumpY <= 2) {
                   it.cpuJumped = true;
                   this.jump('p2');
                   break;
@@ -1215,7 +1355,7 @@ export class WallHoleGame {
             }
           };
 
-          // 連発コンボ（2連・3連ハードル／サメ＆ハードル複合）は各アイテムの到達ごとに順次判定！
+          // 連発コンボ（2連・3連ハードル／サメ複合／壁＋アクション複合）は各アイテムの到達ごとに順次判定！
           if (Array.isArray(w.seqItems) && w.seqItems.length > 0) {
             const totalItems = w.seqItems.length;
             for (let idx = 0; idx < totalItems; idx++) {
@@ -1225,12 +1365,16 @@ export class WallHoleGame {
                 it.resolved = true;
                 if (idx === 0) w.resolved = true;
                 if (idx === 1) w.resolved2 = true;
+                const evalWall = it.kind === 'wall'
+                  ? it.wallSpec
+                  : { type: it.kind === 'shark' ? 'shark_fin' : 'low_bar', barH: w.barH };
                 const passOpts = {
                   isIntermediateCombo: idx < totalItems - 1,
                   isFollowupCombo: idx > 0,
                   comboStep: idx + 1,
                   comboTotal: totalItems,
-                  itemKind: it.kind
+                  itemKind: it.kind,
+                  evalWall
                 };
                 this.evaluateWallPass('p1', this.p1Fighter, now, passOpts);
                 this.evaluateWallPass('p2', this.p2Fighter, now, passOpts);
@@ -1244,12 +1388,14 @@ export class WallHoleGame {
             checkHeartOutcome();
           }
 
-          // カメラを通り過ぎたら次の壁へ！（シルエット祭り・ハードル＆サメは高密度で即座に次ウェーブ投入！）
+          // カメラを通り過ぎたら次の壁へ！（ミックスもLv上昇に応じて徐々に間隔を詰めて高密度化！）
           const maxOffZ = (Array.isArray(w.seqItems) && w.seqItems.length > 0)
             ? w.seqItems[w.seqItems.length - 1].offsetZ
             : (w.type === 'double_hurdle' ? w.hurdleGapZ : 0);
           const tailZ = w.z + maxOffZ;
-          const nextTriggerZ = (this.courseMode === 'silhouette' || this.courseMode === 'action') ? -0.11 : -0.32;
+          const nextTriggerZ = (this.courseMode === 'silhouette' || this.courseMode === 'action')
+            ? -0.11
+            : Math.min(-0.12, -0.32 + this.speedLevel * 0.07);
           if (tailZ < nextTriggerZ && !this.finished && !this.suddenDeathSeq) {
             if (this.lanes.p1.hearts <= 0 || this.lanes.p2.hearts <= 0) {
               this.finishMatch();
@@ -1911,36 +2057,215 @@ export class WallHoleGame {
     const R = RUNWAY_HALF_W;
     const H = WALL_HEIGHT;
 
-    // 立体壁の足元ソフト接地影（ランウェイにピタッと乗る重厚感！）
-    if (wall.type !== 'low_bar' && wall.type !== 'double_hurdle' && wall.type !== 'triple_hurdle' && wall.type !== 'shark_hurdle_combo' && wall.type !== 'shark_fin') {
-      const shL = this.project(L, 0, zF, view);
-      const shR = this.project(R, 0, zF, view);
+    // 共通ヘルパー：立体マット3D壁本体（実写シルエット／キャラ身長四角ドア／斜め壁）を任意Zで描画！
+    const drawWallBodyAtZ = (subW, wz) => {
+      if (wz > WALL_SPAWN_Z + 0.14 || wz < -0.14) return;
+      const wAlpha = wz < -0.01 ? Math.max(0, 1 - (-0.01 - wz) / 0.10) : tunnelFadeIn(wz);
+      if (wAlpha <= 0.02) return;
+      const wPal = subW.palette || pal;
+      const wzB = wz + WALL_THICK_Z;
+
       ctx.save();
+      ctx.globalAlpha = wAlpha;
+      // 立体壁の足元ソフト接地影
+      const shL = this.project(L, 0, wz, view);
+      const shR = this.project(R, 0, wz, view);
       ctx.fillStyle = 'rgba(58, 32, 10, 0.24)';
       ctx.beginPath();
       ctx.ellipse((shL.x + shR.x) * 0.5, shL.y + Math.max(2, 5 * shL.p), (shR.x - shL.x) * 0.50, Math.max(3, 10 * shL.p), 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
-    }
 
-    if (wall.type === 'photo_silhouette') {
-      // v14.2/v14.3 ツイン並列シルエット壁（白枠固定・天井無しジャンプ版対応・ネタバレラベル無し！）
-      const bundle = this.getPhotoSilhouetteWallCanvases(wall, false, view);
-      if (bundle) {
-        for (let layer = 3; layer >= 1; layer--) {
-          const lz = zF + (WALL_THICK_Z * 0.44 * layer) / 3;
-          const pTL = this.project(L, H, lz, view);
-          const pBR = this.project(R, 0, lz, view);
-          ctx.drawImage(bundle.side, pTL.x, pTL.y, pBR.x - pTL.x, pBR.y - pTL.y);
+      if (subW.type === 'photo_silhouette') {
+        const bundle = this.getPhotoSilhouetteWallCanvases(subW, false, view);
+        if (bundle) {
+          for (let layer = 3; layer >= 1; layer--) {
+            const lz = wz + (WALL_THICK_Z * 0.44 * layer) / 3;
+            const pTL = this.project(L, H, lz, view);
+            const pBR = this.project(R, 0, lz, view);
+            ctx.drawImage(bundle.side, pTL.x, pTL.y, pBR.x - pTL.x, pBR.y - pTL.y);
+          }
+          const fTL = this.project(L, H, wz, view);
+          const fBR = this.project(R, 0, wz, view);
+          ctx.drawImage(bundle.front, fTL.x, fTL.y, fBR.x - fTL.x, fBR.y - fTL.y);
         }
-        const fTL = this.project(L, H, zF, view);
-        const fBR = this.project(R, 0, zF, view);
-        ctx.drawImage(bundle.front, fTL.x, fTL.y, fBR.x - fTL.x, fBR.y - fTL.y);
+      } else if (subW.type === 'tall_slot' || subW.type === 'corner_gap') {
+        // v14.5 地上四角穴：ジャンプ無しで越えられるキャラ身長サイズ（holeTop ≈ 132）＆つなぎ目ゼロの一枚板マット3D壁！
+        const hL = Math.max(L, subW.holeX - subW.holeW / 2);
+        const hR = Math.min(R, subW.holeX + subW.holeW / 2);
+        const doorTop = Math.min(H - 12, Math.max(96, subW.holeTop || 132));
+        const fBL = this.project(L, 0, wz, view);
+        const fTL = this.project(L, H, wz, view);
+        const fTR = this.project(R, H, wz, view);
+        const fBR = this.project(R, 0, wz, view);
+        const oBL = this.project(hL, 0, wz, view);
+        const oTL = this.project(hL, doorTop, wz, view);
+        const oTR = this.project(hR, doorTop, wz, view);
+        const oBR = this.project(hR, 0, wz, view);
+
+        const bTL = this.project(L, H, wzB, view);
+        const bTR = this.project(R, H, wzB, view);
+        const boBL = this.project(hL, 0, wzB, view);
+        const boTL = this.project(hL, doorTop, wzB, view);
+        const boTR = this.project(hR, doorTop, wzB, view);
+        const boBR = this.project(hR, 0, wzB, view);
+
+        if (bTL.y < fTL.y) {
+          ctx.fillStyle = wPal.top;
+          ctx.beginPath();
+          ctx.moveTo(fTL.x, fTL.y); ctx.lineTo(fTR.x, fTR.y);
+          ctx.lineTo(bTR.x, bTR.y); ctx.lineTo(bTL.x, bTL.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (boTL.y > oTL.y) {
+          ctx.fillStyle = wPal.side;
+          ctx.beginPath();
+          ctx.moveTo(oTL.x, oTL.y); ctx.lineTo(oTR.x, oTR.y);
+          ctx.lineTo(boTR.x, boTR.y); ctx.lineTo(boTL.x, boTL.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (hL > L + 2 && boBL.x < oBL.x) {
+          ctx.fillStyle = wPal.side;
+          ctx.beginPath();
+          ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
+          ctx.lineTo(boTL.x, boTL.y); ctx.lineTo(boBL.x, boBL.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (hR < R - 2 && boBR.x > oBR.x) {
+          ctx.fillStyle = wPal.side;
+          ctx.beginPath();
+          ctx.moveTo(oBR.x, oBR.y); ctx.lineTo(oTR.x, oTR.y);
+          ctx.lineTo(boTR.x, boTR.y); ctx.lineTo(boBR.x, boBR.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = wPal.front;
+        ctx.beginPath();
+        ctx.moveTo(fBL.x, fBL.y);
+        ctx.lineTo(fTL.x, fTL.y);
+        ctx.lineTo(fTR.x, fTR.y);
+        ctx.lineTo(fBR.x, fBR.y);
+        ctx.lineTo(oBR.x, oBR.y);
+        ctx.lineTo(oTR.x, oTR.y);
+        ctx.lineTo(oTL.x, oTL.y);
+        ctx.lineTo(oBL.x, oBL.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
+        ctx.lineWidth = Math.max(1.2, 2.2 * fBL.p);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(3.8, 8.6 * oBL.p);
+        ctx.beginPath();
+        ctx.moveTo(oBL.x, oBL.y); ctx.lineTo(oTL.x, oTL.y);
+        ctx.lineTo(oTR.x, oTR.y); ctx.lineTo(oBR.x, oBR.y);
+        ctx.stroke();
+      } else if (subW.type === 'sky_arch') {
+        const buildWallWithArchPath = (zPlane) => {
+          const pBL = this.project(L, 0, zPlane, view);
+          const pBR = this.project(R, 0, zPlane, view);
+          const pTR = this.project(R, H, zPlane, view);
+          const pTL = this.project(L, H, zPlane, view);
+          ctx.beginPath();
+          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
+          ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
+          ctx.closePath();
+          const aL = subW.holeX - subW.archR;
+          const aR = subW.holeX + subW.archR;
+          const abL = this.project(aL, subW.archBaseH, zPlane, view);
+          const abR = this.project(aR, subW.archBaseH, zPlane, view);
+          ctx.moveTo(abL.x, abL.y); ctx.lineTo(abR.x, abR.y);
+          for (let i = 0; i <= 16; i++) {
+            const ang = (Math.PI * i) / 16;
+            const ap = this.project(subW.holeX + Math.cos(ang) * subW.archR, subW.archCenterH + Math.sin(ang) * subW.archR, zPlane, view);
+            ctx.lineTo(ap.x, ap.y);
+          }
+          ctx.closePath();
+        };
+        for (let layer = 4; layer >= 1; layer--) {
+          buildWallWithArchPath(wz + (WALL_THICK_Z * layer) / 4);
+          ctx.fillStyle = wPal.side;
+          ctx.fill('evenodd');
+        }
+        buildWallWithArchPath(wz);
+        const botP = this.project(0, 0, wz, view);
+        ctx.fillStyle = wPal.front;
+        ctx.fill('evenodd');
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
+        ctx.beginPath();
+        const abL = this.project(subW.holeX - subW.archR, subW.archBaseH, wz, view);
+        const abR = this.project(subW.holeX + subW.archR, subW.archBaseH, wz, view);
+        ctx.moveTo(abL.x, abL.y); ctx.lineTo(abR.x, abR.y);
+        for (let i = 0; i <= 16; i++) {
+          const ang = (Math.PI * i) / 16;
+          const ap = this.project(subW.holeX + Math.cos(ang) * subW.archR, subW.archCenterH + Math.sin(ang) * subW.archR, wz, view);
+          ctx.lineTo(ap.x, ap.y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        const getTiltedHoleCorners = (zPlane) => {
+          const hw = subW.holeW * 0.5;
+          const hh = subW.holeH * 0.5;
+          const c = Math.cos(subW.tiltRad);
+          const s = Math.sin(subW.tiltRad);
+          const local = [
+            { x: -hw, h: -hh }, { x: hw, h: -hh },
+            { x: hw, h: hh }, { x: -hw, h: hh }
+          ];
+          return local.map((pt) => {
+            const wx = subW.holeX + pt.x * c - pt.h * s;
+            const wh = Math.max(4, subW.holeCenterH + pt.x * s + pt.h * c);
+            return this.project(wx, wh, zPlane, view);
+          });
+        };
+        const buildWallWithTiltedPath = (zPlane) => {
+          const pBL = this.project(L, 0, zPlane, view);
+          const pBR = this.project(R, 0, zPlane, view);
+          const pTR = this.project(R, H, zPlane, view);
+          const pTL = this.project(L, H, zPlane, view);
+          const hc = getTiltedHoleCorners(zPlane);
+          ctx.beginPath();
+          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
+          ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
+          ctx.closePath();
+          ctx.moveTo(hc[0].x, hc[0].y); ctx.lineTo(hc[1].x, hc[1].y);
+          ctx.lineTo(hc[2].x, hc[2].y); ctx.lineTo(hc[3].x, hc[3].y);
+          ctx.closePath();
+        };
+        for (let layer = 4; layer >= 1; layer--) {
+          buildWallWithTiltedPath(wz + (WALL_THICK_Z * layer) / 4);
+          ctx.fillStyle = wPal.side;
+          ctx.fill('evenodd');
+        }
+        buildWallWithTiltedPath(wz);
+        const botP = this.project(0, 0, wz, view);
+        ctx.fillStyle = wPal.front;
+        ctx.fill('evenodd');
+        ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
+        ctx.lineWidth = Math.max(1.2, 2.2 * botP.p);
+        ctx.stroke();
+
+        const hc = getTiltedHoleCorners(wz);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
+        ctx.beginPath();
+        ctx.moveTo(hc[0].x, hc[0].y); ctx.lineTo(hc[1].x, hc[1].y);
+        ctx.lineTo(hc[2].x, hc[2].y); ctx.lineTo(hc[3].x, hc[3].y);
+        ctx.closePath();
+        ctx.stroke();
       }
-    } else if (wall.type === 'low_bar') {
+      ctx.restore();
+    };
+
+    if (wall.type === 'low_bar') {
       drawCandyHurdleAtZ(zF, pal);
-    } else if (wall.type === 'double_hurdle' || wall.type === 'triple_hurdle' || wall.type === 'shark_hurdle_combo') {
-      // v14.3 2連・3連キャンディハードル＆サメ×ハードル複合コンボ：奥→手前へZソート＆トンネル前景アーチ自動挿入！
+    } else if (wall.type === 'double_hurdle' || wall.type === 'triple_hurdle' || wall.type === 'shark_hurdle_combo' || wall.type === 'wall_action_combo') {
+      // v14.5 全ギミック連続コンボ（2/3連ハードル・サメ複合・壁＋ハードル/サメ複合）：奥→手前へZソート＆トンネル前景アーチ自動挿入！
       const items = (Array.isArray(wall.seqItems) && wall.seqItems.length > 0)
         ? wall.seqItems
         : [
@@ -1960,173 +2285,16 @@ export class WallHoleGame {
         }
         if (it.kind === 'shark') {
           drawSharkHazardAtZ(iz, it.sharkDir, it.sharkPhase0);
+        } else if (it.kind === 'wall' && it.wallSpec) {
+          drawWallBodyAtZ(it.wallSpec, iz);
         } else {
           drawCandyHurdleAtZ(iz, it.palette || pal);
         }
       }
     } else if (wall.type === 'shark_fin') {
       drawSharkHazardAtZ(zF, wall.sharkDir, wall.sharkPhase0);
-    } else if (wall.type === 'tall_slot' || wall.type === 'corner_gap') {
-      // v14.4 四角穴（縦スリット・端抜け穴）：天井なしオープン・トップ立体3D壁（左右ブロック独立描画でつなぎ目ゼロ！）
-      const hL = Math.max(L, wall.holeX - wall.holeW / 2);
-      const hR = Math.min(R, wall.holeX + wall.holeW / 2);
-      const drawOpenTopPillar = (x1, x2) => {
-        if (x2 <= x1 + 2) return;
-        drawSlab3D(x1, x2, 0, H);
-        const pBL = this.project(x1, 0, zF, view);
-        const pTL = this.project(x1, H, zF, view);
-        const pTR = this.project(x2, H, zF, view);
-        const pBR = this.project(x2, 0, zF, view);
-        ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
-        ctx.lineWidth = Math.max(1.2, 2.2 * pBL.p);
-        ctx.beginPath();
-        ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
-        ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
-        ctx.closePath();
-        ctx.stroke();
-      };
-      drawOpenTopPillar(L, hL);
-      drawOpenTopPillar(hR, R);
-
-      // 通り抜ける四角スロットの左右内縁に「太線白縁取り」（天井なし！）
-      const oBL = this.project(hL, 0, zF, view);
-      const oTL = this.project(hL, H, zF, view);
-      const oTR = this.project(hR, H, zF, view);
-      const oBR = this.project(hR, 0, zF, view);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(3.8, 8.6 * oBL.p);
-      ctx.beginPath();
-      if (hL > L + 2) {
-        ctx.moveTo(oBL.x, oBL.y);
-        ctx.lineTo(oTL.x, oTL.y);
-      }
-      if (hR < R - 2) {
-        ctx.moveTo(oBR.x, oBR.y);
-        ctx.lineTo(oTR.x, oTR.y);
-      }
-      ctx.stroke();
-    } else if (wall.type === 'sky_arch') {
-      const buildWallWithArchPath = (zPlane) => {
-        const pBL = this.project(L, 0, zPlane, view);
-        const pBR = this.project(R, 0, zPlane, view);
-        const pTR = this.project(R, H, zPlane, view);
-        const pTL = this.project(L, H, zPlane, view);
-        ctx.beginPath();
-        ctx.moveTo(pBL.x, pBL.y);
-        ctx.lineTo(pTL.x, pTL.y);
-        ctx.lineTo(pTR.x, pTR.y);
-        ctx.lineTo(pBR.x, pBR.y);
-        ctx.closePath();
-
-        const aL = wall.holeX - wall.archR;
-        const aR = wall.holeX + wall.archR;
-        const abL = this.project(aL, wall.archBaseH, zPlane, view);
-        const abR = this.project(aR, wall.archBaseH, zPlane, view);
-        ctx.moveTo(abL.x, abL.y);
-        ctx.lineTo(abR.x, abR.y);
-        const segs = 16;
-        for (let i = 0; i <= segs; i++) {
-          const ang = (Math.PI * i) / segs;
-          const ax = wall.holeX + Math.cos(ang) * wall.archR;
-          const ah = wall.archCenterH + Math.sin(ang) * wall.archR;
-          const ap = this.project(ax, ah, zPlane, view);
-          ctx.lineTo(ap.x, ap.y);
-        }
-        ctx.closePath();
-      };
-
-      for (let layer = 4; layer >= 1; layer--) {
-        const lz = zF + (WALL_THICK_Z * layer) / 4;
-        buildWallWithArchPath(lz);
-        ctx.fillStyle = pal.side;
-        ctx.fill('evenodd');
-      }
-      buildWallWithArchPath(zF);
-      const botP = this.project(0, 0, zF, view);
-      ctx.fillStyle = pal.front;
-      ctx.fill('evenodd');
-
-      // 太線白縁取り！
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
-      ctx.beginPath();
-      const abL = this.project(wall.holeX - wall.archR, wall.archBaseH, zF, view);
-      const abR = this.project(wall.holeX + wall.archR, wall.archBaseH, zF, view);
-      ctx.moveTo(abL.x, abL.y);
-      ctx.lineTo(abR.x, abR.y);
-      for (let i = 0; i <= 16; i++) {
-        const ang = (Math.PI * i) / 16;
-        const ap = this.project(
-          wall.holeX + Math.cos(ang) * wall.archR,
-          wall.archCenterH + Math.sin(ang) * wall.archR,
-          zF,
-          view
-        );
-        ctx.lineTo(ap.x, ap.y);
-      }
-      ctx.closePath();
-      ctx.stroke();
     } else {
-      // tilted_slot（斜め脳カベ穴：光沢なしマット立体3D＋太線白縁取り！）
-      const getTiltedHoleCorners = (zPlane) => {
-        const hw = wall.holeW * 0.5;
-        const hh = wall.holeH * 0.5;
-        const c = Math.cos(wall.tiltRad);
-        const s = Math.sin(wall.tiltRad);
-        const local = [
-          { x: -hw, h: -hh },
-          { x: hw, h: -hh },
-          { x: hw, h: hh },
-          { x: -hw, h: hh }
-        ];
-        return local.map((pt) => {
-          const wx = wall.holeX + pt.x * c - pt.h * s;
-          const wh = Math.max(4, wall.holeCenterH + pt.x * s + pt.h * c);
-          return this.project(wx, wh, zPlane, view);
-        });
-      };
-      const buildWallWithTiltedPath = (zPlane) => {
-        const pBL = this.project(L, 0, zPlane, view);
-        const pBR = this.project(R, 0, zPlane, view);
-        const pTR = this.project(R, H, zPlane, view);
-        const pTL = this.project(L, H, zPlane, view);
-        const hc = getTiltedHoleCorners(zPlane);
-        ctx.beginPath();
-        ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
-        ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
-        ctx.closePath();
-        ctx.moveTo(hc[0].x, hc[0].y);
-        ctx.lineTo(hc[1].x, hc[1].y);
-        ctx.lineTo(hc[2].x, hc[2].y);
-        ctx.lineTo(hc[3].x, hc[3].y);
-        ctx.closePath();
-      };
-
-      for (let layer = 4; layer >= 1; layer--) {
-        const lz = zF + (WALL_THICK_Z * layer) / 4;
-        buildWallWithTiltedPath(lz);
-        ctx.fillStyle = pal.side;
-        ctx.fill('evenodd');
-      }
-      buildWallWithTiltedPath(zF);
-      const botP = this.project(0, 0, zF, view);
-      ctx.fillStyle = pal.front;
-      ctx.fill('evenodd');
-      ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
-      ctx.lineWidth = Math.max(1.2, 2.2 * botP.p);
-      ctx.stroke();
-
-      // 通り抜ける斜め穴の太線白縁取り！
-      const hc = getTiltedHoleCorners(zF);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
-      ctx.beginPath();
-      ctx.moveTo(hc[0].x, hc[0].y);
-      ctx.lineTo(hc[1].x, hc[1].y);
-      ctx.lineTo(hc[2].x, hc[2].y);
-      ctx.lineTo(hc[3].x, hc[3].y);
-      ctx.closePath();
-      ctx.stroke();
+      drawWallBodyAtZ(wall, zF);
     }
 
     // 激突したキャラの「魚拓スタンプ」を壁正面に貼り付けたまま手前へ流す！

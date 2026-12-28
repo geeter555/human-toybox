@@ -314,10 +314,14 @@ export function drawHybridActionFighter(ctx, fighter, opts = {}) {
     timeSec = 0
   } = opts;
 
+  // v14.5: カスタム技ポーズ6枠（弱攻撃・強攻撃・ガード・弱タメ・強タメ・SP必殺）を1対1マッピング！
   const customActionKey =
-    (pose === 'punch' || pose === 'windup_punch' || pose === 'upper' || pose === 'windup_upper' || pose === 'charge_upper' || pose === 'sp' || pose === 'sp_windup') ? 'punch' :
-    (pose === 'kick' || pose === 'windup_kick' || pose === 'throw' || pose === 'windup_throw' || pose === 'charge_throw') ? 'kick' :
-    pose === 'guard' ? 'guard' : null;
+    (pose === 'punch' || pose === 'windup_punch') ? 'punch' :
+    (pose === 'kick' || pose === 'windup_kick') ? 'kick' :
+    pose === 'guard' ? 'guard' :
+    (pose === 'upper' || pose === 'windup_upper' || pose === 'charge_upper') ? 'upper' :
+    (pose === 'throw' || pose === 'windup_throw' || pose === 'charge_throw') ? 'throw' :
+    (pose === 'sp' || pose === 'sp_windup') ? 'sp' : null;
 
   const customSprite = (!isHurt && !fighter?.isSilhouetteMasked && customActionKey) ? getFighterActionDrawable(fighter, customActionKey) : null;
   const baseSprite = getFighterDrawable(fighter, isHurt);

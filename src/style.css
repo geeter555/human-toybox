@@ -8330,6 +8330,9 @@ body.ragdoll-battle-active .tower-stamp-tray .emote-stamp-btn {
 .deck-act-badge.is-punch { background: #ff2d78; }
 .deck-act-badge.is-kick { background: #ff8f1f; }
 .deck-act-badge.is-guard { background: #0098ff; }
+.deck-act-badge.is-upper { background: #e11d74; }
+.deck-act-badge.is-throw { background: #9333ea; }
+.deck-act-badge.is-sp { background: linear-gradient(135deg, #ff6a00, #f59e0b); }
 .deck-act-preview-box {
   width: 100%;
   aspect-ratio: 1 / 1;

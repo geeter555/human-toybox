@@ -23,7 +23,7 @@ import {
   announceAction,
   getAppSettings
 } from './audio.js';
-import { getFighterDrawable, sanitizeFighterQuips } from './cutout.js';
+import { getFighterDrawable, getFighterActionDrawable, sanitizeFighterQuips } from './cutout.js';
 import { ensureFighterPoseRig, drawHybridActionFighter } from './pose_rig.js';
 import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 import { TraumaCamera, EASINGS } from './juice.js';
@@ -4419,8 +4419,8 @@ export class RagdollBrawlGame {
       ctx.restore();
 
       const spSz = isCompact ? 114 : 154;
-      const spA = getFighterDrawable(ci.actor.fighter, false);
-      const spB = getFighterDrawable(ci.counterSp.actor.fighter, false);
+      const spA = getFighterActionDrawable(ci.actor.fighter, 'sp') || getFighterDrawable(ci.actor.fighter, false);
+      const spB = getFighterActionDrawable(ci.counterSp.actor.fighter, 'sp') || getFighterDrawable(ci.counterSp.actor.fighter, false);
       const slideIn = EASINGS.easeOutCubic(Math.min(1, cP * 1.8)) * 26;
       if (spA) ctx.drawImage(spA, -cssW * 0.34 + slideIn - spSz * 0.5, -spSz * 0.5, spSz, spSz);
       if (spB) {
@@ -4465,7 +4465,7 @@ export class RagdollBrawlGame {
 
     drawBandPolish(bandH, ci.isCritical);
 
-    const sprite = getFighterDrawable(ci.actor.fighter, false);
+    const sprite = getFighterActionDrawable(ci.actor.fighter, 'sp') || getFighterDrawable(ci.actor.fighter, false);
     if (sprite) {
       const spSz = isCompact ? 122 : 166;
       ctx.save();

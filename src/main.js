@@ -338,7 +338,7 @@ const GAME_INFO = {
     tips: [
       '<strong>跳びアッパー＆空中追撃・着地狩り：</strong>弱長押し離しの跳びアッパーは地上投げを回避し、命中後は空中キック追撃（+20%）が繋がる！逆に空振り・ガードされると着地狩り（PUNISH +15%）の大ピンチ！',
       '<strong>受身ガード（TECH!）＆ガブレピヨリ：</strong>相手の攻撃で空中に浮いた時はガードで即受身（TECH!）可能！逆にガードを割られると2.5秒ピヨリスタンになるので要注意！',
-      '<strong>専用技ポーズ登録：</strong>マイキャラデッキから「弱攻撃・強攻撃・ガード」の実写写真を登録＆詳細編集すると、大画面でオリジナル技ポーズが炸裂します！'
+      '<strong>専用技ポーズ登録（全6枠）：</strong>マイキャラデッキから「弱攻撃・強攻撃・ガード・弱タメ・強タメ・SP必殺」の実写写真を登録＆詳細編集すると、大画面やSPカットインでオリジナル技ポーズが炸裂します！'
     ],
     ruleOptions: [
       {
@@ -3683,8 +3683,15 @@ document.getElementById('btn-detail-reedit')?.addEventListener('click', () => {
   openCutoutEditor(detailIdx);
 });
 
-// GAME 03 カスタム技ポーズ（弱攻撃・強攻撃・ガード）写真登録・詳細編集・解除
-const ACTION_POSE_LABELS = { punch: '弱攻撃', kick: '強攻撃', guard: 'ガード' };
+// GAME 03 カスタム技ポーズ6枠（弱攻撃・強攻撃・ガード・弱タメ・強タメ・SP必殺）写真登録・詳細編集・解除
+const ACTION_POSE_LABELS = {
+  punch: '弱攻撃',
+  kick: '強攻撃',
+  guard: 'ガード',
+  upper: '弱タメ',
+  throw: '強タメ',
+  sp: 'SP必殺'
+};
 let actionPoseEditContext = null; // null | { fighterIdx, actKey }
 
 async function openActionPoseInPhotoEditor(fighterIdx, actKey) {
