@@ -99,9 +99,12 @@ export class WallHoleGame {
     this.cpuDifficulty = (opts.cpuDifficulty === 'weak' || opts.cpuDifficulty === 'strong') ? opts.cpuDifficulty : 'normal';
     this.rng = mulberry32(Number(opts.matchSeed) || 202604);
 
-    this.totalWalls = 0; // v13.1: 無限耐久ルール（0 = 無限／3回ミスで即決着）
+    this.totalWalls = 0; // v13.1: 無限耐久ルール（0 = 無限／設定ライフ分ミスで決着）
     this.speedMode = 'default'; // v14.1: 旧「爆速」水準をデフォルト固定（ユーザー選択廃止）
     this.speedMult = 1.0;
+    // v14.2: 新ルール案1（出題コース: mix / silhouette / action）＆案2（ライフ数: 1 / 3 / 5）
+    this.courseMode = (opts.wallholeCourse === 'silhouette' || opts.wallholeCourse === 'action') ? opts.wallholeCourse : 'mix';
+    this.maxHearts = [1, 3, 5].includes(Number(opts.wallholeLives)) ? Number(opts.wallholeLives) : 3;
 
     this.readyLocked = true;
     this.finished = false;
@@ -119,7 +122,7 @@ export class WallHoleGame {
       jumpY: 0,
       jumpVy: 0,
       angle: 0,
-      hearts: 3,
+      hearts: this.maxHearts,
       passed: 0,
       passPopAt: 0,
       hurtUntil: 0,
@@ -297,31 +300,56 @@ export class WallHoleGame {
     }
 
     if (wall.type === 'photo_silhouette') {
-      // 実写シルエット脳カベ：シルエット穴の楕円包含＋本体 evaluateFighterFitsWall 側で角度＆位置も総合評価
-      const dx = px - wall.holeX;
-      const dh = ph - wall.holeCenterH;
-      const c = Math.cos(-wall.tiltRad);
-      const s = Math.sin(-wall.tiltRad);
-      const rx = dx * c - dh * s;
-      const rh = dx * s + dh * c;
-      return Math.abs(rx) <= (wall.holeW * 0.52) + pad && Math.abs(rh) <= (wall.holeH * 0.52) + pad;
+      // v14.2 ツイン並列シルエット壁：左右2つのシルエット穴のどちらかに包含されるかチェック
+      const holes = (Array.isArray(wall.twinHoles) && wall.twinHoles.length > 0)
+        ? wall.twinHoles
+        : [{ holeX: wall.holeX, holeCenterH: wall.holeCenterH, tiltRad: wall.tiltRad }];
+      for (const sl of holes) {
+        const dx = px - sl.holeX;
+        const dh = ph - (sl.holeCenterH ?? wall.holeCenterH);
+        const c = Math.cos(-(sl.tiltRad || 0));
+        const s = Math.sin(-(sl.tiltRad || 0));
+        const rx = dx * c - dh * s;
+        const rh = dx * s + dh * c;
+        if (Math.abs(rx) <= (wall.holeW * 0.52) + pad && Math.abs(rh) <= (wall.holeH * 0.52) + pad) {
+          return true;
+        }
+      }
+      return false;
     }
 
     return true;
+  }
+
+  isSameFighterSilhouette(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (a.id && b.id && a.id === b.id) return true;
+    if (a.img && b.img && a.img === b.img) return true;
+    if (a.imgDataUrl && b.imgDataUrl && a.imgDataUrl === b.imgDataUrl) return true;
+    return false;
   }
 
   evaluateFighterFitsWall(fighter, lane, wall) {
     if (!wall || !lane) return true;
     const ch = CHAR_STAND_H + (lane.jumpY || 0);
     if (wall.type === 'photo_silhouette') {
-      // v14.0 実写シルエット壁：少し大きめの穴に合わせて位置＆角度（±29°）にゆとりを持たせシビアすぎない爽快通過に！
-      const dx = Math.abs((lane.x || 0) - wall.holeX);
-      const dh = Math.abs(ch - wall.holeCenterH);
-      const angDiff = Math.abs(normalizeAngleDiff(lane.angle || 0, wall.tiltRad || 0));
+      // v14.2 ツイン並列実写シルエット壁：自分のシルエット穴（同キャラ対戦時は両穴とも通過可）へ位置＆角度フィット！
       const tolX = wall.fitToleranceX || 54;
       const tolH = wall.fitToleranceH || 52;
       const tolAng = wall.fitToleranceAng || 0.50;
-      return dx <= tolX && dh <= tolH && angDiff <= tolAng;
+      const holes = (Array.isArray(wall.twinHoles) && wall.twinHoles.length > 0)
+        ? wall.twinHoles
+        : [{ fighter: wall.silhouetteFighter || this.p1Fighter, holeX: wall.holeX, holeCenterH: wall.holeCenterH, tiltRad: wall.tiltRad }];
+      const matchedSlots = holes.filter((sl) => this.isSameFighterSilhouette(sl.fighter, fighter));
+      const candidates = matchedSlots.length > 0 ? matchedSlots : holes;
+      for (const sl of candidates) {
+        const dx = Math.abs((lane.x || 0) - sl.holeX);
+        const dh = Math.abs(ch - (sl.holeCenterH ?? wall.holeCenterH));
+        const angDiff = Math.abs(normalizeAngleDiff(lane.angle || 0, sl.tiltRad || 0));
+        if (dx <= tolX && dh <= tolH && angDiff <= tolAng) return true;
+      }
+      return false;
     }
     const pts = this.getFighterWorldPoints(fighter, lane.x, ch, lane.angle || 0, CHAR_RADIUS);
     let insideCount = 0;
@@ -364,9 +392,18 @@ export class WallHoleGame {
       this.callbacks.onTurn?.(`スピードアップ!! Lv.${nextLv + 1} 突入!!`);
     }
 
-    // v14.0 無限耐久：地上系カベ＋3色キャンディハードル＋2連ハードル＋左右往復サメを展開！
+    // v14.2 出題コース（ミックス / シルエット祭り / ハードル＆サメ）に応じた出題プール！
     let type;
-    if (this.wallIndex === 1) {
+    if (this.courseMode === 'silhouette') {
+      type = 'photo_silhouette';
+    } else if (this.courseMode === 'action') {
+      if (this.wallIndex === 1) {
+        type = this.rng() < 0.5 ? 'low_bar' : 'shark_fin';
+      } else {
+        const actionPool = ['low_bar', 'double_hurdle', 'shark_fin'];
+        type = actionPool[Math.floor(this.rng() * actionPool.length)];
+      }
+    } else if (this.wallIndex === 1) {
       type = this.rng() < 0.5 ? 'tall_slot' : 'low_bar';
     } else if (this.wallIndex === 2) {
       type = 'photo_silhouette';
@@ -428,20 +465,40 @@ export class WallHoleGame {
     };
 
     if (type === 'photo_silhouette') {
-      // 目玉ギミック：実写ポーズより少し大きめにくり抜いた太線白縁「実写シルエット脳カベ」
+      // v14.2 案A ツイン並列シルエット壁：1枚の壁に1P・2Pの実写シルエット穴を左右ランダム配置＆どちらも白枠固定！
       const snapAngles = [-Math.PI / 3, -Math.PI / 6, 0, Math.PI / 6, Math.PI / 3];
-      wall.silhouetteFighter = (this.isLocal2P && this.wallIndex % 2 === 1) ? this.p2Fighter : this.p1Fighter;
-      wall.tiltRad = snapAngles[Math.floor(this.rng() * snapAngles.length)];
-      wall.holeX = Math.round((this.rng() - 0.5) * 184);
+      const p1OnLeft = this.rng() < 0.5;
+      const leftX = Math.round(-115 + (this.rng() - 0.5) * 22);
+      const rightX = Math.round(115 + (this.rng() - 0.5) * 22);
+      const p1Tilt = snapAngles[Math.floor(this.rng() * snapAngles.length)];
+      const p2Tilt = snapAngles[Math.floor(this.rng() * snapAngles.length)];
+      const p1Slot = {
+        owner: 'p1',
+        fighter: this.p1Fighter,
+        holeX: p1OnLeft ? leftX : rightX,
+        holeCenterH: CHAR_STAND_H + 4,
+        tiltRad: p1Tilt
+      };
+      const p2Slot = {
+        owner: 'p2',
+        fighter: this.p2Fighter,
+        holeX: p1OnLeft ? rightX : leftX,
+        holeCenterH: CHAR_STAND_H + 4,
+        tiltRad: p2Tilt
+      };
+      wall.twinHoles = p1OnLeft ? [p1Slot, p2Slot] : [p2Slot, p1Slot];
+      wall.silhouetteFighter = this.p1Fighter;
+      wall.tiltRad = p1Slot.tiltRad;
+      wall.holeX = p1Slot.holeX;
       wall.holeCenterH = CHAR_STAND_H + 4;
       wall.holeW = Math.max(122, Math.round(reqW + 46));
       wall.holeH = 148;
       wall.fitToleranceX = Math.max(46, 56 - tighten * 0.4);
       wall.fitToleranceH = 52;
       wall.fitToleranceAng = 0.50;
-      wall.hintText = '実写ポーズ壁！左右ドラッグ＆30°回転でフィット！';
-      wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 16;
-      wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.16;
+      wall.hintText = '2つの白枠シルエットから自分のポーズを見極めてフィット！';
+      wall.cpuTargetX = p2Slot.holeX + (this.rng() - 0.5) * 14;
+      wall.cpuTargetAng = p2Slot.tiltRad + (this.rng() - 0.5) * 0.14;
       wall.cpuNeedsJump = false;
       wall.cpuJumpZ = 0.16;
     } else if (type === 'tall_slot') {
@@ -532,7 +589,7 @@ export class WallHoleGame {
       setBgmIntensity('normal');
       return;
     }
-    const lowHeart = this.lanes.p1.hearts <= 1 || this.lanes.p2.hearts <= 1;
+    const lowHeart = (this.lanes.p1.hearts <= 1 || this.lanes.p2.hearts <= 1) && (this.maxHearts > 1 || this.wallIndex >= 3);
     const highWave = this.wallIndex >= 8;
     if (lowHeart && highWave) setBgmIntensity('climax');
     else if (lowHeart || highWave) setBgmIntensity('tension');
@@ -1420,12 +1477,12 @@ export class WallHoleGame {
 
   /**
    * 実写シルエット壁用の高精細くり抜きキャンバスをキャッシュ生成する。
-   * プレイヤーの実写切り抜きポーズをそのまま穴としてくり抜き、フィット判定色のネオン輪郭を付与！
+   * v14.2 案A：1P・2Pの実写ポーズ穴を左右並列にくり抜き、両方とも純白の太線縁取り（白枠固定）で仕上げる！
    */
-  getPhotoSilhouetteWallCanvases(wall, fitsNow, view) {
+  getPhotoSilhouetteWallCanvases(wall, _fitsNow, view) {
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
     const aspectBucket = view ? Math.round((view.wallPxH0 / Math.max(1, view.deckHalfPx0 * 2)) * 100) : 100;
-    const cacheKey = `${wall.num}:${fitsNow ? 'fit' : 'unfit'}:${aspectBucket}`;
+    const cacheKey = `${wall.num}:${aspectBucket}`;
     if (this._silhouetteWallCache?.has(cacheKey)) {
       return this._silhouetteWallCache.get(cacheKey);
     }
@@ -1433,23 +1490,25 @@ export class WallHoleGame {
     const W = 512;
     const H = 288;
     const pal = wall.palette;
-    const fighter = wall.silhouetteFighter || this.p1Fighter;
-    const drawable = getFighterDrawable(fighter, false);
-    const cx = ((wall.holeX + RUNWAY_HALF_W) / (RUNWAY_HALF_W * 2)) * W;
-    const cy = (1 - wall.holeCenterH / WALL_HEIGHT) * H;
+    const holes = (Array.isArray(wall.twinHoles) && wall.twinHoles.length > 0)
+      ? wall.twinHoles
+      : [{ fighter: wall.silhouetteFighter || this.p1Fighter, holeX: wall.holeX, holeCenterH: wall.holeCenterH, tiltRad: wall.tiltRad }];
+
     // 縦長スマホでもPC横でも「キャラと完全1:1正方形比率」になるよう壁アスペクト比で横スケールを厳密補正！
-    // v14.0: 実写シルエットより少し大きめ（全周均等膨張）＆全周均一の太線白縁取り！
+    // v14.0/v14.2: 実写シルエットより少し大きめ（全周均等膨張）＆全周均一の太線白縁取り（白枠固定）！
     const wallHOverW = view ? (view.wallPxH0 / Math.max(1, view.deckHalfPx0 * 2)) : (H / W);
     const silH = ((CHAR_RADIUS * 2.1 * 1.38) / WALL_HEIGHT) * H;
     const silW = silH * wallHOverW * (W / H);
 
-    const drawCutoutShape = (g, scaleMul = 1.0, ox = 0, oy = 0) => {
+    const drawSingleCutout = (g, slot, ox = 0, oy = 0) => {
+      const drawable = getFighterDrawable(slot.fighter || this.p1Fighter, false);
+      const cx = ((slot.holeX + RUNWAY_HALF_W) / (RUNWAY_HALF_W * 2)) * W;
+      const cy = (1 - (slot.holeCenterH ?? wall.holeCenterH) / WALL_HEIGHT) * H;
       g.save();
       g.translate(cx + ox, cy + oy);
-      // 画面投影で縦横比が戻るよう、先にスケール補正空間へ入ってから回転！
       g.scale(silW / silH, 1);
-      g.rotate(wall.tiltRad || 0);
-      const sz = silH * scaleMul;
+      g.rotate(slot.tiltRad || 0);
+      const sz = silH;
       if (drawable && (drawable.naturalWidth || drawable.width) > 0) {
         g.drawImage(drawable, -sz / 2, -sz / 2, sz, sz);
       } else {
@@ -1460,14 +1519,16 @@ export class WallHoleGame {
       g.restore();
     };
 
-    // 全周均等膨張マスク（足先・腕先までムラなく少し大きめの穴＆均一極太白縁を作る！）
-    const drawDilatedShape = (g, radiusPx) => {
-      drawCutoutShape(g, 1.0, 0, 0);
-      if (radiusPx <= 0.5) return;
+    // 全周均等膨張マスク（2つの穴すべてを足先・腕先までムラなく少し大きめ＆均一極太白縁にする！）
+    const drawAllDilatedShapes = (g, radiusPx) => {
       const steps = 14;
-      for (let i = 0; i < steps; i++) {
-        const a = (Math.PI * 2 * i) / steps;
-        drawCutoutShape(g, 1.0, Math.cos(a) * radiusPx, Math.sin(a) * radiusPx);
+      for (const sl of holes) {
+        drawSingleCutout(g, sl, 0, 0);
+        if (radiusPx <= 0.5) continue;
+        for (let i = 0; i < steps; i++) {
+          const a = (Math.PI * 2 * i) / steps;
+          drawSingleCutout(g, sl, Math.cos(a) * radiusPx, Math.sin(a) * radiusPx);
+        }
       }
     };
 
@@ -1484,24 +1545,24 @@ export class WallHoleGame {
       g.fillStyle = isFront ? pal.front : fillStyle;
       g.fillRect(0, 0, W, H);
 
-      // 実写シルエットを全周均等に少し大きめ（+5.5px膨張）でくり抜く！
+      // 1P・2Pの実写シルエット穴をどちらも全周均等に少し大きめ（+5.5px膨張）でくり抜く！
       g.save();
       g.globalCompositeOperation = 'destination-out';
-      drawDilatedShape(g, HOLE_EXPAND_PX);
+      drawAllDilatedShapes(g, HOLE_EXPAND_PX);
       g.restore();
 
       if (isFront) {
-        // v14.0/v14.1: 穴の全周にムラのない極太の白い縁取り（+7.5px）を描画！
+        // v14.2: 2つの穴どちらも「純白の太線縁取り（白枠固定）」で統一（色分けしないことでポーズ見極めゲーム性を最大化！）
         const rimC = document.createElement('canvas');
         rimC.width = W;
         rimC.height = H;
         const rg = rimC.getContext('2d');
-        drawDilatedShape(rg, HOLE_EXPAND_PX + WHITE_RIM_THICK_PX);
+        drawAllDilatedShapes(rg, HOLE_EXPAND_PX + WHITE_RIM_THICK_PX);
         rg.globalCompositeOperation = 'source-in';
         rg.fillStyle = '#ffffff';
         rg.fillRect(0, 0, W, H);
         rg.globalCompositeOperation = 'destination-out';
-        drawDilatedShape(rg, HOLE_EXPAND_PX);
+        drawAllDilatedShapes(rg, HOLE_EXPAND_PX);
         g.drawImage(rimC, 0, 0);
 
         // 外枠は主張しすぎないマット立体エッジのみ
@@ -1665,8 +1726,8 @@ export class WallHoleGame {
     }
 
     if (wall.type === 'photo_silhouette') {
-      const fitsP1 = this.evaluateFighterFitsWall(this.p1Fighter, this.lanes.p1, wall);
-      const bundle = this.getPhotoSilhouetteWallCanvases(wall, fitsP1, view);
+      // v14.2 ツイン並列シルエット壁（白枠固定・ネタバレラベル無しで目視ポーズ判別の駆け引きを最大化！）
+      const bundle = this.getPhotoSilhouetteWallCanvases(wall, false, view);
       if (bundle) {
         for (let layer = 3; layer >= 1; layer--) {
           const lz = zF + (WALL_THICK_Z * 0.44 * layer) / 3;
@@ -1677,26 +1738,6 @@ export class WallHoleGame {
         const fTL = this.project(L, H, zF, view);
         const fBR = this.project(R, 0, zF, view);
         ctx.drawImage(bundle.front, fTL.x, fTL.y, fBR.x - fTL.x, fBR.y - fTL.y);
-      }
-
-      if (zF > 0.05 && zF < TUNNEL_Z + 0.04) {
-        const angDiff = Math.abs(normalizeAngleDiff(this.lanes.p1.angle || 0, wall.tiltRad || 0));
-        const badgeTxt = angDiff > 0.35 ? '↻ 回転フィット!' : (fitsP1 ? 'OK!' : '');
-        if (badgeTxt) {
-          const tagPos = this.project(wall.holeX, Math.min(H - 22, wall.holeCenterH + 98), zF, view);
-          const fs = Math.max(11, Math.round(21 * tagPos.p));
-          ctx.save();
-          ctx.translate(tagPos.x, tagPos.y);
-          ctx.font = `900 ${fs}px "M PLUS Rounded 1c", sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.strokeStyle = '#1c103b';
-          ctx.lineWidth = Math.max(3, 5.5 * tagPos.p);
-          ctx.fillStyle = fitsP1 ? '#2ee6b8' : '#ffe047';
-          ctx.strokeText(badgeTxt, 0, 0);
-          ctx.fillText(badgeTxt, 0, 0);
-          ctx.restore();
-        }
       }
     } else if (wall.type === 'low_bar') {
       drawCandyHurdleAtZ(zF, pal, true);
@@ -2261,12 +2302,18 @@ export class WallHoleGame {
       ctx.strokeText(nameStr, nx, hudTopY + (isCompact ? 19 : 23), textW);
       ctx.fillText(nameStr, nx, hudTopY + (isCompact ? 19 : 23), textW);
 
-      // v13.1: プレイヤーHUDは「3つのハート」のみを大きくくっきり表示！（突破数0/6表記を廃止）
-      const hr = isCompact ? Math.min(6.6, Math.max(5.0, textW / 12.5)) : 9.2;
-      const hGap = isCompact ? hr * 2.55 : 23.5;
+      // v14.2: プレイヤーHUDは設定ライフ数（♡1 / ♡3 / ♡5）のハートのみを幅内干渉ゼロでくっきり表示！
+      const totalHearts = Math.max(1, Math.min(5, this.maxHearts || 3));
+      const baseHr = isCompact ? (totalHearts >= 5 ? 4.5 : 6.6) : (totalHearts >= 5 ? 7.8 : 9.2);
+      const maxHrByWidth = totalHearts > 1 ? ((textW - 4) / (totalHearts * 2.38)) : baseHr;
+      const hr = Math.max(3.6, Math.min(baseHr, maxHrByWidth));
+      const maxGap = totalHearts > 1 ? ((textW - hr * 2 - 4) / (totalHearts - 1)) : 0;
+      const hGap = Math.min(isCompact ? hr * 2.45 : (totalHearts >= 5 ? 19.5 : 23.5), maxGap);
       const hy = hudTopY + (isCompact ? 40 : 47);
-      for (let i = 0; i < 3; i++) {
-        const hx = isP1 ? textX + hr + 2 + i * hGap : textX + textW - hr - 2 - (2 - i) * hGap;
+      for (let i = 0; i < totalHearts; i++) {
+        const hx = isP1
+          ? textX + hr + 2 + i * hGap
+          : textX + textW - hr - 2 - (totalHearts - 1 - i) * hGap;
         this.drawHeart(ctx, hx, hy, hr, i < ln.hearts);
       }
       ctx.restore();

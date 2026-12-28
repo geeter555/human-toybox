@@ -375,32 +375,11 @@
             <div id="prep-rule-text" class="mp-desc">外周のクッション壁を割って穴を開け、相手を場外へ弾き落とそう！</div>
           </div>
 
-          <!-- おはじきスマッシュ専用：スッキリ2段階UI（シンプル / カオス切替 ＋ 詳細折りたたみアコーディオン） -->
+          <!-- おはじきスマッシュ専用：ふつうに遊ぶリセット ＋ 詳細折りたたみアコーディオン（カオスモードは今後アップデート予定のため一時廃止） -->
           <div id="ohajiki-rule-picker" class="mp-info-block">
-            <div class="mp-label">遊び方スタイル</div>
-            <div class="style-tier-tabs">
-              <button id="btn-tier-normal" class="mini-pill tier-tab-btn active-tool" type="button">ふつうに遊ぶ</button>
-              <button id="btn-tier-chaos" class="mini-pill tier-tab-btn" type="button">カオスモード</button>
-            </div>
-
-            <div id="chaos-drawer-panel" class="chaos-drawer-panel hidden">
-              <div class="chaos-mode-grid">
-                <button class="mini-pill chaos-opt-btn" data-chaos="one_hit">全員超吹っ飛び</button>
-                <button class="mini-pill chaos-opt-btn" data-chaos="gimmick_hell">ギミック地獄</button>
-                <button class="mini-pill chaos-opt-btn" data-chaos="hundred_slash">100人斬り耐久</button>
-                <button class="mini-pill chaos-opt-btn chaos-wide-btn active-tool" data-chaos="standard">標準バランスに戻す</button>
-              </div>
-              <div id="chaos-mode-desc" class="chaos-desc-banner hidden">勝利数・ステージ・サイズ・罠数を自由に選べる標準バトル！</div>
-
-              <div class="streamer-counter-bar">
-                <button id="btn-toggle-streamer-counter" class="mini-pill">通算人斬り表示: OFF</button>
-                <div class="streamer-counter-ctrl">
-                  <span>現在 <b id="streamer-streak-val">0</b> 人斬り</span>
-                  <button id="btn-streak-minus" class="mini-pill streak-step-btn" title="1減らす">－</button>
-                  <button id="btn-streak-plus" class="mini-pill streak-step-btn" title="1増やす">＋</button>
-                  <button id="btn-streak-reset" class="mini-pill danger-pill streak-step-btn" title="0にリセット">リセット</button>
-                </div>
-              </div>
+            <div class="mp-label">おはじきスマッシュ設定</div>
+            <div class="bridge-quick-bar">
+              <button id="btn-tier-normal" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
 
             <details id="ohajiki-detail-accordion" class="rule-accordion">
@@ -517,8 +496,31 @@
           </div>
 
           <div id="wallhole-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">カベ穴シルエットルール</div>
-            <div class="mp-desc" style="margin-top:4px;">無限耐久（♡3ミスで決着）／ 5回成功ごとに自動スピードアップ！</div>
+            <div class="mp-label">カベ穴シルエット設定</div>
+            <div class="bridge-quick-bar">
+              <button id="btn-wallhole-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
+            </div>
+            <details id="wallhole-detail-accordion" class="rule-accordion">
+              <summary class="rule-accordion-summary">
+                <span class="rule-acc-title">ルールを細かく変える</span>
+                <b id="wallhole-rule-summary-chip" class="rule-summary-chip">ミックス / ♡3 標準</b>
+              </summary>
+              <div class="rule-accordion-body">
+                <div class="mp-label">出題コース</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill wh-course-opt active-tool" data-whcourse="mix" type="button">ミックス</button>
+                  <button class="mini-pill wh-course-opt" data-whcourse="silhouette" type="button">シルエット祭り</button>
+                  <button class="mini-pill wh-course-opt" data-whcourse="action" type="button">ハードル＆サメ</button>
+                </div>
+
+                <div class="mp-label" style="margin-top:8px;">ライフ数（ミス許容）</div>
+                <div class="density-rule-btns">
+                  <button class="mini-pill wh-lives-opt" data-whlives="1" type="button">♡1 一撃</button>
+                  <button class="mini-pill wh-lives-opt active-tool" data-whlives="3" type="button">♡3 標準</button>
+                  <button class="mini-pill wh-lives-opt" data-whlives="5" type="button">♡5 じっくり</button>
+                </div>
+              </div>
+            </details>
           </div>
 
           <div id="findclone-rule-picker" class="mp-info-block hidden">
@@ -529,7 +531,7 @@
             <details id="findclone-detail-accordion" class="rule-accordion">
               <summary class="rule-accordion-summary">
                 <span class="rule-acc-title">ルールを細かく変える</span>
-                <b id="findclone-rule-summary-chip" class="rule-summary-chip">3本先取 / 標準群衆</b>
+                <b id="findclone-rule-summary-chip" class="rule-summary-chip">3本先取</b>
               </summary>
               <div class="rule-accordion-body">
                 <div class="mp-label">勝利条件（先取本数）</div>
@@ -537,12 +539,6 @@
                   <button class="mini-pill fc-wins-opt" data-fcwins="2">2本先取</button>
                   <button class="mini-pill fc-wins-opt active-tool" data-fcwins="3">3本先取</button>
                   <button class="mini-pill fc-wins-opt" data-fcwins="5">5本先取</button>
-                </div>
-
-                <div class="mp-label" style="margin-top:8px;">ニセモノ群衆の数</div>
-                <div class="turnmode-rule-btns">
-                  <button class="mini-pill fc-crowd-opt active-tool" data-fccrowd="normal">標準群衆</button>
-                  <button class="mini-pill fc-crowd-opt" data-fccrowd="chaos">カオス大群</button>
                 </div>
               </div>
             </details>
@@ -1603,8 +1599,6 @@
                   <br>・<strong>SP MAX（超レア）：</strong>出現率が低いレアアイテム。拾った瞬間に必殺ゲージ100%満タン！</li>
                 <li><strong>全5種ステージギミック（バトルごとにランダム分散配置）：</strong>星バンパー（強反発）／ミニ支柱（軌道変化）／ネバネバもちもち床（強ブレーキ）／ルーレットマス（ランダム方向へ高速射出）／巨大ハリセン（自動スパーン反撃）。</li>
                 <li><strong>ルール＆ステージカスタマイズ：</strong>
-                  <br>・<strong>遊び方スタイル：</strong>ふつうに遊ぶ（すぐ遊べる標準ルール）／カオスモード（一撃必殺・罠地獄・100人斬り）
-                  <br>・<strong>カオスモード詳細：</strong>全員超吹っ飛び（開幕300%一撃必殺）／ギミック地獄（罠18個＋毎手アイテム）／100人斬り耐久（連続乱入サバイバル）
                   <br>・<strong>勝利条件：</strong>★1勝（一発勝負）／★2勝（サクッと）／★3勝（おすすめ）／★4勝（じっくり）／★5勝（タイトル戦）
                   <br>・<strong>ステージ：</strong>標準土俵（王道バランス床）／ツルツル氷の床（超スリップ滑走）／ゴツゴツ石の床（重摩擦・低速戦）
                   <br>・<strong>キャラサイズ：</strong>ミニキャラ（極小・軽快高速）／通常サイズ（標準バランス）／デカキャラ（開幕から超巨大）
@@ -1623,9 +1617,10 @@
                   <br>・<strong>設定オプション：</strong>台座（標準台座：王道バランス幅／極細台座：スリル満点!／シーソー台座：グラグラ傾く!）・サイズ（ミニキャラ：超高層タワー!／通常サイズ：標準バランス／デカキャラ：すぐ大惨事!）・強風（無風：王道バランス戦／6体目〜強風：後半スリルUP／開幕から強風：最初から嵐!）・持ち時間（20秒：スタンダード／30秒：ゆったり／無制限：じっくり狙う）</li>
                 <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆2.4秒で一定速自然回復・割れると2.5秒ピヨリスタン）・全空中打ち上げ対応の受身ガード（TECH!）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。
                   <br>・<strong>設定オプション：</strong>勝利条件（1本勝負：一撃決着!／2本先取：スタンダード／3本先取：長期大乱闘!）・ステージ（標準アリーナ：王道タイマン／ツルツル氷：超スリップ格闘!）</li>
-                <li><strong>GAME 04 カベ穴シルエット抜け：</strong>奥のトイブロック・トンネルから迫る立体3Dカベの隙間にポーズを左右ドラッグ・双方向30°回転・▲ジャンプボタンでフィット！足元リングが<strong>緑色</strong>に光っていれば通過OKの合図。3回ミス（♡3）で水プールへドボンすると決着の無限耐久サバイバル！5回成功ごとにスピードが段階アップします。</li>
+                <li><strong>GAME 04 カベ穴シルエット抜け：</strong>奥のトイブロック・トンネルから迫る立体3Dカベの隙間にポーズを左右ドラッグ・双方向30°回転・▲ジャンプボタンでフィット！実写シルエット壁では<strong>1P・2Pの2つの白枠シルエット穴</strong>が並んで登場するので、自分のポーズ穴を見極めて飛び込め！設定ライフ分のミスで水プールへドボンすると決着の無限耐久サバイバル（5回成功ごとに自動スピードアップ）。
+                  <br>・<strong>設定オプション：</strong>出題コース（ミックス：全種バランス出題／シルエット祭り：ツイン実写シルエット連発!／ハードル＆サメ：ジャンプ系アクション特化!）・ライフ数（♡1 一撃：1回ミス即決着!／♡3 標準：王道バランス／♡5 じっくり：後半の超高速域まで挑戦!）</li>
                 <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。
-                  <br>・<strong>設定オプション：</strong>勝利条件（2本先取：サクッと／3本先取：スタンダード／5本先取：長期戦!）・ニセモノ群衆の数（標準群衆：見極めやすい／カオス大群：目がチカチカ大混乱!）</li>
+                  <br>・<strong>設定オプション：</strong>勝利条件（2本先取：サクッと／3本先取：スタンダード／5本先取：長期戦!）</li>
                 <li><strong>PARTY GP H-1グランプリ：</strong>多彩な種目を連戦して総合チャンピオンを決定！
                   <br>・<strong>連戦コース：</strong>厳選3種目ツアー（おはじき→タワー→ニセモノ探し）／全5種目フル制覇！（全5ゲーム通しで真の王者決定）</li>
                 <li><strong>全ゲーム共通「CPUのつよさ」（シングル対戦）：</strong>よわい（のんびり入門）／ふつう（白熱バランス）／つよい（ガチ本気AI）の3段階からいつでも切り替え可能（自動保存）。</li>

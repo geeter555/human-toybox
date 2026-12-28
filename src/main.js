@@ -228,21 +228,6 @@ const GAME_INFO = {
     ],
     ruleOptions: [
       {
-        group: '遊び方スタイル',
-        items: [
-          ['ふつうに遊ぶ', 'すぐ遊べる標準ルール'],
-          ['カオスモード', '一撃必殺・罠地獄・100人斬りの特殊ルール']
-        ]
-      },
-      {
-        group: 'カオスモード',
-        items: [
-          ['全員超吹っ飛び', '開幕300%！当たれば即場外の一撃必殺バトル'],
-          ['ギミック地獄', '罠18個＋毎手アイテム出現の大乱戦'],
-          ['100人斬り耐久', '連続乱入サバイバル（1回落ちたら終了）']
-        ]
-      },
-      {
         group: '勝利条件',
         items: [
           ['★1勝', '一発勝負'],
@@ -277,7 +262,7 @@ const GAME_INFO = {
         ]
       }
     ],
-    tip: '最初は「ふつうに遊ぶ」で即スタート！慣れてきたら「カオスモード」や詳細設定も試してみよう！'
+    tip: '最初は「ふつうに遊ぶ」で即スタート！慣れてきたらステージやサイズ・罠数のカスタマイズも試してみよう！'
   },
   bridge: {
     num: 'GAME 02',
@@ -379,21 +364,39 @@ const GAME_INFO = {
     title: 'カベ穴シルエット抜け',
     voiceKey: 'prep_wallhole',
     img: '/assets/cards/card_wallhole.jpg',
-    rule: '奥から無限に迫ってくる立体カラー壁の穴（実写シルエット・縦スリット・低空ジャンプバー・隅穴・斜め脳カベ）を、左右ドラッグ・30°回転・低空ジャンプで抜け続けろ！3回ミスして水プールへドボンすると敗北の無限耐久サバイバル！',
+    rule: '奥から無限に迫ってくる立体カラー壁の穴（ツイン実写シルエット・縦スリット・ハードル＆サメ・斜め脳カベ）を、左右ドラッグ・30°回転・低空ジャンプで抜け続けろ！設定ライフ分のミスで水プールへドボンすると敗北の無限耐久サバイバル！',
     ruleLines: [
       '奥から無限に迫る立体3Dカベの穴を、左右ドラッグ＆30°回転＆ジャンプで抜け続けろ！',
-      '引っかかると水プールへ豪快にドボン！先に♡3回ミスした方が負けの耐久勝負！'
+      '引っかかると水プールへ豪快にドボン！先に設定ライフ（♡）を使い切った方が負けの耐久勝負！'
     ],
     controls: [
       { key: '① 左右ドラッグ＆低空ジャンプ', desc: '画面を左右ドラッグ（PCは←→キー）で木製デッキ上を移動！<br>▲ジャンプボタン（PCはSpaceキー）でハードルやサメを飛び越えよう。', svg: SVG_ILLUS.wallHoleFit },
       { key: '② 双方向30°回転でフィット', desc: '↺回転／回転↻ボタン（PCはQ/Eキー）で30°刻みにピタッと回転！<br>実写シルエット壁や斜め脳カベに華麗にフィットさせよう。', svg: SVG_ILLUS.bridgeRotate }
     ],
     tips: [
+      '<strong>ツイン白枠シルエットを見極めろ：</strong>実写シルエット壁では1P・2Pのポーズ穴が両方とも白枠で並んで出現！自分のポーズ穴を見分けて飛び込もう！',
       '<strong>実写シルエット＆斜め壁は30°刻み：</strong>壁の傾きも30°刻みなので、↺/↻ボタンを数回押せばピタッと一致！',
       '<strong>5回成功ごとにスピードアップ：</strong>通過成功が5回増えるごとに迫るスピードが段階アップ！リズムよく乗りこなそう！'
     ],
-    ruleOptions: [],
-    tip: '左右ドラッグ＆双方向30°回転＆▲ジャンプボタンで無限カベを突破せよ！3回ミスでドボン決着！'
+    ruleOptions: [
+      {
+        group: '出題コース',
+        items: [
+          ['ミックス', '実写シルエット・斜め壁・ハードル＆サメをバランスよく出題'],
+          ['シルエット祭り', 'ツイン実写シルエット壁だけが連続出現するポーズ見極め勝負！'],
+          ['ハードル＆サメ', 'キャンディハードル・2連ハードル・サメ背ビレのジャンプ特化コース！']
+        ]
+      },
+      {
+        group: 'ライフ数（ミス許容）',
+        items: [
+          ['♡1 一撃', '1回ミスで即決着の緊張サドンデス！'],
+          ['♡3 標準', '王道バランスの耐久サバイバル'],
+          ['♡5 じっくり', '後半の超高速スピードアップ域までじっくり挑戦！']
+        ]
+      }
+    ],
+    tip: '2つの白枠シルエットから自分のポーズを見極めてフィット！左右ドラッグ＆30°回転＆▲ジャンプで突破せよ！'
   },
   findclone: {
     num: 'GAME 05',
@@ -420,13 +423,6 @@ const GAME_INFO = {
           ['2本先取', 'サクッと'],
           ['3本先取', 'スタンダード'],
           ['5本先取', '長期戦!']
-        ]
-      },
-      {
-        group: 'ニセモノ群衆の数',
-        items: [
-          ['標準群衆', '見極めやすい'],
-          ['カオス大群', '目がチカチカ大混乱!']
         ]
       }
     ],
@@ -532,12 +528,14 @@ let ragdollTargetWins = 2; // 1 | 2 | 3
 let ragdollStageMode = 'standard'; // 'standard' | 'ice'
 
 // GAME 04 カベ穴シルエット抜け設定
-let wallholeWalls = 6; // 4 | 6 | 8
-let wallholeSpeed = 'normal'; // 'normal' | 'fast'
+let wallholeWalls = 6; // 互換用（無限耐久固定）
+let wallholeSpeed = 'normal'; // 互換用（爆速水準デフォルト固定）
+let wallholeCourse = 'mix'; // 'mix' | 'silhouette' | 'action'
+let wallholeLives = 3; // 1 | 3 | 5
 
 // GAME 05 増殖！ニセモノキャラさがし設定
 let findcloneTargetWins = 3; // 2 | 3 | 5
-let findcloneCrowd = 'normal'; // 'normal' | 'chaos'
+let findcloneCrowd = 'normal'; // 今後アップデート予定のため 'normal' 固定
 
 const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
 let streamerSafeMode = (() => {
@@ -962,30 +960,30 @@ function setLobbyDogSpeech(_text) {
 }
 
 function syncRuleButtonsUI() {
-  const isChaosTier = ohajikiStyleTier === 'chaos' || ohajikiChaosMode !== 'standard';
-  document.getElementById('btn-tier-normal')?.classList.toggle('active-tool', !isChaosTier);
-  document.getElementById('btn-tier-chaos')?.classList.toggle('active-tool', isChaosTier);
-  document.getElementById('chaos-drawer-panel')?.classList.toggle('hidden', !isChaosTier);
+  // カオスモードは今後アップデート予定のため、全ゲーム標準バランス固定
+  ohajikiStyleTier = 'normal';
+  ohajikiChaosMode = 'standard';
+  findcloneCrowd = 'normal';
+  const isOhajikiStd = ohajikiTargetWins === 3 && ohajikiStageTheme === 'standard' && ohajikiSizeMode === 'normal' && ohajikiGimmickDensity === 'normal';
+  document.getElementById('btn-tier-normal')?.classList.toggle('active-tool', isOhajikiStd);
 
   const sumChip = document.getElementById('rule-summary-chip');
   if (sumChip) {
-    const wStr = ohajikiChaosMode === 'hundred_slash' ? '100人斬' : `★${ohajikiTargetWins}勝`;
+    const wStr = `★${ohajikiTargetWins}勝`;
     const stStr = ohajikiStageTheme === 'ice' ? '氷の床' : (ohajikiStageTheme === 'stone' ? '石の床' : '標準土俵');
     const sizeStr = ohajikiSizeMode === 'big' ? ' / デカキャラ' : (ohajikiSizeMode === 'mini' ? ' / ミニキャラ' : '');
-    const trapCount = ohajikiChaosMode === 'gimmick_hell' ? 18 : (GIMMICK_PRESETS[ohajikiGimmickDensity]?.total || 8);
+    const trapCount = GIMMICK_PRESETS[ohajikiGimmickDensity]?.total || 8;
     const dStr = `罠:${trapCount}個`;
     const cpuDiffStr = playMode === 'single'
       ? ` / CPU:${ohajikiCpuDifficulty === 'weak' ? 'よわい' : (ohajikiCpuDifficulty === 'strong' ? 'つよい' : 'ふつう')}`
       : '';
-    const estMin = ohajikiChaosMode === 'hundred_slash'
-      ? '約3〜5分'
-      : ohajikiTargetWins <= 1
-        ? '約30秒'
-        : ohajikiTargetWins === 2
-          ? '約1分'
-          : ohajikiTargetWins === 3
-            ? '約2分'
-            : '約3分';
+    const estMin = ohajikiTargetWins <= 1
+      ? '約30秒'
+      : ohajikiTargetWins === 2
+        ? '約1分'
+        : ohajikiTargetWins === 3
+          ? '約2分'
+          : '約3分';
     sumChip.textContent = `${wStr} / ${stStr}${sizeStr} / ${dStr}${cpuDiffStr} / ${estMin}`;
   }
 
@@ -993,24 +991,12 @@ function syncRuleButtonsUI() {
     b.classList.toggle('active-tool', b.dataset.gpcourse === gpCourseMode);
   });
 
-  document.querySelectorAll('.chaos-opt-btn').forEach((b) => {
-    b.classList.toggle('active-tool', b.dataset.chaos === ohajikiChaosMode);
-  });
-  const descEl = document.getElementById('chaos-mode-desc');
-  if (descEl && CHAOS_MODES[ohajikiChaosMode]) {
-    descEl.textContent = CHAOS_MODES[ohajikiChaosMode].desc;
-  }
-
   const winBlock = document.getElementById('win-rule-subblock');
   const winLabel = document.getElementById('win-rule-label');
   const densBlock = document.getElementById('density-rule-subblock');
-  if (winBlock) winBlock.classList.toggle('rule-subblock-dimmed', ohajikiChaosMode === 'hundred_slash');
-  if (densBlock) densBlock.classList.toggle('rule-subblock-dimmed', ohajikiChaosMode === 'gimmick_hell');
-  if (winLabel) {
-    winLabel.textContent = ohajikiChaosMode === 'hundred_slash'
-      ? '勝利条件（1回落ちたら終了）'
-      : '勝利条件（時間無制限）';
-  }
+  if (winBlock) winBlock.classList.remove('rule-subblock-dimmed');
+  if (densBlock) densBlock.classList.remove('rule-subblock-dimmed');
+  if (winLabel) winLabel.textContent = '勝利条件（時間無制限）';
 
   document.querySelectorAll('.win-opt-btn').forEach((b) => {
     b.classList.toggle('active-tool', Number(b.dataset.wins) === ohajikiTargetWins);
@@ -1061,18 +1047,23 @@ function syncRuleButtonsUI() {
 
   const whChip = document.getElementById('wallhole-rule-summary-chip');
   if (whChip) {
-    whChip.textContent = `無限耐久(♡3) / ${wallholeSpeed === 'fast' ? '爆速' : 'ふつう'}${cpuDiffChipSuffix}`;
+    const courseLbl = wallholeCourse === 'silhouette'
+      ? 'シルエット祭り'
+      : (wallholeCourse === 'action' ? 'ハードル＆サメ' : 'ミックス');
+    const livesLbl = wallholeLives === 1 ? '♡1 一撃' : (wallholeLives === 5 ? '♡5 じっくり' : '♡3 標準');
+    whChip.textContent = `${courseLbl} / ${livesLbl}${cpuDiffChipSuffix}`;
   }
-  document.getElementById('btn-wallhole-reset-std')?.classList.toggle('active-tool', wallholeSpeed === 'normal');
-  document.querySelectorAll('.wh-speed-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.whspeed === wallholeSpeed));
+  const isWhStd = wallholeCourse === 'mix' && wallholeLives === 3;
+  document.getElementById('btn-wallhole-reset-std')?.classList.toggle('active-tool', isWhStd);
+  document.querySelectorAll('.wh-course-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.whcourse === wallholeCourse));
+  document.querySelectorAll('.wh-lives-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.whlives) === wallholeLives));
 
   const fcChip = document.getElementById('findclone-rule-summary-chip');
   if (fcChip) {
-    fcChip.textContent = `${findcloneTargetWins}本先取 / ${findcloneCrowd === 'chaos' ? 'カオス大群' : '標準群衆'}${cpuDiffChipSuffix}`;
+    fcChip.textContent = `${findcloneTargetWins}本先取${cpuDiffChipSuffix}`;
   }
-  document.getElementById('btn-findclone-reset-std')?.classList.toggle('active-tool', findcloneTargetWins === 3 && findcloneCrowd === 'normal');
+  document.getElementById('btn-findclone-reset-std')?.classList.toggle('active-tool', findcloneTargetWins === 3);
   document.querySelectorAll('.fc-wins-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.fcwins) === findcloneTargetWins));
-  document.querySelectorAll('.fc-crowd-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.fccrowd === findcloneCrowd));
 
   syncStreamerCounterUI();
   syncSafeModeUI();
@@ -1598,10 +1589,8 @@ const p2p = new P2PRoomManager({
     ohajikiSizeMode = (remoteSizeMode === 'mini' || remoteSizeMode === 'big')
       ? remoteSizeMode
       : (remoteSizeMode === true ? 'big' : 'normal');
-    if (CHAOS_MODES[remoteChaosMode]) {
-      ohajikiChaosMode = remoteChaosMode;
-      ohajikiStyleTier = remoteChaosMode === 'standard' ? 'normal' : 'chaos';
-    }
+    ohajikiChaosMode = 'standard';
+    ohajikiStyleTier = 'normal';
     if (remoteGpCourse === '3' || remoteGpCourse === '5') gpCourseMode = remoteGpCourse;
     if (extraRules && typeof extraRules === 'object') {
       if (extraRules.ragdollTargetWins) ragdollTargetWins = Math.max(1, Math.min(3, Number(extraRules.ragdollTargetWins) || 2));
@@ -1611,9 +1600,11 @@ const p2p = new P2PRoomManager({
       if (extraRules.bridgeWindMode) bridgeWindMode = ['late', 'always'].includes(extraRules.bridgeWindMode) ? extraRules.bridgeWindMode : 'off';
       if (extraRules.bridgeTurnSec !== undefined) bridgeTurnSec = [0, 20, 30].includes(Number(extraRules.bridgeTurnSec)) ? Number(extraRules.bridgeTurnSec) : 20;
       if (extraRules.wallholeWalls) wallholeWalls = Math.max(4, Math.min(8, Number(extraRules.wallholeWalls) || 6));
-      if (extraRules.wallholeSpeed) wallholeSpeed = extraRules.wallholeSpeed === 'fast' ? 'fast' : 'normal';
+      if (extraRules.wallholeSpeed) wallholeSpeed = 'normal';
+      if (extraRules.wallholeCourse) wallholeCourse = ['silhouette', 'action'].includes(extraRules.wallholeCourse) ? extraRules.wallholeCourse : 'mix';
+      if (extraRules.wallholeLives) wallholeLives = [1, 3, 5].includes(Number(extraRules.wallholeLives)) ? Number(extraRules.wallholeLives) : 3;
       if (extraRules.findcloneTargetWins) findcloneTargetWins = Math.max(2, Math.min(5, Number(extraRules.findcloneTargetWins) || 3));
-      if (extraRules.findcloneCrowd) findcloneCrowd = extraRules.findcloneCrowd === 'chaos' ? 'chaos' : 'normal';
+      findcloneCrowd = 'normal';
     }
     if (remoteSeed) currentMatchSeed = Number(remoteSeed) || 123456;
     syncRuleButtonsUI();
@@ -1693,7 +1684,7 @@ document.getElementById('btn-settings-colorblind')?.addEventListener('click', ()
 });
 
 
-document.getElementById('btn-tier-normal').addEventListener('click', () => {
+document.getElementById('btn-tier-normal')?.addEventListener('click', () => {
   // 「ふつうに遊ぶ」を押すたびに標準仕様ルール（★3勝 / 標準土俵 / 通常サイズ / 罠8個）へリセット！
   ohajikiStyleTier = 'normal';
   ohajikiChaosMode = 'standard';
@@ -1702,11 +1693,6 @@ document.getElementById('btn-tier-normal').addEventListener('click', () => {
   ohajikiSizeMode = 'normal';
   ohajikiGimmickDensity = 'normal';
   ohajikiTurnMode = 'turn';
-  syncRuleButtonsUI();
-});
-document.getElementById('btn-tier-chaos').addEventListener('click', () => {
-  ohajikiStyleTier = 'chaos';
-  if (ohajikiChaosMode === 'standard') ohajikiChaosMode = 'one_hit';
   syncRuleButtonsUI();
 });
 
@@ -3051,26 +3037,28 @@ document.querySelectorAll('.rag-stage-opt').forEach((btn) => {
   });
 });
 
-// GAME 04 カベ穴ルール選択イベント
+// GAME 04 カベ穴ルール選択イベント（v14.2: 出題コース＆ライフ数）
 document.getElementById('btn-wallhole-reset-std')?.addEventListener('click', () => {
-  wallholeWalls = 6;
-  wallholeSpeed = 'normal';
+  wallholeCourse = 'mix';
+  wallholeLives = 3;
   syncRuleButtonsUI();
 });
-document.querySelectorAll('.wh-walls-opt').forEach((btn) => {
+document.querySelectorAll('.wh-course-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
-    wallholeWalls = Math.max(4, Math.min(8, Number(btn.dataset.whwalls) || 6));
+    const v = btn.dataset.whcourse;
+    wallholeCourse = (v === 'silhouette' || v === 'action') ? v : 'mix';
     syncRuleButtonsUI();
   });
 });
-document.querySelectorAll('.wh-speed-opt').forEach((btn) => {
+document.querySelectorAll('.wh-lives-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
-    wallholeSpeed = btn.dataset.whspeed === 'fast' ? 'fast' : 'normal';
+    const lv = Number(btn.dataset.whlives);
+    wallholeLives = [1, 3, 5].includes(lv) ? lv : 3;
     syncRuleButtonsUI();
   });
 });
 
-// GAME 05 ニセモノさがしルール選択イベント
+// GAME 05 ニセモノさがしルール選択イベント（カオス大群は今後アップデート予定のため一時廃止）
 document.getElementById('btn-findclone-reset-std')?.addEventListener('click', () => {
   findcloneTargetWins = 3;
   findcloneCrowd = 'normal';
@@ -3082,51 +3070,29 @@ document.querySelectorAll('.fc-wins-opt').forEach((btn) => {
     syncRuleButtonsUI();
   });
 });
-document.querySelectorAll('.fc-crowd-opt').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    findcloneCrowd = btn.dataset.fccrowd === 'chaos' ? 'chaos' : 'normal';
-    syncRuleButtonsUI();
-  });
-});
 
-const CHAOS_VOICE_CALLS = {
-  standard: ['prep_ohajiki', '通常カスタムルール！'],
-  one_hit: ['chaos_onehit', '全員超吹っ飛び、一撃必殺モードだァ！'],
-  gimmick_hell: ['chaos_hell', 'ギミック地獄モード！罠18個の大惨事だァ！'],
-  hundred_slash: ['chaos_100', 'リスナー100人斬りサバイバルだァ！']
-};
-
-document.querySelectorAll('.chaos-opt-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const cm = btn.dataset.chaos;
-    if (!CHAOS_MODES[cm]) return;
-    ohajikiChaosMode = cm;
-    syncRuleButtonsUI();
-  });
-});
-
-document.getElementById('btn-toggle-streamer-counter').addEventListener('click', () => {
+document.getElementById('btn-toggle-streamer-counter')?.addEventListener('click', () => {
   streamerStreakState.enabled = !streamerStreakState.enabled;
   saveStreamerStreakState();
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
 });
-document.getElementById('btn-streak-minus').addEventListener('click', () => {
+document.getElementById('btn-streak-minus')?.addEventListener('click', () => {
   streamerStreakState.count = Math.max(0, streamerStreakState.count - 1);
   saveStreamerStreakState();
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
 });
-document.getElementById('btn-streak-plus').addEventListener('click', () => {
+document.getElementById('btn-streak-plus')?.addEventListener('click', () => {
   streamerStreakState.count += 1;
   saveStreamerStreakState();
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
 });
-document.getElementById('btn-streak-reset').addEventListener('click', () => {
+document.getElementById('btn-streak-reset')?.addEventListener('click', () => {
   streamerStreakState.count = 0;
   saveStreamerStreakState();
   syncStreamerCounterUI();
@@ -5997,8 +5963,10 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
         bridgeTurnSec,
         wallholeWalls,
         wallholeSpeed,
+        wallholeCourse,
+        wallholeLives,
         findcloneTargetWins,
-        findcloneCrowd
+        findcloneCrowd: 'normal'
       }
     );
   }
@@ -6410,7 +6378,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     stageTheme: ohajikiStageTheme,
     sizeMode: ohajikiSizeMode,
     bigEveryone: ohajikiSizeMode === 'big',
-    chaosMode: (stageMode === 'ohajiki' && !gpActive) ? ohajikiChaosMode : 'standard',
+    chaosMode: 'standard',
     bridgeStage: bridgeStageMode,
     bridgeSizeMode,
     bridgeWindMode,
@@ -6419,8 +6387,10 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     ragdollStage: ragdollStageMode,
     wallholeWalls,
     wallholeSpeed,
+    wallholeCourse,
+    wallholeLives,
     findcloneTargetWins,
-    findcloneCrowd,
+    findcloneCrowd: 'normal',
     bestStackCount: loadRecords().bridgeBestStack || 0,
     rosterPool: bridgeRoster,
     streamerCounterOn: streamerStreakState.enabled,

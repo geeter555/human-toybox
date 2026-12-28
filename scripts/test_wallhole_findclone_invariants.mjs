@@ -309,6 +309,99 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
     spawnedFarInTunnel && only3Colors && all3ColorsSeen && allSharksPatrol && stepSpeedOk && noSwipeJump,
     `z=${spawnedFarInTunnel}, colors=${Array.from(colorSet).join('/')}, patrol=${allSharksPatrol}, spds=[${spd0.toFixed(5)},${spd4.toFixed(5)},${spd5.toFixed(5)},${spd10.toFixed(5)}], noSwipeJump=${noSwipeJump}`
   );
+
+  // 6) v14.2 新ルール（出題コース: silhouette / action ＆ ライフ数: ♡1 / ♡5）＋ツイン並列シルエット壁（白枠固定＆自キャラ穴判定）
+  const gSil = new WallHoleGame(
+    makeStubCanvas(720, 720),
+    f1,
+    f2,
+    { onTurn() {}, onFinish() {} },
+    { isLocal2P: true, wallholeCourse: 'silhouette', wallholeLives: 5, matchSeed: 2026142 }
+  );
+  const lives5InitOk = gSil.maxHearts === 5 && gSil.lanes.p1.hearts === 5 && gSil.lanes.p2.hearts === 5;
+  let allSilhouette = true;
+  let twinSepOk = true;
+  let sawLeftP1 = false;
+  let sawRightP1 = false;
+  for (let i = 0; i < 16; i++) {
+    const w = gSil.currentWall;
+    if (w.type !== 'photo_silhouette') allSilhouette = false;
+    if (!Array.isArray(w.twinHoles) || w.twinHoles.length !== 2) {
+      twinSepOk = false;
+    } else {
+      const dist = Math.abs(w.twinHoles[0].holeX - w.twinHoles[1].holeX);
+      if (dist < 180) twinSepOk = false;
+      const p1Sl = w.twinHoles.find((s) => s.owner === 'p1');
+      if (p1Sl) {
+        if (p1Sl.holeX < 0) sawLeftP1 = true;
+        else sawRightP1 = true;
+      }
+    }
+    gSil.spawnNextWall();
+  }
+  // 異なるキャラ対戦時：1Pは1P穴のみ通過OK（2P穴ではNG）、2Pは2P穴のみ通過OK（1P穴ではNG）！
+  const tw = gSil.currentWall;
+  const p1Slot = tw.twinHoles.find((s) => s.owner === 'p1');
+  const p2Slot = tw.twinHoles.find((s) => s.owner === 'p2');
+  gSil.lanes.p1.x = p1Slot.holeX; gSil.lanes.p1.angle = p1Slot.tiltRad; gSil.lanes.p1.jumpY = 0;
+  const p1FitsOwn = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, tw) === true;
+  gSil.lanes.p1.x = p2Slot.holeX; gSil.lanes.p1.angle = p2Slot.tiltRad;
+  const p1RejectsOpp = gSil.evaluateFighterFitsWall(f1, gSil.lanes.p1, tw) === false;
+  gSil.lanes.p2.x = p2Slot.holeX; gSil.lanes.p2.angle = p2Slot.tiltRad; gSil.lanes.p2.jumpY = 0;
+  const p2FitsOwn = gSil.evaluateFighterFitsWall(f2, gSil.lanes.p2, tw) === true;
+  gSil.lanes.p2.x = p1Slot.holeX; gSil.lanes.p2.angle = p1Slot.tiltRad;
+  const p2RejectsOpp = gSil.evaluateFighterFitsWall(f2, gSil.lanes.p2, tw) === false;
+
+  // 狭幅320pxでも♡5HUDが例外なく描画できること
+  let lives5RenderOk = true;
+  for (const [rw, rh] of [[320, 568], [390, 844], [720, 720]]) {
+    const rcv = makeStubCanvas(rw, rh);
+    gSil.canvas = rcv; gSil.ctx = rcv.getContext('2d');
+    try { gSil.render(virtualNowMs); } catch (_) { lives5RenderOk = false; }
+  }
+  gSil.destroy();
+
+  // 同キャラ対戦時：どちらの白枠穴にもフィット通過できること
+  const gMirror = new WallHoleGame(
+    makeStubCanvas(720, 720),
+    f1,
+    f1,
+    { onTurn() {}, onFinish() {} },
+    { isLocal2P: true, wallholeCourse: 'silhouette', wallholeLives: 1, matchSeed: 2026143 }
+  );
+  const lives1InitOk = gMirror.maxHearts === 1 && gMirror.lanes.p1.hearts === 1 && gMirror.lanes.p2.hearts === 1;
+  const mw = gMirror.currentWall;
+  gMirror.lanes.p1.x = mw.twinHoles[0].holeX; gMirror.lanes.p1.angle = mw.twinHoles[0].tiltRad; gMirror.lanes.p1.jumpY = 0;
+  const mirrorFit0 = gMirror.evaluateFighterFitsWall(f1, gMirror.lanes.p1, mw) === true;
+  gMirror.lanes.p1.x = mw.twinHoles[1].holeX; gMirror.lanes.p1.angle = mw.twinHoles[1].tiltRad;
+  const mirrorFit1 = gMirror.evaluateFighterFitsWall(f1, gMirror.lanes.p1, mw) === true;
+  gMirror.destroy();
+
+  // actionコース：ハードル・2連ハードル・サメ背ビレのみ出題されること
+  const gAct = new WallHoleGame(
+    makeStubCanvas(720, 720),
+    f1,
+    f2,
+    { onTurn() {}, onFinish() {} },
+    { isLocal2P: false, wallholeCourse: 'action', wallholeLives: 3, matchSeed: 2026144 }
+  );
+  let allActionOnly = true;
+  const actTypes = new Set();
+  for (let i = 0; i < 20; i++) {
+    const wt = gAct.currentWall.type;
+    actTypes.add(wt);
+    if (!['low_bar', 'double_hurdle', 'shark_fin'].includes(wt)) allActionOnly = false;
+    gAct.spawnNextWall();
+  }
+  gAct.destroy();
+
+  check(
+    'v14.2 GAME 04 新ルール（出題コース/ライフ♡1・♡5）＆ツイン並列白枠シルエット壁（自穴判定＆左右ランダム）',
+    lives5InitOk && lives1InitOk && allSilhouette && twinSepOk && sawLeftP1 && sawRightP1 &&
+      p1FitsOwn && p1RejectsOpp && p2FitsOwn && p2RejectsOpp && mirrorFit0 && mirrorFit1 &&
+      allActionOnly && actTypes.size >= 2 && lives5RenderOk,
+    `l5=${lives5InitOk}, l1=${lives1InitOk}, sil=${allSilhouette}, sep=${twinSepOk}, lr=${sawLeftP1}/${sawRightP1}, fit=${p1FitsOwn}/${p1RejectsOpp}/${p2FitsOwn}/${p2RejectsOpp}, mirror=${mirrorFit0}/${mirrorFit1}, act=${allActionOnly}(${Array.from(actTypes).join(',')}), r5=${lives5RenderOk}`
+  );
 }
 
 // --- GAME 05 Tests ---
