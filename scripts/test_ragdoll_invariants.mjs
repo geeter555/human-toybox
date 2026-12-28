@@ -187,8 +187,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   const hasBreak = g.popups.some((p) => String(p.text).includes('BREAK')) && g.shards.length > 0;
   const dealt = g.p2.maxHp - g.p2.hp;
   check(
-    '3すくみ②：強単押しキック1発目でガードにヒビ(0HP)→2発目で完全破壊BREAK!!(20HP以上)',
-    crackedAfter1 && dealt >= 20 && g.p1.hp === g.p1.maxHp && hasBreak,
+    '3すくみ②：強単押しキック1発目でガードにヒビ(0HP)→2発目で完全破壊BREAK!!(16HP以上)',
+    crackedAfter1 && dealt >= 16 && g.p1.hp === g.p1.maxHp && hasBreak,
     `crackedAfter1=${crackedAfter1}, dealt=${dealt}, break=${hasBreak}`
   );
   g.destroy();
@@ -203,8 +203,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(g, 360);
   const hasCounter = g.popups.some((p) => String(p.text).includes('COUNTER'));
   check(
-    '3すくみ③：ガードが殴りを完全防御→ジャストカウンター反撃（相手HP減少＆SP大量獲得）',
-    g.p1.hp === g.p1.maxHp && g.p2.hp < g.p2.maxHp && g.p1.spGauge >= 24 && hasCounter,
+    '3すくみ③：ガードが殴りを完全防御→ジャストカウンター反撃（相手HP減少＆適度なSP獲得）',
+    g.p1.hp === g.p1.maxHp && g.p2.hp < g.p2.maxHp && g.p1.spGauge >= 12 && g.p1.spGauge <= 22 && hasCounter,
     `p1Hp=${g.p1.hp}, p2Hp=${g.p2.hp}, p1Sp=${g.p1.spGauge}, counter=${hasCounter}`
   );
   g.destroy();
@@ -262,8 +262,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(gp, 420);
   const powDealt = gp.p2.maxHp - gp.p2.hp;
   check(
-    'POWER SP「ギガインパクト正拳突き」：完全無敵＆34HP以上一撃',
-    getRagdollSpProfile(gp.p1.fighter).key === 'power' && powDealt >= 34 && gp.p1.hp === gp.p1.maxHp,
+    'POWER SP「ギガインパクト正拳突き」：完全無敵＆28HP以上一撃（SP連射緩和後バランス）',
+    getRagdollSpProfile(gp.p1.fighter).key === 'power' && powDealt >= 28 && powDealt <= 36 && gp.p1.hp === gp.p1.maxHp,
     `powDealt=${powDealt}, p1Hp=${gp.p1.hp}`
   );
   gp.destroy();
@@ -277,13 +277,13 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   const wgtDealt = gw.p2.maxHp - gw.p2.hp;
   const armorActive = gw.p1.armorUntil > virtualNowMs + 2200;
   check(
-    'WEIGHT SP「どすこいアースクエイク」：22HP以上命中＆4秒スーパーアーマー発動',
-    wgtDealt >= 22 && armorActive,
+    'WEIGHT SP「どすこいアースクエイク」：20HP以上命中＆4秒スーパーアーマー発動',
+    wgtDealt >= 20 && armorActive,
     `wgtDealt=${wgtDealt}, armorActive=${armorActive}`
   );
   gw.destroy();
 
-  // 6c: SPEED 音速メテオラッシュ（4連打＋SP18%還元）
+  // 6c: SPEED 音速メテオラッシュ（4連打＋SP10%還元）
   const { g: gs } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
   gs.p1.spGauge = 100;
   gs.triggerAction('p1', 'sp');
@@ -291,13 +291,13 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(gs, 860);
   const spdDealt = gs.p2.maxHp - gs.p2.hp;
   check(
-    'SPEED SP「音速メテオラッシュ」：4連打28HP以上＆SP18%還元',
-    spdDealt >= 28 && gs.p1.spGauge >= 17,
+    'SPEED SP「音速メテオラッシュ」：4連打21HP以上＆SP10%還元',
+    spdDealt >= 21 && gs.p1.spGauge >= 9 && gs.p1.spGauge <= 16,
     `spdDealt=${spdDealt}, refund=${gs.p1.spGauge.toFixed(1)}`
   );
   gs.destroy();
 
-  // 6d: ROLL 大回転サイクロン投げ（30HP以上叩きつけ）
+  // 6d: ROLL 大回転サイクロン投げ（24HP以上叩きつけ）
   const { g: gr } = createMatch('standard', { f1: F_ROLL(), f2: F_POWER() });
   gr.p1.spGauge = 100;
   gr.triggerAction('p1', 'sp');
@@ -305,8 +305,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(gr, 1100);
   const rollDealt = gr.p2.maxHp - gr.p2.hp;
   check(
-    'ROLL SP「大回転サイクロン投げ」：空中大回転叩きつけ30HP以上',
-    rollDealt >= 30,
+    'ROLL SP「大回転サイクロン投げ」：空中大回転叩きつけ24HP以上',
+    rollDealt >= 24,
     `rollDealt=${rollDealt}`
   );
   gr.destroy();
@@ -315,8 +315,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
 // Test 7: HP0 KO決着＋100%確定フィニッシュズーム＋穴なし壁バウンド
 {
   const { g } = createMatch('standard', { targetWins: 1, f1: F_POWER(), f2: F_SPEED() });
-  g.p2.hp = 10;
-  g.p2.displayHp = 10;
+  g.p2.hp = 7;
+  g.p2.displayHp = 7;
   g.triggerAction('p1', 'punch');
   advanceMs(g, 420);
   check(
@@ -699,7 +699,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(gInv, 60); // 相手パンチ発生途中！
   gInv.triggerAction('p1', 'sp');
   advanceMs(gInv, 980);
-  const spNeverCancelled = gInv.p1.hp === gInv.p1.maxHp && (gInv.p2.maxHp - gInv.p2.hp) >= 34;
+  const spNeverCancelled = gInv.p1.hp === gInv.p1.maxHp && (gInv.p2.maxHp - gInv.p2.hp) >= 28;
   gInv.destroy();
 
   // 2) ガード読み合い＆非致死削り＆確定反撃PUNISH!!（HP1でも削りKOされない！）
@@ -733,8 +733,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   const clashResolvedOk =
     gCl.p1.hp === gCl.p1.maxHp &&
     gCl.p2.hp === gCl.p2.maxHp &&
-    gCl.p1.spGauge >= 20 &&
-    gCl.p2.spGauge >= 20 &&
+    gCl.p1.spGauge >= 10 &&
+    gCl.p2.spGauge >= 10 &&
     gCl.popups.some((p) => String(p.text).includes('SP CLASH'));
   gCl.destroy();
 
@@ -951,8 +951,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   gw.destroy();
 
   check(
-    'nightly/2026-12-28 ポーズ時punchComboUntilシフト維持 ＆ WEIGHT SPアッパー(28HP+4.6sアーマー)',
-    comboStillAlive && wgtDealt >= 26 && armorMsLeft >= 3800,
+    'nightly/2026-12-28 ポーズ時punchComboUntilシフト維持 ＆ WEIGHT SP(20HP以上+4.6sアーマー)',
+    comboStillAlive && wgtDealt >= 20 && armorMsLeft >= 3800,
     `comboAlive=${comboStillAlive}, shift=${shiftedDelta}ms, wgtDealt=${wgtDealt}, armorLeft=${Math.round(armorMsLeft)}ms`
   );
 }
@@ -1028,6 +1028,37 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
     'v13.2 ガード連打0ms即時切替（長押し⇒単押しOK）＆同カテゴリ技相殺（弱同士／強同士とも双方0ダメCLASH!!）',
     on1 && off1Instant && on2Instant && off2Instant && on3Instant && weakClashZeroDmg && strongClashZeroDmg,
     `guard=${on1}/${off1Instant}/${on2Instant}/${off2Instant}/${on3Instant}, weakClash=${weakClashZeroDmg}, strongClash=${strongClashZeroDmg}`
+  );
+}
+
+// Test 25: v13.3 SP蓄積抑制（SP連射防止）＆各技威力引き下げ（長期戦バランス）検証
+{
+  const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  // 1) 通常パンチ＋キック＋投げを各1回当てても、まだSPは100%に届かず（連射不可）、相手HPも半分以上残る！
+  g.triggerAction('p1', 'punch');
+  advanceMs(g, 600);
+  g.p1.x = g.p2.x - 190;
+  g.triggerAction('p1', 'kick');
+  advanceMs(g, 800);
+  g.p1.x = g.p2.x - 180;
+  g.triggerAction('p1', 'throw');
+  advanceMs(g, 900);
+  const p1SpAfter3 = g.p1.spGauge;
+  const p2SpAfter3 = g.p2.spGauge;
+  const p2HpLeft = g.p2.hp;
+  // 2) POWER SPを1発被弾しても防御側のSP上昇は最大12%程度に抑えられる（即SP返し連射防止！）
+  g.p1.spGauge = 100;
+  const p2SpBeforeSp = g.p2.spGauge;
+  g.p1.x = g.p2.x - 200;
+  g.triggerAction('p1', 'sp');
+  advanceMs(g, 1100);
+  const p2SpGainFromSp = g.p2.spGauge - p2SpBeforeSp;
+  g.destroy();
+
+  check(
+    'v13.3 SP蓄積抑制＆長期戦ダメージ調整：3技命中後SP<40%＆残HP>=50、SP被弾でSP返し連射されない',
+    p1SpAfter3 > 10 && p1SpAfter3 < 40 && p2SpAfter3 < 35 && p2HpLeft >= 50 && p2SpGainFromSp <= 18,
+    `p1Sp=${p1SpAfter3.toFixed(1)}, p2Sp=${p2SpAfter3.toFixed(1)}, p2Hp=${p2HpLeft}, spHitGain=${p2SpGainFromSp.toFixed(1)}`
   );
 }
 

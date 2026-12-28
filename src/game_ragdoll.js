@@ -964,8 +964,8 @@ export class RagdollBrawlGame {
       const pushDir = this.p2.x >= this.p1.x ? 1 : -1;
       this.p1.vx = -pushDir * 12.5;
       this.p2.vx = pushDir * 12.5;
-      this.addSpGauge(this.p1, 14);
-      this.addSpGauge(this.p2, 14);
+      this.addSpGauge(this.p1, 7);
+      this.addSpGauge(this.p2, 7);
       this.hitStopUntil = now + 145;
       this.camShake?.add(0.75, 0, -1, 12);
       playSE('hit_heavy', 0.96);
@@ -1035,8 +1035,8 @@ export class RagdollBrawlGame {
           // 通常ガード（長押し後半）：パンチ／アッパーを完全ノーダメージ（0HP）で受けきり＆押し返し！
           atk.vx = dir * 6.8;
           def.vx = -dir * 3.8;
-          this.addSpGauge(def, 8);
-          this.addSpGauge(atk, 4);
+          this.addSpGauge(def, 4);
+          this.addSpGauge(atk, 2);
           this.flashes.push({ x: def.x + def.facing * 42, y: my, born: now, size: 170, style: 'parry', facing: def.facing });
           this.shockRings.push({ x: def.x + def.facing * 42, y: my, maxR: 118, color: '#38bdf8', born: now, dur: 250 });
           this.spawnBurst(mx, my, '#38bdf8', 12);
@@ -1050,7 +1050,7 @@ export class RagdollBrawlGame {
         const isDefWeight = def.typeKey === 'weight';
         const isDefRoll = def.typeKey === 'roll';
         const atkHasArmor = now < (atk.armorUntil || 0);
-        const rawCounterDmg = isDefWeight ? 13 : 11;
+        const rawCounterDmg = isDefWeight ? 11 : 9;
         const counterDmg = Math.max(4, Math.round(rawCounterDmg * (atkHasArmor ? 0.65 : 1.0)));
 
         atk.hp = Math.max(0, atk.hp - counterDmg);
@@ -1066,8 +1066,8 @@ export class RagdollBrawlGame {
         atk.vy = -4.2 * (atkHasArmor ? 0.4 : 1.0);
         atk.angVel = dir * 0.14;
 
-        this.addSpGauge(def, isDefRoll ? 33 : 28);
-        this.addSpGauge(atk, 7);
+        this.addSpGauge(def, isDefRoll ? 16 : 14);
+        this.addSpGauge(atk, 3);
 
         this.flashes.push({ x: def.x + def.facing * 45, y: my, born: now, size: 285, style: 'parry', facing: def.facing });
         this.shockRings.push({ x: def.x + def.facing * 45, y: def.y - 22, maxR: 185, color: '#38bdf8', born: now, dur: 360 });
@@ -1113,8 +1113,8 @@ export class RagdollBrawlGame {
           def.guardCrackedAt = now;
           def.vx = dir * 10.2;
           atk.vx = -dir * 4.4;
-          this.addSpGauge(atk, 10);
-          this.addSpGauge(def, 6);
+          this.addSpGauge(atk, 5);
+          this.addSpGauge(def, 3);
           this.flashes.push({ x: mx, y: my, born: now, size: 225, style: 'kick', facing: dir });
           this.shockRings.push({ x: def.x + def.facing * 35, y: my, maxR: 145, color: '#ff9f1c', born: now, dur: 280 });
           this.spawnShatterShards(def.x + def.facing * 32, my, '#7dd3fc', 6);
@@ -1240,7 +1240,7 @@ export class RagdollBrawlGame {
     const mx = (attacker.x + defender.x) * 0.5;
     const my = (attacker.y + defender.y) * 0.5 - 24;
 
-    const chipDmg = defender.hp > 1 ? Math.min(defender.hp - 1, 6) : 0;
+    const chipDmg = defender.hp > 1 ? Math.min(defender.hp - 1, 5) : 0;
     if (chipDmg > 0) {
       defender.hp = Math.max(1, defender.hp - chipDmg);
       defender.hpPopAt = now;
@@ -1254,7 +1254,7 @@ export class RagdollBrawlGame {
     // ガード側がすぐ確定反撃できる間合いに押し留める
     defender.vx = dir * 7.6;
     attacker.vx = -dir * 4.2;
-    this.addSpGauge(defender, 14);
+    this.addSpGauge(defender, 8);
 
     // SP側へ明確な確定反撃ウィンドウ（ガードされた瞬間に無敵終了→約0.62秒の大硬直！）
     atkAct.spBlocked = true;
@@ -1290,8 +1290,8 @@ export class RagdollBrawlGame {
     actorB.vy = -4.6;
     actorA.grounded = false;
     actorB.grounded = false;
-    this.addSpGauge(actorA, 22);
-    this.addSpGauge(actorB, 22);
+    this.addSpGauge(actorA, 12);
+    this.addSpGauge(actorB, 12);
     this.hitStopUntil = now + 185;
     this.camShake?.add(0.95, 0, -1, 16);
     playSE('hit_heavy', 1.0);
@@ -1373,7 +1373,7 @@ export class RagdollBrawlGame {
         if (r.hitsDone < r.totalHits) {
           r.hitsDone++;
           r.nextHitAt = now + 90;
-          const rawMicro = r.isCriticalSp ? Math.round(6 * 1.15) : 6;
+          const rawMicro = r.isCriticalSp ? Math.round(4 * 1.25) : 4;
           const microDmg = Math.min(Math.max(1, r.victim.hp - 1), rawMicro); // 〆のアッパーで気持ちよくKOさせるため1HP残し！
           r.victim.hp = Math.max(1, r.victim.hp - microDmg);
           r.victim.hpPopAt = now;
@@ -1402,7 +1402,7 @@ export class RagdollBrawlGame {
         } else {
           this.activeRush = null;
           r.attacker.facing = r.dir;
-          this.addSpGauge(r.attacker, 18);
+          this.addSpGauge(r.attacker, 10);
           this.applyDirectHit(r.attacker, r.victim, 'sp_speed', now, null, { isCriticalSp: Boolean(r.isCriticalSp) });
         }
       }
@@ -1517,22 +1517,22 @@ export class RagdollBrawlGame {
       };
     }
 
-    // HP制ダメージ設計（弱単押し8→10→15 / 弱長押しアッパー13打ち上げ / 強単押しキック15 / 強長押し投げ20！）
+    // HP制ダメージ設計（v13.3 長期戦＆読み合い重視調整：弱6→7→11 / アッパー10 / キック12 / 投げ15 / ブレイク17 / SP22〜30）
     const atkPow = attacker.fighter?.stats?.power || 60;
-    const powBonus = ((atkPow - 60) / 40) * (isSp ? 4 : 2);
-    let baseDmg = 8;
-    if (isSpPower) baseDmg = 40;
-    else if (isSpRoll) baseDmg = 35;
-    else if (isSpWeight) baseDmg = 28;
-    else if (isSpSpeed) baseDmg = 12;
-    else if (isSp) baseDmg = 30;
-    else if (isGuardBreak) baseDmg = 22;
-    else if (isThrow) baseDmg = 20;
-    else if (isInterrupt) baseDmg = isUpper ? 18 : 16;
-    else if (isKick) baseDmg = 15;
-    else if (isUpper) baseDmg = 13;
-    else if (isPunchCombo2) baseDmg = 15;
-    else if (isPunchCombo1) baseDmg = 10;
+    const powBonus = ((atkPow - 60) / 40) * (isSp ? 3 : 1.5);
+    let baseDmg = 6;
+    if (isSpPower) baseDmg = 30;
+    else if (isSpRoll) baseDmg = 26;
+    else if (isSpWeight) baseDmg = 22;
+    else if (isSpSpeed) baseDmg = 11;
+    else if (isSp) baseDmg = 24;
+    else if (isGuardBreak) baseDmg = 17;
+    else if (isThrow) baseDmg = 15;
+    else if (isInterrupt) baseDmg = isUpper ? 14 : 12;
+    else if (isKick) baseDmg = 12;
+    else if (isUpper) baseDmg = 10;
+    else if (isPunchCombo2) baseDmg = 11;
+    else if (isPunchCombo1) baseDmg = 7;
 
     const powerPassive = (!isSp && isAtkPower) ? (isGuardBreak || isThrow ? 1.28 : 1.22) : 1.0;
     const airMult = isAirJuggle ? 1.20 : 1.0;
@@ -1575,8 +1575,11 @@ export class RagdollBrawlGame {
     victim.grounded = false;
     victim.angVel = dir * Math.min(0.28, 0.08 + kbVx * 0.008) * (defHasArmor ? 0.3 : 1.0);
 
-    this.addSpGauge(attacker, isSp ? 0 : (isGuardBreak || isThrow ? 20 : (isInterrupt || isUpper ? 16 : (isPunchCombo2 ? 14 : 10))));
-    this.addSpGauge(victim, Math.round(dmg * 0.88));
+    // v13.3 SP蓄積抑制（SP連射ゲー防止：1ラウンドに1回前後の切り札テンポ！）
+    const atkSpGain = isSp ? 0 : (isGuardBreak || isThrow ? 11 : (isInterrupt || isUpper ? 9 : (isPunchCombo2 ? 7 : (isKick ? 6 : 5))));
+    const defSpGain = isSp ? Math.min(12, Math.round(dmg * 0.40)) : Math.round(dmg * 0.45);
+    this.addSpGauge(attacker, atkSpGain);
+    this.addSpGauge(victim, defSpGain);
 
     const mx = (attacker.x + victim.x) * 0.5;
     const my = (attacker.y + victim.y) * 0.5 - 24;
