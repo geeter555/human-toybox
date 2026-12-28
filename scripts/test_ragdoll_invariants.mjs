@@ -1225,6 +1225,62 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
+// Test 30: v13.8 アッパー単発被弾でも受身ガードTECH!発動 ＋ ガブレ2.5秒ピヨリスタン ＋ CPUガード抑制＆アンチ投げハメ
+{
+  // 1) アッパー単発被弾（空中打ち上げ）直後にガードを押すと受身TECH!が発動し、スタン即解除＆最速着地ガード！
+  const { g: gu } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gu.triggerAction('p1', 'upper');
+  advanceMs(gu, 240);
+  const launchedAir = !gu.p2.grounded && virtualNowMs <= gu.p2.airTechWindowUntil;
+  const techOk = gu.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
+  const stunCleared = gu.p2.stunUntil === 0 && gu.popups.some((p) => String(p.text).includes('TECH'));
+  gu.destroy();
+
+  // 2) ガードブレイク後は2.5秒間（2500ms）ピヨリスタン状態になり、攻撃・ガード・SP・受身すべて不可！
+  const { g: gb } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gb.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
+  advanceMs(gb, 40);
+  gb.triggerAction('p1', 'kick');
+  advanceMs(gb, 920);
+  gb.p1.x = gb.p2.x - 190;
+  gb.triggerAction('p1', 'kick');
+  advanceMs(gb, 500);
+  const dizzyDurationOk = (gb.p2.guardBreakStunUntil - virtualNowMs) >= 1800 && (gb.p2.stunUntil - virtualNowMs) >= 1800;
+  gb.p2.spGauge = 100;
+  const lockedDuringDizzy = !gb.canStartAction(gb.p2, virtualNowMs, 'guard') && !gb.canStartAction(gb.p2, virtualNowMs, 'punch') && !gb.canStartAction(gb.p2, virtualNowMs, 'sp');
+  advanceMs(gb, 1200); // 命中後約1.3秒時点でもまだピヨリ行動不能！
+  const stillLockedAt1700 = !gb.canStartAction(gb.p2, virtualNowMs, 'guard');
+  advanceMs(gb, 1400); // 命中後2.5秒超過でスタン自然回復＆行動解禁！
+  const recoveredAfter2500 = gb.canStartAction(gb.p2, virtualNowMs, 'punch') && (gb.p2.action?.kind === 'guard' || gb.canStartAction(gb.p2, virtualNowMs, 'guard'));
+  gb.destroy();
+
+  // 3) CPUガード過多抑制＆アンチ投げハメ（プレイヤーが投げタメ・投げ連打するとCPUがガードを解いてアッパー/パンチで迎撃！）
+  const { g: gc } = createMatch('standard', { isLocal2P: false, cpuDifficulty: 'normal', f1: F_POWER(), f2: F_SPEED() });
+  const pn = gc.getCpuProfile();
+  const guardReduced = pn.neutralGuardRate <= 0.06 && pn.reactPunchRate <= 0.16 && pn.antiThrowRate >= 0.50;
+  gc.cpuRecentFoeThrows = [virtualNowMs - 1200, virtualNowMs - 400];
+  let counteredThrowCount = 0;
+  for (let trial = 0; trial < 20; trial++) {
+    gc.p2.action = null;
+    gc.p2.stunUntil = 0;
+    gc.p2.grounded = true;
+    gc.p1.x = 400; gc.p2.x = 580;
+    gc.p1.chargingMove = { kind: 'throw', startAt: virtualNowMs };
+    gc.aiNextThinkAt = virtualNowMs;
+    gc.updateCpuAI(virtualNowMs);
+    if (gc.p2.action && (gc.p2.action.kind === 'upper' || gc.p2.action.kind === 'punch')) {
+      counteredThrowCount++;
+    }
+  }
+  gc.destroy();
+
+  check(
+    'v13.8 アッパー単発受身TECH!＋ガブレ2.5秒ピヨリスタン＋CPUガード抑制＆アンチ投げハメ',
+    launchedAir && techOk && stunCleared && dizzyDurationOk && lockedDuringDizzy && stillLockedAt1700 && recoveredAfter2500 && guardReduced && counteredThrowCount >= 12,
+    `airTech=${launchedAir}/${techOk}/${stunCleared}, dizzy=${dizzyDurationOk}/${lockedDuringDizzy}/${stillLockedAt1700}/${recoveredAfter2500}, cpuAntiThrow=${guardReduced}/${counteredThrowCount}/20`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

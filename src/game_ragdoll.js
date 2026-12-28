@@ -168,10 +168,12 @@ export class RagdollBrawlGame {
     this.lastFrameAt = performance.now();
     this.physicsAccum = 0;
     this.aiNextThinkAt = 0;
+    this.cpuRecentFoeThrows = [];
     this._lastSpNotifyKey = '';
     this.wallImpacts = [];
     this.shards = [];
     this.comboBanner = { p1: null, p2: null };
+    this.cpuRecentFoeThrows = [];
 
     this.bgImg = new Image();
     this.bgImg.src = '/assets/ui/stage_ragdoll.jpg';
@@ -250,6 +252,8 @@ export class RagdollBrawlGame {
       upperJuggledUntil: 0,
       airComboInvulnUntil: 0,
       airTechWindowUntil: 0,
+      airTechArmedAt: 0,
+      guardBreakStunUntil: 0,
       upperWhiffVulnerable: false,
       upperLandingPunishUntil: 0,
       spBlockedPunishUntil: 0,
@@ -573,16 +577,18 @@ export class RagdollBrawlGame {
       return false;
     }
 
-    // v13.4 回避案①：アッパー⇒空中強被弾直後の「受身ガード（TECH!）」
-    // 空中強を食らった瞬間〜着地前にガードを押すと、のけぞりスタンを即解除＆素早く体勢を立て直して着地即ガード！
+    // v13.4/v13.8 受身ガード（TECH!）：相手の攻撃（アッパー・空中強・キック・投げ・SP等）で空中に浮いたときは
+    // ガードブレイク2.5秒ピヨリスタン中を除きいつでも受身可能！のけぞりを即解除＆最速着地即ガード！
     if (
       kind === 'guard' &&
       !opts.fromBuffer &&
       !this.paused && !this.readyLocked && !this.finished && !this.koSequence && !this.spCutin &&
       actor.hp > 0 &&
+      now >= (actor.guardBreakStunUntil || 0) &&
       now <= (actor.airTechWindowUntil || 0)
     ) {
       actor.airTechWindowUntil = 0;
+      actor.airTechArmedAt = 0;
       actor.upperJuggledUntil = 0;
       actor.stunUntil = 0;
       actor.hurtUntil = 0;
@@ -1180,23 +1186,25 @@ export class RagdollBrawlGame {
           playSE('wall_break', 0.72);
           continue;
         }
-        // 2発目命中：シールド完全粉砕 BREAK!!
+        // 2発目命中：シールド完全粉砕 BREAK!! → 2.5秒ピヨリスタン状態！
         def.guardHp = 0;
         def.guardRegenProgress = 0;
-        def.guardResetAt = now + 550;
-        def.guardReleasedAt = now + 550;
+        def.guardResetAt = now + 2500;
+        def.guardReleasedAt = now + 2500;
         this.statsCounters[atk.owner].guardBreaks++;
         this.applyDirectHit(atk, def, 'guard_break', now);
         continue;
       }
 
-      // --- パターンC：無防備タメ中の潰し ＆ アッパー着地狩り／SPガード後大スキへの確定反撃PUNISH!! ＆ 強攻撃タメ中への割り込みカウンター!! ---
+      // --- パターンC：無防備タメ中の潰し ＆ アッパー着地狩り／SPガード後大スキ／ガブレピヨリへの確定反撃PUNISH!! ---
       const isSpGuardPunish = Boolean(now <= (def.spBlockedPunishUntil || 0));
-      const isUpperPunish = Boolean(def.upperWhiffVulnerable || now <= (def.upperLandingPunishUntil || 0) || isSpGuardPunish);
+      const isGuardBreakPunish = Boolean(now < (def.guardBreakStunUntil || 0));
+      const isUpperPunish = Boolean(def.upperWhiffVulnerable || now <= (def.upperLandingPunishUntil || 0) || isSpGuardPunish || isGuardBreakPunish);
       if (isUpperPunish && atkAct.kind !== 'sp') {
         def.upperWhiffVulnerable = false;
         def.upperLandingPunishUntil = 0;
         def.spBlockedPunishUntil = 0;
+        def.guardBreakStunUntil = 0;
         this.statsCounters[atk.owner].counters++;
         if (atkAct.kind === 'upper') {
           atkAct.upperHitConfirm = true;
@@ -1261,6 +1269,11 @@ export class RagdollBrawlGame {
   }
 
   startQuickThrow(attacker, victim, brokeGuard, now) {
+    if (attacker.owner === 'p1') {
+      this.cpuRecentFoeThrows.push(now);
+      if (this.cpuRecentFoeThrows.length > 8) this.cpuRecentFoeThrows.shift();
+    }
+    victim.guardBreakStunUntil = 0;
     victim.action = null;
     victim.vx = 0;
     victim.vy = 0;
@@ -1600,10 +1613,20 @@ export class RagdollBrawlGame {
     victim.hp = Math.max(0, victim.hp - dmg);
     victim.hpPopAt = now;
     const stunFactor = defHasArmor ? 0.35 : 1.0;
-    victim.hurtUntil = now + Math.round((isSp ? 1100 : (isGuardBreak || isThrow || isUpper || isPunchCombo2 ? 840 : 540)) * (defHasArmor ? 0.55 : 1.0));
-    // v13.6 弱1・2段目ヒット硬直を315msへ延長し、1発目クリーンヒット時は3連目まで確定連続ヒット！（スト6連打キャンセル準拠）
-    const baseStunMs = isSp ? 520 : (isGuardBreak || isThrow || isUpper || isPunchCombo2 ? 430 : (isPunchCombo0 || isPunchCombo1 ? 315 : 220));
-    victim.stunUntil = now + Math.round(baseStunMs * stunFactor);
+    if (isGuardBreak) {
+      // v13.8 ガードブレイク後は2.5秒間（2500ms）完全行動不能のピヨリスタン状態！
+      victim.hurtUntil = now + 2500;
+      victim.stunUntil = now + 2500;
+      victim.guardBreakStunUntil = now + 2500;
+      victim.airTechWindowUntil = 0;
+      victim.airTechArmedAt = 0;
+    } else {
+      victim.guardBreakStunUntil = 0;
+      victim.hurtUntil = now + Math.round((isSp ? 1100 : (isThrow || isUpper || isPunchCombo2 ? 840 : 540)) * (defHasArmor ? 0.55 : 1.0));
+      // v13.6 弱1・2段目ヒット硬直を315msへ延長し、1発目クリーンヒット時は3連目まで確定連続ヒット！（スト6連打キャンセル準拠）
+      const baseStunMs = isSp ? 520 : (isThrow || isUpper || isPunchCombo2 ? 430 : (isPunchCombo0 || isPunchCombo1 ? 315 : 220));
+      victim.stunUntil = now + Math.round(baseStunMs * stunFactor);
+    }
     if (!defHasArmor || isSp || isThrow) {
       victim.action = null;
       victim.punchComboStep = 0;
@@ -1632,11 +1655,19 @@ export class RagdollBrawlGame {
     victim.grounded = false;
     victim.angVel = dir * Math.min(0.28, 0.08 + kbVx * 0.008) * (defHasArmor ? 0.3 : 1.0);
 
-    // v13.4 回避案①：アッパー⇒空中強（エリアル〆）命中時は即座に滞空解除＋自動追撃無敵＋受身ガード(TECH!)受付を開始！
-    if (isAirJuggle && victim.hp > 0) {
-      victim.upperJuggledUntil = 0;
-      victim.airComboInvulnUntil = now + 820;
-      victim.airTechWindowUntil = now + 760;
+    // v13.4/v13.8 受身ガード（TECH!）＆自動ハメ防止：
+    // ・相手の攻撃（アッパー単発・空中強・キック・投げ・3連〆・SP等）で空中に浮いたときは基本いつでも受身ガード可能！（ガブレピヨリ中は不可）
+    // ・アッパー⇒空中強（エリアル〆）時は滞空解除＋自動追撃無敵で無限ループも完全防止！
+    if (victim.hp > 0 && !isGuardBreak) {
+      if (isAirJuggle) {
+        victim.upperJuggledUntil = 0;
+        victim.airComboInvulnUntil = now + 820;
+        victim.airTechWindowUntil = now + 760;
+        victim.airTechArmedAt = now;
+      } else if (kbVy <= -3.0) {
+        victim.airTechWindowUntil = now + 920;
+        victim.airTechArmedAt = now;
+      }
     }
 
     // v13.3 SP蓄積抑制（SP連射ゲー防止：1ラウンドに1回前後の切り札テンポ！）
@@ -1803,9 +1834,9 @@ export class RagdollBrawlGame {
       } else {
         f.displayHp = f.hp;
       }
-      // ガード自然回復：被弾・硬直・ガード継続・ヒットストップ等のあらゆる影響を受けず常に一定スピードで回復！（v12.26: ひび割れ回復を2.4秒へ延長）
+      // ガード自然回復：被弾・硬直・ガード継続・ヒットストップ等のあらゆる影響を受けず常に一定スピードで回復！（v13.8: ガブレ時は2.5秒ピヨリと同期！）
       if (!this.readyLocked && !this.finished && now >= (this.roundPauseUntil || 0) && f.hp > 0 && f.guardHp < f.maxGuardHp) {
-        const regenDurMs = f.guardHp <= 0 ? 550 : 2400;
+        const regenDurMs = f.guardHp <= 0 ? 2500 : 2400;
         f.guardRegenProgress = Math.min(1, (f.guardRegenProgress || 0) + dt / regenDurMs);
         if (f.guardRegenProgress >= 1) {
           f.guardHp = f.maxGuardHp;
@@ -1938,23 +1969,26 @@ export class RagdollBrawlGame {
       return {
         thinkBaseMs: 1380, thinkRandMs: 670,
         spUseRate: 0.24, spCutinCounterRate: 0.06, spCutinGuardRate: 0.08,
-        reactKickRate: 0.08, reactPunchRate: 0.08, antiGuardRate: 0.16,
+        reactKickRate: 0.14, reactPunchRate: 0.06, antiGuardRate: 0.18,
+        antiThrowRate: 0.24, punishChargeRate: 0.24, neutralGuardRate: 0.03,
         comboFollowRate: 0.18, airKickRate: 0.08, airTechRate: 0.0
       };
     }
     if (this.cpuDifficulty === 'strong') {
       return {
-        thinkBaseMs: 560, thinkRandMs: 320,
-        spUseRate: 0.68, spCutinCounterRate: 0.50, spCutinGuardRate: 0.48,
-        reactKickRate: 0.56, reactPunchRate: 0.48, antiGuardRate: 0.72,
-        comboFollowRate: 0.74, airKickRate: 0.78, airTechRate: 0.58
+        thinkBaseMs: 540, thinkRandMs: 300,
+        spUseRate: 0.68, spCutinCounterRate: 0.50, spCutinGuardRate: 0.44,
+        reactKickRate: 0.62, reactPunchRate: 0.28, antiGuardRate: 0.74,
+        antiThrowRate: 0.86, punishChargeRate: 0.80, neutralGuardRate: 0.05,
+        comboFollowRate: 0.76, airKickRate: 0.78, airTechRate: 0.38
       };
     }
     return {
-      thinkBaseMs: 980, thinkRandMs: 480,
-      spUseRate: 0.44, spCutinCounterRate: 0.25, spCutinGuardRate: 0.22,
-      reactKickRate: 0.24, reactPunchRate: 0.20, antiGuardRate: 0.42,
-      comboFollowRate: 0.42, airKickRate: 0.36, airTechRate: 0.20
+      thinkBaseMs: 920, thinkRandMs: 440,
+      spUseRate: 0.44, spCutinCounterRate: 0.25, spCutinGuardRate: 0.18,
+      reactKickRate: 0.34, reactPunchRate: 0.14, antiGuardRate: 0.45,
+      antiThrowRate: 0.58, punishChargeRate: 0.52, neutralGuardRate: 0.04,
+      comboFollowRate: 0.44, airKickRate: 0.36, airTechRate: 0.14
     };
   }
 
@@ -1967,8 +2001,17 @@ export class RagdollBrawlGame {
     const prof = this.getCpuProfile();
     const dist = Math.abs(foe.x - cpu.x);
 
-    // 1) 空中受身ガード（TECH!）＆ 跳びアッパー命中時の空中キック追撃（難易度に応じて即応答！）
-    if (now <= (cpu.airTechWindowUntil || 0) && prof.airTechRate > 0 && now >= (this.aiNextThinkAt - 450)) {
+    // プレイヤーの直近5秒の投げ回数を監視（投げハメ学習：2回以上投げられたらガードを封印してアッパー／パンチで迎撃！）
+    this.cpuRecentFoeThrows = (this.cpuRecentFoeThrows || []).filter((ts) => now - ts <= 5200);
+    const foeSpammingThrow = this.cpuRecentFoeThrows.length >= 2;
+
+    // 1) 空中受身ガード（TECH!）＆ 跳びアッパー命中時の空中キック追撃（アッパー単発後220ms経過してから判定し、プレイヤーの空中追撃も楽しく成立！）
+    if (
+      now <= (cpu.airTechWindowUntil || 0) &&
+      now >= (cpu.airTechArmedAt || 0) + 220 &&
+      prof.airTechRate > 0 &&
+      now >= (this.aiNextThinkAt - 450)
+    ) {
       if (Math.random() < prof.airTechRate) {
         this.triggerAction('p2', 'guard', now, { hold: true });
       }
@@ -1981,13 +2024,52 @@ export class RagdollBrawlGame {
       return;
     }
 
+    // 1.5) アンチ投げハメ緊急反応：プレイヤーが投げタメ中／投げ発生中にCPUがガード中なら即ガード解除して跳びアッパー（投げ無敵！）or パンチで潰す！
+    const foeAct = foe.action;
+    const foePh = this.getActionPhase(foe, now);
+    const foeThreateningThrow = Boolean(
+      foe.chargingMove?.kind === 'throw' ||
+      (foeAct && foeAct.kind === 'throw' && foePh.phase === 'startup')
+    );
+    if (foeThreateningThrow && dist <= 345 && now >= (this.aiNextThinkAt - Math.round(prof.thinkBaseMs * 0.65))) {
+      const antiRate = Math.min(0.96, prof.antiThrowRate + (foeSpammingThrow ? 0.24 : 0));
+      const counterMove = Math.random() < 0.55 ? 'upper' : 'punch';
+      if (Math.random() < antiRate && this.canStartAction(cpu, now, counterMove)) {
+        this.triggerAction('p2', counterMove, now);
+        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.85);
+        return;
+      }
+    }
+
     if (now < this.aiNextThinkAt) return;
 
-    // 2) 3連パンチ継続（1・2段目ヒット後に難易度に応じた確率で繋ぐ）
+    // 2) プレイヤーの無防備タメ（投げタメ・アッパータメ）を積極的に潰す！
+    if (foe.chargingMove && dist <= 345 && Math.random() < prof.punishChargeRate) {
+      const punishMove = foe.chargingMove.kind === 'throw' ? (Math.random() < 0.5 ? 'upper' : 'punch') : 'punch';
+      if (this.canStartAction(cpu, now, punishMove)) {
+        this.triggerAction('p2', punishMove, now);
+        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.85);
+        return;
+      }
+    }
+
+    // 3) 3連パンチ継続（1・2段目ヒット後に難易度に応じた確率で繋ぐ）
     if (cpu.punchComboStep > 0 && now <= (cpu.punchComboUntil || 0) && dist <= 325 && this.canStartAction(cpu, now, 'punch') && Math.random() < prof.comboFollowRate) {
       this.triggerAction('p2', 'punch', now);
       this.aiNextThinkAt = now + 180;
       return;
+    }
+
+    // 4) 相手がガードブレイク2.5秒ピヨリスタン中なら確実に大技追撃！
+    if (now < (foe.guardBreakStunUntil || 0) && dist <= 360) {
+      const bigMove = (cpu.spGauge || 0) >= 100 && this.canStartAction(cpu, now, 'sp')
+        ? 'sp'
+        : (Math.random() < 0.55 ? 'upper' : 'kick');
+      if (this.canStartAction(cpu, now, bigMove)) {
+        this.triggerAction('p2', bigMove, now);
+        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.9);
+        return;
+      }
     }
 
     if ((cpu.spGauge || 0) >= 100 && dist <= 420 && this.canStartAction(cpu, now, 'sp') && Math.random() < prof.spUseRate) {
@@ -1996,9 +2078,7 @@ export class RagdollBrawlGame {
       return;
     }
 
-    // 3すくみ読み合い反応（難易度ごとに反応率・思考ペースを差別化！）
-    const foeAct = foe.action;
-    const foePh = this.getActionPhase(foe, now);
+    // 5) 3すくみ読み合い反応（ガード多用を抑制し、攻撃的な攻防バランスへ！）
     if (foeAct && foePh.phase === 'startup' && dist <= 345) {
       const reactRoll = Math.random();
       if ((foeAct.kind === 'kick' || foeAct.kind === 'throw') && reactRoll < prof.reactKickRate && this.canStartAction(cpu, now, 'punch')) {
@@ -2006,7 +2086,7 @@ export class RagdollBrawlGame {
         this.aiNextThinkAt = now + prof.thinkBaseMs;
         return;
       }
-      if ((foeAct.kind === 'punch' || foeAct.kind === 'upper') && reactRoll < prof.reactPunchRate && this.canStartAction(cpu, now, 'guard')) {
+      if (!foeSpammingThrow && (foeAct.kind === 'punch' || foeAct.kind === 'upper') && reactRoll < prof.reactPunchRate && this.canStartAction(cpu, now, 'guard')) {
         this.triggerAction('p2', 'guard', now);
         this.aiNextThinkAt = now + prof.thinkBaseMs;
         return;
@@ -2014,7 +2094,7 @@ export class RagdollBrawlGame {
     }
 
     if (foeAct && foeAct.kind === 'guard' && foePh.phase === 'active' && dist <= 355 && Math.random() < prof.antiGuardRate) {
-      const antiGuard = dist <= 310 && Math.random() < 0.50 ? 'throw' : 'kick';
+      const antiGuard = dist <= 310 && Math.random() < 0.45 ? 'throw' : 'kick';
       if (this.canStartAction(cpu, now, antiGuard)) {
         this.triggerAction('p2', antiGuard, now);
         this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 1.08);
@@ -2025,11 +2105,18 @@ export class RagdollBrawlGame {
     this.aiNextThinkAt = now + prof.thinkBaseMs + Math.random() * prof.thinkRandMs;
     if (dist <= 350) {
       const r = Math.random();
-      if (r < 0.34) this.triggerAction('p2', 'punch', now);
-      else if (r < 0.46) this.triggerAction('p2', 'upper', now);
-      else if (r < 0.72) this.triggerAction('p2', 'kick', now);
-      else if (r < 0.84) this.triggerAction('p2', 'throw', now);
-      else if (r < 0.95) this.triggerAction('p2', 'guard', now);
+      const guardThresh = foeSpammingThrow ? 0 : prof.neutralGuardRate;
+      if (r < guardThresh) {
+        this.triggerAction('p2', 'guard', now);
+      } else if (r < guardThresh + 0.36) {
+        this.triggerAction('p2', 'punch', now);
+      } else if (r < guardThresh + 0.54) {
+        this.triggerAction('p2', 'upper', now);
+      } else if (r < guardThresh + 0.80) {
+        this.triggerAction('p2', 'kick', now);
+      } else if (r < 0.94) {
+        this.triggerAction('p2', 'throw', now);
+      }
     }
   }
 
@@ -2129,6 +2216,7 @@ export class RagdollBrawlGame {
         f.airKickReadyUntil = 0;
         f.upperJuggledUntil = 0;
         f.airTechWindowUntil = 0;
+        f.airTechArmedAt = 0;
         if (wasAirborne && f.airComboInvulnUntil > now) {
           // 着地後は180msの安全な起き上がり猶予のみ残し、すぐニュートラルの読み合いへ復帰！
           f.airComboInvulnUntil = Math.min(f.airComboInvulnUntil, now + 180);
@@ -2237,6 +2325,8 @@ export class RagdollBrawlGame {
       f.upperJuggledUntil = 0;
       f.airComboInvulnUntil = 0;
       f.airTechWindowUntil = 0;
+      f.airTechArmedAt = 0;
+      f.guardBreakStunUntil = 0;
       f.upperWhiffVulnerable = false;
       f.upperLandingPunishUntil = 0;
       f.spBlockedPunishUntil = 0;
@@ -2260,6 +2350,7 @@ export class RagdollBrawlGame {
     this.koBanner = null;
     this.koSequence = null;
     this.comboBanner = { p1: null, p2: null };
+    this.cpuRecentFoeThrows = [];
     const isFinal = this.p1Wins === this.targetWins - 1 && this.p2Wins === this.targetWins - 1 && this.targetWins > 1;
     this.roundCutin = { text: isFinal ? 'FINAL ROUND' : `ROUND ${this.currentRound}`, born: now, dur: 940 };
     this.roundPauseUntil = now + 960;
@@ -2285,7 +2376,7 @@ export class RagdollBrawlGame {
     if (!(freezeMs > 0)) return;
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'airComboInvulnUntil', 'airTechWindowUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'airComboInvulnUntil', 'airTechWindowUntil', 'airTechArmedAt', 'guardBreakStunUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
         if (f[k] > 0) f[k] += freezeMs;
       }
       if (f.action?.startAt) f.action.startAt += freezeMs;
@@ -2393,7 +2484,7 @@ export class RagdollBrawlGame {
     }
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'airComboInvulnUntil', 'airTechWindowUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'airComboInvulnUntil', 'airTechWindowUntil', 'airTechArmedAt', 'guardBreakStunUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
         if (f[k] > 0) f[k] += delta;
       }
       if (f.action?.startAt) f.action.startAt += delta;
@@ -2950,8 +3041,9 @@ export class RagdollBrawlGame {
     // v12.27 極濃3層リムライト発光（オフスクリーン実ポーズシルエット抽出により、昼の明るい背景でも視認性3倍！）
     //   ・強攻撃（キック／投げ）：極濃オレンジ＋黄金エッジ全身リム（＋PixiJS側で黄金十字キラッ！複合）
     //   ・弱攻撃（パンチ／アッパー）：極濃ホットピンク＋ブライトローズ全身リムのみ（十字キラッ無しで一目判別！）
+    const isDizzyStun = f.hp > 0 && now < (f.guardBreakStunUntil || 0);
     ctx.save();
-    ctx.rotate(f.angle);
+    ctx.rotate(isDizzyStun ? Math.sin(now * 0.015) * 0.16 : f.angle);
     const drawOpts = {
       drawSize: FIGHTER_DRAW_SIZE,
       facing: f.facing,
@@ -3041,6 +3133,38 @@ export class RagdollBrawlGame {
       drawHybridActionFighter(ctx, f.fighter, drawOpts);
     }
     ctx.restore();
+
+    // v13.8 ガードブレイク2.5秒ピヨリスタン演出：頭上を3つの黄金ピヨピヨ星がグルグル周回！
+    if (isDizzyStun) {
+      const headY = -FIGHTER_DRAW_SIZE * 0.48;
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      for (let i = 0; i < 3; i++) {
+        const a = now * 0.0085 + (i * Math.PI * 2) / 3;
+        const sx = Math.cos(a) * 44;
+        const sy = headY + Math.sin(a) * 12;
+        const sr = 9.5 + Math.sin(a) * 2.5;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(now * 0.012 + i);
+        ctx.fillStyle = '#ffe047';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 === 0 ? sr : sr * 0.44;
+          const pa = (k * Math.PI) / 5 - Math.PI / 2;
+          if (k === 0) ctx.moveTo(Math.cos(pa) * r, Math.sin(pa) * r);
+          else ctx.lineTo(Math.cos(pa) * r, Math.sin(pa) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
 
     // 攻撃エフェクト＆ガードシールド（PixiJS有効時は縁なし60fps GPUスプライトへ完全委譲！）
     if (!usePixi && act && ph.phase === 'active') {
