@@ -655,6 +655,34 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
 }
 
+// Test 7: nightly/2026-12-29 GAME 04 右クリック誤爆ジャンプ防止＆狭幅320px/横画面 頭上名前ラベル重なりゼロ
+{
+  const cv = makeStubCanvas(320, 640);
+  const g = new WallHoleGame(cv, makeF('f1', 'P1'), makeF('f2', 'P2'), { onTurn() {}, onFinish() {} }, { matchSeed: 991 });
+  g.readyLocked = false;
+  g.lastView = { cssW: 320, cssH: 640, isCompact: true, hudSafeBottomPx: 112 };
+  // 右クリック（button=2）の mousedown -> mouseup でジャンプが誤爆しないこと
+  const jumpBefore = g.lanes.p1.jumpVy;
+  g.onDown({ button: 2, clientX: 160, clientY: 420, cancelable: true, preventDefault() {} });
+  g.onUp({ button: 2, clientX: 160, clientY: 420 });
+  const noRightClickJump = g.lanes.p1.jumpVy === jumpBefore && g.tapJumpFx.length === 0;
+  // 狭幅320pxで初期近接状態の「プレイヤー1」と「CPU」が水平または垂直に完全に分離されること
+  const measure = (t) => String(t).length * 10.5;
+  const p1L = g.computeFighterLabelLayout(g.lastView, 'p1', 120, 320, 'プレイヤー1', 200, 'CPU', measure);
+  const p2L = g.computeFighterLabelLayout(g.lastView, 'p2', 200, 320, 'CPU', 120, 'プレイヤー1', measure);
+  const w1 = measure('プレイヤー1'), w2 = measure('CPU');
+  const hOverlap = (p1L.x + w1 * 0.5) > (p2L.x - w2 * 0.5) && (p2L.x + w2 * 0.5) > (p1L.x - w1 * 0.5);
+  const vOverlap = Math.abs(p1L.y - p2L.y) < 12;
+  const labelSeparated = !(hOverlap && vOverlap);
+  g.destroy();
+
+  check(
+    'nightly/2026-12-29 GAME 04 PC右クリック回転時のジャンプ誤爆ゼロ＆狭幅頭上ラベル重なりゼロ',
+    noRightClickJump && labelSeparated,
+    `noRightClickJump=${noRightClickJump}, p1L=(${p1L.x.toFixed(1)},${p1L.y.toFixed(1)}), p2L=(${p2L.x.toFixed(1)},${p2L.y.toFixed(1)})`
+  );
+}
+
 console.log(`\n結果: ${pass} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

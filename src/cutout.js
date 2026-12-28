@@ -668,6 +668,23 @@ export function bakeFaceCensorToNewCanvas(cutoutCanvas, censor) {
 }
 
 /**
+ * v14.9 変顔「顔だけ登録」用：FileオブジェクトをHTMLImageElementとして安全に読み込みデコード（ObjectURLは必ず解放）
+ */
+async function loadImageFromFile(file) {
+  if (!file) throw new Error('Image file missing');
+  const objUrl = URL.createObjectURL(file);
+  try {
+    const img = await decodeImageFromUrl(objUrl);
+    if (!img || (img.naturalWidth || 0) <= 0 || (img.naturalHeight || 0) <= 0) {
+      throw new Error('Image decode failed');
+    }
+    return img;
+  } finally {
+    try { URL.revokeObjectURL(objUrl); } catch (_) {}
+  }
+}
+
+/**
  * v14.9 変顔「顔だけ登録」用：画像/Canvasから顔部分だけを滑らかな楕円フェザー付きで切り出す
  * @param {HTMLImageElement|HTMLCanvasElement} source - 元画像（顔アップでも全身でもOK）
  * @param {{x:number, y:number, r:number, normalized?:boolean}|null} faceRegion - 顔座標（省略時は中央フォールバック）
@@ -1775,6 +1792,7 @@ export function buildStickerAndStats(sourceCanvas, opts = {}) {
     statsVersion: STATS_VERSION,
     title,
     quips: sanitizeFighterQuips(opts.quips, Math.floor(Math.random() * 100)),
+    censorMeta: opts.censorMeta ? { ...opts.censorMeta } : null,
     allowShare: opts.allowShare !== false
   };
 
@@ -2183,6 +2201,7 @@ export async function deserializeFighter(obj) {
     statsVersion: STATS_VERSION,
     title: autoTitle || 'マイキャラ',
     quips: sanitizeFighterQuips(obj.quips, (stats?.power || 60) + (stats?.spin || 60)),
+    censorMeta: (obj.censorMeta && typeof obj.censorMeta === 'object') ? { ...obj.censorMeta } : null,
     allowShare: obj.allowShare !== false
   };
 

@@ -195,6 +195,31 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 8: nightly/2026-12-29 変顔(顔だけ登録)ローダー存在＆モザイク再保護・GAME04ドックCSS詳細度・ガイド旧数値ゼロ
+{
+  const cutoutSrc = fs.readFileSync(path.join(ROOT, 'src', 'cutout.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'src', 'style.css'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+
+  const hasLoadImageFromFile = /async function loadImageFromFile\s*\(/.test(cutoutSrc);
+  const preservesCensorMeta =
+    cutoutSrc.includes('censorMeta:') &&
+    mainSrc.includes('target.censorMeta') &&
+    mainSrc.includes('bakeFaceCensorToNewCanvas(composed');
+  const handBtnSpecificityOk =
+    /\.wh-3d-btn\.wh-btn-hand\s*\{[\s\S]*?display:\s*none/.test(cssSrc) &&
+    /@media\s*\(max-width:\s*820px\)[\s\S]*?\.wh-3d-btn\.wh-btn-hand\s*\{[\s\S]*?display:\s*inline-flex/.test(cssSrc);
+  const noStale30Deg = !/30°回転|斜め壁は30°刻み/.test(mainSrc);
+  const noStale12Shots = !indexHtml.includes('12ショット経過');
+
+  check(
+    'nightly/2026-12-29 変顔ローダー定義・顔モザイク再保護・PC案Aドック詳細度・ガイド旧数値(30°/12手)一掃',
+    hasLoadImageFromFile && preservesCensorMeta && handBtnSpecificityOk && noStale30Deg && noStale12Shots,
+    `loader=${hasLoadImageFromFile}, censorMeta=${preservesCensorMeta}, handCss=${handBtnSpecificityOk}, no30=${noStale30Deg}, no12=${noStale12Shots}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

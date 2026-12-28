@@ -1081,6 +1081,8 @@ export class WallHoleGame {
           this.activeDrags.set(t.identifier, makeDragEntry(pt, targetKey));
         }
       } else {
+        // PC右クリック（45°回転）や中クリックでドラッグ／ジャンプ誤爆しないよう左ボタンのみ受付
+        if (e.button !== undefined && e.button !== 0) return;
         // スマホのタッチ直後にブラウザが発火する合成mousedownの二重判定を完全防止
         if (now - this._lastTouchAt < 420) return;
         const pt = toLocalPt(e.clientX, e.clientY);
@@ -2591,6 +2593,34 @@ export class WallHoleGame {
   }
 
   // ランウェイ手前に立つ1P / CPU(2P)キャラを描画（接地影・マーカー・フィット光輪・吹き飛ばし対応！）
+  /**
+   * 狭幅（320px）やスマホ横（844x390）・キャラすれ違い時に頭上名前ラベル同士が絶対に重ならない座標を計算
+   */
+  computeFighterLabelLayout(view, key, posX, headY, labelTxt, otherPosX, otherLabelTxt, measureWidth) {
+    const fontSize = view.isCompact ? 10.5 : 12;
+    const myW = Math.max(24, Number(measureWidth?.(labelTxt)) || String(labelTxt || '').length * fontSize);
+    const otherW = Math.max(24, Number(measureWidth?.(otherLabelTxt)) || String(otherLabelTxt || '').length * fontSize);
+    let labelX = posX;
+    let labelY = headY - 5;
+    if (Number.isFinite(otherPosX)) {
+      const minGap = (myW + otherW) * 0.5 + 10;
+      const dx = posX - otherPosX;
+      if (Math.abs(dx) < minGap) {
+        const deficit = minGap - Math.abs(dx);
+        const dir = dx < 0 ? -1 : (dx > 0 ? 1 : (key === 'p1' ? -1 : 1));
+        labelX = posX + dir * (deficit * 0.5 + 2);
+        // 横幅が極めて狭い／同X近接時はY段差も付与して干渉0pxを完全保証
+        if (Math.abs(dx) < Math.min(myW, otherW) * 0.55 && key === 'p2') {
+          labelY = headY - 5 - (fontSize + 4);
+        }
+      }
+    }
+    const halfPad = myW * 0.5 + 6;
+    labelX = Math.max(halfPad, Math.min(view.cssW - halfPad, labelX));
+    labelY = Math.max((view.hudSafeBottomPx || 60) + fontSize + 2, labelY);
+    return { x: labelX, y: labelY, fontSize };
+  }
+
   drawFighterOnDeck(ctx, view, key, fighter, labelTxt, accentCol, now) {
     const ln = this.lanes[key];
     const isHurt = now < ln.hurtUntil;
@@ -2626,7 +2656,11 @@ export class WallHoleGame {
     }
     ctx.restore();
 
-    // 3. 頭上プレイヤー識別三角形＆ミニタグ（他キャラと重なっても一目瞭然！）
+    const otherLn = this.lanes[key === 'p1' ? 'p2' : 'p1'];
+    const otherPos = otherLn ? this.project(otherLn.knockback ? otherLn.knockback.x : otherLn.x, CHAR_STAND_H + (otherLn.jumpY || 0), 0, view) : null;
+    const otherLabelTxt = key === 'p1' ? this.p2Name : this.p1Name;
+
+    // 3. 頭上プレイヤー識別三角形＆ミニタグ（狭幅320px・横画面・接近時も重なり0px！）
     if (!ln.knockback) {
       const headY = pos.y - spritePx * 0.56;
       ctx.save();
@@ -2641,20 +2675,25 @@ export class WallHoleGame {
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = `900 ${view.isCompact ? 10.5 : 12}px "M PLUS Rounded 1c", sans-serif`;
+      const lblFontPx = view.isCompact ? 10.5 : 12;
+      ctx.font = `900 ${lblFontPx}px "M PLUS Rounded 1c", sans-serif`;
+      const lblLay = this.computeFighterLabelLayout(
+        view, key, pos.x, headY, labelTxt,
+        otherLn && !otherLn.knockback ? otherPos?.x : NaN,
+        otherLabelTxt,
+        (t) => ctx.measureText(t).width
+      );
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 3.2;
       ctx.fillStyle = '#ffffff';
-      ctx.strokeText(labelTxt, pos.x, headY - 5);
-      ctx.fillText(labelTxt, pos.x, headY - 5);
+      ctx.strokeText(labelTxt, lblLay.x, lblLay.y);
+      ctx.fillText(labelTxt, lblLay.x, lblLay.y);
       ctx.restore();
     }
 
     // 4. セリフ＆スタンプ吹き出し（1Pと2Pが隣り合っても絶対に被らないようX方向＆Y段差を自動分離！）
-    const otherLn = this.lanes[key === 'p1' ? 'p2' : 'p1'];
-    const otherPos = otherLn ? this.project(otherLn.knockback ? otherLn.knockback.x : otherLn.x, CHAR_STAND_H + (otherLn.jumpY || 0), 0, view) : null;
     const isNearOther = Boolean(otherPos && Math.abs(pos.x - otherPos.x) < 190);
     const sepDir = isNearOther ? (pos.x <= otherPos.x ? -1 : 1) : 0;
 

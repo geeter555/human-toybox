@@ -8482,8 +8482,8 @@ body.findclone-battle-active .ready-cutin {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-.wh-btn-hand {
-  display: none; /* PC（案A）では非表示 */
+.wh-3d-btn.wh-btn-hand {
+  display: none; /* PC（案A）＆横画面では非表示（.wh-3d-btn の inline-flex に負けない詳細度） */
   flex: 0 0 auto;
   width: 50px !important;
   min-width: 50px !important;
@@ -8574,7 +8574,7 @@ body.findclone-battle-active .battle-stamp-dock {
     justify-content: space-between;
     gap: 8px;
   }
-  .wh-btn-hand {
+  .wh-3d-btn.wh-btn-hand {
     display: inline-flex;
     align-items: center;
     justify-content: center;

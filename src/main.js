@@ -367,19 +367,19 @@ const GAME_INFO = {
     title: 'ドキドキしょうがいパニック',
     voiceKey: 'prep_wallhole',
     img: '/assets/cards/card_wallhole.jpg',
-    rule: '奥から無限に迫ってくる立体カラー壁の穴（ツイン実写シルエット・縦スリット・ハードル＆サメ・斜め脳カベ）を、左右ドラッグ・30°回転・低空ジャンプで抜け続けろ！設定ライフ分のミスで水プールへドボンすると敗北の無限耐久サバイバル！',
+    rule: '奥から無限に迫ってくる立体カラー壁の穴（ツイン実写シルエット・地上＆天井四角穴・床貫通斜めゲート・ハードル＆サメ）を、左右ドラッグ・45°回転・画面タップジャンプで抜け続けろ！設定ライフ分のミスで水プールへドボンすると敗北の無限耐久サバイバル！',
     ruleLines: [
-      '奥から無限に迫る立体3Dカベの穴を、左右ドラッグ＆30°回転＆ジャンプで抜け続けろ！',
+      '奥から無限に迫る立体3Dカベの穴を、左右ドラッグ＆45°回転＆画面タップジャンプで抜け続けろ！',
       '引っかかると水プールへ豪快にドボン！先に設定ライフ（♡）を使い切った方が負けの耐久勝負！'
     ],
     controls: [
-      { key: '① 左右ドラッグ＆低空ジャンプ', desc: '画面を左右ドラッグ（PCは←→キー）で木製デッキ上を移動！<br>▲ジャンプボタン（PCはSpaceキー）でハードルやサメを飛び越えよう。', svg: SVG_ILLUS.wallHoleFit },
-      { key: '② 双方向30°回転でフィット', desc: '↺回転／回転↻ボタン（PCはQ/Eキー）で30°刻みにピタッと回転！<br>実写シルエット壁や斜め脳カベに華麗にフィットさせよう。', svg: SVG_ILLUS.bridgeRotate }
+      { key: '① 左右ドラッグ＆画面タップジャンプ', desc: '画面を左右ドラッグ（PCはA/D・←→キー）で木製デッキ上を移動！<br>画面を軽くタップ（PCはW/↑/Spaceキー）でハードルやサメを飛び越えよう。', svg: SVG_ILLUS.wallHoleFit },
+      { key: '② 双方向45°回転でフィット', desc: '↺左45°／右45°↻ボタン（PCはQ/E・Z/X・右クリック・ホイール）で45°刻みにピタッと回転！<br>実写シルエット壁や床貫通斜めゲートに華麗にフィットさせよう。', svg: SVG_ILLUS.bridgeRotate }
     ],
     tips: [
       '<strong>ツイン白枠シルエットを見極めろ：</strong>実写シルエット壁では1P・2Pのポーズ穴が両方とも白枠で並んで出現！自分のポーズ穴を見分けて飛び込もう！',
-      '<strong>実写シルエット＆斜め壁は30°刻み：</strong>壁の傾きも30°刻みなので、↺/↻ボタンを数回押せばピタッと一致！',
-      '<strong>5回成功ごとにスピードアップ：</strong>通過成功が5回増えるごとに迫るスピードが段階アップ！リズムよく乗りこなそう！'
+      '<strong>実写シルエット＆斜めゲートは45°刻み：</strong>壁の傾きも45°刻みなので、↺/↻ボタンを数回押せばピタッと一致！後ろに障害物が控える壁は透けて見えます！',
+      '<strong>5回成功ごとにスピードアップ：</strong>通過成功が5回増えるごとに迫るスピードが段階アップ！ミックスは全種完全ランダム連結で毎回スリル満点！'
     ],
     ruleOptions: [
       {
@@ -399,7 +399,7 @@ const GAME_INFO = {
         ]
       }
     ],
-    tip: '2つの白枠シルエットから自分のポーズを見極めてフィット！左右ドラッグ＆30°回転＆▲ジャンプで突破せよ！'
+    tip: '2つの白枠シルエットから自分のポーズを見極めてフィット！左右ドラッグ＆45°回転＆画面タップジャンプで突破せよ！'
   },
   findclone: {
     num: 'GAME 05',
@@ -3696,11 +3696,24 @@ document.getElementById('deck-hurt-face-input')?.addEventListener('change', asyn
     bodyWork.width = 0; bodyWork.height = 0;
     faceCanvas.width = 0; faceCanvas.height = 0;
 
+    let finalHurtCanvas = composed;
+    if (target.censorMeta && target.censorMeta.mode && target.censorMeta.mode !== 'none') {
+      // 顔モザイク保護維持：モザイク焼き込み済みキャラへ後から変顔変更した場合も自動で再焼き込み！
+      finalHurtCanvas = bakeFaceCensorToNewCanvas(composed, {
+        ...target.censorMeta,
+        x: bodyFaceDet.x,
+        y: bodyFaceDet.y,
+        r: bodyFaceDet.r
+      });
+      composed.width = 0; composed.height = 0;
+    }
+
     // 元の白フチ設定のまま顔だけ変顔ステッカーを生成して上書き保存
-    const tempBuilt = buildStickerAndStats(composed, {
-      borderOpts: target.borderOpts || DEFAULT_BORDER_OPTS
+    const tempBuilt = buildStickerAndStats(finalHurtCanvas, {
+      borderOpts: target.borderOpts || DEFAULT_BORDER_OPTS,
+      censorMeta: target.censorMeta || null
     });
-    composed.width = 0; composed.height = 0;
+    finalHurtCanvas.width = 0; finalHurtCanvas.height = 0;
     target.hurtDataUrl = tempBuilt.dataUrl;
     target.hurtImg = tempBuilt.img;
     target.hurtCanvas = tempBuilt.canvas;
@@ -5455,7 +5468,16 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
     customTitle: document.getElementById('fighter-custom-name').value,
     allowShare: document.getElementById('chk-allow-share').checked,
     borderOpts: currentEditorBorderOpts(),
-    quips: existingTarget?.quips || undefined
+    quips: existingTarget?.quips || undefined,
+    censorMeta: hasFaceCensor ? {
+      mode: faceCensorState.mode,
+      x: faceCensorState.x,
+      y: faceCensorState.y,
+      r: faceCensorState.r,
+      blockSize: faceCensorState.blockSize,
+      angleDeg: faceCensorState.angleDeg,
+      emoji: faceCensorState.emoji
+    } : null
   });
   if (existingTarget?.starterPhotoVersion) {
     created.starterPhotoVersion = existingTarget.starterPhotoVersion;
