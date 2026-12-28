@@ -20,7 +20,7 @@
 - `src/physics_ohajiki.js`: GAME 01 おはじきスマッシュ（カオスモード・ギミック含む）
 - `src/game_bridge.js`: GAME 02 ぐらぐらタワーバトル
 - `src/game_ragdoll.js`: GAME 03 ぼこすかタイマンバトル
-- `src/game_wallhole.js`: GAME 04 カベ穴シルエット抜け
+- `src/game_wallhole.js`: GAME 04 ドキドキしょうがいパニック
 - `src/game_findclone.js`: GAME 05 増殖！ニセモノキャラさがし
 - `src/cutout.js`: AI切り抜き、クロマキー、顔モザイク焼き込み、VTuber透過PNG保護、白フチ生成
 - `src/victory_lottie.js` & `public/assets/lottie/`: 勝利リザルト3連Lottie（`Confetti.json`, `Crown.json`, `trophy.json`）
@@ -43,6 +43,10 @@
    - 既存アセットを差し替えて本番プッシュした際は、`npm run verify:deploy` に加え、差し替え対象アセットの実URL（`https://human-toybox.pages.dev/...`）の `Content-Length` も確認し、旧ファイル配信のまま「反映済み」と誤報告しないこと。
 12. **Canvas 2D `strokeText` 文字トゲ（Miter Spike）永久防止ルール**：全ゲームのメイン `ctx` および `overlayCtx` では、毎フレームの `render()` 冒頭で必ず `ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.miterLimit = 2;` を設定すること。`lineJoin` が既定の `'miter'` のままだと、`Luckiest Guy` / `Lilita One` 等のポップフォントで太い縁取りを描いた際に `W` や `2` の鋭角から黒いトゲが飛び出す。`scripts/test_assets_and_docs.mjs` の自動回帰テストで全5ゲームのガード維持を常時検証すること。
 13. **デプロイ失敗時の即時自律復旧ルール**：`npm run verify:deploy` が Cloudflare Pages または併走CI（`.github/workflows/ci.yml`）の失敗（`failure` / `cancelled` / `timed_out`）や配信ハッシュ不一致を検知した場合は、「反映済み」と報告せず直ちに復旧フローへ移行すること。具体的には、① GitHub Actions ログまたは `npm run test:all` の連続実行で原因（Flakyテスト・Linux環境差分・アセット欠損等）を特定、② 根本原因を修正して再テスト＆再ビルド、③ 修正コミットを `origin/main` へ再プッシュ、④ 再度 `npm run verify:deploy` の `[PASS]` を確認したうえでユーザーへ原因と復旧結果を報告すること。
+14. **視覚的改修のビジュアル提示＆高解像度目視QA必須ルール（【個別指示】）**：技・エフェクト・UI・ステージ・キャラ等の視覚的改修を行う際は、必ずビジュアルイメージ（動くものはGIFも）を生成し、自身で `read_file`（`MediaResolution: "high"`）による目視検証を行ったうえでユーザーへ展開すること。レイアウト案や見た目方針の相談時も同様に図解イメージを添えること。
+15. **永続ナレッジ台帳（`docs/KNOWLEDGE_BASE.md`）必読＆継続アップデート義務**：日々の通常作業・夜間定時作業のいずれも、開始前に必ず `docs/KNOWLEDGE_BASE.md` を参照し、過去の学び・再発防止パターン（CSS Grid `min-width: 0`、タワーカメラの着地済み頂上基準、Canvas 2D回転符号、タップ/ドラッグ7重分離、顔だけ変顔合成、グリーンバック透過等）を活かすこと。同じ調査・同じデバッグ・同じ修正を繰り返さず、新たに得た知見・解決済み事項・次の課題は必ず `docs/KNOWLEDGE_BASE.md` へ追記して作業品質を継続進化させること。
+16. **推測禁止・1次根拠＆2手3手先思考ルール**：仕様や挙動を推測で進めず、必ず実コード・数式・DOM実測・実機キャプチャで裏付けてから実装すること。変更時は波及先（関連ルール・角度刻み・コンボ上限・テスト期待値・操作方法図解ガイド・PC/スマホ双方の操作性）を2手3手先まで洗い出して一括整合させること。
+17. **人間工学操作性＆操作図解ガイド同期ルール**：新操作やボタン変更を行う際は、スマホ片手操作（親指可動域・利き手切替）とPC（マウス／キーボード両手・片手）の自然さを検証し、変更があれば `index.html` の「各ゲームの操作方法（スマホ・マウス・キーボード図解）」も必ず同時更新すること。
 
 ## 今後の展望（検討中・忘備録）
 - 全ゲーム・全ルールの実装が完全に完了したタイミングで「遊び方ガイド」を最新仕様へ総仕上げする
