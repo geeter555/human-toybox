@@ -1097,8 +1097,8 @@ test('ルーレット2周ゆっくり回転(上限速度20) ＆ ハリセン張�
   assert(hSpd >= 11.5 && hSpd <= 21.5, `ハリセン張り飛ばし速度が12〜21の範囲外 (${hSpd.toFixed(1)})`);
 });
 
-// --- TEST 29: R2移行時の勝者50%半減引継ぎ ＆ R2開幕1手目SPの無傷壁貫通防止 ---
-test('R2移行時の勝者ダメージ50%半減引継ぎ ＆ R2開幕1手目SPの崖際セーフ保証', () => {
+// --- TEST 29: R2移行時の勝者50%半減引継ぎ（敗者は0%復活＆通常SP貫通ルール一貫維持） ---
+test('R2移行時の勝者ダメージ50%半減引継ぎ ＆ 敗者0%復活', () => {
   virtualNowMs += 2000;
   const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
   g.p1.damage = 84;
@@ -1110,7 +1110,7 @@ test('R2移行時の勝者ダメージ50%半減引継ぎ ＆ R2開幕1手目SP�
   assert(g.p1.damage === 42, `勝者P1のダメージが50%半減されていない (expected 42, got ${g.p1.damage})`);
   assert(g.p2.damage === 0, `敗者P2のダメージが0にリセットされていない (${g.p2.damage})`);
 
-  // R2開幕1手目（currentRound=2, roundTurnCount=0）に60%相手へPOWER SP直撃しても無傷壁は崖際セーフ！
+  // 例外ルール無し：R2開幕でも60%溜まっている相手へPOWER SP直撃すれば通常通り無傷壁貫通KO！
   g.koSequence = null;
   g.currentRound = 2;
   g.roundTurnCount = 0;
@@ -1121,7 +1121,7 @@ test('R2移行時の勝者ダメージ50%半減引継ぎ ＆ R2開幕1手目SP�
   const spShot = g.computeVelocityForShot(g.p1, 0, -124, 124, true);
   g.applyShotToActor(g.p1, { ...spShot, spUsed: true });
   const rOpen = runUntilSettledOrOut(g, 120);
-  assert(!rOpen.p2Out, 'R2開幕1手目SPで無傷壁貫通即死してしまった');
+  assert(rOpen.p2Out, 'R2開幕SPが60%相手に対して通常ルール通り壁貫通KOしなかった');
 });
 
 // --- TEST 30: CPU難易度3段階（weak / normal / strong）設定と挙動差別化 ---

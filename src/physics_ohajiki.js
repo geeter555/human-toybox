@@ -1797,17 +1797,15 @@ export class OhajikiGame {
             }
           }
 
-          // 黄金バランス：必殺被弾相手に壁破壊属性を付与（POWERは42%以上、SPEEDは反射数に応じ50/44/38%以上、他は50%以上で無傷壁貫通！）
-          // ※R2以降の開幕1手目(roundTurnCount===0)は無傷壁貫通を崖際セーフに抑え、1回も触れず開幕即死を防止！
-          // ※ただしWEIGHT金剛アーマー発動中は吹っ飛び35%で耐え切る仕様のため、強制壁ブチ抜き属性を付与しない！
+          // 黄金バランス：必殺被弾相手に壁破壊属性を付与（POWERは42%以上、SPEEDは反射数に応じ44/38/34%以上、他は50%以上で無傷壁貫通！）
+          // ※ただしWEIGHT金剛アーマー発動中は吹っ飛び軽減で耐え切る仕様のため、強制壁ブチ抜き属性を付与しない！
           if (isSpHit && !hasArmor) {
             let pierceThreshold = 50;
             if (spType === 'power') pierceThreshold = 42;
             else if (spType === 'speed') pierceThreshold = speedBounces >= 2 ? 34 : (speedBounces >= 1 ? 38 : 44);
-            const isR2OpeningShot = this.currentRound >= 2 && this.roundTurnCount === 0;
             defender.spVictim = {
               until: now + 2600,
-              canPierceIntactWall: !isR2OpeningShot && preHitDamage >= pierceThreshold,
+              canPierceIntactWall: preHitDamage >= pierceThreshold,
               spType
             };
             if (spType === 'power') {
@@ -3797,14 +3795,13 @@ export class OhajikiGame {
       defender._pendingPostStepAngVel = throwAngVel;
     }
 
-    // 黄金バランス付与（50%以上or穴・ヒビ壁なら場外KO、序盤無傷壁＆R2開幕1手目は壁破壊＋崖際セーフ）
+    // 黄金バランス付与（50%以上or穴・ヒビ壁なら場外KO、序盤無傷壁は壁破壊＋崖際セーフ）
     // 進路上のバンパー・柱・角ポール・もち床・ルーレット・ハリセンに弾かれて穴を外すミスを防ぐため、
     // 投げ飛ばされた相手は設置物を粉砕貫通する！（※WEIGHT金剛アーマー中は除く）
     if (!hasArmor) {
-      const isR2OpeningShot = this.currentRound >= 2 && this.roundTurnCount === 0;
       defender.spVictim = {
         until: now + 2600,
-        canPierceIntactWall: !isR2OpeningShot && (preHitDamage >= 50 || targetKind === 'hole'),
+        canPierceIntactWall: preHitDamage >= 50 || targetKind === 'hole',
         spType: 'spin'
       };
       this.setSpPassThrough(defender, 'gimmick_only');
