@@ -35,6 +35,7 @@ export class FindCloneGame {
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
     this.p1AvatarImg = opts.p1AvatarImg || null;
     this.p2AvatarImg = opts.p2AvatarImg || null;
+    this.cpuDifficulty = (opts.cpuDifficulty === 'weak' || opts.cpuDifficulty === 'strong') ? opts.cpuDifficulty : 'normal';
     this.rng = mulberry32(Number(opts.matchSeed) || 7772026);
 
     this.targetWins = Math.max(2, Math.min(5, Number(opts.findcloneTargetWins) || 3));
@@ -216,10 +217,22 @@ export class FindCloneGame {
     else setBgmIntensity('normal');
   }
 
+  getCpuSearchRangeMs() {
+    const isChaos = this.crowdMode === 'chaos';
+    if (this.cpuDifficulty === 'weak') {
+      return isChaos ? { min: 7600, span: 3600 } : { min: 6500, span: 3300 };
+    }
+    if (this.cpuDifficulty === 'strong') {
+      return isChaos ? { min: 3100, span: 1800 } : { min: 2500, span: 1600 };
+    }
+    return isChaos ? { min: 5400, span: 2800 } : { min: 4600, span: 2800 };
+  }
+
   scheduleCpuSearch() {
     if (this.cpuSpotTimer) this.timers.clearTimeout(this.cpuSpotTimer);
     if (this.isOnline || this.isLocal2P || this.readyLocked || this.finished) return;
-    const thinkMs = (this.crowdMode === 'chaos' ? 5400 : 4600) + this.rng() * 2800;
+    const range = this.getCpuSearchRangeMs();
+    const thinkMs = range.min + this.rng() * range.span;
     this.cpuSpotTimer = this.timers.setTimeout(() => {
       if (this.finished || !this.running || performance.now() < this.roundRevealUntil) return;
       this.claimRealTarget('p2');

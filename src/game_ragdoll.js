@@ -122,6 +122,7 @@ export class RagdollBrawlGame {
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
     this.p1AvatarImg = opts.p1AvatarImg || null;
     this.p2AvatarImg = opts.p2AvatarImg || null;
+    this.cpuDifficulty = (opts.cpuDifficulty === 'weak' || opts.cpuDifficulty === 'strong') ? opts.cpuDifficulty : 'normal';
 
     this.targetWins = Math.max(1, Math.min(3, Number(opts.ragdollTargetWins) || 2));
     const st = opts.ragdollStage;
@@ -1932,47 +1933,96 @@ export class RagdollBrawlGame {
     }];
   }
 
+  getCpuProfile() {
+    if (this.cpuDifficulty === 'weak') {
+      return {
+        thinkBaseMs: 1380, thinkRandMs: 670,
+        spUseRate: 0.24, spCutinCounterRate: 0.06, spCutinGuardRate: 0.08,
+        reactKickRate: 0.08, reactPunchRate: 0.08, antiGuardRate: 0.16,
+        comboFollowRate: 0.18, airKickRate: 0.08, airTechRate: 0.0
+      };
+    }
+    if (this.cpuDifficulty === 'strong') {
+      return {
+        thinkBaseMs: 560, thinkRandMs: 320,
+        spUseRate: 0.68, spCutinCounterRate: 0.50, spCutinGuardRate: 0.48,
+        reactKickRate: 0.56, reactPunchRate: 0.48, antiGuardRate: 0.72,
+        comboFollowRate: 0.74, airKickRate: 0.78, airTechRate: 0.58
+      };
+    }
+    return {
+      thinkBaseMs: 980, thinkRandMs: 480,
+      spUseRate: 0.44, spCutinCounterRate: 0.25, spCutinGuardRate: 0.22,
+      reactKickRate: 0.24, reactPunchRate: 0.20, antiGuardRate: 0.42,
+      comboFollowRate: 0.42, airKickRate: 0.36, airTechRate: 0.20
+    };
+  }
+
   updateCpuAI(now) {
     if (this.isOnline || this.isLocal2P || this.readyLocked || this.finished || this.spCutin || this.finishZoom) return;
-    if (now < this.roundPauseUntil || now < this.aiNextThinkAt) return;
+    if (now < this.roundPauseUntil) return;
 
     const cpu = this.p2;
     const foe = this.p1;
+    const prof = this.getCpuProfile();
     const dist = Math.abs(foe.x - cpu.x);
 
-    if ((cpu.spGauge || 0) >= 100 && dist <= 420 && this.canStartAction(cpu, now, 'sp') && Math.random() < 0.44) {
-      this.triggerAction('p2', 'sp', now);
-      this.aiNextThinkAt = now + 1280;
+    // 1) 空中受身ガード（TECH!）＆ 跳びアッパー命中時の空中キック追撃（難易度に応じて即応答！）
+    if (now <= (cpu.airTechWindowUntil || 0) && prof.airTechRate > 0 && now >= (this.aiNextThinkAt - 450)) {
+      if (Math.random() < prof.airTechRate) {
+        this.triggerAction('p2', 'guard', now, { hold: true });
+      }
+      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.55);
+      return;
+    }
+    if (!cpu.grounded && now <= (cpu.airKickReadyUntil || 0) && this.canStartAction(cpu, now, 'kick') && Math.random() < prof.airKickRate) {
+      this.triggerAction('p2', 'kick', now);
+      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.75);
       return;
     }
 
-    // ゆったり構え直しリズム：攻撃の合間に約1.0〜1.45秒の思考タイムを入れて「見て考えて返す」読み合いを快適に！
+    if (now < this.aiNextThinkAt) return;
+
+    // 2) 3連パンチ継続（1・2段目ヒット後に難易度に応じた確率で繋ぐ）
+    if (cpu.punchComboStep > 0 && now <= (cpu.punchComboUntil || 0) && dist <= 325 && this.canStartAction(cpu, now, 'punch') && Math.random() < prof.comboFollowRate) {
+      this.triggerAction('p2', 'punch', now);
+      this.aiNextThinkAt = now + 180;
+      return;
+    }
+
+    if ((cpu.spGauge || 0) >= 100 && dist <= 420 && this.canStartAction(cpu, now, 'sp') && Math.random() < prof.spUseRate) {
+      this.triggerAction('p2', 'sp', now);
+      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 1.25);
+      return;
+    }
+
+    // 3すくみ読み合い反応（難易度ごとに反応率・思考ペースを差別化！）
     const foeAct = foe.action;
     const foePh = this.getActionPhase(foe, now);
     if (foeAct && foePh.phase === 'startup' && dist <= 345) {
       const reactRoll = Math.random();
-      if (foeAct.kind === 'kick' && reactRoll < 0.24 && this.canStartAction(cpu, now, 'punch')) {
+      if ((foeAct.kind === 'kick' || foeAct.kind === 'throw') && reactRoll < prof.reactKickRate && this.canStartAction(cpu, now, 'punch')) {
         this.triggerAction('p2', 'punch', now);
-        this.aiNextThinkAt = now + 980;
+        this.aiNextThinkAt = now + prof.thinkBaseMs;
         return;
       }
-      if (foeAct.kind === 'punch' && reactRoll < 0.20 && this.canStartAction(cpu, now, 'guard')) {
+      if ((foeAct.kind === 'punch' || foeAct.kind === 'upper') && reactRoll < prof.reactPunchRate && this.canStartAction(cpu, now, 'guard')) {
         this.triggerAction('p2', 'guard', now);
-        this.aiNextThinkAt = now + 1020;
+        this.aiNextThinkAt = now + prof.thinkBaseMs;
         return;
       }
     }
 
-    if (foeAct && foeAct.kind === 'guard' && foePh.phase === 'active' && dist <= 355 && Math.random() < 0.42) {
+    if (foeAct && foeAct.kind === 'guard' && foePh.phase === 'active' && dist <= 355 && Math.random() < prof.antiGuardRate) {
       const antiGuard = dist <= 310 && Math.random() < 0.50 ? 'throw' : 'kick';
       if (this.canStartAction(cpu, now, antiGuard)) {
         this.triggerAction('p2', antiGuard, now);
-        this.aiNextThinkAt = now + 1080;
+        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 1.08);
         return;
       }
     }
 
-    this.aiNextThinkAt = now + 980 + Math.random() * 480;
+    this.aiNextThinkAt = now + prof.thinkBaseMs + Math.random() * prof.thinkRandMs;
     if (dist <= 350) {
       const r = Math.random();
       if (r < 0.34) this.triggerAction('p2', 'punch', now);
@@ -2248,16 +2298,17 @@ export class RagdollBrawlGame {
     const ci = this.spCutin;
     if (!ci) return;
 
-    // 1人プレイCPU戦：プレイヤーSP暗転中にCPUが適度な確率で暗転返し／ガード読み合いを行う
+    // 1人プレイCPU戦：プレイヤーSP暗転中にCPUが難易度に応じた確率で暗転返し／ガード読み合いを行う
     if (!this.isOnline && !this.isLocal2P && ci.actorKey === 'p1' && !ci.counterSp && !ci.cpuReacted && now - ci.startAt >= 185) {
       ci.cpuReacted = true;
       const cpu = this.p2;
+      const prof = this.getCpuProfile();
       if (cpu.hp > 0 && now >= (cpu.stunUntil || 0)) {
-        if ((cpu.spGauge || 0) >= 100 && Math.random() < 0.25) {
+        if ((cpu.spGauge || 0) >= 100 && Math.random() < prof.spCutinCounterRate) {
           this.triggerAction('p2', 'sp', now);
           return;
         }
-        if (cpu.grounded && !cpu.action && Math.random() < 0.22) {
+        if (cpu.grounded && !cpu.action && Math.random() < prof.spCutinGuardRate) {
           this.triggerAction('p2', 'guard', now, { hold: false });
         }
       }

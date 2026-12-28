@@ -91,6 +91,7 @@ export class WallHoleGame {
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
     this.p1AvatarImg = opts.p1AvatarImg || null;
     this.p2AvatarImg = opts.p2AvatarImg || null;
+    this.cpuDifficulty = (opts.cpuDifficulty === 'weak' || opts.cpuDifficulty === 'strong') ? opts.cpuDifficulty : 'normal';
     this.rng = mulberry32(Number(opts.matchSeed) || 202604);
 
     this.totalWalls = 0; // v13.1: 無限耐久ルール（0 = 無限／3回ミスで即決着）
@@ -472,8 +473,9 @@ export class WallHoleGame {
       wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.22;
     }
 
-    // 無限耐久で長引きすぎないよう、ウェーブが進むほどCPUも人間味のあるミス率が緩やかに上昇
-    const cpuMissChance = Math.min(0.42, 0.16 + Math.max(0, this.wallIndex - 2) * 0.028);
+    // CPU難易度（weak/normal/strong）に応じたミス率カーブ＆移動追従精度！
+    const cpuProf = this.getCpuDifficultyProfile();
+    const cpuMissChance = Math.min(cpuProf.maxMiss, cpuProf.baseMiss + Math.max(0, this.wallIndex - 2) * cpuProf.rampMiss);
     if (this.rng() < cpuMissChance) {
       if (wall.cpuNeedsJump) {
         wall.cpuJumpZ = 0.03; // ジャンプ遅れで激突
@@ -484,6 +486,16 @@ export class WallHoleGame {
 
     this.currentWall = wall;
     this.syncDynamicBgm();
+  }
+
+  getCpuDifficultyProfile() {
+    if (this.cpuDifficulty === 'weak') {
+      return { baseMiss: 0.34, rampMiss: 0.042, maxMiss: 0.62, moveLerp: 0.048, angLerp: 0.060 };
+    }
+    if (this.cpuDifficulty === 'strong') {
+      return { baseMiss: 0.05, rampMiss: 0.015, maxMiss: 0.20, moveLerp: 0.115, angLerp: 0.145 };
+    }
+    return { baseMiss: 0.16, rampMiss: 0.028, maxMiss: 0.42, moveLerp: 0.068, angLerp: 0.085 };
   }
 
   syncDynamicBgm() {
@@ -990,14 +1002,15 @@ export class WallHoleGame {
           const w = this.currentWall;
           w.z -= w.speedZ * dtScale;
 
-          // CPU AI（ランウェイ上で実際に左右移動・回転・ジャンプして見せる！）
+          // CPU AI（ランウェイ上で実際に左右移動・回転・ジャンプして見せる！難易度別スピード）
           if (!this.isOnline && !this.isLocal2P && !this.lanes.p2.knockback) {
             const l2 = this.lanes.p2;
+            const cpuProf = this.getCpuDifficultyProfile();
             const dx = w.cpuTargetX - l2.x;
-            l2.x += dx * Math.min(0.18, 0.068 * dtScale);
+            l2.x += dx * Math.min(0.24, cpuProf.moveLerp * dtScale);
             l2.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, l2.x));
             l2.y = l2.x;
-            l2.angle += (w.cpuTargetAng - l2.angle) * Math.min(0.22, 0.085 * dtScale);
+            l2.angle += (w.cpuTargetAng - l2.angle) * Math.min(0.28, cpuProf.angLerp * dtScale);
             if (w.cpuNeedsJump && !w.cpuJumped && w.z <= w.cpuJumpZ && l2.jumpY <= 2) {
               w.cpuJumped = true;
               this.jump('p2');

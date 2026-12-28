@@ -892,13 +892,16 @@ function syncRuleButtonsUI() {
   });
 
   // タワーバトル設定UIの同期
+  const cpuDiffChipSuffix = playMode === 'single'
+    ? ` / CPU:${ohajikiCpuDifficulty === 'weak' ? 'よわい' : (ohajikiCpuDifficulty === 'strong' ? 'つよい' : 'ふつう')}`
+    : '';
   const bChip = document.getElementById('bridge-rule-summary-chip');
   if (bChip) {
     const stLbl = bridgeStageMode === 'narrow' ? '極細台座' : (bridgeStageMode === 'seesaw' ? 'シーソー台座' : '標準台座');
     const szLbl = bridgeSizeMode === 'mini' ? 'ミニキャラ' : (bridgeSizeMode === 'big' ? 'デカキャラ' : '通常サイズ');
     const windLbl = bridgeWindMode === 'always' ? '風:常時' : (bridgeWindMode === 'off' ? '無風' : '風:6体目〜');
     const timeLbl = bridgeTurnSec > 0 ? `${bridgeTurnSec}秒` : '無制限';
-    bChip.textContent = `${stLbl} / ${szLbl} / ${windLbl} / ${timeLbl}`;
+    bChip.textContent = `${stLbl} / ${szLbl} / ${windLbl} / ${timeLbl}${cpuDiffChipSuffix}`;
   }
   const isBridgeStd = bridgeStageMode === 'standard' && bridgeSizeMode === 'normal' && bridgeWindMode === 'off' && bridgeTurnSec === 20;
   document.getElementById('btn-bridge-reset-std')?.classList.toggle('active-tool', isBridgeStd);
@@ -910,7 +913,7 @@ function syncRuleButtonsUI() {
   const rChip = document.getElementById('ragdoll-rule-summary-chip');
   if (rChip) {
     const rStLbl = ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準アリーナ';
-    rChip.textContent = `${ragdollTargetWins}本先取 / ${rStLbl}`;
+    rChip.textContent = `${ragdollTargetWins}本先取 / ${rStLbl}${cpuDiffChipSuffix}`;
   }
   const isRagStd = ragdollTargetWins === 2 && ragdollStageMode === 'standard';
   document.getElementById('btn-ragdoll-reset-std')?.classList.toggle('active-tool', isRagStd);
@@ -919,14 +922,14 @@ function syncRuleButtonsUI() {
 
   const whChip = document.getElementById('wallhole-rule-summary-chip');
   if (whChip) {
-    whChip.textContent = `無限耐久(♡3) / ${wallholeSpeed === 'fast' ? '爆速' : 'ふつう'}`;
+    whChip.textContent = `無限耐久(♡3) / ${wallholeSpeed === 'fast' ? '爆速' : 'ふつう'}${cpuDiffChipSuffix}`;
   }
   document.getElementById('btn-wallhole-reset-std')?.classList.toggle('active-tool', wallholeSpeed === 'normal');
   document.querySelectorAll('.wh-speed-opt').forEach((b) => b.classList.toggle('active-tool', b.dataset.whspeed === wallholeSpeed));
 
   const fcChip = document.getElementById('findclone-rule-summary-chip');
   if (fcChip) {
-    fcChip.textContent = `${findcloneTargetWins}本先取 / ${findcloneCrowd === 'chaos' ? 'カオス大群' : '標準群衆'}`;
+    fcChip.textContent = `${findcloneTargetWins}本先取 / ${findcloneCrowd === 'chaos' ? 'カオス大群' : '標準群衆'}${cpuDiffChipSuffix}`;
   }
   document.getElementById('btn-findclone-reset-std')?.classList.toggle('active-tool', findcloneTargetWins === 3 && findcloneCrowd === 'normal');
   document.querySelectorAll('.fc-wins-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.fcwins) === findcloneTargetWins));

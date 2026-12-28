@@ -110,6 +110,7 @@ function createTowerGame(opts = {}) {
       bridgeSizeMode: opts.bridgeSizeMode || 'normal',
       bridgeWindMode: opts.bridgeWindMode || 'off',
       bridgeTurnSec: opts.bridgeTurnSec ?? 20,
+      cpuDifficulty: opts.cpuDifficulty || 'normal',
       rosterPool: roster,
       matchSeed: opts.matchSeed || 246810
     }
@@ -311,6 +312,20 @@ test('ソフトランディング反動軽減：着地直後の上跳ね・横�
   assert(!g.finished, `15°重ね着地で反動により落ちてしまった (maxUpwardVy=${maxUpwardVy.toFixed(2)})`);
   assert(maxUpwardVy > -1.2, `着地後の上跳ね反動が大きすぎる (maxUpwardVy=${maxUpwardVy.toFixed(2)})`);
   g.destroy();
+});
+
+test('CPU難易度3段階（weak / normal / strong）：設定保持と配置ブレ・重心補正・風補正の差別化', () => {
+  const gw = createTowerGame({ cpuDifficulty: 'weak' });
+  const gn = createTowerGame({ cpuDifficulty: 'normal' });
+  const gs = createTowerGame({ cpuDifficulty: 'strong' });
+  const pw = gw.getCpuProfile();
+  const pn = gn.getCpuProfile();
+  const ps = gs.getCpuProfile();
+  assert(gw.cpuDifficulty === 'weak' && gn.cpuDifficulty === 'normal' && gs.cpuDifficulty === 'strong', 'cpuDifficulty保持失敗');
+  assert(pw.jitterMult > pn.jitterMult && pn.jitterMult > ps.jitterMult, '配置ブレが weak > normal > strong になっていない');
+  assert(ps.centerBias > pn.centerBias && pn.centerBias > pw.centerBias, '重心補正が strong > normal > weak になっていない');
+  assert(ps.windComp > pn.windComp && pn.windComp > pw.windComp, '風補正が strong > normal > weak になっていない');
+  gw.destroy(); gn.destroy(); gs.destroy();
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);

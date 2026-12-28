@@ -88,6 +88,7 @@ export class KumitaisoBridgeGame {
     this.p2Name = String(opts.p2Name || (this.isOnline ? 'ゲスト2P' : this.isLocal2P ? 'プレイヤー2' : 'CPU')).slice(0, 6);
     this.p1AvatarImg = opts.p1AvatarImg || null;
     this.p2AvatarImg = opts.p2AvatarImg || null;
+    this.cpuDifficulty = (opts.cpuDifficulty === 'weak' || opts.cpuDifficulty === 'strong') ? opts.cpuDifficulty : 'normal';
 
     // ルール設定（Tiled互換JSON駆動：標準台座 / 細長台座 / シーソー台座）
     const st = opts.bridgeStage;
@@ -882,29 +883,49 @@ export class KumitaisoBridgeGame {
     this.canvas.addEventListener('pointercancel', this.onPointerUp);
   }
 
+  getCpuProfile() {
+    if (this.cpuDifficulty === 'weak') {
+      return { jitterMult: 1.95, centerBias: 0.10, topAnchorRate: 0.45, seesawCounterRate: 0.55, windComp: 0.0, preferFlat: false };
+    }
+    if (this.cpuDifficulty === 'strong') {
+      return { jitterMult: 0.36, centerBias: 0.44, topAnchorRate: 0.92, seesawCounterRate: 0.98, windComp: 1.0, preferFlat: true };
+    }
+    return { jitterMult: 1.0, centerBias: 0.28, topAnchorRate: 0.74, seesawCounterRate: 0.85, windComp: 0.35, preferFlat: false };
+  }
+
   chooseSmartCpuDrop() {
+    const prof = this.getCpuProfile();
     const { minX, maxX } = this.getCursorBounds();
     const halfPed = this.pedestalWidth * 0.5;
-    let targetX = WORLD_CENTER_X + (Math.random() - 0.5) * Math.min(68, halfPed * 0.52);
-    const cleanAngles = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI / 4, (3 * Math.PI) / 4];
+    let targetX = WORLD_CENTER_X + (Math.random() - 0.5) * Math.min(68, halfPed * 0.52) * prof.jitterMult;
+    const cleanAngles = prof.preferFlat
+      ? [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]
+      : (this.cpuDifficulty === 'weak'
+        ? [0, Math.PI / 4, Math.PI / 3, (3 * Math.PI) / 4, (5 * Math.PI) / 6, Math.PI / 2]
+        : [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI / 4, (3 * Math.PI) / 4]);
     let targetAngle = cleanAngles[Math.floor(Math.random() * cleanAngles.length)];
 
     if (this.stageMode === 'seesaw' && this.pedestal) {
       const ang = this.pedestal.angle || 0;
-      if (Math.abs(ang) > 0.04) {
+      if (Math.abs(ang) > 0.04 && Math.random() < prof.seesawCounterRate) {
         const counterSide = ang > 0 ? -1 : 1;
-        targetX = WORLD_CENTER_X + counterSide * (36 + Math.random() * 44);
+        targetX = WORLD_CENTER_X + counterSide * (36 + Math.random() * 38 * prof.jitterMult);
       } else {
-        targetX = WORLD_CENTER_X + (Math.random() - 0.5) * 44;
+        targetX = WORLD_CENTER_X + (Math.random() - 0.5) * 44 * prof.jitterMult;
       }
     } else if (this.stackedHumans.length > 0) {
       const sortedByTop = this.stackedHumans
         .slice()
         .sort((a, b) => (a.bounds?.min.y ?? a.position.y) - (b.bounds?.min.y ?? b.position.y));
-      const anchor = sortedByTop[Math.random() < 0.74 ? 0 : Math.min(1, sortedByTop.length - 1)];
-      const biasToCenter = (WORLD_CENTER_X - anchor.position.x) * 0.28;
-      const jitter = (Math.random() - 0.5) * (this.stageMode === 'narrow' ? 22 : 34);
+      const anchor = sortedByTop[Math.random() < prof.topAnchorRate ? 0 : Math.min(1, sortedByTop.length - 1)];
+      const biasToCenter = (WORLD_CENTER_X - anchor.position.x) * prof.centerBias;
+      const jitter = (Math.random() - 0.5) * (this.stageMode === 'narrow' ? 22 : 34) * prof.jitterMult;
       targetX = Math.max(minX + 18, Math.min(maxX - 18, anchor.position.x + biasToCenter + jitter));
+    }
+
+    // 強風時は難易度に応じて風上へ自動補正！
+    if (this.windForce && prof.windComp > 0) {
+      targetX -= this.windForce * 16 * prof.windComp;
     }
 
     return {

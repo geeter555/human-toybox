@@ -325,6 +325,41 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
 }
 
+{
+  // 5) v13.7 GAME 04 & GAME 05 CPU難易度3段階（weak / normal / strong）差別化検証
+  const cv = makeStubCanvas(720, 620);
+  const f1 = makeF('fa', 'キャラA');
+  const f2 = makeF('fb', 'キャラB');
+  const whW = new WallHoleGame(cv, f1, f2, { onTurn() {}, onFinish() {} }, { cpuDifficulty: 'weak' });
+  const whN = new WallHoleGame(cv, f1, f2, { onTurn() {}, onFinish() {} }, { cpuDifficulty: 'normal' });
+  const whS = new WallHoleGame(cv, f1, f2, { onTurn() {}, onFinish() {} }, { cpuDifficulty: 'strong' });
+  const pwhW = whW.getCpuDifficultyProfile();
+  const pwhN = whN.getCpuDifficultyProfile();
+  const pwhS = whS.getCpuDifficultyProfile();
+  const whDiffOk =
+    whW.cpuDifficulty === 'weak' && whN.cpuDifficulty === 'normal' && whS.cpuDifficulty === 'strong' &&
+    pwhW.baseMiss > pwhN.baseMiss && pwhN.baseMiss > pwhS.baseMiss &&
+    pwhS.moveLerp > pwhN.moveLerp && pwhN.moveLerp > pwhW.moveLerp;
+  whW.destroy(); whN.destroy(); whS.destroy();
+
+  const fcW = new FindCloneGame(cv, f1, f2, { onTurn() {}, onFinish() {} }, { cpuDifficulty: 'weak' });
+  const fcN = new FindCloneGame(cv, f1, f2, { onTurn() {}, onFinish() {} }, { cpuDifficulty: 'normal' });
+  const fcS = new FindCloneGame(cv, f1, f2, { onTurn() {}, onFinish() {} }, { cpuDifficulty: 'strong' });
+  const rW = fcW.getCpuSearchRangeMs();
+  const rN = fcN.getCpuSearchRangeMs();
+  const rS = fcS.getCpuSearchRangeMs();
+  const fcDiffOk =
+    fcW.cpuDifficulty === 'weak' && fcN.cpuDifficulty === 'normal' && fcS.cpuDifficulty === 'strong' &&
+    rW.min > rN.min && rN.min > rS.min;
+  fcW.destroy(); fcN.destroy(); fcS.destroy();
+
+  check(
+    'v13.7 GAME 04 & 05 CPU難易度3段階（weak / normal / strong）：ミス率・追従速度・発見スピードの差別化',
+    whDiffOk && fcDiffOk,
+    `whOk=${whDiffOk}, fcOk=${fcDiffOk}, fcMin=[${rW.min},${rN.min},${rS.min}]`
+  );
+}
+
 console.log(`\n結果: ${pass} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

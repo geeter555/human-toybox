@@ -1204,6 +1204,27 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
+// Test 29: v13.7 全ゲーム共通CPU難易度3段階（weak / normal / strong）の差別化検証
+{
+  const { g: gw } = createMatch('standard', { cpuDifficulty: 'weak' });
+  const { g: gn } = createMatch('standard', { cpuDifficulty: 'normal' });
+  const { g: gs } = createMatch('standard', { cpuDifficulty: 'strong' });
+  const pw = gw.getCpuProfile();
+  const pn = gn.getCpuProfile();
+  const ps = gs.getCpuProfile();
+  const ok =
+    gw.cpuDifficulty === 'weak' && gn.cpuDifficulty === 'normal' && gs.cpuDifficulty === 'strong' &&
+    pw.thinkBaseMs > pn.thinkBaseMs && pn.thinkBaseMs > ps.thinkBaseMs &&
+    ps.reactKickRate > pn.reactKickRate && pn.reactKickRate > pw.reactKickRate &&
+    ps.airTechRate > pn.airTechRate && pn.airTechRate > pw.airTechRate;
+  gw.destroy(); gn.destroy(); gs.destroy();
+  check(
+    'v13.7 タイマンバトル CPU難易度3段階（weak / normal / strong）：思考速度・3すくみ反応・受身率の差別化',
+    ok,
+    `think=[${pw.thinkBaseMs},${pn.thinkBaseMs},${ps.thinkBaseMs}], react=[${pw.reactKickRate},${pn.reactKickRate},${ps.reactKickRate}]`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
