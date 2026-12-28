@@ -1,8 +1,11 @@
 import gsap from 'gsap';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import {
   preloadSounds,
   ensureBGM,
   setBgmTrack,
+  setAppBackgroundAudioPaused,
   playSE,
   playJingle,
   setBgmIntensity,
@@ -1074,11 +1077,12 @@ function isBattleBlockingModalOpen() {
 
 let battleModalPaused = false;
 let battleModalPausedAt = 0;
+let appBackgroundPaused = false;
 let activeBattleStageMode = null;
 let activeFinishTimeline = null;
 
 function syncBattlePauseState() {
-  const shouldPause = isBattleBlockingModalOpen();
+  const shouldPause = isBattleBlockingModalOpen() || (appBackgroundPaused && document.body.classList.contains('in-battle-mode'));
   // TODO: 本格オンライン対戦実装時は、オンライン対戦中のみポーズ可否をリアルタイム同期仕様へ分岐させる
   if (shouldPause === battleModalPaused) {
     activeGame?.setPaused?.(shouldPause);
@@ -1256,8 +1260,11 @@ function applyFighterPreview(fighter, targetEl, useHurt = false) {
   const url = getFighterPreviewSrcRespectingSafeMode(fighter, wantHurt);
 
   if (targetEl.tagName === 'IMG') {
-    if (url && targetEl.getAttribute('src') !== url) {
-      targetEl.setAttribute('src', url);
+    if (url) {
+      targetEl.classList.remove('is-loading-preview');
+      if (targetEl.getAttribute('src') !== url) {
+        targetEl.setAttribute('src', url);
+      }
     }
     return;
   }
@@ -3401,12 +3408,19 @@ function renderFullDeckScreen() {
   });
 
   const target = deck[detailIdx];
+  const detailImg = document.getElementById('detail-fighter-img');
+  if (!target) {
+    const titleEl = document.getElementById('detail-fighter-title');
+    if (titleEl) titleEl.textContent = '読み込み中...';
+    if (detailImg) detailImg.classList.add('is-loading-preview');
+    return;
+  }
   if (target) {
     document.getElementById('detail-fighter-title').textContent = target.title;
     document.getElementById('detail-rename-input').value = target.title;
     document.getElementById('detail-pose-reason').textContent =
       (target.poseReason || 'ポーズ骨格から自動計算（バランス型）').replace(/SPIN/g, 'ROLL');
-    applyFighterPreview(target, document.getElementById('detail-fighter-img'), showingHurtPreview);
+    applyFighterPreview(target, detailImg, showingHurtPreview);
 
     document.getElementById('d-bar-weight').style.width = `${target.stats.weight}%`;
     document.getElementById('d-bar-power').style.width = `${target.stats.power}%`;
@@ -3441,8 +3455,6 @@ function renderFullDeckScreen() {
 
     const tQuips = sanitizeFighterQuips(target.quips, detailIdx);
     target.quips = tQuips;
-    const quipIconEl = document.getElementById('deck-quip-icon');
-    if (quipIconEl) quipIconEl.value = tQuips.icon;
     document.getElementById('deck-quip-attack').value = tQuips.attack;
     document.getElementById('deck-quip-hit').value = tQuips.hit;
     document.getElementById('deck-quip-fall').value = tQuips.fall;
@@ -3455,14 +3467,12 @@ function renderFullDeckScreen() {
 async function persistCurrentDetailQuips(toastMsg = '一言吹き出しを保存しました！') {
   const target = deck[detailIdx];
   if (!target) return;
-  const quipIconEl = document.getElementById('deck-quip-icon');
   target.quips = sanitizeFighterQuips({
-    icon: quipIconEl ? quipIconEl.value : (target.quips?.icon || '💢'),
+    icon: target.quips?.icon || '💢',
     attack: document.getElementById('deck-quip-attack').value,
     hit: document.getElementById('deck-quip-hit').value,
     fall: document.getElementById('deck-quip-fall').value
   }, detailIdx);
-  if (quipIconEl) quipIconEl.value = target.quips.icon;
   document.getElementById('deck-quip-attack').value = target.quips.attack;
   document.getElementById('deck-quip-hit').value = target.quips.hit;
   document.getElementById('deck-quip-fall').value = target.quips.fall;
@@ -6778,6 +6788,11 @@ window.addEventListener('keyup', (e) => {
   deck = await loadSavedDeck();
   p1Idx = 0;
   p2Idx = Math.min(1, deck.length - 1);
+  if (document.getElementById('screen-deck')?.classList.contains('active')) {
+    renderFullDeckScreen();
+  } else if (document.getElementById('screen-game-prep')?.classList.contains('active')) {
+    renderGamePrepScreen();
+  }
   attachSpringButtons();
   updateLobbyCounts();
   syncProfileAvatarUI();
@@ -6841,4 +6856,83 @@ window.addEventListener('keyup', (e) => {
   window.addEventListener('click', unlockBgmOnGesture, { passive: true });
   window.addEventListener('touchend', unlockBgmOnGesture, { passive: true });
   window.addEventListener('keydown', unlockBgmOnGesture);
+
+  // PWA Service Worker 登録（本番Web環境のみ／ネイティブCapacitorアプリではスキップ）
+  if (import.meta.env.PROD && 'serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }, { once: true });
+  }
+
+  // バックグラウンド移行時のBGM停止＆バトル自動ポーズ（Web・PWA・Capacitor共通）
+  const applyAppActiveState = (isActive) => {
+    setAppBackgroundAudioPaused(!isActive);
+    appBackgroundPaused = !isActive;
+    syncBattlePauseState();
+  };
+  document.addEventListener('visibilitychange', () => {
+    applyAppActiveState(!document.hidden);
+  });
+
+  if (Capacitor.isNativePlatform()) {
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      applyAppActiveState(Boolean(isActive));
+    }).catch(() => {});
+
+    // Androidハードウェア「戻る」ボタン対応（モーダル閉じる → バトル中は設定ポーズ → サブ画面はロビーへ）
+    CapApp.addListener('backButton', ({ canGoBack }) => {
+      const openModalCloseIds = [
+        ['quit-match-confirm-modal', 'btn-confirm-quit-no'],
+        ['ragdoll-layout-editor-modal', 'btn-close-ragdoll-layout'],
+        ['context-help-modal', 'btn-close-ctx-help'],
+        ['share-modal', 'btn-close-share-modal'],
+        ['guide-modal', 'btn-close-guide-modal'],
+        ['whatis-modal', 'btn-close-whatis-modal'],
+        ['customize-modal', 'btn-close-customize-modal'],
+        ['settings-modal', 'btn-close-settings-modal']
+      ];
+      for (const [modalId, closeBtnId] of openModalCloseIds) {
+        const m = document.getElementById(modalId);
+        if (m && !m.classList.contains('hidden')) {
+          document.getElementById(closeBtnId)?.click();
+          return;
+        }
+      }
+      if (document.body.classList.contains('in-battle-mode')) {
+        openSettingsModal();
+        return;
+      }
+      if (document.getElementById('screen-game-prep')?.classList.contains('active')) {
+        document.getElementById('btn-prep-back')?.click();
+        return;
+      }
+      if (document.getElementById('screen-deck')?.classList.contains('active')) {
+        document.getElementById('btn-deck-back')?.click();
+        return;
+      }
+      if (document.getElementById('screen-stamps')?.classList.contains('active')) {
+        document.getElementById('btn-stamps-back')?.click();
+        return;
+      }
+      if (document.getElementById('screen-player-profile')?.classList.contains('active')) {
+        document.getElementById('btn-player-profile-back')?.click();
+        return;
+      }
+      if (document.getElementById('screen-cutout')?.classList.contains('active')) {
+        document.getElementById('btn-close-cutout')?.click();
+        return;
+      }
+      if (document.getElementById('screen-online')?.classList.contains('active')) {
+        document.getElementById('btn-close-online')?.click();
+        return;
+      }
+      if (document.getElementById('screen-lobby')?.classList.contains('active')) {
+        showScreen('screen-title');
+        return;
+      }
+      if (!canGoBack) {
+        CapApp.exitApp().catch(() => {});
+      }
+    }).catch(() => {});
+  }
 })();

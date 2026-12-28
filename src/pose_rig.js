@@ -9,7 +9,6 @@
  *   ユーザー本人の実写技ポーズ写真を優先表示するハイブリッド設計。
  */
 
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { getFighterDrawable, getFighterActionDrawable } from './cutout.js';
 
 const RIG_SIZE = 256;
@@ -27,6 +26,7 @@ async function getPoseLandmarkerAI() {
   if (mpPoseInitPromise) return mpPoseInitPromise;
   mpPoseInitPromise = (async () => {
     try {
+      const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
       if (!mpVisionCache) {
         mpVisionCache = await FilesetResolver.forVisionTasks(
           'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'

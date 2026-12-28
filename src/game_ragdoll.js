@@ -10,9 +10,9 @@
  *     ガード（発生0ms防御）  ＞ 殴る（被ダメ0＋自動で「ジャストカウンター!!」反撃＆SP大量獲得！）
  * - 4タイプ別パッシブ特性 ＆ タイプ別SP必殺技（SP 100%・無敵＆ガード貫通）：
  *     POWER ：通常攻撃+22%・ガード破壊超強化 ／ SP「ギガインパクト正拳突き」（40HP一撃＆壁激突）
- *     WEIGHT：最大HP 110・ガード延長＆反撃強化 ／ SP「どすこいアースクエイク」（28HP＋4.6秒スーパーアーマー）
+ *     WEIGHT：最大HP 118・ガード延長＆反撃強化 ／ SP「どすこいアースクエイク」（28HP＋4.6秒スーパーアーマー）
  *     SPEED ：発生-22ms最速＆硬直短縮 ／ SP「音速メテオラッシュ」（4連打30HP＋SP18%還元）
- *     ROLL  ：SP増加+35%＆カウンターSP爆増 ／ SP「大回転サイクロン投げ」（空中大回転叩きつけ35HP）
+ *     ROLL  ：SP増加+28%＆カウンター時SP強化 ／ SP「大回転サイクロン投げ」（空中大回転叩きつけ35HP）
  */
 
 import {
@@ -56,7 +56,7 @@ export const RAGDOLL_SP_TYPES = {
     color: '#22c55e',
     bandGrad: ['#16a34a', '#4ade80', '#ffe047'],
     passiveTitle: '不動の鉄壁ボディ',
-    passiveDesc: '最大HP110（他よりタフ！）、ジャストガード延長＆反撃強化！',
+    passiveDesc: '最大HP118（他よりタフ！）、ジャストガード延長＆反撃強化！',
     spDesc: '全体衝撃波ダイブ28HP＋4.6秒間の金剛スーパーアーマー（被ダメ35%軽減）！'
   },
   speed: {
@@ -78,7 +78,7 @@ export const RAGDOLL_SP_TYPES = {
     color: '#a855f7',
     bandGrad: ['#7e22ce', '#c084fc', '#ffe047'],
     passiveTitle: '超回転ゲージマスター',
-    passiveDesc: 'SPゲージ増加+35%＆カウンター時SP爆増で必殺回転率No.1！',
+    passiveDesc: 'SPゲージ増加+28%＆カウンター時SP強化で必殺回転率No.1！',
     spDesc: '相手を掴んで空中グルグル大回転→床＆壁へ豪快叩きつけ35HP！'
   }
 };
@@ -219,7 +219,7 @@ export class RagdollBrawlGame {
 
   createFighterState(owner, fighter, x, facing) {
     const typeProfile = getRagdollSpProfile(fighter);
-    const maxHp = typeProfile.key === 'weight' ? 110 : 100;
+    const maxHp = typeProfile.key === 'weight' ? 118 : 100;
     return {
       owner,
       fighter,
@@ -364,7 +364,7 @@ export class RagdollBrawlGame {
 
   addSpGauge(f, amount) {
     if (!f || amount <= 0) return;
-    const rollPassive = f.typeKey === 'roll' ? 1.35 : 1.0;
+    const rollPassive = f.typeKey === 'roll' ? 1.28 : 1.0;
     const rollStat = 1 + ((f.fighter?.stats?.spin || 60) - 60) * 0.003;
     const rageMult = this.isInRage(f) ? 1.35 : 1.0;
     const prev = f.spGauge || 0;
@@ -1038,7 +1038,7 @@ export class RagdollBrawlGame {
         atk.vy = -4.2 * (atkHasArmor ? 0.4 : 1.0);
         atk.angVel = dir * 0.14;
 
-        this.addSpGauge(def, isDefRoll ? 36 : 28);
+        this.addSpGauge(def, isDefRoll ? 33 : 28);
         this.addSpGauge(atk, 7);
 
         this.flashes.push({ x: def.x + def.facing * 45, y: my, born: now, size: 285, style: 'parry', facing: def.facing });
@@ -1345,7 +1345,8 @@ export class RagdollBrawlGame {
         if (r.hitsDone < r.totalHits) {
           r.hitsDone++;
           r.nextHitAt = now + 90;
-          const microDmg = Math.min(Math.max(1, r.victim.hp - 1), 6); // 〆のアッパーで気持ちよくKOさせるため1HP残し！
+          const rawMicro = r.isCriticalSp ? Math.round(6 * 1.15) : 6;
+          const microDmg = Math.min(Math.max(1, r.victim.hp - 1), rawMicro); // 〆のアッパーで気持ちよくKOさせるため1HP残し！
           r.victim.hp = Math.max(1, r.victim.hp - microDmg);
           r.victim.hpPopAt = now;
           r.victim.hurtUntil = now + 680;

@@ -18,7 +18,7 @@
 - `src/main.js`: 画面遷移、ゲーム起動、ルール設定、決着オーバーレイ制御
 - `src/physics_ohajiki.js`: GAME 01 おはじきスマッシュ（カオスモード・ギミック含む）
 - `src/game_bridge.js`: GAME 02 ぐらぐらタワーバトル
-- `src/game_ragdoll.js`: GAME 03 真顔ハリセン大乱闘
+- `src/game_ragdoll.js`: GAME 03 ぼこすかタイマンバトル
 - `src/game_wallhole.js`: GAME 04 カベ穴シルエット抜け
 - `src/game_findclone.js`: GAME 05 増殖！ニセモノキャラさがし
 - `src/cutout.js`: AI切り抜き、クロマキー、顔モザイク焼き込み、VTuber透過PNG保護、白フチ生成

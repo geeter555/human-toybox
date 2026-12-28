@@ -240,8 +240,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   gPow.addSpGauge(gPow.p1, 20);
 
   check(
-    '4タイプ別パッシブ：WEIGHT最大HP110 / SPEED最速発生＆硬直短縮 / ROLL SP+35%',
-    gWgt.p2.maxHp === 110 && gPow.p1.maxHp === 100 &&
+    '4タイプ別パッシブ：WEIGHT最大HP118 / SPEED最速発生＆硬直短縮 / ROLL SP+28%',
+    gWgt.p2.maxHp === 118 && gPow.p1.maxHp === 100 &&
     tSpd.startupMs < tPow.startupMs &&
     tSpd.recoveryMs < tPow.recoveryMs &&
     tGuardWgt.activeMs > tGuardSpd.activeMs &&
@@ -954,6 +954,32 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
     'nightly/2026-12-28 ポーズ時punchComboUntilシフト維持 ＆ WEIGHT SPアッパー(28HP+4.6sアーマー)',
     comboStillAlive && wgtDealt >= 26 && armorMsLeft >= 3800,
     `comboAlive=${comboStillAlive}, shift=${shiftedDelta}ms, wgtDealt=${wgtDealt}, armorLeft=${Math.round(armorMsLeft)}ms`
+  );
+}
+
+// Test 23: SPEED RAGE SP（isCriticalSp）で連打microDmgにも1.15倍が反映される
+{
+  const { g: gNorm } = createMatch('standard', { f1: F_SPEED(), f2: F_WEIGHT() });
+  gNorm.p1.spGauge = 100;
+  gNorm.triggerAction('p1', 'sp');
+  advanceMs(gNorm, 520);
+  advanceMs(gNorm, 860);
+  const normDealt = gNorm.p2.maxHp - gNorm.p2.hp;
+  gNorm.destroy();
+
+  const { g: gRage } = createMatch('standard', { f1: F_SPEED(), f2: F_WEIGHT() });
+  gRage.p1.hp = 15; // RAGE状態 (<=25%)
+  gRage.p1.spGauge = 100;
+  gRage.triggerAction('p1', 'sp');
+  advanceMs(gRage, 520);
+  advanceMs(gRage, 860);
+  const rageDealt = gRage.p2.maxHp - gRage.p2.hp;
+  gRage.destroy();
+
+  check(
+    'SPEED RAGE(isCriticalSp)で連打microDmg+〆の総火力が通常SPより明確に上昇',
+    rageDealt >= normDealt + 4,
+    `normDealt=${normDealt}, rageDealt=${rageDealt}`
   );
 }
 

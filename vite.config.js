@@ -23,6 +23,18 @@ export default defineConfig({
     exclude: ['@mediapipe/tasks-vision']
   },
   build: {
-    outDir: 'dist'
+    outDir: 'dist',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('pixi.js') || id.includes('@pixi')) return 'vendor-pixi';
+          if (id.includes('matter-js') || id.includes('planck') || id.includes('poly-decomp')) return 'vendor-physics';
+          if (id.includes('@mediapipe')) return 'vendor-ai';
+          if (id.includes('peerjs')) return 'vendor-peer';
+          if (id.includes('gsap') || id.includes('lottie-web')) return 'vendor-anim';
+        }
+      }
+    }
   }
 });

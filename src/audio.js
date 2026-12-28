@@ -233,6 +233,33 @@ export function resetAppSettings() {
   return updateAppSettings({ ...DEFAULT_APP_SETTINGS });
 }
 
+let bgmPausedByBackground = false;
+
+/**
+ * アプリがバックグラウンドへ移行した際にBGM・AudioContextを一時停止（Capacitor / ブラウザ共通）
+ */
+export function setAppBackgroundAudioPaused(isBackground) {
+  if (isBackground) {
+    if (bgmAudio && !bgmAudio.paused) {
+      bgmPausedByBackground = true;
+      try { bgmAudio.pause(); } catch (_) {}
+    }
+    if (audioCtx && audioCtx.state === 'running') {
+      audioCtx.suspend().catch(() => {});
+    }
+  } else {
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    if (bgmPausedByBackground) {
+      bgmPausedByBackground = false;
+      if (bgmAudio && bgmUnlocked && getEffectiveBgmGain() > 0) {
+        bgmAudio.play().catch(() => {});
+      }
+    }
+  }
+}
+
 function getAudioCtx() {
   if (!audioCtx && typeof window !== 'undefined') {
     const Ctx = window.AudioContext || window.webkitAudioContext;

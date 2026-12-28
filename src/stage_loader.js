@@ -39,6 +39,9 @@ export function getOhajikiStageSpec(themeKey = 'standard') {
   const p2Obj = spawns.find((o) => o.name === 'p2_spawn');
   const p1Props = readTiledProperties(p1Obj?.properties);
   const p2Props = readTiledProperties(p2Obj?.properties);
+  const arenaObjs = getTiledObjectLayer(mapJson, 'arena');
+  const arenaObj = arenaObjs.find((o) => o.name === 'arena_center') || arenaObjs[0];
+  const arenaProps = readTiledProperties(arenaObj?.properties);
 
   const stageId = props.stageId || 'standard';
   const paletteKey = props.paletteKey || stageId;
@@ -52,9 +55,15 @@ export function getOhajikiStageSpec(themeKey = 'standard') {
     shotSpeedMult: Number(props.shotSpeedMult) || 1.0,
     spShotSpeedMult: Number(props.spShotSpeedMult) || 1.0,
     palette: getOhajikiPalette(paletteKey),
+    arena: {
+      centerX: Number(arenaObj?.x) || 500,
+      centerY: Number(arenaObj?.y) || 544,
+      wallRadius: Number(arenaProps.wallRadius) || 426,
+      ringOutRadius: Number(arenaProps.ringOutRadius) || 478
+    },
     spawns: {
-      p1: { x: Number(p1Obj?.x) || 480, y: Number(p1Obj?.y) || 664, r: Number(p1Props.safeRadius) || 108 },
-      p2: { x: Number(p2Obj?.x) || 480, y: Number(p2Obj?.y) || 320, r: Number(p2Props.safeRadius) || 108 }
+      p1: { x: Number(p1Obj?.x) || 500, y: Number(p1Obj?.y) || 744, r: Number(p1Props.safeRadius) || 108 },
+      p2: { x: Number(p2Obj?.x) || 500, y: Number(p2Obj?.y) || 344, r: Number(p2Props.safeRadius) || 108 }
     },
     fixedGimmicks: getTiledObjectLayer(mapJson, 'gimmicks')
   };

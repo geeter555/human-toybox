@@ -39,13 +39,14 @@ import {
 
 Matter.Common.setDecomp(decomp);
 
+const DEFAULT_STAGE_SPEC = getOhajikiStageSpec('standard');
 const STAGE_SIZE = 1000;
-const CENTER = 500;
-const ARENA_Y = 544;
-const WALL_RADIUS = 426;
-const RING_OUT_RADIUS = 478;
-const P1_SPAWN_Y = ARENA_Y + 200;
-const P2_SPAWN_Y = ARENA_Y - 200;
+const CENTER = DEFAULT_STAGE_SPEC.arena.centerX;
+const ARENA_Y = DEFAULT_STAGE_SPEC.arena.centerY;
+const WALL_RADIUS = DEFAULT_STAGE_SPEC.arena.wallRadius;
+const RING_OUT_RADIUS = DEFAULT_STAGE_SPEC.arena.ringOutRadius;
+const P1_SPAWN_Y = DEFAULT_STAGE_SPEC.spawns.p1.y;
+const P2_SPAWN_Y = DEFAULT_STAGE_SPEC.spawns.p2.y;
 const WALL_BASE_COLOR = '#3ec6ff';
 const WALL_CRACKED_COLOR = '#ff7b29';
 const WALL_REPAIRED_COLOR = '#ff9f1c';

@@ -29,11 +29,16 @@
   <meta name="twitter:image:alt" content="HUMAN TOYBOX（ヒューマントイボックス） - 実写ポーズ切り抜きパーティ大乱闘" />
 
   <!-- PWA / アイコン設定 -->
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="HUMAN TOYBOX" />
   <link rel="canonical" href="https://human-toybox.pages.dev/" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="preload" href="/assets/audio/bgm_title_party.mp3" as="audio" fetchpriority="high" />
+  <link rel="preload" href="/assets/icons/swords.svg" as="image" type="image/svg+xml" />
+  <link rel="preload" href="/assets/icons/stamps/sparkles.svg" as="image" type="image/svg+xml" />
+  <link rel="preload" href="/assets/icons/gear.svg" as="image" type="image/svg+xml" />
   <link rel="icon" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -601,7 +606,7 @@
                 <img id="prep-p1-avatar-img" class="mini-profile-avatar" alt="プレイヤー画像" draggable="false" />
                 <span id="prep-p1-tag" class="player-tag">プレイヤー1</span>
               </div>
-              <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img" alt="1Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
+              <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img is-loading-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E" alt="1Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p1-name" class="matchup-name-chip">手足バタバタ風車</strong>
               <div class="stats-grid prep-fighter-graph">
                 <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p1-bar-weight"></i></div><b id="p1-val-weight">60</b></div>
@@ -619,7 +624,7 @@
                 <span id="prep-p2-tag" class="p-tag p2-tag">CPU</span>
                 <input type="text" id="prep-p2-username" class="card-uname-input p2-uname hidden" maxlength="6" placeholder="プレイヤー2" title="2Pのネーム（最大6文字）" />
               </div>
-              <div class="poke-avatar-wrap" id="prep-poke-p2" title="タップでつつく！"><img id="prep-p2-img" class="fighter-preview-img" alt="2Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p2" class="poke-pop-bubble hidden"></span></div>
+              <div class="poke-avatar-wrap" id="prep-poke-p2" title="タップでつつく！"><img id="prep-p2-img" class="fighter-preview-img is-loading-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E" alt="2Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p2" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p2-name" class="matchup-name-chip">四股踏み重戦車</strong>
               <div class="stats-grid prep-fighter-graph">
                 <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p2-bar-weight"></i></div><b id="p2-val-weight">60</b></div>
@@ -699,7 +704,7 @@
             <button id="btn-toggle-hurt-preview" class="mini-pill">ダメージ顔を見る</button>
           </div>
           <div class="detail-stage">
-            <img id="detail-fighter-img" class="detail-fighter-img" alt="キャラ詳細プレビュー" draggable="false" />
+            <img id="detail-fighter-img" class="detail-fighter-img is-loading-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E" alt="キャラ詳細プレビュー" draggable="false" />
           </div>
 
           <div id="detail-pose-reason" class="pose-reason-note">ポーズ骨格から自動計算（バランス型）</div>
@@ -1623,7 +1628,7 @@
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！ルールで<strong>台座（標準 / 極細 / 最大傾斜25°シーソー）</strong>・降るキャラ・サイズ・強風・持ち時間（20秒/30秒/無制限）を変更できます。</li>
-                <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆解除後自然回復）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。ルールで<strong>先取本数（1〜3本）＆ステージ（標準アリーナ / ツルツル氷）</strong>を選択可能。</li>
+                <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆2.4秒で一定速自然回復）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。ルールで<strong>先取本数（1〜3本）＆ステージ（標準アリーナ / ツルツル氷）</strong>を選択可能。</li>
                 <li><strong>GAME 04 カベ穴シルエット抜け：</strong>迫るカベの隙間にポーズを回転＆上下スライドでフィット！キャラ左側のラインが<strong>緑色</strong>に光っていれば通過OKの合図。引っかかるとキャラ魚拓を残してライフ減少。ルールで<strong>総枚数（4/6/8枚）＆スピード（ふつう/爆速）</strong>を変更可能。</li>
                 <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。ルールで<strong>先取本数（2/3/5本）＆群衆数（標準/カオス大群）</strong>を選択可能。</li>
                 <li><strong>PARTY GP H-1グランプリ：</strong>厳選3種目ツアー、または全5種目フル制覇コースを連戦して総合チャンピオンを決定！</li>
@@ -1878,7 +1883,7 @@
           <div class="ragdoll-layout-controls-col">
             <div class="ragdoll-layout-presets">
               <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="standard">標準（左ガード＋右3技）</button>
-              <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="right_cluster">右下4ボタン集中</button>
+              <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="right_cluster">右利き集中（右下4ボタン）</button>
               <button type="button" class="mini-pill rlp-preset-btn" data-rlp-preset="left_handed">左利き反転</button>
             </div>
 

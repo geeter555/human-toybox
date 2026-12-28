@@ -1,4 +1,10 @@
-import { FilesetResolver, ImageSegmenter, FaceDetector } from '@mediapipe/tasks-vision';
+let _visionModulePromise = null;
+async function loadVisionTasks() {
+  if (!_visionModulePromise) {
+    _visionModulePromise = import('@mediapipe/tasks-vision');
+  }
+  return await _visionModulePromise;
+}
 
 export const WORK_SIZE = 1024;
 export const STICKER_SIZE = 768;
@@ -110,6 +116,7 @@ export function saveStylePrefs(prefs) {
 }
 
 async function getVisionFileset() {
+  const { FilesetResolver } = await loadVisionTasks();
   return await FilesetResolver.forVisionTasks(
     'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
   );
@@ -117,7 +124,7 @@ async function getVisionFileset() {
 
 async function getHumanSegmenter() {
   if (mpSegmenter) return mpSegmenter;
-  const vision = await getVisionFileset();
+  const [{ ImageSegmenter }, vision] = await Promise.all([loadVisionTasks(), getVisionFileset()]);
   mpSegmenter = await ImageSegmenter.createFromOptions(vision, {
     baseOptions: {
       modelAssetPath:
@@ -133,7 +140,7 @@ async function getHumanSegmenter() {
 
 async function getMulticlassHumanSegmenter() {
   if (mpMulticlassSegmenter) return mpMulticlassSegmenter;
-  const vision = await getVisionFileset();
+  const [{ ImageSegmenter }, vision] = await Promise.all([loadVisionTasks(), getVisionFileset()]);
   mpMulticlassSegmenter = await ImageSegmenter.createFromOptions(vision, {
     baseOptions: {
       modelAssetPath:
@@ -149,7 +156,7 @@ async function getMulticlassHumanSegmenter() {
 
 export async function getFaceDetectorAI() {
   if (mpFaceDetector) return mpFaceDetector;
-  const vision = await getVisionFileset();
+  const [{ FaceDetector }, vision] = await Promise.all([loadVisionTasks(), getVisionFileset()]);
   const modelUrl =
     'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
   // GPU初期化が失敗・コンテキスト枯渇する端末（一部スマホ／WebGL併用時）は自動でCPUへフォールバック！
@@ -928,9 +935,14 @@ async function tryModnetPortraitAI(originalCanvas, inputBlob, onProgress) {
   return refineCanvasEdgesWithRGB(originalCanvas, out, 1, 0.42);
 }
 
-async function tryLocalImglyISNet(inputBlob, onProgress) {
-  const { removeBackground } = await import('@imgly/background-removal');
-  return await removeBackground(inputBlob, {
+async function tryImglyJsdelivrISNet(inputBlob, onProgress) {
+  // Cloudflare Pages 25MiB制限回避のためローカルWASM(22.8MB)は同梱せず、CDNミラー遅延読込でフォールバック
+  const mirrorUrl = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.8/+esm';
+  const mod = await import(/* @vite-ignore */ mirrorUrl);
+  const fn = mod.removeBackground || mod.default;
+  if (typeof fn !== 'function') throw new Error('imgly jsdelivr export missing');
+  return await fn(inputBlob, {
+    publicPath: 'https://staticimgly.com/@imgly/background-removal-data/1.5.8/dist/',
     model: 'isnet_fp16',
     device: 'cpu',
     output: { format: 'image/png', quality: 1 },
@@ -1002,7 +1014,7 @@ export async function segmentHighDetailAI(originalCanvas, onProgress) {
   }
 
   try {
-    const blob3 = await tryLocalImglyISNet(inputBlob, onProgress);
+    const blob3 = await tryImglyJsdelivrISNet(inputBlob, onProgress);
     const c3 = await blobToWorkCanvas(blob3);
     return refineCanvasEdgesWithRGB(originalCanvas, c3, 1, 0.45);
   } catch (e3) {

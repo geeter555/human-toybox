@@ -112,6 +112,9 @@ export class PixiStageHost {
       const cssW = Math.max(280, Math.round(rect.width || this.anchorCanvas.width || 1000));
       const cssH = Math.max(280, Math.round(rect.height || this.anchorCanvas.height || 1000));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const isMobileHighDpr =
+        dpr >= 2 &&
+        Boolean(window.matchMedia?.('(pointer: coarse)')?.matches || (navigator.maxTouchPoints || 0) > 1);
 
       const app = new Application();
       await app.init({
@@ -120,7 +123,7 @@ export class PixiStageHost {
         height: cssH,
         resolution: dpr,
         autoDensity: true,
-        antialias: true,
+        antialias: !isMobileHighDpr, // 高DPRスマホはMSAA無効化でVRAM・GCスパイクを軽減
         backgroundAlpha: 0,
         preserveDrawingBuffer: true, // スクショ・GIF録画・実機QAを100%安定化
         powerPreference: 'high-performance'
@@ -283,6 +286,7 @@ export class PixiStageHost {
       });
       const newTex = new Texture({ source: newSource });
       bridge.sprite.texture = newTex;
+      try { oldTex.source?.unload?.(); } catch (_) {}
       try { oldTex.destroy(true); } catch (_) {}
       bridge.source = newSource;
       bridge.texture = newTex;
@@ -396,12 +400,17 @@ export class PixiStageHost {
 
     for (const br of this.canvasBridges.values()) {
       try { br.sprite.destroy(); } catch (_) {}
+      try { br.texture?.source?.unload?.(); } catch (_) {}
       try { br.texture.destroy(true); } catch (_) {}
     }
     this.canvasBridges.clear();
     this.textures.clear();
 
     if (this.app) {
+      try {
+        this.app.renderer?.textureGC?.run?.();
+        this.app.renderer?.texture?.gc?.run?.();
+      } catch (_) {}
       try {
         this.app.destroy(true, { children: true, texture: false });
       } catch (_) {}

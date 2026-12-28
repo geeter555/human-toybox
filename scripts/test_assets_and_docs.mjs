@@ -1,0 +1,147 @@
+/**
+ * 静的アセット404・旧名称残存・ビルド健全性（WASM同梱防止/Lottie軽量版/ステージ座標整合/PWA）自動回帰テスト
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getOhajikiStageSpec } from '../src/stage_loader.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+
+const failures = [];
+let passCount = 0;
+
+function check(name, cond, detail = '') {
+  if (cond) {
+    passCount++;
+    console.log(`  [PASS] ${name}`);
+  } else {
+    failures.push(`${name}${detail ? ` -> ${detail}` : ''}`);
+    console.error(`  [FAIL] ${name}${detail ? ` -> ${detail}` : ''}`);
+  }
+}
+
+function collectFiles(dir, exts) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...collectFiles(full, exts));
+    else if (exts.some((ext) => ent.name.endsWith(ext))) out.push(full);
+  }
+  return out;
+}
+
+console.log('=== 静的アセット404・旧名称・ビルド健全性 自動回帰テスト ===');
+
+// Test 1: 静的アセット404チェック
+{
+  const scanFiles = [
+    path.join(ROOT, 'index.html'),
+    path.join(PUBLIC_DIR, 'manifest.json'),
+    path.join(PUBLIC_DIR, 'privacy.html'),
+    ...collectFiles(path.join(ROOT, 'src'), ['.js', '.css', '.json'])
+  ].filter((f) => fs.existsSync(f));
+
+  const missing = new Set();
+  const assetRe = /(['"`(])(\/(?:assets\/[^'"`)\s?#]+|icon-(?:192|512)\.png|manifest\.json|privacy\.html|sw\.js))\1?/g;
+
+  for (const file of scanFiles) {
+    const raw = fs.readFileSync(file, 'utf8');
+    let m;
+    while ((m = assetRe.exec(raw)) !== null) {
+      const refPath = m[2];
+      if (!refPath || refPath.includes('${') || refPath.endsWith('/')) continue;
+      const diskPath = path.join(PUBLIC_DIR, refPath.replace(/^\//, ''));
+      if (!fs.existsSync(diskPath)) {
+        missing.add(`${path.relative(ROOT, file)} -> ${refPath}`);
+      }
+    }
+  }
+  check(
+    '全HTML/CSS/JS/JSON内の静的アセット参照に404欠損がないこと',
+    missing.size === 0,
+    Array.from(missing).slice(0, 10).join(', ')
+  );
+}
+
+// Test 2: 旧名称（「真顔ハリセン大乱闘」「タイマンボコスカ」）残存チェック
+{
+  const docFiles = [
+    path.join(ROOT, 'index.html'),
+    path.join(ROOT, 'AGENTS.md'),
+    path.join(ROOT, 'scripts', 'prepare_voices.mjs'),
+    ...collectFiles(path.join(ROOT, 'src'), ['.js', '.css'])
+  ].filter((f) => fs.existsSync(f));
+
+  const legacyHits = [];
+  const legacyRe = /真顔ハリセン大乱闘|タイマンボコスカ/;
+  for (const file of docFiles) {
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      if (legacyRe.test(line)) {
+        legacyHits.push(`${path.relative(ROOT, file)}:${idx + 1}`);
+      }
+    });
+  }
+  check(
+    '旧名称（真顔ハリセン大乱闘／タイマンボコスカ）がコード・HTML・ドキュメントに残存していないこと',
+    legacyHits.length === 0,
+    legacyHits.slice(0, 10).join(', ')
+  );
+}
+
+// Test 3: 22.8MB WASM誤同梱防止＆Lottie軽量版維持
+{
+  const cutoutSrc = fs.readFileSync(path.join(ROOT, 'src', 'cutout.js'), 'utf8');
+  const lottieSrc = fs.readFileSync(path.join(ROOT, 'src', 'victory_lottie.js'), 'utf8');
+  const hasLocalImglyBundle = /import\(\s*['"]@imgly\/background-removal['"]\s*\)/.test(cutoutSrc);
+  const usesLottieLight = lottieSrc.includes('lottie-web/build/player/lottie_light.js');
+  check(
+    'WASM肥大化防止（@imglyローカル同梱なし）＆ lottie_light.js 使用維持',
+    !hasLocalImglyBundle && usesLottieLight,
+    `localImgly=${hasLocalImglyBundle}, lottieLight=${usesLottieLight}`
+  );
+}
+
+// Test 4: ohajiki_stages.json と stage_loader の座標一本化チェック
+{
+  const spec = getOhajikiStageSpec('standard');
+  const ok =
+    spec.arena?.centerX === 500 &&
+    spec.arena?.centerY === 544 &&
+    spec.arena?.wallRadius === 426 &&
+    spec.arena?.ringOutRadius === 478 &&
+    spec.spawns?.p1?.x === 500 &&
+    spec.spawns?.p1?.y === 744 &&
+    spec.spawns?.p2?.x === 500 &&
+    spec.spawns?.p2?.y === 344;
+  check(
+    'ohajiki_stages.json のアリーナ・スポーン座標が本番物理定数(500,544,426,478)と一致',
+    ok,
+    JSON.stringify({ arena: spec.arena, spawns: spec.spawns })
+  );
+}
+
+// Test 5: PWA & モバイルストア公開基盤チェック
+{
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.json'), 'utf8'));
+  const hasSw = fs.existsSync(path.join(PUBLIC_DIR, 'sw.js'));
+  const hasViewportCover = indexHtml.includes('viewport-fit=cover');
+  const hasMaskable = Array.isArray(manifest.icons) && manifest.icons.some((ic) => ic.purpose === 'maskable');
+  check(
+    'PWA基盤（viewport-fit=cover / public/sw.js / manifest.json maskableアイコン）完備',
+    hasSw && hasViewportCover && hasMaskable && Boolean(manifest.id) && Boolean(manifest.scope),
+    `sw=${hasSw}, cover=${hasViewportCover}, maskable=${hasMaskable}`
+  );
+}
+
+console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
+if (failures.length > 0) {
+  console.error('失敗一覧:\n - ' + failures.join('\n - '));
+  process.exit(1);
+}
