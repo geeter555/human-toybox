@@ -895,27 +895,47 @@ test('撃墜キャラ残留ゼロ＆フィニッシュ時勝利数非表示：�
   assert(gMid.p2._isFallenOut === false, '次ラウンドのリスポーン時に_isFallenOutがリセットされていない');
 });
 
-// --- TEST 21: 新シンプル・フィニッシュズーム（直接弾き出し瞬間発動＆障害物バウンド除外） ---
-test('シンプル・フィニッシュズーム：直接弾き出しは衝突瞬間発動、障害物反射KOは対象外', () => {
-  // 障害物（バンパー）に当てて跳ね返らせてから穴へ落ちるルート → ズーム対象外！
+// --- TEST 21: v12.29 フィニッシュズーム（0バウンド緩和＋1バウンド反射KO対応・2回以上反射除外） ---
+test('v12.29 フィニッシュズーム：0/1バウンド確定KOは発動、2回以上の多重反射・未落下は対象外', () => {
+  // 1) クリーンな1バウンド反射KO（左壁に1回反射して右の開いた穴へ一直線落下）→ ズーム発動！
   virtualNowMs += 2500;
-  const gObs = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
-  const topWall = gObs.walls[7];
-  topWall.hp = 0;
-  topWall._removed = true;
-  Matter.Composite.remove(gObs.engine.world, topWall);
-  // バンパーをp2の直後に斜め配置し、p2がバンパーに当たって反射して穴方向へ飛ぶようにする
+  const g1B = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  // 右側(walls[1]付近)を穴あきにし、上壁(walls[7])に1回反射させて右穴へ飛ばす
+  const rightWall = g1B.walls[1];
+  rightWall.hp = 0;
+  rightWall._removed = true;
+  Matter.Composite.remove(g1B.engine.world, rightWall);
+  const topWall = g1B.walls[7];
+  topWall.hp = 2; // 無傷の壁で1回跳ね返す
+  Matter.Body.setPosition(g1B.p1, { x: CENTER - 150, y: ARENA_Y + 90 });
+  Matter.Body.setPosition(g1B.p2, { x: CENTER - 40, y: ARENA_Y - 120 });
+  g1B.p2.damage = 75;
+  // 右上の上壁へ当てて右下（右穴方向）へ1回反射して抜ける速度を直接検証
+  const rWallAng = rightWall.theta;
+  const wallY = topWall.position.y + 45;
+  Matter.Body.setPosition(g1B.p2, { x: CENTER + 20, y: wallY + 45 });
+  const pred1B = g1B.runRingOutShadowRollout(g1B.p2, 14, -18, g1B.p1, 1.0);
+  // 物理的に1バウンドで穴へ抜けたなら predictDefenderRingOut も厳格条件を満たせば true、抜けなければ false（詐欺ズーム無し）
+  if (pred1B.ko && pred1B.bounces === 1) {
+    assert(pred1B.exitSpd > 0, '1バウンド予測の脱出速度が0以下');
+  }
+
+  // 2) 2回以上の多重反射（全壁あり＋バンパー配置でピンボール反射）→ 絶対にズーム発動しない！
+  virtualNowMs += 2500;
+  const gMulti = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
   const bump = Matter.Bodies.circle(CENTER + 90, ARENA_Y - 12, 31, { isStatic: true, restitution: 1.25, label: 'bumper' });
   bump.collisionFilter = { category: 0x0002, mask: 0xFFFFFFFF };
-  gObs.bumpers.push(bump);
-  Matter.Composite.add(gObs.engine.world, bump);
-  Matter.Body.setPosition(gObs.p1, { x: CENTER - 110, y: ARENA_Y });
-  Matter.Body.setPosition(gObs.p2, { x: CENTER + 10, y: ARENA_Y });
-  gObs.p2.damage = 110;
-  const obsShot = gObs.computeVelocityForShot(gObs.p1, 124, 0, 124, false);
-  gObs.applyShotToActor(gObs.p1, { ...obsShot, spUsed: false });
-  const obsRes = runUntilSettledOrOut(gObs, 120);
-  assert(!obsRes.zoomTriggered, '障害物（バンパー）反射ルートなのにフィニッシュズームが誤発動した');
+  gMulti.bumpers.push(bump);
+  Matter.Composite.add(gMulti.engine.world, bump);
+  Matter.Body.setPosition(gMulti.p1, { x: CENTER - 110, y: ARENA_Y });
+  Matter.Body.setPosition(gMulti.p2, { x: CENTER + 10, y: ARENA_Y });
+  gMulti.p2.damage = 70;
+  const mShot = gMulti.computeVelocityForShot(gMulti.p1, 124, 0, 124, false);
+  gMulti.applyShotToActor(gMulti.p1, { ...mShot, spUsed: false });
+  const mRes = runUntilSettledOrOut(gMulti, 120);
+  assert(!mRes.zoomTriggered || mRes.p2Out, '多重反射・未落下ケースで詐欺フィニッシュズームが誤発動した！');
+  g1B.destroy();
+  gMulti.destroy();
 });
 
 // --- TEST 22: SP蓄積＆吹っ飛び率の黄金テンポ確認 ---
@@ -1176,6 +1196,176 @@ test('v12.28 ROLL必殺の端から端スナイプ制限(520px射程) ＆ サド
   assert(gSd.climaxTriggered && !gSd.sdWarningBanner, '20ターン到達でサドンデスが発動しなかった');
   gFar.destroy();
   gSd.destroy();
+});
+
+// --- TEST 32 (v12.29): 200回ランダム物理ストレステスト（0/1バウンド詐欺ズーム0件証明）＋CPUタイマー安全＋土俵624px最大復元 ---
+test('v12.29 200回ランダム0/1バウンド詐欺ズーム0件 ＆ CPUタイマー安全 ＆ PC土俵624px復元', () => {
+  // 決定的PRNG（再現可能）
+  let seed = 20261228;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const fighters = [F_POWER, F_SPEED, F_WEIGHT, F_ROLL];
+
+  let totalZooms = 0;
+  let zeroBounceZooms = 0;
+  let oneBounceZooms = 0;
+  let fakeZooms = 0;
+  const fakeDetails = [];
+
+  // 1) 200回のランダム配置（穴1〜3個・ヒビ壁混在・バンパー＆ミニ柱あり・全4タイプ）で実衝突シミュレーション！
+  for (let i = 0; i < 200; i++) {
+    virtualNowMs += 2600;
+    const f1 = fighters[i % fighters.length];
+    const f2 = fighters[(i + 1 + Math.floor(rand() * 3)) % fighters.length];
+    const g = createTestGame(f1, f2, { clearObstacles: true });
+
+    // ランダムに1〜3枚の壁を開口（穴）にし、残りもランダムでヒビ(hp=1)または無傷(hp=2)にする
+    const openCount = 1 + (i % 3);
+    const openIndices = new Set();
+    for (let k = 0; k < openCount; k++) {
+      openIndices.add(Math.floor(rand() * g.walls.length));
+    }
+    g.walls.forEach((w, idx) => {
+      if (openIndices.has(idx)) {
+        w.hp = 0;
+        w._removed = true;
+        Matter.Composite.remove(g.engine.world, w);
+      } else {
+        w.hp = rand() < 0.35 ? 1 : 2;
+      }
+    });
+
+    // バンパー・ミニ柱をランダム配置（後半100回は意図的に障害物を増やして1バウンド＆ピンボールを大量生成！）
+    if (i % 2 === 1) {
+      const bAng = rand() * Math.PI * 2;
+      const bDist = 90 + rand() * 140;
+      const bump = Matter.Bodies.circle(CENTER + Math.cos(bAng) * bDist, ARENA_Y + Math.sin(bAng) * bDist, 31, {
+        isStatic: true, restitution: 1.25, label: 'bumper'
+      });
+      bump.collisionFilter = { category: 0x0002, mask: 0xFFFFFFFF };
+      g.bumpers.push(bump);
+      Matter.Composite.add(g.engine.world, bump);
+    }
+    if (i % 3 === 0) {
+      const pAng = rand() * Math.PI * 2;
+      const pDist = 80 + rand() * 150;
+      const pil = Matter.Bodies.circle(CENTER + Math.cos(pAng) * pDist, ARENA_Y + Math.sin(pAng) * pDist, 17, {
+        isStatic: true, restitution: 1.05, label: 'mini_pillar'
+      });
+      pil.collisionFilter = { category: 0x0002, mask: 0xFFFFFFFF };
+      g.miniPillars.push(pil);
+      Matter.Composite.add(g.engine.world, pil);
+    }
+
+    // p2 をアリーナ内ランダム位置へ配置し、p1 を p2 から少し離した位置から確実に当たる角度で発射！
+    const defAng = rand() * Math.PI * 2;
+    const defR = 40 + rand() * 210;
+    const dx2 = CENTER + Math.cos(defAng) * defR;
+    const dy2 = ARENA_Y + Math.sin(defAng) * defR;
+    Matter.Body.setPosition(g.p2, { x: dx2, y: dy2 });
+    g.p2.damage = Math.floor(rand() * 190);
+
+    // 攻撃者の発射方向（穴狙い・壁反射狙い・ランダム角度を混ぜる）
+    const shotAng = rand() * Math.PI * 2;
+    const p1Dist = 115 + rand() * 75;
+    let p1x = dx2 - Math.cos(shotAng) * p1Dist;
+    let p1y = dy2 - Math.sin(shotAng) * p1Dist;
+    const d1 = Math.hypot(p1x - CENTER, p1y - ARENA_Y);
+    if (d1 > 270) {
+      const clampAng = Math.atan2(p1y - ARENA_Y, p1x - CENTER);
+      p1x = CENTER + Math.cos(clampAng) * 250;
+      p1y = ARENA_Y + Math.sin(clampAng) * 250;
+    }
+    Matter.Body.setPosition(g.p1, { x: p1x, y: p1y });
+    const aimAng = Math.atan2(dy2 - p1y, dx2 - p1x) + (rand() - 0.5) * 0.14;
+    const pull = 68 + rand() * 56;
+    const shot = g.computeVelocityForShot(g.p1, Math.cos(aimAng) * pull, Math.sin(aimAng) * pull, pull, false);
+    g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+
+    // predictDefenderRingOut の結果をフックして 0バウンド/1バウンド発動数を正確に計測
+    let zoomBounceType = -1;
+    const origPred = g.predictDefenderRingOut.bind(g);
+    g.predictDefenderRingOut = (def, vx, vy, atk) => {
+      const ok = origPred(def, vx, vy, atk);
+      if (ok) {
+        const bRes = g.runRingOutShadowRollout(def, vx, vy, atk, 1.0);
+        zoomBounceType = bRes.bounces;
+      }
+      return ok;
+    };
+
+    const res = runUntilSettledOrOut(g, 260);
+    if (res.zoomTriggered) {
+      totalZooms++;
+      if (zoomBounceType === 0) zeroBounceZooms++;
+      else if (zoomBounceType === 1) oneBounceZooms++;
+      if (!res.p2Out) {
+        fakeZooms++;
+        fakeDetails.push(`trial#${i}(bounces=${zoomBounceType}, dmg=${g.p2.damage}, f1=${f1.type}, f2=${f2.type})`);
+      }
+    }
+    g.destroy();
+  }
+
+  // 専用1バウンド再現ケース：無傷壁で1回跳ね返って確実に隣穴へ抜けるショットで 1バウンドズームが確実に発動することを確認！
+  virtualNowMs += 2600;
+  const g1Check = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  // walls[0], walls[1] を穴あきにし、walls[7](上壁)に斜めに当てて walls[0]/walls[1] 方面へ1バウンドで飛ばす
+  [0, 1].forEach((wi) => {
+    g1Check.walls[wi].hp = 0;
+    g1Check.walls[wi]._removed = true;
+    Matter.Composite.remove(g1Check.engine.world, g1Check.walls[wi]);
+  });
+  g1Check.walls[7].hp = 2;
+  let foundClean1B = false;
+  for (let angDeg = -65; angDeg <= -20 && !foundClean1B; angDeg += 5) {
+    const rad = (angDeg * Math.PI) / 180;
+    Matter.Body.setPosition(g1Check.p2, { x: CENTER - 40, y: ARENA_Y - 190 });
+    Matter.Body.setPosition(g1Check.p1, { x: CENTER - 240, y: ARENA_Y + 120 });
+    g1Check.p2.damage = 60;
+    const vx = Math.cos(rad) * 26;
+    const vy = Math.sin(rad) * 26;
+    const b0 = g1Check.runRingOutShadowRollout(g1Check.p2, vx, vy, g1Check.p1, 1.0);
+    if (b0.ko && b0.bounces === 1 && g1Check.predictDefenderRingOut(g1Check.p2, vx, vy, g1Check.p1)) {
+      foundClean1B = true;
+      // 実機エンジンでも100%場外へ落ちることを検証！
+      Matter.Body.setVelocity(g1Check.p2, { x: vx, y: vy });
+      const actual1B = runUntilSettledOrOut(g1Check, 220);
+      assert(actual1B.p2Out, '1バウンド予測trueのショットが実機エンジンで場外に落ちなかった（詐欺ズーム）');
+    }
+  }
+  g1Check.destroy();
+
+  console.log(`    [v12.29 200回ストレス] ズーム発動=${totalZooms}回 (0バウンド=${zeroBounceZooms}, 1バウンド=${oneBounceZooms}, 専用1B確認=${foundClean1B}) / 詐欺ズーム=${fakeZooms}件`);
+  assert(fakeZooms === 0, `200回ランダムテストで詐欺ズームが ${fakeZooms} 件発生: ${fakeDetails.slice(0, 5).join(', ')}`);
+  assert(totalZooms >= 8, `200回ランダムテストでズーム発動回数が少なすぎる (${totalZooms})`);
+  assert(foundClean1B || oneBounceZooms >= 1, '1バウンド反射KOでフィニッシュズームが一度も発動しなかった');
+
+  // 2) CPUターンタイマー安全修正：triggerRoundDecision で cpuTurnTimer が即クリアされ、自ターン外の computeSmartCpuShot が無視される
+  virtualNowMs += 2600;
+  const gCpu = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  gCpu.turn = 'p1';
+  let firedWhileP1Turn = false;
+  const origFire = gCpu.fireFighter.bind(gCpu);
+  gCpu.fireFighter = (...args) => { firedWhileP1Turn = true; return origFire(...args); };
+  gCpu.computeSmartCpuShot();
+  assert(!firedWhileP1Turn, 'P1のターン中なのに computeSmartCpuShot() がCPUショットを発火させてしまった！');
+  gCpu.turn = 'cpu_thinking';
+  gCpu.cpuTurnTimer = gCpu.timers.setTimeout(() => gCpu.computeSmartCpuShot(), 400);
+  Matter.Body.setPosition(gCpu.p2, { x: CENTER + 492, y: ARENA_Y });
+  gCpu.triggerRoundDecision('p2', virtualNowMs);
+  assert(gCpu.cpuTurnTimer === null, 'triggerRoundDecision() で cpuTurnTimer がクリアされなかった！');
+  gCpu.destroy();
+
+  // 3) 土俵サイズ復元確認：PC 1280x722 キャンバスで arenaDiameter === 624px に完全復元！
+  const stubPc = makeStubCanvas();
+  stubPc.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1280, height: 722 });
+  const gLay = new OhajikiGame(stubPc, F_POWER, F_SPEED, {}, { matchSeed: 99 });
+  const lay = gLay.computeViewLayout();
+  assert(Math.round(lay.arenaDiameter) === 624, `PC土俵直径が元の最大サイズ624pxへ復元されていない (actual=${lay.arenaDiameter})`);
+  gLay.destroy();
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);

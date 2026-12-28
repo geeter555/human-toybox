@@ -3013,38 +3013,42 @@ export class OhajikiGame {
     Matter.Body.setVelocity(simDef, { x: vx0, y: vy0 });
     Matter.Body.setAngularVelocity(simDef, defender.angularVelocity || 0);
 
-    // 攻撃者本体も実機と同一の動的複合ボディで再現（静的ボディ化による接触重なり爆発を完全防止！）
+    // 攻撃者本体も実機と同一の動的複合ボディで再現
+    // 重要：呼出し時点で defender は既に「衝突後速度(postVx, postVy)」を与えられているため、
+    // 初期重なり状態のまま simDef と simAtk を衝突させると Step 0 で二重反発（架空の加速）が起きて詐欺ズームの原因になる！
+    // そのため、初期分離が完了するまでは負の collisionFilter.group (-777) で同士衝突のみ一時無効化し、
+    // 分離後に通常衝突へ復帰させることで「Step 0 二重加速ゼロ」と「1バウンド後の攻撃者再衝突検知」を完全両立する！
     let simAtk = null;
+    let atkOverlapProtected = false;
     const dynamicBodies = [simDef];
     const extraBodies = [];
     if (attacker && attacker !== defender) {
       const atkSpd = Matter.Body.getSpeed(attacker);
       const atkIsStopped = Boolean(attacker._spStopAtImpact || atkSpd < 0.25);
-      // 接触直後に防御側が攻撃側から離れる向きに飛んでいて攻撃側が静止中なら、初期重なり干渉を防ぐため距離が十分ある時のみ配置
-      const distAD = Math.hypot(defender.position.x - attacker.position.x, defender.position.y - attacker.position.y);
-      const dotAway = (defender.position.x - attacker.position.x) * vx0 + (defender.position.y - attacker.position.y) * vy0;
-      const skipOverlapStaticAtk = atkIsStopped && distAD < 125 && dotAway > 0;
-      if (!skipOverlapStaticAtk) {
-        simAtk = this.createBody(
-          attacker.position.x,
-          attacker.position.y,
-          attacker.fighter,
-          'pred_atk',
-          attacker.scaleMult || 1.0,
-          false,
-          Boolean(attacker.isFatRound)
-        );
-        simAtk.frictionAir = attacker.frictionAir;
-        simAtk.restitution = attacker.restitution;
-        Matter.Body.setAngle(simAtk, attacker.angle);
-        if (!atkIsStopped) {
-          Matter.Body.setVelocity(simAtk, { x: attacker.velocity.x, y: attacker.velocity.y });
-          Matter.Body.setAngularVelocity(simAtk, attacker.angularVelocity || 0);
-        }
-        // 実機と同じ動的ボディとして配置（静的ボディ化しない！）
-        dynamicBodies.push(simAtk);
-        extraBodies.push(simAtk);
+      simAtk = this.createBody(
+        attacker.position.x,
+        attacker.position.y,
+        attacker.fighter,
+        'pred_atk',
+        attacker.scaleMult || 1.0,
+        false,
+        Boolean(attacker.isFatRound)
+      );
+      simAtk.frictionAir = attacker.frictionAir;
+      simAtk.restitution = attacker.restitution;
+      Matter.Body.setAngle(simAtk, attacker.angle);
+      if (!atkIsStopped) {
+        Matter.Body.setVelocity(simAtk, { x: attacker.velocity.x, y: attacker.velocity.y });
+        Matter.Body.setAngularVelocity(simAtk, attacker.angularVelocity || 0);
       }
+      const initDistAD = Math.hypot(defender.position.x - attacker.position.x, defender.position.y - attacker.position.y);
+      if (initDistAD < 165) {
+        atkOverlapProtected = true;
+        simDef.parts.forEach((pt) => { pt.collisionFilter.group = -777; });
+        simAtk.parts.forEach((pt) => { pt.collisionFilter.group = -777; });
+      }
+      dynamicBodies.push(simAtk);
+      extraBodies.push(simAtk);
     }
 
     // 分身ダミー・レイド護衛も進路上の実体として考慮
@@ -3074,8 +3078,23 @@ export class OhajikiGame {
     let simTimeMs = 0;
     let simStepIdx = 0;
     let bounceCount = 0;
+    let lastBounceOtherId = null;
+    let lastBounceTimeMs = -9999;
     let hitAtkAfterStart = false;
     let abortedByObstacleOrBounce = false;
+
+    const registerBounce = (other) => {
+      if (other.id !== lastBounceOtherId || simTimeMs - lastBounceTimeMs >= 90) {
+        bounceCount++;
+        lastBounceOtherId = other.id;
+        lastBounceTimeMs = simTimeMs;
+      }
+      if (bounceCount >= 2) {
+        abortedByObstacleOrBounce = true;
+        return false;
+      }
+      return true;
+    };
 
     Matter.Events.on(simEngine, 'collisionStart', (ev) => {
       if (abortedByObstacleOrBounce) return;
@@ -3091,20 +3110,35 @@ export class OhajikiGame {
           }
           continue;
         }
-        // シンプル設計：障害物・ポール・バンパー・柱・分身に1回でもぶつかったらフィニッシュズーム対象外！
-        // （※POWER/ROLL必殺の相手は skipGimmicksForSpVictim により障害物を吹き飛ばすためそもそも配置されない）
-        if (other.label === 'pred_post' || other.label === 'pred_bumper' || other.label === 'pred_pillar' || other.label === 'pred_clone') {
+        // 分身は動的ボディかつ衝突時ブーストが絡むため即除外
+        if (other.label === 'pred_clone') {
           bounceCount++;
           abortedByObstacleOrBounce = true;
           return;
+        }
+        // v12.29: 角ポール・バンパー・ミニ柱への「1回反射後落下」は許可（2回目で即除外！）
+        if (other.label === 'pred_post' || other.label === 'pred_bumper' || other.label === 'pred_pillar') {
+          const isNewBounce = (other.id !== lastBounceOtherId || simTimeMs - lastBounceTimeMs >= 90);
+          if (!registerBounce(other)) return;
+          // 実機と同一のオフセンター接触スピン（glanceSpin）をバンパー・ミニ柱で再現
+          if (isNewBounce && (other.label === 'pred_bumper' || other.label === 'pred_pillar')) {
+            const rx = other.position.x - simDef.position.x;
+            const ry = other.position.y - simDef.position.y;
+            const cross = rx * simDef.velocity.y - ry * simDef.velocity.x;
+            const spinStat = (defender.fighter?.stats?.spin || 60) / 100;
+            if (Math.abs(cross) > 40) {
+              const glanceSpin = Math.sign(cross) * Math.min(0.32, (Math.abs(cross) / 2400) * (0.24 + spinStat * 0.28));
+              Matter.Body.setAngularVelocity(simDef, Math.max(-0.62, Math.min(0.62, simDef.angularVelocity + glanceSpin)));
+            }
+          }
+          continue;
         }
         if (other.label === 'pred_wall') {
           const w = other;
           if (w.simHp <= 0 || w._predRemoved) continue;
           if (simTimeMs - (w.simLastHitMs ?? -9999) < 180) {
-            bounceCount++;
-            abortedByObstacleOrBounce = true;
-            return;
+            if (!registerBounce(w)) return;
+            continue;
           }
           const spd = Matter.Body.getSpeed(simDef);
 
@@ -3133,12 +3167,14 @@ export class OhajikiGame {
           }
 
           if (this.chaosMode !== 'one_hit' && spd < 5.5 && simDef.damage < 65) {
-            bounceCount++;
-            abortedByObstacleOrBounce = true;
-            return;
+            if (!registerBounce(w)) return;
+            continue;
           }
 
-          // 通常ヒット：一撃貫通（one_hit または 90%以上＋高速）で真っ直ぐブチ抜く時のみ許可。跳ね返りは即除外！
+          // 通常ヒット：
+          // ・heavyBreak(一撃貫通)時は壁を即消去し外向き速度を上書き（0バウンド貫通）
+          // ・通常破壊(!heavyBreakでヒビ壁hp=1→0)や耐久残存時は、Matter.jsの現サブステップのpair.isSensor=falseにより
+          //   実機でも1回跳ね返るため、必ず1バウンドとしてカウントする（詐欺ズーム完全防止！）
           w.simLastHitMs = simTimeMs;
           const heavyThreshold = speedScale < 0.99 ? 15.2 : 14.0;
           const heavyBreak = this.chaosMode === 'one_hit' || (simDef.damage >= 90 && spd >= heavyThreshold);
@@ -3154,9 +3190,13 @@ export class OhajikiGame {
             Matter.Body.setVelocity(simDef, pv);
             pendingSimDefVel = pv;
           } else {
-            bounceCount++;
-            abortedByObstacleOrBounce = true;
-            return;
+            if (w.simHp <= 0) {
+              w.simHp = 0;
+              w.isSensor = true;
+              w._predRemoved = true;
+              pendingRem.push(w);
+            }
+            if (!registerBounce(w)) return;
           }
         }
       }
@@ -3170,6 +3210,14 @@ export class OhajikiGame {
       }
       simStepIdx = step;
       simTimeMs = step * FIXED_DT;
+      if (atkOverlapProtected && simAtk && step >= 2) {
+        const sepDist = Math.hypot(simDef.position.x - simAtk.position.x, simDef.position.y - simAtk.position.y);
+        if (sepDist > 142 || step >= 10) {
+          atkOverlapProtected = false;
+          simDef.parts.forEach((pt) => { pt.collisionFilter.group = 0; });
+          simAtk.parts.forEach((pt) => { pt.collisionFilter.group = 0; });
+        }
+      }
       let maxDynSpd = 0;
       for (const db of dynamicBodies) {
         const s = Matter.Body.getSpeed(db);
@@ -3271,18 +3319,33 @@ export class OhajikiGame {
   }
 
   predictDefenderRingOut(defender, postVx, postVy, attacker = null) {
-    // シンプル・一直線確定KO専用判定：
-    // 障害物・バンパー・柱・通常壁バウンドが1回でも入れば対象外。真っ直ぐ場外（または必殺・強打の壁ブチ抜き）のみ即確定！
+    // v12.29: 0バウンド一直線（穴端・ギリ速度も取りこぼさない緩和マージン）＋
+    // 1バウンド反射KO（壁・バンパー・柱・角ポール1回反射のみ・厳格マージンで詐欺ズーム0件保証）の二段構え判定！
     const base = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 1.0);
-    if (!base.ko || base.hitAtk || base.bounces > 0) return false;
-    // 速度-5%＆角度±1.6°でも障害物ゼロで確実に場外到達する時のみ発動（誤発動ゼロ保証！）
-    const safeSlow = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 0.95);
-    if (!safeSlow.ko || safeSlow.hitAtk || safeSlow.bounces > 0 || safeSlow.exitSpd < 0.5) return false;
+    if (!base.ko || base.hitAtk || base.bounces > 1) return false;
+
     const ang = Math.atan2(postVy, postVx);
     const spd = Math.hypot(postVx, postVy);
-    for (const da of [-0.028, 0.028]) {
-      const chk = this.runRingOutShadowRollout(defender, Math.cos(ang + da) * spd, Math.sin(ang + da) * spd, attacker, 0.97);
-      if (!chk.ko || chk.hitAtk || chk.bounces > 0) return false;
+
+    if (base.bounces === 0) {
+      // 0バウンド一直線：速度-3%・角度±0.86°・脱出速度0.35以上で安全通過確認（旧-5%/±1.6°/0.5から大幅緩和しつつ誤発動ゼロ）
+      const safeSlow = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 0.97);
+      if (!safeSlow.ko || safeSlow.hitAtk || safeSlow.bounces > 0 || safeSlow.exitSpd < 0.35) return false;
+      for (const da of [-0.015, 0.015]) {
+        const chk = this.runRingOutShadowRollout(defender, Math.cos(ang + da) * spd, Math.sin(ang + da) * spd, attacker, 0.98);
+        if (!chk.ko || chk.hitAtk || chk.bounces > 0) return false;
+      }
+      return true;
+    }
+
+    // 1バウンド反射KO（壁・バンパー・柱・角ポールで1回だけ跳ねてそのまま穴へ落下）：
+    // 反射後の角度増幅を防ぐため、初速7.0以上・速度-6%・角度±1.83°・脱出速度1.2以上の厳格マージンで詐欺ズームを完全封殺！
+    if (spd < 7.0) return false;
+    const safeSlow1 = this.runRingOutShadowRollout(defender, postVx, postVy, attacker, 0.94);
+    if (!safeSlow1.ko || safeSlow1.hitAtk || safeSlow1.bounces > 1 || safeSlow1.exitSpd < 1.2) return false;
+    for (const da of [-0.032, 0.032]) {
+      const chk = this.runRingOutShadowRollout(defender, Math.cos(ang + da) * spd, Math.sin(ang + da) * spd, attacker, 0.96);
+      if (!chk.ko || chk.hitAtk || chk.bounces > 1 || chk.exitSpd < 0.9) return false;
     }
     return true;
   }
@@ -4032,22 +4095,22 @@ export class OhajikiGame {
       p1Card = { x: cssW / 2 - cardGap / 2 - cardW, y: cardY, w: cardW, h: cardH };
       p2Card = { x: cssW / 2 + cardGap / 2, y: cardY, w: cardW, h: cardH };
 
-      const arenaMinTop = cardY + cardH + 28;
+      const arenaMinTop = cardY + cardH + 10;
       const arenaAvailH = Math.max(200, cssH - arenaMinTop - 4);
       arenaDiameter = Math.min(cssW - 4, arenaAvailH);
       arenaCx = cssW / 2;
       // 縦に余裕のある縦長スマホでは土俵を上下均等バランスで中央配置し、下部の無駄余白を解消！
       const extraV = Math.max(0, arenaAvailH - arenaDiameter);
       arenaCy = arenaMinTop + extraV * 0.54 + arenaDiameter / 2;
-      subPillY = cardY + cardH + 14;
+      subPillY = cardY + cardH + Math.min(18, Math.max(6, (arenaCy - arenaDiameter / 2 - (cardY + cardH)) * 0.45));
     } else {
-      // PC・横画面：中央に3D光沢ROUNDエンブレム＋残ターンピル＋丸型土俵、左右に1P/2Pカード（右上設定ボタンと全解像度で完全非干渉！）
+      // PC・横画面：中央に3D光沢ROUNDエンブレム＋最大サイズの丸型土俵、左右に1P/2Pカード（右上設定ボタンと全解像度で完全非干渉！）
       const roundY = 4;
       const roundH = Math.min(84, Math.max(54, cssH * 0.122));
       const roundW = roundH * 2.28;
       roundRect = { x: (cssW - roundW) / 2, y: roundY, w: roundW, h: roundH };
 
-      const arenaMinTop = roundY + roundH + 28;
+      const arenaMinTop = roundY + roundH + 6;
       const arenaAvailH = Math.max(240, cssH - arenaMinTop - 4);
       arenaDiameter = Math.min(cssW - 12, arenaAvailH);
       const arenaR = arenaDiameter / 2;
@@ -4821,6 +4884,14 @@ export class OhajikiGame {
     this.dragging = false;
     this.activeDragBody = null;
     this.shotTimer = null;
+    if (this.cpuTurnTimer) {
+      this.timers.clearTimeout(this.cpuTurnTimer);
+      this.cpuTurnTimer = null;
+    }
+    if (this.cpuSimulTimer) {
+      clearTimeout(this.cpuSimulTimer);
+      this.cpuSimulTimer = null;
+    }
     this.p1Wins++;
 
     const exitAng = Math.atan2(this.p2.position.y - ARENA_Y, this.p2.position.x - CENTER);
@@ -4919,6 +4990,10 @@ export class OhajikiGame {
     this.spCutin = null;
     this.turnCutin = null;
     this.activeSwing = null;
+    if (this.cpuTurnTimer) {
+      this.timers.clearTimeout(this.cpuTurnTimer);
+      this.cpuTurnTimer = null;
+    }
     if (this.cpuSimulTimer) {
       clearTimeout(this.cpuSimulTimer);
       this.cpuSimulTimer = null;
@@ -5310,6 +5385,8 @@ export class OhajikiGame {
   }
 
   computeSmartCpuShot() {
+    // 決着・リスポーン・自ターン外への遅延CPUタイマー誤発火を完全遮断！
+    if (this.turn !== 'cpu_thinking' || this.finished || this.koSequence || this.coinToss || this.readyLocked) return;
     const diff = this.cpuDifficulty || 'normal';
     const isR2Opening = this.currentRound >= 2 && this.roundTurnCount === 0;
     const spChance = diff === 'strong'
@@ -7251,28 +7328,6 @@ export class OhajikiGame {
       drawSubPill(188, 'rgba(24, 30, 78, 0.88)', '#ffffff', `護衛残り ${this.raidAllies.length}体 / ボス ${this.p1.damage}%`, 'bold 11.5px "M PLUS Rounded 1c", sans-serif', {
         borderCol: 'rgba(255, 224, 118, 0.85)'
       });
-    } else if (!is100) {
-      const remToSd = Math.max(1, SUDDEN_DEATH_TURNS - this.roundTurnCount);
-      const isWarn = remToSd <= SUDDEN_DEATH_WARN_TURNS;
-      if (isWarn) {
-        const pulse = 0.5 + 0.5 * Math.sin(now * 0.014);
-        const warnFill = pulse > 0.5 ? '#dc2626' : '#f43f5e';
-        const warnTxt = `⚠ サドンデスまで あと${remToSd}ターン!`;
-        drawSubPill(218, warnFill, '#fff9d6', warnTxt, '900 11.5px "M PLUS Rounded 1c", sans-serif', {
-          h: 23,
-          borderCol: '#ffe066',
-          borderW: 2.5,
-          pulseGlow: `rgba(255, 56, 86, ${0.45 + pulse * 0.45})`,
-          pulseBlur: 12 + pulse * 6
-        });
-      } else {
-        const calmTxt = `サドンデスまで 残り${remToSd}ターン`;
-        drawSubPill(184, 'rgba(24, 32, 82, 0.86)', '#e2f1ff', calmTxt, '800 11px "M PLUS Rounded 1c", sans-serif', {
-          h: 21,
-          borderCol: 'rgba(255, 224, 118, 0.72)',
-          borderW: 1.8
-        });
-      }
     }
     ctx.restore();
 
