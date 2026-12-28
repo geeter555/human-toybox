@@ -6736,16 +6736,31 @@ function bindInstantActionButton(id, fn) {
   });
 }
 // 単押し（パンチ／キック）と長押し離し（跳びアッパー／投げ）＋極太チャージリング＆無防備タメ姿勢バインディング！
-function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, onChargeCancel, holdMs = 210) {
+// ※溜め行動（投げ・跳びアッパー等）の実行中に長押ししても、行動が完全に終わるまでゲージは一切溜まらず、
+//   行動終了後にニュートラルへ戻った瞬間から初めて0%→100%のチャージが開始される！
+function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, onChargeCancel, holdMs = 210, canChargeFn = null) {
   const el = document.getElementById(id);
   if (!el) return;
   let activePointerId = null;
   let holdTimer = null;
+  let waitPollId = null;
   let clearIconTimer = null;
   let isCharged = false;
+  let isChargingNow = false;
+
+  const canStartChargingNow = () => (typeof canChargeFn === 'function' ? Boolean(canChargeFn()) : true);
+
+  const stopWaitPoll = () => {
+    if (waitPollId) {
+      cancelAnimationFrame(waitPollId);
+      waitPollId = null;
+    }
+  };
 
   const resetChargeVisual = (keepHoldIconMs = 0) => {
+    stopWaitPoll();
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    isChargingNow = false;
     el.classList.remove('is-charging');
     if (keepHoldIconMs > 0) {
       if (clearIconTimer) clearTimeout(clearIconTimer);
@@ -6757,22 +6772,24 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
     }
   };
 
-  el.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    if (el.disabled || isBattleBlockingModalOpen()) return;
-    e.preventDefault();
-    if (clearIconTimer) { clearTimeout(clearIconTimer); clearIconTimer = null; }
-    activePointerId = e.pointerId;
-    isCharged = false;
-    el.setPointerCapture?.(e.pointerId);
+  const beginChargePhase = () => {
+    if (activePointerId === null || isCharged || isChargingNow) return;
+    isChargingNow = true;
     el.classList.remove('is-hold-charged');
     el.classList.remove('is-charging');
-    void el.offsetWidth; // リフローしてチャージリングを再スタート
+    void el.offsetWidth; // リフローしてチャージリングを0%から開始
     el.classList.add('is-charging');
     holdTimer = setTimeout(() => {
       holdTimer = null;
+      isChargingNow = false;
       if (activePointerId === null || isBattleBlockingModalOpen() || !document.getElementById('screen-battle')?.classList.contains('active')) {
         resetChargeVisual(0);
+        return;
+      }
+      if (!canStartChargingNow()) {
+        // チャージ途中で被弾・スタン等した場合はキャンセルし、再び動けるようになるまで待機
+        el.classList.remove('is-charging');
+        scheduleWaitUntilChargeable();
         return;
       }
       isCharged = true;
@@ -6781,12 +6798,52 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
       // 長押し成立：無防備タメ姿勢へ入り、ボタンを離した瞬間に発動！
       onChargeStart?.();
     }, holdMs);
+  };
+
+  const scheduleWaitUntilChargeable = () => {
+    stopWaitPoll();
+    const tick = () => {
+      waitPollId = null;
+      if (activePointerId === null || isCharged) return;
+      if (isBattleBlockingModalOpen() || !document.getElementById('screen-battle')?.classList.contains('active')) {
+        resetChargeVisual(0);
+        return;
+      }
+      if (canStartChargingNow()) {
+        beginChargePhase();
+      } else {
+        waitPollId = requestAnimationFrame(tick);
+      }
+    };
+    waitPollId = requestAnimationFrame(tick);
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (el.disabled || isBattleBlockingModalOpen()) return;
+    e.preventDefault();
+    if (clearIconTimer) { clearTimeout(clearIconTimer); clearIconTimer = null; }
+    stopWaitPoll();
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    activePointerId = e.pointerId;
+    isCharged = false;
+    isChargingNow = false;
+    el.setPointerCapture?.(e.pointerId);
+    el.classList.remove('is-hold-charged');
+    el.classList.remove('is-charging');
+    if (canStartChargingNow()) {
+      beginChargePhase();
+    } else {
+      // 溜め行動の実行中（投げ・跳びアッパー動作中など）は行動が終わるまでゲージを一切溜めない！
+      scheduleWaitUntilChargeable();
+    }
   });
 
   const handleEnd = (e, isCancel = false) => {
     if (activePointerId === null) return;
     if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
     activePointerId = null;
+    stopWaitPoll();
     if (isCancel || isBattleBlockingModalOpen()) {
       if (isCharged) onChargeCancel?.();
       isCharged = false;
@@ -6814,7 +6871,8 @@ bindTapOrHoldActionButton(
   () => activeGame?.actionChargeStart?.('upper'),
   () => activeGame?.actionChargeRelease?.('upper'),
   () => activeGame?.actionChargeCancel?.(),
-  260
+  260,
+  () => (activeGame?.canChargeAction ? activeGame.canChargeAction() : true)
 );
 bindTapOrHoldActionButton(
   'btn-rag-kick',
@@ -6822,7 +6880,8 @@ bindTapOrHoldActionButton(
   () => activeGame?.actionChargeStart?.('throw'),
   () => activeGame?.actionChargeRelease?.('throw'),
   () => activeGame?.actionChargeCancel?.(),
-  260
+  260,
+  () => (activeGame?.canChargeAction ? activeGame.canChargeAction() : true)
 );
 (() => {
   const gBtn = document.getElementById('btn-rag-guard');

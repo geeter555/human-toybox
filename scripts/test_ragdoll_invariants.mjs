@@ -531,7 +531,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   advanceMs(gGuard, 3500);
   const infiniteHoldOk = Boolean(gGuard.p1.action && gGuard.p1.action.kind === 'guard' && gGuard.getActionPhase(gGuard.p1, virtualNowMs).phase === 'active');
   gGuard.triggerAction('p2', 'kick');
-  advanceMs(gGuard, 480);
+  advanceMs(gGuard, 610);
   const crackedHp = gGuard.p1.guardHp;
   gGuard.actionGuardHold(false);
   advanceMs(gGuard, 1100);
@@ -772,7 +772,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   gg.actionGuardHold(true);
   advanceMs(gg, 40);
   gg.triggerAction('p2', 'kick');
-  advanceMs(gg, 480); // キック命中直後(guardHp=1)
+  advanceMs(gg, 610); // キック命中直後(guardHp=1)
   gg.notifySpUI(virtualNowMs);
   const crackedAfterKick = gg.p1.guardHp === 1 && Boolean(events.spUpdates[events.spUpdates.length - 1]?.guardCracked);
   // ガード押しっぱなし＋強制スタンを付与しても回復が止まらず一定速度で進む（1100ms時点で約45〜60%、1200msではまだ回復完了していない！）
@@ -1018,8 +1018,9 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   const { g: gStr } = createMatch('standard', { f1: F_POWER(), f2: F_POWER() });
   const p1MaxS = gStr.p1.hp;
   const p2MaxS = gStr.p2.hp;
-  gStr.triggerAction('p2', 'throw');
   gStr.triggerAction('p1', 'kick');
+  advanceMs(gStr, 250); // 案Bキック520ms vs 投げ270ms を同時活性に合わせる
+  gStr.triggerAction('p2', 'throw');
   advanceMs(gStr, 360);
   const strongClashZeroDmg = gStr.p1.hp === p1MaxS && gStr.p2.hp === p2MaxS && gStr.popups.some((p) => String(p.text).includes('CLASH'));
   gStr.destroy();
@@ -1187,7 +1188,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   // 4) 強単押しキック(14) ＞ 強長押し投げ(12) の役割棲み分け！
   const { g: gK } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
   gK.triggerAction('p1', 'kick');
-  advanceMs(gK, 600);
+  advanceMs(gK, 700);
   const kickDmg = gK.p2.maxHp - gK.p2.hp;
   gK.destroy();
 
@@ -1241,10 +1242,10 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   gb.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
   advanceMs(gb, 40);
   gb.triggerAction('p1', 'kick');
-  advanceMs(gb, 920);
+  advanceMs(gb, 1020);
   gb.p1.x = gb.p2.x - 190;
   gb.triggerAction('p1', 'kick');
-  advanceMs(gb, 500);
+  advanceMs(gb, 620);
   const dizzyDurationOk = (gb.p2.guardBreakStunUntil - virtualNowMs) >= 1800 && (gb.p2.stunUntil - virtualNowMs) >= 1800;
   gb.p2.spGauge = 100;
   const lockedDuringDizzy = !gb.canStartAction(gb.p2, virtualNowMs, 'guard') && !gb.canStartAction(gb.p2, virtualNowMs, 'punch') && !gb.canStartAction(gb.p2, virtualNowMs, 'sp');
@@ -1379,6 +1380,45 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   } finally {
     Math.random = origRand;
   }
+}
+
+// Test 32: v13.12 強キック予備動作案B(520ms)＋強投げ現行維持(270ms)＋溜め行動実行中の先行チャージ完全禁止（投げループ防止）
+{
+  const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  // 1) 発生時間確認：標準強キック=520ms、SPEED強キック=478ms、強投げ=270ms、空中キック=165ms
+  const stdKick = g.getActionTimings(g.p1, 'kick').startupMs;
+  const spdKick = g.getActionTimings(g.p2, 'kick').startupMs;
+  const stdThrow = g.getActionTimings(g.p1, 'throw').startupMs;
+  g.p1.grounded = false;
+  const airKick = g.getActionTimings(g.p1, 'kick').startupMs;
+  g.p1.grounded = true;
+  const timingsOk = stdKick === 520 && spdKick >= 460 && spdKick <= 495 && stdThrow === 270 && airKick === 165;
+
+  // 2) 投げ実行中（発生中・掴み叩きつけactiveThrow中・直後硬直中）は canChargeAction() === false & startCharge() === false！
+  const okIdle = g.canChargeAction(virtualNowMs) && g.startCharge('p1', 'throw', virtualNowMs);
+  const throwStarted = g.releaseCharge('p1', 'throw', virtualNowMs);
+  const blockedDuringStartup = !g.canChargeAction(virtualNowMs) && !g.startCharge('p1', 'throw', virtualNowMs);
+  advanceMs(g, 320); // activeThrow 叩きつけ演出中
+  const blockedDuringActiveThrow = Boolean(g.activeThrow) && !g.canChargeAction(virtualNowMs) && !g.startCharge('p1', 'throw', virtualNowMs);
+  advanceMs(g, 380); // 投げ叩きつけ完了直後の硬直余韻中（160ms内）
+  const blockedDuringPostCooldown = !g.activeThrow && !g.canChargeAction(virtualNowMs) && !g.startCharge('p1', 'throw', virtualNowMs);
+  advanceMs(g, 260); // 投げ行動完全終了後 → 再びチャージ解禁！
+  const unlockedAfterThrowEnd = g.canChargeAction(virtualNowMs) && g.startCharge('p1', 'throw', virtualNowMs);
+  g.cancelCharge('p1', virtualNowMs);
+
+  // 3) 跳びアッパー実行中（跳躍・空中）も着地＆行動終了までチャージ不可！
+  g.triggerAction('p1', 'upper', virtualNowMs);
+  advanceMs(g, 240); // 跳び上がり空中中
+  const blockedDuringUpperAir = !g.p1.grounded && !g.canChargeAction(virtualNowMs) && !g.startCharge('p1', 'upper', virtualNowMs);
+  advanceMs(g, 1300); // 着地＆硬直完了後
+  const unlockedAfterUpperEnd = g.p1.grounded && g.canChargeAction(virtualNowMs);
+  g.destroy();
+
+  check(
+    'v13.12 強キック案B(520ms)＋強投げ現行(270ms)維持＋溜め行動実行中の先行チャージ完全ブロック（投げ・アッパーループ防止）',
+    timingsOk && okIdle && throwStarted && blockedDuringStartup && blockedDuringActiveThrow && blockedDuringPostCooldown && unlockedAfterThrowEnd && blockedDuringUpperAir && unlockedAfterUpperEnd,
+    `timings=${stdKick}/${spdKick}/${stdThrow}/${airKick}, throwLock=${okIdle}/${throwStarted}/${blockedDuringStartup}/${blockedDuringActiveThrow}/${blockedDuringPostCooldown}/${unlockedAfterThrowEnd}, upperLock=${blockedDuringUpperAir}/${unlockedAfterUpperEnd}`
+  );
 }
 
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);

@@ -422,9 +422,9 @@ export class RagdollBrawlGame {
           recoveryMs: Math.max(140, 175 - typeRecoveryBonus)
         };
       }
-      // 強単押し：大振りキック（テンポ良く振れて、かつ弱パンチでしっかり割り込み潰しできる395ms！）
+      // 強単押し：大振りキック（案B：ひし形フラッシュを見てからスマホでも弱パンチで気持ちよく潰せる520ms！）
       return {
-        startupMs: Math.round(Math.max(320, Math.min(445, 395 - spdFast - typeStartupBonus))),
+        startupMs: Math.round(Math.max(445, Math.min(570, 520 - spdFast - typeStartupBonus))),
         activeMs: 205,
         recoveryMs: Math.max(165, 215 - typeRecoveryBonus)
       };
@@ -728,9 +728,25 @@ export class RagdollBrawlGame {
     return true;
   }
 
+  canChargeMove(actor, now = performance.now()) {
+    if (!actor || this.paused || this.readyLocked || this.finished || this.spCutin || this.finishZoom || this.koSequence) return false;
+    if (now < this.roundPauseUntil || actor.hp <= 0) return false;
+    if (this.activeThrow || this.activeRush) return false;
+    if (!actor.grounded) return false;
+    if (now < (actor.stunUntil || 0) || now < (actor.guardBreakStunUntil || 0) || now < (actor.cooldownUntil || 0)) return false;
+    // ガード中だけは長押しタメへ移行可。それ以外の行動（投げ・跳びアッパー・キック・パンチ等）が終わるまでは絶対に溜め不可！
+    if (actor.action && actor.action.kind !== 'guard') return false;
+    return true;
+  }
+
+  canChargeAction(now = performance.now()) {
+    const actor = this.myKey === 'p1' ? this.p1 : this.p2;
+    return this.canChargeMove(actor, now);
+  }
+
   startCharge(targetKey, kind, now = performance.now()) {
     const actor = targetKey === 'p1' ? this.p1 : this.p2;
-    if (!actor || this.paused || this.readyLocked || this.finished || actor.hp <= 0) return false;
+    if (!this.canChargeMove(actor, now)) return false;
     if (kind !== 'upper' && kind !== 'throw') return false;
     // ガード中にタメ始めたらガードを解除して無防備タメ姿勢へ移行
     if (actor.action && actor.action.kind === 'guard') {
@@ -746,7 +762,9 @@ export class RagdollBrawlGame {
   releaseCharge(targetKey, kind, now = performance.now()) {
     const actor = targetKey === 'p1' ? this.p1 : this.p2;
     if (!actor) return false;
-    const chKind = kind || actor.chargingMove?.kind;
+    // 実際に溜めが成立していた場合のみ発動（行動中の早期リリースで即投げループになるのを防止）
+    if (!actor.chargingMove) return false;
+    const chKind = kind || actor.chargingMove.kind;
     actor.chargingMove = null;
     this.notifySpUI(now);
     if (!chKind) return false;
@@ -1508,6 +1526,8 @@ export class RagdollBrawlGame {
           if (p >= 1) {
             this.activeThrow = null;
             th.attacker.angle = 0;
+            th.attacker.action = null;
+            th.attacker.cooldownUntil = Math.max(th.attacker.cooldownUntil || 0, now + 160);
             th.victim.x = Math.max(this.arena.left + 20, Math.min(this.arena.right - 20, th.attacker.x + dir * 125));
             th.victim.y = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - 12;
             this.applyDirectHit(th.attacker, th.victim, 'throw', now, dir);
