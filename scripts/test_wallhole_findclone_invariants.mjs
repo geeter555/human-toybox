@@ -454,8 +454,26 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
       if ((w.holeTop - w.holeBottom) !== 132) tiltedRectClean = false;
     }
     if (w.type === 'tilted_slot') {
-      const rotHalfH = Math.abs(w.holeW * 0.5 * Math.sin(w.tiltRad)) + Math.abs(w.holeH * 0.5 * Math.cos(w.tiltRad));
-      if (w.holeCenterH - rotHalfH < 2 || w.holeCenterH + rotHalfH > 268) tiltedRectClean = false;
+      // v14.8 地上接地面オープン斜めゲート：床貫通＆天井2角が壁内[4, 268]・床入口2点が壁幅[-256, +256]内＆45°一致で地上通過OK！
+      const hw = w.holeW * 0.5;
+      const hh = w.holeH * 0.5;
+      const c = Math.cos(w.tiltRad);
+      const s = Math.sin(w.tiltRad);
+      const tLh = w.holeCenterH + hw * s + hh * c;
+      const tRh = w.holeCenterH - hw * s + hh * c;
+      const lhFL = (-hw * s - w.holeCenterH) / c;
+      const lhFR = (hw * s - w.holeCenterH) / c;
+      const fLx = w.holeX - hw * c + lhFL * s;
+      const fRx = w.holeX + hw * c + lhFR * s;
+      if (tLh < 4 || tLh > 268 || tRh < 4 || tRh > 268 || fLx < -256 || fRx > 256 || fLx >= fRx) {
+        tiltedRectClean = false;
+      }
+      // 地上キャラを穴位置・穴角度へ合わせればジャンプ無しでスッポリ通過OK＆床面(h=2)が開いていること！
+      gMixEsc.lanes.p1.x = w.holeX;
+      gMixEsc.lanes.p1.angle = w.tiltRad;
+      gMixEsc.lanes.p1.jumpY = 0;
+      if (!gMixEsc.evaluateFighterFitsWall(f1, gMixEsc.lanes.p1, w)) tiltedRectClean = false;
+      if (!gMixEsc.isPointInsideCutout((fLx + fRx) * 0.5, 2, w, 0)) tiltedRectClean = false;
     }
     try { gMixEsc.render(virtualNowMs + i * 40); } catch (_) { mixEscRenderOk = false; }
   }

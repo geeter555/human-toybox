@@ -310,14 +310,15 @@ export class WallHoleGame {
     }
 
     if (wall.type === 'tilted_slot') {
-      // 斜め脳カベ穴：回転長方形の穴
+      // v14.8 地上接地面を削った床貫通45°斜めゲート（drawFighterOnDeckのctx.rotateと回転符号を厳密一致！）
       const dx = px - wall.holeX;
       const dh = ph - wall.holeCenterH;
-      const c = Math.cos(-wall.tiltRad);
-      const s = Math.sin(-wall.tiltRad);
+      const c = Math.cos(wall.tiltRad);
+      const s = Math.sin(wall.tiltRad);
       const rx = dx * c - dh * s;
       const rh = dx * s + dh * c;
-      return Math.abs(rx) <= wall.holeW / 2 + pad && Math.abs(rh) <= wall.holeH / 2 + pad;
+      // 2本の斜め平行壁の間かつ天井ライン以下なら床(h=0)まで丸ごと通過可能！
+      return ph >= -pad && Math.abs(rx) <= wall.holeW / 2 + pad && rh <= wall.holeH / 2 + pad;
     }
 
     if (wall.type === 'photo_silhouette') {
@@ -722,13 +723,14 @@ export class WallHoleGame {
       } else if (subKind === 'tilted_slot') {
         const tiltedSnapAngles = [-Math.PI / 4, Math.PI / 4];
         subWall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
-        subWall.holeW = Math.max(114, Math.min(134, Math.round(reqW + 46 - tighten * 0.6)));
+        subWall.holeW = Math.max(118, Math.min(136, Math.round(reqW + 50 - tighten * 0.5)));
         subWall.holeH = 148;
-        const rotHalfH = Math.abs(subWall.holeW * 0.5 * Math.sin(subWall.tiltRad)) + Math.abs(subWall.holeH * 0.5 * Math.cos(subWall.tiltRad));
-        subWall.holeCenterH = Math.max(96, Math.ceil(rotHalfH + 6));
-        subWall.holeX = Math.round((this.rng() - 0.5) * 180);
+        subWall.holeCenterH = 58; // v14.8 地上キャラ重心(54)に合わせた床貫通斜めゲート！
+        const minX = subWall.tiltRad < 0 ? -125 : -85;
+        const maxX = subWall.tiltRad < 0 ? 85 : 125;
+        subWall.holeX = Math.round(minX + this.rng() * (maxX - minX));
         subCpuX = subWall.holeX + (this.rng() - 0.5) * 20;
-        subCpuAng = subWall.tiltRad + (this.rng() - 0.5) * 0.18;
+        subCpuAng = subWall.tiltRad + (this.rng() - 0.5) * 0.14;
       } else if (subKind === 'corner_gap') {
         const side = this.rng() > 0.5 ? 1 : -1;
         subWall.holeX = side * Math.round(RUNWAY_HALF_W - subWall.holeW * 0.5 - 10);
@@ -799,17 +801,18 @@ export class WallHoleGame {
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.2;
     } else {
-      // v14.7 tilted_slot（斜め長方形穴）：45°回転に完全一致＆全4頂点が床(0)〜壁上端(270)内に完全収まる綺麗な幾何学長方形！
+      // v14.8 tilted_slot（地上接地面オープン斜めゲート）：床まで貫通して足元が引っかからない45°斜めトンネル！
       const tiltedSnapAngles = [-Math.PI / 4, Math.PI / 4];
       wall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
-      wall.holeW = Math.max(114, Math.min(134, Math.round(reqW + 46 - tighten * 0.6)));
+      wall.holeW = Math.max(118, Math.min(136, Math.round(reqW + 50 - tighten * 0.5)));
       wall.holeH = 148;
-      const rotHalfH = Math.abs(wall.holeW * 0.5 * Math.sin(wall.tiltRad)) + Math.abs(wall.holeH * 0.5 * Math.cos(wall.tiltRad));
-      wall.holeCenterH = Math.max(96, Math.ceil(rotHalfH + 6));
-      wall.holeX = Math.round((this.rng() - 0.5) * 184);
-      wall.hintText = '45°回転で斜め長方形の穴にフィット！';
-      wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 24;
-      wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.22;
+      wall.holeCenterH = 58;
+      const minX = wall.tiltRad < 0 ? -125 : -85;
+      const maxX = wall.tiltRad < 0 ? 85 : 125;
+      wall.holeX = Math.round(minX + this.rng() * (maxX - minX));
+      wall.hintText = '45°回転で斜めゲートにフィット！';
+      wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
+      wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.16;
     }
 
     // CPU難易度（weak/normal/strong）に応じたミス率カーブ＆移動追従精度！
@@ -2387,58 +2390,72 @@ export class WallHoleGame {
         ctx.closePath();
         ctx.stroke();
       } else {
-        const getTiltedHoleCorners = (zPlane) => {
+        // v14.8 地上接地面オープン斜めゲート（床ラインh=0で厳密クリップした45°斜めトンネル・左右平行＆屋根90°直角！）
+        const getTiltedGatePoints = (zPlane) => {
           const hw = subW.holeW * 0.5;
           const hh = subW.holeH * 0.5;
+          const ch = subW.holeCenterH || 58;
           const c = Math.cos(subW.tiltRad);
           const s = Math.sin(subW.tiltRad);
-          // v14.6: 4頂点を個別に床クランプせず中心Yを安全確保することで、歪みゼロの綺麗な平行長方形を厳密維持！
-          const rotHalfH = Math.abs(hw * s) + Math.abs(hh * c);
-          const safeCenterH = Math.max(rotHalfH + 6, Math.min(H - rotHalfH - 6, subW.holeCenterH || 104));
-          const local = [
-            { x: -hw, h: -hh }, { x: hw, h: -hh },
-            { x: hw, h: hh }, { x: -hw, h: hh }
-          ];
-          return local.map((pt) => {
-            const wx = subW.holeX + pt.x * c - pt.h * s;
-            const wh = safeCenterH + pt.x * s + pt.h * c;
-            return this.project(wx, wh, zPlane, view);
+          const toWorld = (lx, lh) => ({
+            x: subW.holeX + lx * c + lh * s,
+            h: ch - lx * s + lh * c
           });
+          // 左右斜め辺が床(h=0)と交わる厳密な交点（lh = (lx*s - ch) / c）
+          const safeC = Math.abs(c) < 0.2 ? 0.2 : c;
+          const lhFloorL = (-hw * s - ch) / safeC;
+          const lhFloorR = (hw * s - ch) / safeC;
+          const pFL = toWorld(-hw, lhFloorL);
+          const pTL = toWorld(-hw, hh);
+          const pTR = toWorld(hw, hh);
+          const pFR = toWorld(hw, lhFloorR);
+          const clampX = (wx) => Math.max(L + 8, Math.min(R - 8, wx));
+          return [
+            this.project(clampX(pFL.x), 0, zPlane, view),
+            this.project(clampX(pTL.x), Math.max(4, Math.min(H - 6, pTL.h)), zPlane, view),
+            this.project(clampX(pTR.x), Math.max(4, Math.min(H - 6, pTR.h)), zPlane, view),
+            this.project(clampX(pFR.x), 0, zPlane, view)
+          ];
         };
-        const buildWallWithTiltedPath = (zPlane) => {
+        const buildWallWithTiltedGatePath = (zPlane) => {
           const pBL = this.project(L, 0, zPlane, view);
           const pBR = this.project(R, 0, zPlane, view);
           const pTR = this.project(R, H, zPlane, view);
           const pTL = this.project(L, H, zPlane, view);
-          const hc = getTiltedHoleCorners(zPlane);
+          const [gFL, gTL, gTR, gFR] = getTiltedGatePoints(zPlane);
           ctx.beginPath();
-          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y);
-          ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
-          ctx.closePath();
-          ctx.moveTo(hc[0].x, hc[0].y); ctx.lineTo(hc[1].x, hc[1].y);
-          ctx.lineTo(hc[2].x, hc[2].y); ctx.lineTo(hc[3].x, hc[3].y);
+          ctx.moveTo(pBL.x, pBL.y);
+          ctx.lineTo(pTL.x, pTL.y);
+          ctx.lineTo(pTR.x, pTR.y);
+          ctx.lineTo(pBR.x, pBR.y);
+          ctx.lineTo(gFR.x, gFR.y);
+          ctx.lineTo(gTR.x, gTR.y);
+          ctx.lineTo(gTL.x, gTL.y);
+          ctx.lineTo(gFL.x, gFL.y);
           ctx.closePath();
         };
         for (let layer = 4; layer >= 1; layer--) {
-          buildWallWithTiltedPath(wz + (WALL_THICK_Z * layer) / 4);
+          buildWallWithTiltedGatePath(wz + (WALL_THICK_Z * layer) / 4);
           ctx.fillStyle = wPal.side;
-          ctx.fill('evenodd');
+          ctx.fill();
         }
-        buildWallWithTiltedPath(wz);
+        buildWallWithTiltedGatePath(wz);
         const botP = this.project(0, 0, wz, view);
         ctx.fillStyle = wPal.front;
-        ctx.fill('evenodd');
+        ctx.fill();
         ctx.strokeStyle = 'rgba(28, 16, 59, 0.22)';
         ctx.lineWidth = Math.max(1.2, 2.2 * botP.p);
         ctx.stroke();
 
-        const hc = getTiltedHoleCorners(wz);
+        // 床面は開け、斜めゲートの3辺（左斜め→屋根→右斜め）のみ太線白縁取り！
+        const [gFL, gTL, gTR, gFR] = getTiltedGatePoints(wz);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = Math.max(3.8, 8.6 * botP.p);
         ctx.beginPath();
-        ctx.moveTo(hc[0].x, hc[0].y); ctx.lineTo(hc[1].x, hc[1].y);
-        ctx.lineTo(hc[2].x, hc[2].y); ctx.lineTo(hc[3].x, hc[3].y);
-        ctx.closePath();
+        ctx.moveTo(gFL.x, gFL.y);
+        ctx.lineTo(gTL.x, gTL.y);
+        ctx.lineTo(gTR.x, gTR.y);
+        ctx.lineTo(gFR.x, gFR.y);
         ctx.stroke();
       }
       ctx.restore();
