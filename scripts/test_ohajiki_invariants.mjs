@@ -205,6 +205,14 @@ function stepGameFrame(game, nowMs) {
         Matter.Body.setVelocity(f, f._pendingPostStepVel);
         f._pendingPostStepVel = null;
       }
+      if (typeof f._capReboundSpeed === 'number') {
+        const curSpd = Matter.Body.getSpeed(f);
+        if (curSpd > f._capReboundSpeed && curSpd > 0.01) {
+          const ratio = f._capReboundSpeed / curSpd;
+          Matter.Body.setVelocity(f, { x: f.velocity.x * ratio, y: f.velocity.y * ratio });
+        }
+        f._capReboundSpeed = null;
+      }
       if (typeof f._pendingPostStepAngVel === 'number') {
         Matter.Body.setAngularVelocity(f, f._pendingPostStepAngVel);
         f._pendingPostStepAngVel = null;
@@ -281,8 +289,8 @@ function assert(cond, msg) {
 
 console.log('=== おはじきスマッシュ 物理・必殺・フィニッシュズーム自動回帰テスト ===');
 
-// --- TEST 1: WEIGHT 金剛アーマー（通常MAXショット被弾でも25%吹っ飛びで鉄壁耐え＆詐欺ズームなし！） ---
-test('WEIGHT 金剛アーマー：通常フルパワー被弾で真の25%吹っ飛び（未発動時より大幅軽減＋場外しない＋詐欺ズームなし）', () => {
+// --- TEST 1: WEIGHT 金剛アーマー（通常MAXショット被弾でも35%吹っ飛びで鉄壁耐え＆詐欺ズームなし！） ---
+test('WEIGHT 金剛アーマー：通常フルパワー被弾で真の35%吹っ飛び（未発動時より大幅軽減＋場外しない＋詐欺ズームなし）', () => {
   const runCase = (withArmor) => {
     virtualNowMs += 2000;
     const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
@@ -324,12 +332,12 @@ test('WEIGHT 金剛アーマー：通常フルパワー被弾で真の25%吹っ�
   assert(normalRes.p2Out, `未発動時は穴抜けKOになる想定 (maxSpd=${normalRes.maxDefSpd.toFixed(1)}, dist=${normalRes.endDist.toFixed(0)})`);
   assert(!armorRes.p2Out, `アーマー発動中は耐え切るべきなのに場外した (maxSpd=${armorRes.maxDefSpd.toFixed(1)}, dist=${armorRes.endDist.toFixed(0)})`);
   assert(!armorRes.zoom, 'アーマー発動中にフィニッシュズームが誤発動した');
-  assert(armorRes.maxDefSpd <= normalRes.maxDefSpd * 0.35, `アーマー吹っ飛び速度が大きすぎる (armor=${armorRes.maxDefSpd.toFixed(1)} vs normal=${normalRes.maxDefSpd.toFixed(1)})`);
-  assert(armorRes.endDmg - 75 <= 10, `アーマー被弾ダメージ軽減が効いていない (+${armorRes.endDmg - 75}%)`);
+  assert(armorRes.maxDefSpd <= normalRes.maxDefSpd * 0.45, `アーマー吹っ飛び速度が大きすぎる (armor=${armorRes.maxDefSpd.toFixed(1)} vs normal=${normalRes.maxDefSpd.toFixed(1)})`);
+  assert(armorRes.endDmg - 75 <= 14, `アーマー被弾ダメージ軽減が効いていない (+${armorRes.endDmg - 75}%)`);
 });
 
-// --- TEST 2: WEIGHT 金剛アーマー（POWER必殺直撃でも25%吹っ飛びで耐え切る） ---
-test('WEIGHT 金剛アーマー：POWER必殺ショット直撃でも場外せず25%ダメージ＆速度に軽減', () => {
+// --- TEST 2: WEIGHT 金剛アーマー（POWER必殺直撃でも35%吹っ飛びで耐え切る） ---
+test('WEIGHT 金剛アーマー：POWER必殺ショット直撃でも場外せず35%ダメージ＆速度に軽減', () => {
   const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
   Matter.Body.setPosition(g.p1, { x: CENTER, y: ARENA_Y + 140 });
   Matter.Body.setPosition(g.p2, { x: CENTER, y: ARENA_Y + 10 });
@@ -341,7 +349,7 @@ test('WEIGHT 金剛アーマー：POWER必殺ショット直撃でも場外せ�
   const res = runUntilSettledOrOut(g, 110);
   assert(!res.p2Out, 'WEIGHTアーマー中にPOWER必殺で場外してしまった');
   assert(!res.zoomTriggered, 'WEIGHTアーマー中にフィニッシュズームが誤発動した');
-  assert(g.p2.damage - 50 <= 22, `WEIGHTアーマーの必殺ダメージ軽減が弱い (+${g.p2.damage - 50}%)`);
+  assert(g.p2.damage - 50 <= 26, `WEIGHTアーマーの必殺ダメージ軽減が弱い (+${g.p2.damage - 50}%)`);
 });
 
 // --- TEST 3: ROLL ジャイアントスイング（開いた穴あり＋障害物・石床・オフセンターでも100%穴へ撃墜！） ---
@@ -384,31 +392,31 @@ test('ROLL ジャイアントスイング：開いた穴＋進路上バンパー
   }
 });
 
-// --- TEST 4: POWER 必殺 黄金バランス（35%以上は無傷壁ブチ抜きKO、20%は壁破壊＋崖際セーフ＆ズーム無し） ---
-test('POWER 必殺：35%以上は無傷壁ブチ抜きKO＋フィニッシュズーム、20%は崖際セーフ＋ズーム無し', () => {
-  // 40% → KO
+// --- TEST 4: POWER 必殺 黄金バランス（42%以上は無傷壁ブチ抜きKO、35%以下は壁破壊＋崖際セーフ＆ズーム無し） ---
+test('POWER 必殺：42%以上は無傷壁ブチ抜きKO＋フィニッシュズーム、30%は崖際セーフ＋ズーム無し', () => {
+  // 45% → KO
   const gKO = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
   Matter.Body.setPosition(gKO.p1, { x: CENTER, y: ARENA_Y + 140 });
   Matter.Body.setPosition(gKO.p2, { x: CENTER, y: ARENA_Y });
   gKO.p1.spGauge = 100;
-  gKO.p2.damage = 40;
+  gKO.p2.damage = 45;
   const s1 = gKO.computeVelocityForShot(gKO.p1, 0, -124, 124, true);
   gKO.applyShotToActor(gKO.p1, { ...s1, spUsed: true });
   const rKO = runUntilSettledOrOut(gKO, 120);
-  assert(rKO.p2Out, 'POWER必殺(40%)で無傷壁をブチ抜けなかった');
-  assert(rKO.zoomTriggered, 'POWER必殺(40%)の確定KOでフィニッシュズームが出なかった');
+  assert(rKO.p2Out, 'POWER必殺(45%)で無傷壁をブチ抜けなかった');
+  assert(rKO.zoomTriggered, 'POWER必殺(45%)の確定KOでフィニッシュズームが出なかった');
 
-  // 20% → 壁破壊＋崖際セーフ（ズーム誤発動ゼロ！）
+  // 30% → 壁破壊＋崖際セーフ（ズーム誤発動ゼロ！）
   const gSave = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
   Matter.Body.setPosition(gSave.p1, { x: CENTER, y: ARENA_Y + 140 });
   Matter.Body.setPosition(gSave.p2, { x: CENTER, y: ARENA_Y });
   gSave.p1.spGauge = 100;
-  gSave.p2.damage = 20;
+  gSave.p2.damage = 30;
   const s2 = gSave.computeVelocityForShot(gSave.p1, 0, -124, 124, true);
   gSave.applyShotToActor(gSave.p1, { ...s2, spUsed: true });
   const rSave = runUntilSettledOrOut(gSave, 120);
-  assert(!rSave.p2Out, 'POWER必殺(20%)で序盤なのに即死してしまった');
-  assert(!rSave.zoomTriggered, 'POWER必殺(20%)崖際セーフなのにフィニッシュズームが詐欺発動した！');
+  assert(!rSave.p2Out, 'POWER必殺(30%)で序盤なのに即死してしまった');
+  assert(!rSave.zoomTriggered, 'POWER必殺(30%)崖際セーフなのにフィニッシュズームが詐欺発動した！');
 });
 
 // --- TEST 5: SPEED 必殺（1.8倍爆速＆2回壁反射ノー破壊＆トンネリング0件＆威力はPOWER未満） ---
@@ -485,8 +493,8 @@ test('フィニッシュズーム整合性：ランダム60パターンの激突
   assert(zoomCount >= 3, `テスト試行でズーム自体が少なすぎる (${zoomCount}件)`);
 });
 
-// --- TEST 7: ROLL ジャイアントスイング vs WEIGHT 金剛アーマー（25%軽減で生存＆詐欺ズームゼロ） ---
-test('ROLL 必殺 vs WEIGHT 金剛アーマー：投げられても25%軽減で場外せず詐欺ズームも出ない', () => {
+// --- TEST 7: ROLL ジャイアントスイング vs WEIGHT 金剛アーマー（35%軽減で生存＆詐欺ズームゼロ） ---
+test('ROLL 必殺 vs WEIGHT 金剛アーマー：投げられても35%軽減で場外せず詐欺ズームも出ない', () => {
   virtualNowMs += 2000;
   const g = createTestGame(F_ROLL, F_WEIGHT, { clearObstacles: true });
   const holeWall = g.walls[7];
@@ -506,7 +514,7 @@ test('ROLL 必殺 vs WEIGHT 金剛アーマー：投げられても25%軽減で�
   const res = runUntilSettledOrOut(g, 110);
   assert(!res.p2Out, 'WEIGHTアーマー発動中なのにジャイアントスイングで場外してしまった');
   assert(!res.zoomTriggered, 'WEIGHTアーマー発動中なのにフィニッシュズームが誤発動した');
-  assert(g.p2.damage - 40 <= 12, `ROLL投げダメージの25%軽減が効いていない (+${g.p2.damage - 40}%)`);
+  assert(g.p2.damage - 40 <= 15, `ROLL投げダメージの35%軽減が効いていない (+${g.p2.damage - 40}%)`);
 });
 
 // --- TEST 8: ROLL ジャイアントスイング 黄金バランス（全壁無傷0%は壁破壊＋崖際セーフ／60%は貫通KO） ---
@@ -642,7 +650,7 @@ test('全サイズ×全ステージ×全カオス横断45パターン：NaN座�
     if (useSp) g.p1.spGauge = 100;
     const shot = g.computeVelocityForShot(g.p1, Math.cos(ang) * 118, Math.sin(ang) * 118, 118, useSp);
     g.applyShotToActor(g.p1, { ...shot, spUsed: useSp });
-    const res = runUntilSettledOrOut(g, 140);
+    const res = runUntilSettledOrOut(g, stages[i % 3] === 'ice' ? 480 : 180);
     assert(Number.isFinite(g.p1.position.x) && Number.isFinite(g.p2.position.x), `NaN座標発生 (i=${i})`);
     if (res.zoomTriggered && !res.p2Out) {
       falseZooms++;
@@ -1065,6 +1073,67 @@ test('モバイル touchcancel 安全解除：windowへtouchcancelを登録しde
     globalThis.window.addEventListener = origAdd;
     globalThis.window.removeEventListener = origRem;
   }
+});
+
+// --- TEST 28: ルーレット2周ゆっくり回転＆速度上限20 ＆ ハリセン速度緩和(12〜21) ---
+test('ルーレット2周ゆっくり回転(上限速度20) ＆ ハリセン張り飛ばし速度緩和(12〜21)', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  g.roulettePads.push({ x: CENTER, y: ARENA_Y, r: 42, displayAngle: 0, idx: 0 });
+  Matter.Body.setPosition(g.p1, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setVelocity(g.p1, { x: 35, y: 0 });
+  g.checkRoulettePads(virtualNowMs);
+  assert(Boolean(g.p1.rouletteHold), 'ルーレットに乗ったのにrouletteHoldが開始されなかった');
+  assert(g.p1.rouletteHold.dur >= 1000, `ルーレット回転時間が短すぎる (${g.p1.rouletteHold.dur}ms)`);
+  assert(g.p1.rouletteHold.totalSweep >= Math.PI * 4 && g.p1.rouletteHold.totalSweep < Math.PI * 6 + 0.01, `ルーレット回転量が2周基準でない (${(g.p1.rouletteHold.totalSweep / (Math.PI * 2)).toFixed(2)}周)`);
+  assert(g.p1.rouletteHold.savedSpeed <= 20.01, `ルーレット射出速度上限20を超過 (${g.p1.rouletteHold.savedSpeed})`);
+  g.p1.rouletteHold = null;
+
+  g.harisens.push({ x: CENTER + 120, y: ARENA_Y, r: 46, angle: 0, swingAt: 0 });
+  Matter.Body.setPosition(g.p2, { x: CENTER + 120, y: ARENA_Y });
+  Matter.Body.setVelocity(g.p2, { x: 28, y: 0 });
+  g.checkHarisens(virtualNowMs);
+  const hSpd = Matter.Body.getSpeed(g.p2);
+  assert(hSpd >= 11.5 && hSpd <= 21.5, `ハリセン張り飛ばし速度が12〜21の範囲外 (${hSpd.toFixed(1)})`);
+});
+
+// --- TEST 29: R2移行時の勝者50%半減引継ぎ ＆ R2開幕1手目SPの無傷壁貫通防止 ---
+test('R2移行時の勝者ダメージ50%半減引継ぎ ＆ R2開幕1手目SPの崖際セーフ保証', () => {
+  virtualNowMs += 2000;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  g.p1.damage = 84;
+  g.p2.damage = 60;
+  g.triggerRoundDecision('p2', virtualNowMs);
+  assert(Boolean(g.koSequence), 'KOシーケンスが開始されなかった');
+  virtualNowMs += 3000;
+  g.updateKoAndRespawnSequence(virtualNowMs);
+  assert(g.p1.damage === 42, `勝者P1のダメージが50%半減されていない (expected 42, got ${g.p1.damage})`);
+  assert(g.p2.damage === 0, `敗者P2のダメージが0にリセットされていない (${g.p2.damage})`);
+
+  // R2開幕1手目（currentRound=2, roundTurnCount=0）に60%相手へPOWER SP直撃しても無傷壁は崖際セーフ！
+  g.koSequence = null;
+  g.currentRound = 2;
+  g.roundTurnCount = 0;
+  Matter.Body.setPosition(g.p1, { x: CENTER, y: ARENA_Y + 140 });
+  Matter.Body.setPosition(g.p2, { x: CENTER, y: ARENA_Y });
+  g.p1.spGauge = 100;
+  g.p2.damage = 60;
+  const spShot = g.computeVelocityForShot(g.p1, 0, -124, 124, true);
+  g.applyShotToActor(g.p1, { ...spShot, spUsed: true });
+  const rOpen = runUntilSettledOrOut(g, 120);
+  assert(!rOpen.p2Out, 'R2開幕1手目SPで無傷壁貫通即死してしまった');
+});
+
+// --- TEST 30: CPU難易度3段階（weak / normal / strong）設定と挙動差別化 ---
+test('CPU難易度3段階（weak / normal / strong）：設定保持と出力・精度レンジの差別化', () => {
+  const gW = new OhajikiGame(makeStubCanvas(), F_POWER, F_WEIGHT, {}, { cpuDifficulty: 'weak', matchSeed: 42 });
+  const gN = new OhajikiGame(makeStubCanvas(), F_POWER, F_WEIGHT, {}, { cpuDifficulty: 'normal', matchSeed: 42 });
+  const gS = new OhajikiGame(makeStubCanvas(), F_POWER, F_WEIGHT, {}, { cpuDifficulty: 'strong', matchSeed: 42 });
+  assert(gW.cpuDifficulty === 'weak' && gN.cpuDifficulty === 'normal' && gS.cpuDifficulty === 'strong', 'cpuDifficulty の初期化に失敗');
+  const pullW = gW.computeCpuAimVector().pullDist;
+  const pullS = gS.computeCpuAimVector().pullDist;
+  assert(Number.isFinite(pullW) && pullW > 0 && Number.isFinite(pullS) && pullS > 0, 'CPUショットベクトル算出に失敗');
+  gW.destroy(); gN.destroy(); gS.destroy();
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);

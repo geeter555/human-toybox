@@ -345,6 +345,14 @@ let ohajikiStageTheme = 'standard'; // 'standard' | 'ice' | 'stone'
 let ohajikiSizeMode = 'normal'; // 'mini' | 'normal' | 'big'
 let ohajikiChaosMode = 'standard';
 let ohajikiStyleTier = 'normal';
+const CPU_DIFF_STORAGE_KEY = 'nb_ohajiki_cpu_diff_v1';
+let ohajikiCpuDifficulty = (() => {
+  try {
+    const saved = localStorage.getItem(CPU_DIFF_STORAGE_KEY);
+    if (saved === 'weak' || saved === 'strong') return saved;
+  } catch (_) {}
+  return 'normal';
+})();
 let gpCourseMode = '3';
 
 // GAME 02 実写人間タワーバトル設定
@@ -827,6 +835,9 @@ function syncRuleButtonsUI() {
     const sizeStr = ohajikiSizeMode === 'big' ? ' / デカキャラ' : (ohajikiSizeMode === 'mini' ? ' / ミニキャラ' : '');
     const trapCount = ohajikiChaosMode === 'gimmick_hell' ? 18 : (GIMMICK_PRESETS[ohajikiGimmickDensity]?.total || 8);
     const dStr = `罠:${trapCount}個`;
+    const cpuDiffStr = playMode === 'single'
+      ? ` / CPU:${ohajikiCpuDifficulty === 'weak' ? 'よわい' : (ohajikiCpuDifficulty === 'strong' ? 'つよい' : 'ふつう')}`
+      : '';
     const estMin = ohajikiChaosMode === 'hundred_slash'
       ? '約3〜5分'
       : ohajikiTargetWins <= 1
@@ -836,7 +847,7 @@ function syncRuleButtonsUI() {
           : ohajikiTargetWins === 3
             ? '約2分'
             : '約3分';
-    sumChip.textContent = `${wStr} / ${stStr}${sizeStr} / ${dStr} / ${estMin}`;
+    sumChip.textContent = `${wStr} / ${stStr}${sizeStr} / ${dStr}${cpuDiffStr} / ${estMin}`;
   }
 
   document.querySelectorAll('.gp-course-btn').forEach((b) => {
@@ -873,6 +884,11 @@ function syncRuleButtonsUI() {
   });
   document.querySelectorAll('.bigmode-opt-btn').forEach((b) => {
     b.classList.toggle('active-tool', b.dataset.sizemode === ohajikiSizeMode);
+  });
+  const cpuDiffSubblock = document.getElementById('cpu-diff-rule-subblock');
+  if (cpuDiffSubblock) cpuDiffSubblock.classList.toggle('hidden', playMode !== 'single');
+  document.querySelectorAll('.cpu-diff-opt-btn').forEach((b) => {
+    b.classList.toggle('active-tool', b.dataset.cpudiff === ohajikiCpuDifficulty);
   });
 
   // タワーバトル設定UIの同期
@@ -2800,6 +2816,15 @@ document.querySelectorAll('.bigmode-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const sz = btn.dataset.sizemode;
     ohajikiSizeMode = (sz === 'mini' || sz === 'big') ? sz : 'normal';
+    syncRuleButtonsUI();
+  });
+});
+
+document.querySelectorAll('.cpu-diff-opt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const d = btn.dataset.cpudiff;
+    ohajikiCpuDifficulty = (d === 'weak' || d === 'strong') ? d : 'normal';
+    try { localStorage.setItem(CPU_DIFF_STORAGE_KEY, ohajikiCpuDifficulty); } catch (_) {}
     syncRuleButtonsUI();
   });
 });
@@ -6215,6 +6240,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     p2AvatarImg,
     targetWins: ohajikiTargetWins,
     gimmickDensity: ohajikiGimmickDensity,
+    cpuDifficulty: ohajikiCpuDifficulty,
     turnMode: 'turn',
     stageTheme: ohajikiStageTheme,
     sizeMode: ohajikiSizeMode,

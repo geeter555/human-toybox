@@ -74,6 +74,12 @@ const RESPAWN_PREP_MS = 1050;      // ROUND X 横スライドカットイン時�
 const RESPAWN_FIGHT_MS = 850;      // FIGHT!! 横スライドカットイン時間
 const KO_TOTAL_SEQUENCE_MS = KO_SPOTLIGHT_MS + RESPAWN_PREP_MS + RESPAWN_FIGHT_MS; // 合計 4.25秒
 
+export const CPU_DIFFICULTIES = {
+  weak: { id: 'weak', label: 'よわい', desc: 'ミス多め・のんびり対戦' },
+  normal: { id: 'normal', label: 'ふつう', desc: 'ちょうどいい白熱バランス' },
+  strong: { id: 'strong', label: 'つよい', desc: '物理予測＆穴狙いガチCPU' }
+};
+
 export const SP_SKILL_TYPES = {
   power: {
     id: 'power',
@@ -83,7 +89,7 @@ export const SP_SKILL_TYPES = {
     statLabel: 'POWER最強',
     color: '#ff2a5f',
     subColor: '#ff8800',
-    desc: '超高威力＆当たった敵もギミック＆壁を粉砕！35%以上で貫通KO！'
+    desc: '超高威力＆当たった敵もギミック＆壁を粉砕！42%以上で貫通KO！'
   },
   weight: {
     id: 'weight',
@@ -93,7 +99,7 @@ export const SP_SKILL_TYPES = {
     statLabel: 'WEIGHT最強',
     color: '#f59e0b',
     subColor: '#ffe047',
-    desc: '強力打撃＋次の相手ターン吹っ飛び率25%アーマー！'
+    desc: '強力打撃＋次の相手ターン吹っ飛び率35%アーマー！'
   },
   speed: {
     id: 'speed',
@@ -278,6 +284,10 @@ export class OhajikiGame {
     this.gimmickConfig = this.chaosMode === 'gimmick_hell'
       ? HELL_GIMMICK_CONFIG
       : GIMMICK_PRESETS[this.gimmickDensity];
+    this.cpuDifficulty = (opts.cpuDifficulty === 'weak' || opts.cpuDifficulty === 'strong')
+      ? opts.cpuDifficulty
+      : 'normal';
+    this._selfWallSaveUsed = false;
 
     // 試合全体の制限時間なし！ターン経過でサドンデス＆外周リング縮小
     this.climaxTriggered = false;
@@ -1393,22 +1403,26 @@ export class OhajikiGame {
       } else if (heavyBreak && fighterBody) {
         const outX = Math.cos(wall.theta);
         const outY = Math.sin(wall.theta);
-        // 敵に触れていない自ショット（撃った本人）が壁を壊した場合は外へ放り出さず安全に内側へバウンド！
-        const isUntouchedSelfShooter =
+        // 撃った本人（攻撃側）が壁を壊して外へ吸い込まれる理不尽自爆を防止：
+        // ・敵未接触時は常に安全バウンド
+        // ・敵接触後の反動による壁割れも1ターンに1回だけ内側へ安全バウンド（すでに開いた穴へのダイブは通常落下）
+        const isActiveShooter =
           this.turnMode === 'turn' &&
-          fighterBody.label === this.activeShotTurnShooter &&
-          !this.fighterTouchedDuringTurn;
-        if (isUntouchedSelfShooter) {
+          fighterBody.label === this.activeShotTurnShooter;
+        const isUntouchedSelfShooter = isActiveShooter && !this.fighterTouchedDuringTurn;
+        const isReboundSelfSave = isActiveShooter && this.fighterTouchedDuringTurn && !this._selfWallSaveUsed;
+        if (isUntouchedSelfShooter || isReboundSelfSave) {
+          if (isReboundSelfSave) this._selfWallSaveUsed = true;
           const safeR = WALL_RADIUS - 36;
           const curAng = Math.atan2(fighterBody.position.y - ARENA_Y, fighterBody.position.x - CENTER);
           Matter.Body.setPosition(fighterBody, {
             x: CENTER + Math.cos(curAng) * safeR,
             y: ARENA_Y + Math.sin(curAng) * safeR
           });
-          const saveVel = { x: -outX * 4.5, y: -outY * 4.5 };
+          const saveVel = { x: -outX * 4.2, y: -outY * 4.2 };
           Matter.Body.setVelocity(fighterBody, saveVel);
           fighterBody._pendingPostStepVel = saveVel;
-          this.addPopup('壁粉砕!!', wall.position.x, wall.position.y - 26, '#ffe047');
+          this.addPopup(isReboundSelfSave ? '壁セーフ!' : '壁粉砕!!', wall.position.x, wall.position.y - 26, '#ffe047');
         } else {
           const pVel = { x: outX * Math.max(15, speed * 0.88), y: outY * Math.max(15, speed * 0.88) };
           Matter.Body.setVelocity(fighterBody, pVel);
@@ -1586,8 +1600,8 @@ export class OhajikiGame {
           }
           // W-3 金剛アーマー中は分身衝突でも吹っ飛ばされない！
           if ((realBody.armorTurns || 0) > 0) {
-            realBody._pendingPostStepVel = { x: realBody.velocity.x * 0.25, y: realBody.velocity.y * 0.25 };
-            realBody._pendingPostStepAngVel = (realBody.angularVelocity || 0) * 0.25;
+            realBody._pendingPostStepVel = { x: realBody.velocity.x * 0.35, y: realBody.velocity.y * 0.35 };
+            realBody._pendingPostStepAngVel = (realBody.angularVelocity || 0) * 0.35;
           }
           const cAng = Math.atan2(realBody.position.y - cloneBody.position.y, realBody.position.x - cloneBody.position.x);
           this.triggerJellySquash(cloneBody, cAng, 0.95);
@@ -1680,10 +1694,10 @@ export class OhajikiGame {
           const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, speedCalcSpd - 22) * 0.18) : 0;
           let spBonusDmg = 22;
           if (spType === 'power') spBonusDmg = 28;
-          // SPEEDは最大2壁反射でもPOWER(+28%)には届かない上限+25%に調整
-          else if (spType === 'speed') spBonusDmg = Math.min(25, 17 + speedVelDmgBonus + speedBounces * 3);
+          // SPEEDは最大2壁反射でPOWER(+28%)に迫る+27%上限（ハイリスクに見合うリターン）
+          else if (spType === 'speed') spBonusDmg = Math.min(27, 18 + speedVelDmgBonus + speedBounces * 4);
           const hasArmor = (defender.armorTurns || 0) > 0;
-          const armorMult = hasArmor ? 0.25 : 1.0;
+          const armorMult = hasArmor ? 0.35 : 1.0;
           const multiHitDmgScale = isSpHit ? 1.0 : (this.comboHits <= 1 ? 1.0 : (this.comboHits === 2 ? 0.55 : 0.32));
           const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * multiHitDmgScale * armorMult));
           defender.damage = Math.min(300, defender.damage + dmgGain);
@@ -1693,7 +1707,7 @@ export class OhajikiGame {
           if (hasArmor) {
             defender.armorHitRippleAt = now;
             this.shockRings.push({ x: defender.position.x, y: defender.position.y, maxR: 118, color: '#ffe047', born: now, dur: 380 });
-            this.addPopup('ヨロイ25%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
+            this.addPopup('ヨロイ35%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
           }
           // 衝突方向への方向性キックバック付き Trauma² シェイク！
           this.camShake?.add(
@@ -1719,9 +1733,9 @@ export class OhajikiGame {
             if (spType === 'power') {
               spKnockMult = 2.55;
             } else if (spType === 'speed') {
-              // SPEED必殺：速度が乗るほど強化されるが、最大でもPOWER(2.55x)未満の2.42x上限に調整
-              const speedVelKnockScale = 1 + Math.min(0.18, Math.max(0, speedCalcSpd - 22) * 0.0055);
-              spKnockMult = Math.min(2.42, 2.05 * speedVelKnockScale);
+              // SPEED必殺：速度が乗るほど強化され、最大2反射でPOWER(2.55x)に肉薄する2.50x上限！
+              const speedVelKnockScale = 1 + Math.min(0.22, Math.max(0, speedCalcSpd - 22) * 0.0065);
+              spKnockMult = Math.min(2.50, 2.10 * speedVelKnockScale);
             } else {
               spKnockMult = 2.22;
             }
@@ -1754,18 +1768,18 @@ export class OhajikiGame {
           let nextDefVy;
           if (hasArmor) {
             // W-3 金剛アーマー完全保証：Matter.jsの弾性反発ソルバーによる上書きを完全に遮断し、
-            // 通常ショット・必殺ショット問わず「真の吹っ飛び25%（鉄壁の重戦車挙動）」を確定適用する！
+            // 通常ショット・必殺ショット問わず「真の吹っ飛び35%（重戦車アーマー挙動）」を確定適用する！
             const estUnarmoredSpd = isSpHit
               ? bonusKnockRaw
               : Math.min(maxCap, impactSpd * 0.80 + bonusKnockRaw);
-            const armoredSpd = Math.min(isSpHit ? 12.0 : 7.2, Math.max(1.8, estUnarmoredSpd * 0.25));
-            nextDefVx = defender.velocity.x * 0.25 + (nx / nLen) * armoredSpd;
-            nextDefVy = defender.velocity.y * 0.25 + (ny / nLen) * armoredSpd;
+            const armoredSpd = Math.min(isSpHit ? 12.4 : 7.6, Math.max(2.0, estUnarmoredSpd * 0.30));
+            nextDefVx = defender.velocity.x * 0.30 + (nx / nLen) * armoredSpd;
+            nextDefVy = defender.velocity.y * 0.30 + (ny / nLen) * armoredSpd;
             Matter.Body.setVelocity(defender, { x: nextDefVx, y: nextDefVy });
             defender._pendingPostStepVel = { x: nextDefVx, y: nextDefVy };
-            // 攻撃側が通常弾きで鉄壁アーマーにぶつかった時は、硬い壁に跳ね返る手応えを演出！
+            // 攻撃側が通常弾きで鉄壁アーマーにぶつかった時は、硬い壁に跳ね返る手応えを演出（自爆しにくい速度上限クランプ付き）
             if (!isSpHit) {
-              const bounceBack = Math.min(14, Math.max(4.5, impactSpd * 0.44));
+              const bounceBack = Math.min(11.5, Math.max(4.5, impactSpd * 0.38));
               const atkReb = { x: -(nx / nLen) * bounceBack, y: -(ny / nLen) * bounceBack };
               Matter.Body.setVelocity(attacker, atkReb);
               attacker._pendingPostStepVel = atkReb;
@@ -1777,18 +1791,23 @@ export class OhajikiGame {
             // 必殺ヒット時はMatter.jsの衝突ソルバーに吹っ飛び速度が減衰されないようサブステップ直後にも確定適用！
             if (isSpHit) {
               defender._pendingPostStepVel = { x: nextDefVx, y: nextDefVy };
+            } else if (this.turnMode === 'turn' && attacker.label === this.activeShotTurnShooter) {
+              // 通常ヒット時の理不尽ピンボール自爆を抑制：攻撃側の衝突直後リバウンド速度を適正上限へクランプ！
+              attacker._capReboundSpeed = this.stageTheme === 'ice' ? 11.5 : 13.0;
             }
           }
 
-          // 黄金バランス：必殺被弾相手に壁破壊属性を付与（POWERは35%以上、SPEEDは反射数に応じ50/40/30%以上、他は50%以上で無傷壁貫通！）
-          // ※ただしWEIGHT金剛アーマー発動中は吹っ飛び25%で耐え切る鉄壁仕様のため、強制壁ブチ抜き属性を付与しない！
+          // 黄金バランス：必殺被弾相手に壁破壊属性を付与（POWERは42%以上、SPEEDは反射数に応じ50/44/38%以上、他は50%以上で無傷壁貫通！）
+          // ※R2以降の開幕1手目(roundTurnCount===0)は無傷壁貫通を崖際セーフに抑え、1回も触れず開幕即死を防止！
+          // ※ただしWEIGHT金剛アーマー発動中は吹っ飛び35%で耐え切る仕様のため、強制壁ブチ抜き属性を付与しない！
           if (isSpHit && !hasArmor) {
             let pierceThreshold = 50;
-            if (spType === 'power') pierceThreshold = 35;
-            else if (spType === 'speed') pierceThreshold = speedBounces >= 2 ? 40 : (speedBounces >= 1 ? 45 : 50);
+            if (spType === 'power') pierceThreshold = 42;
+            else if (spType === 'speed') pierceThreshold = speedBounces >= 2 ? 34 : (speedBounces >= 1 ? 38 : 44);
+            const isR2OpeningShot = this.currentRound >= 2 && this.roundTurnCount === 0;
             defender.spVictim = {
               until: now + 2600,
-              canPierceIntactWall: preHitDamage >= pierceThreshold,
+              canPierceIntactWall: !isR2OpeningShot && preHitDamage >= pierceThreshold,
               spType
             };
             if (spType === 'power') {
@@ -2244,7 +2263,7 @@ export class OhajikiGame {
           const otherHold = (b === this.p1 ? this.p2 : this.p1)?.rouletteHold;
           if (otherHold && otherHold.pad === pad) continue;
 
-          // P2Pオンラインでも両端末で一致する疑似ランダム方向を抽選！
+          // P2Pオンラインでも両端末で一致する疑似ランダム方向を抽選（開いた穴も含む完全360°で一発逆転のハラハラ！）
           this.rouletteSpinSeq = (this.rouletteSpinSeq || 0) + 1;
           const rRng = mulberry32(
             this.baseSeed + this.roundIndex * 4099 + this.turnCount * 313 + this.rouletteSpinSeq * 97 + (pad.idx || 0) * 19
@@ -2252,8 +2271,9 @@ export class OhajikiGame {
           const targetAng = rRng() * Math.PI * 2;
           const startAng = ((pad.displayAngle || 0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
           const diff = ((targetAng - startAng) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-          const totalSweep = Math.PI * 2 * 3 + diff;
-          const savedSpeed = Math.max(6.5, Math.min(34, spd));
+          // 乗ったらゆっくり2周回転してハラハラ演出し、速度上限20でランダム方向へ発射！
+          const totalSweep = Math.PI * 2 * 2 + diff;
+          const savedSpeed = Math.max(6.5, Math.min(20, spd));
 
           Matter.Body.setPosition(b, { x: pad.x, y: pad.y });
           Matter.Body.setVelocity(b, { x: 0, y: 0 });
@@ -2262,7 +2282,7 @@ export class OhajikiGame {
           b.rouletteHold = {
             pad,
             startAt: now,
-            dur: 640,
+            dur: 1180,
             startAng,
             targetAng,
             totalSweep,
@@ -2284,7 +2304,7 @@ export class OhajikiGame {
       const h = b.rouletteHold;
       const elapsed = Math.max(0, now - h.startAt);
       const t = Math.min(1, elapsed / h.dur);
-      const ease = 1 - Math.pow(1 - t, 3);
+      const ease = 1 - Math.pow(1 - t, 3.6);
       const curAng = h.startAng + h.totalSweep * ease;
       h.pad.displayAngle = curAng;
 
@@ -2383,9 +2403,9 @@ export class OhajikiGame {
             this.fighterTouchedDuringTurn = true;
 
             const hasHarisenArmor = (b.armorTurns || 0) > 0;
-            const harisenArmorMult = hasHarisenArmor ? 0.25 : 1.0;
+            const harisenArmorMult = hasHarisenArmor ? 0.35 : 1.0;
             const slapAng = Math.atan2(b.position.y - hr.y, b.position.x - hr.x) + 0.35;
-            const slapSpd = Math.min(33, Math.max(18, spd * 1.25 + 8)) * harisenArmorMult;
+            const slapSpd = Math.min(21, Math.max(12, spd * 0.85 + 6)) * harisenArmorMult;
             Matter.Body.setVelocity(b, {
               x: Math.cos(slapAng) * slapSpd,
               y: Math.sin(slapAng) * slapSpd
@@ -3745,7 +3765,7 @@ export class OhajikiGame {
     const { attacker, defender, targetAngle, targetKind, preHitDamage, cx, cy } = sw;
 
     const hasArmor = (defender.armorTurns || 0) > 0;
-    const armorMult = hasArmor ? 0.25 : 1.0;
+    const armorMult = hasArmor ? 0.35 : 1.0;
     const dmgGain = Math.max(1, Math.round(28 * armorMult));
     defender.damage = Math.min(300, defender.damage + dmgGain);
     defender.dmgPopAt = now;
@@ -3753,7 +3773,7 @@ export class OhajikiGame {
     this.addSpGauge(defender, Math.max(2, Math.round(dmgGain * 0.54)));
     if (hasArmor) {
       defender.armorHitRippleAt = now;
-      this.addPopup('ヨロイ25%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
+      this.addPopup('ヨロイ35%軽減!!', defender.position.x, defender.position.y - 38, '#ffe047');
     }
 
     // ゴツゴツ石床など摩擦が強いステージでも開いた穴へ確実に放り込めるよう空気抵抗補正を付与！
@@ -3762,7 +3782,7 @@ export class OhajikiGame {
       targetKind === 'hole' ? 30 * dragComp : 26 * dragComp,
       (26 + (defender.damage / 100) * 14) * dragComp
     );
-    const throwSpd = Math.min(hasArmor ? 11.5 : 46, rawThrowSpd * armorMult);
+    const throwSpd = Math.min(hasArmor ? 9.2 : 46, rawThrowSpd * (hasArmor ? 0.26 : 1.0));
     const throwVx = Math.cos(targetAngle) * throwSpd;
     const throwVy = Math.sin(targetAngle) * throwSpd;
     Matter.Body.setPosition(defender, {
@@ -3777,13 +3797,14 @@ export class OhajikiGame {
       defender._pendingPostStepAngVel = throwAngVel;
     }
 
-    // 黄金バランス付与（50%以上or穴・ヒビ壁なら場外KO、序盤無傷壁は壁破壊＋崖際セーフ）
+    // 黄金バランス付与（50%以上or穴・ヒビ壁なら場外KO、序盤無傷壁＆R2開幕1手目は壁破壊＋崖際セーフ）
     // 進路上のバンパー・柱・角ポール・もち床・ルーレット・ハリセンに弾かれて穴を外すミスを防ぐため、
     // 投げ飛ばされた相手は設置物を粉砕貫通する！（※WEIGHT金剛アーマー中は除く）
     if (!hasArmor) {
+      const isR2OpeningShot = this.currentRound >= 2 && this.roundTurnCount === 0;
       defender.spVictim = {
         until: now + 2600,
-        canPierceIntactWall: preHitDamage >= 50 || targetKind === 'hole',
+        canPierceIntactWall: !isR2OpeningShot && (preHitDamage >= 50 || targetKind === 'hole'),
         spType: 'spin'
       };
       this.setSpPassThrough(defender, 'gimmick_only');
@@ -3857,6 +3878,7 @@ export class OhajikiGame {
     // 通常（交互ターン制）発射
     this.comboHits = 0;
     this.finishZoomTriggeredThisTurn = false;
+    this._selfWallSaveUsed = false;
     this.activeShotTurnShooter = actorLabel;
     this.fighterTouchedDuringTurn = false;
     this.shotMovedAt = performance.now();
@@ -4736,6 +4758,14 @@ export class OhajikiGame {
                   Matter.Body.setVelocity(f, f._pendingPostStepVel);
                   f._pendingPostStepVel = null;
                 }
+                if (typeof f._capReboundSpeed === 'number') {
+                  const curSpd = Matter.Body.getSpeed(f);
+                  if (curSpd > f._capReboundSpeed && curSpd > 0.01) {
+                    const ratio = f._capReboundSpeed / curSpd;
+                    Matter.Body.setVelocity(f, { x: f.velocity.x * ratio, y: f.velocity.y * ratio });
+                  }
+                  f._capReboundSpeed = null;
+                }
                 if (typeof f._pendingPostStepAngVel === 'number') {
                   Matter.Body.setAngularVelocity(f, f._pendingPostStepAngVel);
                   f._pendingPostStepAngVel = null;
@@ -5065,10 +5095,11 @@ export class OhajikiGame {
       const isOneHit = this.chaosMode === 'one_hit';
       const isRaid = this.chaosMode === 'boss_raid';
 
-      // 勝った側の吹っ飛び%は次ラウンドへ引継ぎ！負けて落ちた側のみ0%復活（一撃必殺は全員300%維持）
+      // 勝った側の吹っ飛び%は次ラウンドへ50%半減で引継ぎ！負けて落ちた側のみ0%復活（一撃必殺は全員300%維持）
       if (!isRaid) {
         if (isOneHit) this.p1.damage = 300;
         else if (seq.fallenLabel === 'p1') this.p1.damage = 0;
+        else this.p1.damage = Math.round((this.p1.damage || 0) * 0.5);
       }
       this.p1._isFallenOut = false;
       this.p1.bigTurns = 0;
@@ -5092,6 +5123,7 @@ export class OhajikiGame {
 
       if (isOneHit) this.p2.damage = 300;
       else if (seq.fallenLabel === 'p2' || isRaid) this.p2.damage = 0;
+      else this.p2.damage = Math.round((this.p2.damage || 0) * 0.5);
       this.p2._isFallenOut = false;
       this.p2.bigTurns = 0;
       this.p2.turboReady = false;
@@ -5163,14 +5195,25 @@ export class OhajikiGame {
   }
 
   computeCpuAimVector() {
+    const diff = this.cpuDifficulty || 'normal';
     const useSp = Boolean(this.p2.spArmed && this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) >= 100);
     const openWalls = this.walls.filter((w) => w.hp <= 0);
+
+    // 【よわい】直感ショットのみ（物理予測なし・穴狙い押し出しなし・ブレ大きめ・出力控えめで初心者向け）
+    if (diff === 'weak') {
+      const baseAng = Math.atan2(this.p1.position.y - this.p2.position.y, this.p1.position.x - this.p2.position.x);
+      const finalAng = baseAng + (Math.random() - 0.5) * 0.68; // ±0.34 rad (約±19.5°)
+      const finalPull = MAX_PULL_DIST * (0.48 + Math.random() * 0.24);
+      return { dx: Math.cos(finalAng) * finalPull, dy: Math.sin(finalAng) * finalPull, pullDist: finalPull };
+    }
+
+    const isStrong = diff === 'strong';
     const candidates = [];
 
-    // 1. 相手を狙う本命ルート（壊れた壁があれば、相手をその穴の方向へ押し出す角度を優先！）
+    // 1. 相手を狙う本命ルート（つよい：壊れた穴へのピンポイント押し出し ／ ふつう：緩めの穴意識）
     let aimX = this.p1.position.x;
     let aimY = this.p1.position.y;
-    if (openWalls.length > 0) {
+    if (openWalls.length > 0 && (isStrong || Math.random() < 0.55)) {
       let bestGap = openWalls[0];
       let bestD = 99999;
       openWalls.forEach((w) => {
@@ -5182,15 +5225,16 @@ export class OhajikiGame {
       const gx = CENTER + Math.cos(bestGap.theta) * (WALL_RADIUS + 20);
       const gy = ARENA_Y + Math.sin(bestGap.theta) * (WALL_RADIUS + 20);
       const pushAng = Math.atan2(gy - this.p1.position.y, gx - this.p1.position.x);
-      aimX = this.p1.position.x - Math.cos(pushAng) * 18;
-      aimY = this.p1.position.y - Math.sin(pushAng) * 18;
+      const pushOffset = isStrong ? 18 : 10;
+      aimX = this.p1.position.x - Math.cos(pushAng) * pushOffset;
+      aimY = this.p1.position.y - Math.sin(pushAng) * pushOffset;
     }
     const baseOppAng = Math.atan2(aimY - this.p2.position.y, aimX - this.p2.position.x);
-    candidates.push({ ang: baseOppAng, power: 0.94, kind: 'opp_direct' });
-    candidates.push({ ang: baseOppAng + 0.14, power: 0.88, kind: 'opp_side' });
-    candidates.push({ ang: baseOppAng - 0.14, power: 0.88, kind: 'opp_side' });
+    candidates.push({ ang: baseOppAng, power: isStrong ? 0.94 : 0.86, kind: 'opp_direct' });
+    candidates.push({ ang: baseOppAng + 0.14, power: isStrong ? 0.88 : 0.80, kind: 'opp_side' });
+    candidates.push({ ang: baseOppAng - 0.14, power: isStrong ? 0.88 : 0.80, kind: 'opp_side' });
 
-    // 2. アイテム回収ルート（複数同時出現アイテムからSP MAX最優先 or 最寄りを狙いに行く！）
+    // 2. アイテム回収ルート
     if (this.activeItems && this.activeItems.length > 0) {
       const sortedItems = [...this.activeItems].sort((a, b2) => {
         if (a.typeId === 'sp_max' && b2.typeId !== 'sp_max') return -1;
@@ -5206,16 +5250,18 @@ export class OhajikiGame {
       candidates.push({ ang: itAng, power: itPower, kind: targetIt.typeId === 'sp_max' ? 'item_sp_max' : 'item' });
     }
 
-    // 3. 崖際セーフティ回避ルート（自分が壊れた穴に近い時は中央方向への復帰案も候補に）
+    // 3. 崖際セーフティ回避ルート
     const p2FromC = Math.hypot(this.p2.position.x - CENTER, this.p2.position.y - ARENA_Y);
     if (p2FromC > 265 && openWalls.length > 0) {
       const centerAng = Math.atan2(ARENA_Y - this.p2.position.y, CENTER - this.p2.position.x);
       candidates.push({ ang: centerAng, power: 0.65, kind: 'recover' });
     }
 
-    // 物理予測エンジンで各候補を軽量評価し、自爆を避けつつベストな1手を選ぶ！
+    // 物理予測エンジンで各候補を評価（つよい：厳密自爆回避 ／ ふつう：人間味のある揺らぎ多め）
     let bestCand = candidates[0];
     let bestScore = -1e9;
+    const selfPenalty = isStrong ? 180 : 95;
+    const noiseAmp = isStrong ? 18 : 42;
     for (const c of candidates) {
       const pullDist = MAX_PULL_DIST * c.power;
       const dx = Math.cos(c.ang) * pullDist;
@@ -5224,24 +5270,22 @@ export class OhajikiGame {
 
       let score = 0;
       if (sim.wentRingOut) {
-        score -= 180; // 自爆ルートは強く回避！
+        score -= selfPenalty;
       }
       if (sim.hitLabel === 'sim_opp') {
         score += (c.kind === 'opp_direct' ? 115 : 95);
-        if (useSp) score += 60;
+        if (useSp) score += (isStrong ? 60 : 35);
       }
       if (c.kind === 'item_sp_max' && this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) < 100) {
-        score += 125;
+        score += (isStrong ? 125 : 75);
       } else if (c.kind === 'item') {
         score += (this.p2.damage >= 55 ? 82 : 42);
       } else if (c.kind === 'recover') {
         score += 36;
       }
-      // 予測終点が中央寄りなら安定加点
       const endDistC = Math.hypot((sim.endPos?.x ?? CENTER) - CENTER, (sim.endPos?.y ?? ARENA_Y) - ARENA_Y);
       score += Math.max(-40, (320 - endDistC) * 0.12);
-      // 人間味のある僅かなランダム揺らぎ
-      score += (Math.random() - 0.5) * 18;
+      score += (Math.random() - 0.5) * noiseAmp;
 
       if (score > bestScore) {
         bestScore = score;
@@ -5249,14 +5293,23 @@ export class OhajikiGame {
       }
     }
 
-    const jitter = (Math.random() - 0.5) * 0.08;
-    const finalAng = bestCand.ang + jitter;
-    const finalPull = MAX_PULL_DIST * Math.max(0.45, Math.min(1.0, bestCand.power + (Math.random() - 0.5) * 0.06));
+    const jitterSpan = isStrong ? 0.08 : 0.14; // つよい: ±2.3°, ふつう: ±4.0°
+    const powerJitter = isStrong ? 0.06 : 0.10;
+    const maxP = isStrong ? 1.0 : 0.95;
+    const finalAng = bestCand.ang + (Math.random() - 0.5) * jitterSpan;
+    const finalPull = MAX_PULL_DIST * Math.max(0.45, Math.min(maxP, bestCand.power + (Math.random() - 0.5) * powerJitter));
     return { dx: Math.cos(finalAng) * finalPull, dy: Math.sin(finalAng) * finalPull, pullDist: finalPull };
   }
 
   computeSmartCpuShot() {
-    if (this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) >= 100) {
+    const diff = this.cpuDifficulty || 'normal';
+    const isR2Opening = this.currentRound >= 2 && this.roundTurnCount === 0;
+    const spChance = diff === 'strong'
+      ? 1.0
+      : diff === 'weak'
+        ? (isR2Opening ? 0.10 : 0.40)
+        : (isR2Opening ? 0.35 : 0.80);
+    if (this.getSpRemainingUses(this.p2) > 0 && (this.p2.spGauge || 0) >= 100 && Math.random() < spChance) {
       this.p2.spArmed = true;
       this.triggerEmote('p2', '🔥', '必殺いくぞ!', true);
     }
