@@ -1062,6 +1062,55 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
+// Test 26: v13.4 回避案①（アッパー⇒空中強後の自動ハメ防止＋受身ガードTECH!即時回復＆着地即ガード）
+{
+  // 1) 自動ハメ防止：アッパー⇒空中キック後に1Pが着地即アッパー／パンチ連打しても、2Pは必ず無傷で着地＆ガード間に合う！
+  let antiLoopOk = true;
+  for (const follow of ['punch', 'upper']) {
+    const { g } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+    g.triggerAction('p1', 'upper');
+    advanceMs(g, 320);
+    g.triggerAction('p1', 'kick');
+    advanceMs(g, 340);
+    const hpAfterAirKick = g.p2.hp;
+    const invulnArmed = g.p2.airComboInvulnUntil > virtualNowMs && g.p2.upperJuggledUntil === 0;
+    let guardedBeforeFollow = false;
+    for (let i = 0; i < 65; i++) {
+      advanceMs(g, 16);
+      if (g.canStartAction(g.p2, virtualNowMs, 'guard')) {
+        g.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
+        if (g.p2.hp === hpAfterAirKick) guardedBeforeFollow = true;
+      }
+      if (g.canStartAction(g.p1, virtualNowMs, follow)) {
+        g.triggerAction('p1', follow, virtualNowMs);
+      }
+    }
+    if (!invulnArmed || !guardedBeforeFollow || g.p2.hp < hpAfterAirKick) {
+      antiLoopOk = false;
+    }
+    g.destroy();
+  }
+
+  // 2) 受身ガード（TECH!）：空中キック被弾直後に2Pがガードを押すとTECH!発動→即スタン解除＆最速着地ガード！
+  const { g: gt } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gt.triggerAction('p1', 'upper');
+  advanceMs(gt, 320);
+  gt.triggerAction('p1', 'kick');
+  advanceMs(gt, 260);
+  const techWindowOpen = virtualNowMs <= gt.p2.airTechWindowUntil;
+  const techTriggered = gt.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
+  const stunCleared = gt.p2.stunUntil === 0 && gt.popups.some((p) => String(p.text).includes('TECH'));
+  advanceMs(gt, 260);
+  const landedInGuard = gt.p2.grounded && gt.p2.action?.kind === 'guard';
+  gt.destroy();
+
+  check(
+    'v13.4 回避案①：アッパー⇒空中強の無限ハメ完全防止（自動無敵）＆空中ガード受身TECH!で即スタン解除→着地即ガード',
+    antiLoopOk && techWindowOpen && techTriggered && stunCleared && landedInGuard,
+    `antiLoop=${antiLoopOk}, techWin=${techWindowOpen}, techTrig=${techTriggered}, stunClr=${stunCleared}, landGuard=${landedInGuard}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

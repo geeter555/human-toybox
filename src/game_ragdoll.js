@@ -247,6 +247,8 @@ export class RagdollBrawlGame {
       guardHeldInput: false,
       airKickReadyUntil: 0,
       upperJuggledUntil: 0,
+      airComboInvulnUntil: 0,
+      airTechWindowUntil: 0,
       upperWhiffVulnerable: false,
       upperLandingPunishUntil: 0,
       spBlockedPunishUntil: 0,
@@ -565,6 +567,42 @@ export class RagdollBrawlGame {
       return false;
     }
 
+    // v13.4 回避案①：アッパー⇒空中強被弾直後の「受身ガード（TECH!）」
+    // 空中強を食らった瞬間〜着地前にガードを押すと、のけぞりスタンを即解除＆素早く体勢を立て直して着地即ガード！
+    if (
+      kind === 'guard' &&
+      !opts.fromBuffer &&
+      !this.paused && !this.readyLocked && !this.finished && !this.koSequence && !this.spCutin &&
+      actor.hp > 0 &&
+      now <= (actor.airTechWindowUntil || 0)
+    ) {
+      actor.airTechWindowUntil = 0;
+      actor.upperJuggledUntil = 0;
+      actor.stunUntil = 0;
+      actor.hurtUntil = 0;
+      actor.angle = 0;
+      actor.angVel = 0;
+      actor.vx *= 0.42;
+      if (!actor.grounded) {
+        actor.vy = Math.max(actor.vy, 7.6);
+      }
+      actor.airComboInvulnUntil = Math.max(actor.airComboInvulnUntil || 0, now + 420);
+      this.shockRings.push({ x: actor.x, y: actor.y - 16, maxR: 138, color: '#38bdf8', born: now, dur: 280 });
+      this.spawnBurst(actor.x, actor.y - 14, '#7dd3fc', 16);
+      this.addPopup('TECH!', actor.x, actor.y - 54, '#38bdf8');
+      playSE('confirm_big', 0.86);
+      this.commandLog.record('AIR_TECH', targetKey, {});
+      if (actor.grounded && this.canStartAction(actor, now, 'guard')) {
+        return this.triggerAction(targetKey, 'guard', now, { hold: Boolean(opts.hold), fromBuffer: true });
+      }
+      actor.bufferedInput = {
+        kind: 'guard',
+        opts: { hold: Boolean(opts.hold), fromBuffer: true },
+        expiresAt: now + 680
+      };
+      return true;
+    }
+
     if (!this.canStartAction(actor, now, kind)) {
       // 格ゲー標準の先行入力バッファ（230ms）：硬直終了直前のタップも余裕をもって最速発動！
       // ※ただし相手SP発動中（暗転終了後の割り込み手遅れタイミング）にSPを押した場合は無駄消費防止のためバッファしない
@@ -578,6 +616,9 @@ export class RagdollBrawlGame {
     }
     actor.bufferedInput = null;
     if (actor.chargingMove) actor.chargingMove = null;
+    if (kind !== 'guard' && actor.airComboInvulnUntil > now) {
+      actor.airComboInvulnUntil = 0;
+    }
     if (kind === 'guard') {
       actor.cooldownUntil = 0;
       actor.punchComboStep = 0;
@@ -993,6 +1034,13 @@ export class RagdollBrawlGame {
       if (atkAct.kind !== 'sp' && this.isSpInvulnerable(def, now)) {
         atkAct.hitResolved = true;
         this.shockRings.push({ x: def.x, y: def.y - 16, maxR: 118, color: '#ffe047', born: now, dur: 220 });
+        continue;
+      }
+
+      // v13.4 回避案①：空中コンボ〆（アッパー⇒空中強）後の自動ハメ防止無敵／受身無敵！
+      if (now < (def.airComboInvulnUntil || 0)) {
+        atkAct.hitResolved = true;
+        this.shockRings.push({ x: def.x, y: def.y - 16, maxR: 102, color: '#7dd3fc', born: now, dur: 210 });
         continue;
       }
 
@@ -1568,12 +1616,19 @@ export class RagdollBrawlGame {
     else if (isPunchCombo2) { kbVx = 18.2; kbVy = -6.4; }
     else if (isPunchCombo1) { kbVx = 7.4; kbVy = -3.0; }
     else if (isInterrupt) { kbVx = 13.5; kbVy = -4.8; }
-    else if (isKick) { kbVx = 15.2; kbVy = -5.6; }
+    else if (isKick) { kbVx = isAirJuggle ? 17.5 : 15.2; kbVy = isAirJuggle ? -3.4 : -5.6; }
 
     victim.vx = dir * kbVx * iceMult * (defHasArmor ? 0.42 : 1.0);
     victim.vy = kbVy * (defHasArmor ? 0.40 : 1.0);
     victim.grounded = false;
     victim.angVel = dir * Math.min(0.28, 0.08 + kbVx * 0.008) * (defHasArmor ? 0.3 : 1.0);
+
+    // v13.4 回避案①：アッパー⇒空中強（エリアル〆）命中時は即座に滞空解除＋自動追撃無敵＋受身ガード(TECH!)受付を開始！
+    if (isAirJuggle && victim.hp > 0) {
+      victim.upperJuggledUntil = 0;
+      victim.airComboInvulnUntil = now + 820;
+      victim.airTechWindowUntil = now + 760;
+    }
 
     // v13.3 SP蓄積抑制（SP連射ゲー防止：1ラウンドに1回前後の切り札テンポ！）
     const atkSpGain = isSp ? 0 : (isGuardBreak || isThrow ? 11 : (isInterrupt || isUpper ? 9 : (isPunchCombo2 ? 7 : (isKick ? 6 : 5))));
@@ -2015,6 +2070,11 @@ export class RagdollBrawlGame {
         f.grounded = true;
         f.airKickReadyUntil = 0;
         f.upperJuggledUntil = 0;
+        f.airTechWindowUntil = 0;
+        if (wasAirborne && f.airComboInvulnUntil > now) {
+          // 着地後は180msの安全な起き上がり猶予のみ残し、すぐニュートラルの読み合いへ復帰！
+          f.airComboInvulnUntil = Math.min(f.airComboInvulnUntil, now + 180);
+        }
         if (wasAirborne && f.upperWhiffVulnerable) {
           f.upperWhiffVulnerable = false;
           f.upperLandingPunishUntil = now + 220;
@@ -2117,6 +2177,8 @@ export class RagdollBrawlGame {
       f.guardResetAt = 0;
       f.airKickReadyUntil = 0;
       f.upperJuggledUntil = 0;
+      f.airComboInvulnUntil = 0;
+      f.airTechWindowUntil = 0;
       f.upperWhiffVulnerable = false;
       f.upperLandingPunishUntil = 0;
       f.spBlockedPunishUntil = 0;
@@ -2165,7 +2227,7 @@ export class RagdollBrawlGame {
     if (!(freezeMs > 0)) return;
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'airComboInvulnUntil', 'airTechWindowUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
         if (f[k] > 0) f[k] += freezeMs;
       }
       if (f.action?.startAt) f.action.startAt += freezeMs;
@@ -2272,7 +2334,7 @@ export class RagdollBrawlGame {
     }
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
-      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
+      for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'airComboInvulnUntil', 'airTechWindowUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
         if (f[k] > 0) f[k] += delta;
       }
       if (f.action?.startAt) f.action.startAt += delta;
@@ -2909,8 +2971,14 @@ export class RagdollBrawlGame {
         ctx.restore();
       }
       // 4) 本体写真をくっきり最前面に重ねて顔・服装の鮮明さを100%保持！
+      if (now < (f.airComboInvulnUntil || 0)) {
+        ctx.globalAlpha = 0.72 + 0.24 * Math.sin(now * 0.045);
+      }
       drawHybridActionFighter(ctx, f.fighter, drawOpts);
     } else {
+      if (now < (f.airComboInvulnUntil || 0)) {
+        ctx.globalAlpha = 0.72 + 0.24 * Math.sin(now * 0.045);
+      }
       drawHybridActionFighter(ctx, f.fighter, drawOpts);
     }
     ctx.restore();
