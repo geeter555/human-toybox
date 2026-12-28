@@ -430,9 +430,9 @@ export class RagdollBrawlGame {
       };
     }
     if (kind === 'throw') {
-      // 強長押し離し：投げ（ガード完全一撃貫通・掴み叩きつけ！）
+      // 強長押し離し：投げ（ガード完全一撃貫通・掴み叩きつけ！強キック520msと揃えた500ms予備動作で見切り可能！）
       return {
-        startupMs: Math.round(Math.max(210, Math.min(315, 270 - spdFast - typeStartupBonus))),
+        startupMs: Math.round(Math.max(425, Math.min(550, 500 - spdFast - typeStartupBonus))),
         activeMs: 200,
         recoveryMs: Math.max(165, 220 - typeRecoveryBonus)
       };
