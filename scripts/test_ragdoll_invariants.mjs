@@ -283,17 +283,18 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
   gw.destroy();
 
-  // 6c: SPEED 音速メテオラッシュ（4連打＋SP10%還元）
+  // 6c: SPEED 音速メテオラッシュ（v14.7: 総威力23HP完全維持のままヒット数2倍＝8連打＋SP10%還元）
   const { g: gs } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
   gs.p1.spGauge = 100;
   gs.triggerAction('p1', 'sp');
   advanceMs(gs, 520);
   advanceMs(gs, 860);
   const spdDealt = gs.p2.maxHp - gs.p2.hp;
+  const spdHits = gs.p1.comboCount;
   check(
-    'SPEED SP「音速メテオラッシュ」：4連打21HP以上＆SP10%還元',
-    spdDealt >= 21 && gs.p1.spGauge >= 9 && gs.p1.spGauge <= 16,
-    `spdDealt=${spdDealt}, refund=${gs.p1.spGauge.toFixed(1)}`
+    'SPEED SP「音速メテオラッシュ」：総威力23HP維持のまま2倍の8連打＆SP10%還元',
+    spdDealt === 23 && spdHits === 8 && gs.p1.spGauge >= 9 && gs.p1.spGauge <= 16,
+    `spdDealt=${spdDealt}, spdHits=${spdHits}, refund=${gs.p1.spGauge.toFixed(1)}`
   );
   gs.destroy();
 

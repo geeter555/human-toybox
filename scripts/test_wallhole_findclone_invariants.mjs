@@ -154,7 +154,7 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const noHijack = g.lanes.p2.x === p2Before;
   g.onUp({ changedTouches: [{ identifier: 1 }, { identifier: 2 }] });
 
-  // 2.5) 3D迫り壁フィット判定（低空ジャンプバー＋実写シルエット壁＆双方向30°スナップ回転）
+  // 2.5) 3D迫り壁フィット判定（低空ジャンプバー＋実写シルエット壁＆双方向45°スナップ回転）
   const lowBarWall = { type: 'low_bar', barH: 64, z: 0.01 };
   g.lanes.p1.x = 0; g.lanes.p1.angle = 0; g.lanes.p1.jumpY = 0;
   const groundHitsBar = g.evaluateFighterFitsWall(f1, g.lanes.p1, lowBarWall) === false;
@@ -165,37 +165,37 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
     type: 'photo_silhouette',
     holeX: 30,
     holeCenterH: 58,
-    tiltRad: -Math.PI / 6, // -30°
+    tiltRad: -Math.PI / 4, // -45°
     fitToleranceX: 44,
     fitToleranceH: 44,
-    fitToleranceAng: 0.44,
+    fitToleranceAng: 0.48,
     z: 0.01
   };
-  g.lanes.p1.x = 30; g.lanes.p1.jumpY = 0; g.lanes.p1.angle = Math.PI / 3; // +60° → 90°ズレで不一致
+  g.lanes.p1.x = 30; g.lanes.p1.jumpY = 0; g.lanes.p1.angle = Math.PI / 4; // +45° → 90°ズレで不一致
   const silRejectWrongAng = g.evaluateFighterFitsWall(f1, g.lanes.p1, silWall) === false;
   g.lanes.p1.angle = 0;
-  g.rotateLeft('p1'); // 1タップで厳密 -30° スナップ！
-  const rotLeftExact = Math.abs(g.lanes.p1.angle - (-Math.PI / 6)) < 1e-6;
+  g.rotateLeft('p1'); // 1タップで厳密 -45° スナップ！
+  const rotLeftExact = Math.abs(g.lanes.p1.angle - (-Math.PI / 4)) < 1e-6;
   const silSnapFits = g.evaluateFighterFitsWall(f1, g.lanes.p1, silWall) === true;
   g.rotateRight('p1'); // 1タップで厳密 0° に戻る！
   const rotRightExact = Math.abs(g.lanes.p1.angle) < 1e-6;
   const wall3dFitOk = groundHitsBar && jumpClearsBar && silRejectWrongAng && rotLeftExact && silSnapFits && rotRightExact;
 
   // 2.8) 2枚目の壁は必ず目玉の「実写シルエット壁」＆無限耐久30ウェーブ連続スポーンで
-  //      天空アーチが一切出ず、全傾き角度が厳密30°刻み（人型シルエットは360°全12方向）であること！
+  //      天空アーチが一切出ず、全傾き角度が厳密45°刻み（人型シルエットは360°全8方向）であること！
   g.wallIndex = 1;
   g.spawnNextWall();
   const secondIsPhotoSilhouette = g.currentWall?.type === 'photo_silhouette';
   let noSkyArch = true;
-  let allAngles30Deg = true;
-  const deg30 = Math.PI / 6;
+  let allAngles45Deg = true;
+  const deg45 = Math.PI / 4;
   for (let i = 0; i < 30; i++) {
     g.spawnNextWall();
     const w = g.currentWall;
     if (w.type === 'sky_arch') noSkyArch = false;
     if (w.type === 'photo_silhouette' || w.type === 'tilted_slot') {
-      const rem = Math.abs((w.tiltRad / deg30) - Math.round(w.tiltRad / deg30));
-      if (rem > 1e-5) allAngles30Deg = false;
+      const rem = Math.abs((w.tiltRad / deg45) - Math.round(w.tiltRad / deg45));
+      if (rem > 1e-5) allAngles45Deg = false;
     }
   }
 
@@ -253,9 +253,9 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.destroy();
 
   check(
-    'GAME 04 3Dカベ穴：無限耐久＋双方向30°回転＋2連ハードル＆サメ背ビレ＋サドンデス延長READY/GO＋全7壁描画OK',
-    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noSkyArch && allAngles30Deg && v132ExtrasOk && heartTieBreakOk && renderOk,
-    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noSkyArch=${noSkyArch}, ang30=${allAngles30Deg}, v132=${v132ExtrasOk}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
+    'GAME 04 3Dカベ穴：無限耐久＋双方向45°回転＋2連ハードル＆サメ背ビレ＋サドンデス延長READY/GO＋全7壁描画OK',
+    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noSkyArch && allAngles45Deg && v132ExtrasOk && heartTieBreakOk && renderOk,
+    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noSkyArch=${noSkyArch}, ang45=${allAngles45Deg}, v132=${v132ExtrasOk}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
   );
 
   // 5) v14.0 案Bトイブロックトンネル奥スタート＋3色ランダム壁＆ハードル＋5回成功ごと一定間隔スピードアップ＋サメ左右往復＋JUMPのみガイド
@@ -294,19 +294,53 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
     Math.abs(d2 - d1) < 1e-6 &&
     g14.speedLevel === 2;
 
-  // v14.1 上スワイプしてもジャンプ暴発しないこと（ジャンプはボタン専用！）
+  // v14.1/v14.7 誤操作防止タップジャンプ設計検証：
+  //   (1) 上スワイプ/横ドラッグでは絶対誤ジャンプしない
+  //   (2) 右に20px動かして元の位置に戻して離しても絶対誤ジャンプしない
+  //   (3) 300ms長押しして離しても誤ジャンプしない
+  //   (4) HUD領域タップでは誤ジャンプしない
+  //   (5) クリーンな短時間タップ(移動<=10px, 80ms)でのみジャンプ発動＆専用エフェクト(tapJumpFx)生成＆横ズレゼロ！
   g14.lanes.p1.jumpY = 0; g14.lanes.p1.jumpVy = 0;
   g14.render(virtualNowMs);
+  // (1) 上スワイプ
   g14.onDown({ cancelable: true, preventDefault() {}, clientX: 200, clientY: 500 });
-  g14.onMove({ cancelable: true, preventDefault() {}, clientX: 240, clientY: 380 }); // 上方向へ120pxドラッグ！
+  virtualNowMs += 70;
+  g14.onMove({ cancelable: true, preventDefault() {}, clientX: 240, clientY: 380 });
   g14.onUp({});
   const noSwipeJump = g14.lanes.p1.jumpY === 0 && g14.lanes.p1.jumpVy === 0;
+  // (2) 20pxドラッグ→元位置に戻して離す
+  g14.onDown({ cancelable: true, preventDefault() {}, clientX: 200, clientY: 500 });
+  virtualNowMs += 50;
+  g14.onMove({ cancelable: true, preventDefault() {}, clientX: 222, clientY: 500 });
+  virtualNowMs += 40;
+  g14.onMove({ cancelable: true, preventDefault() {}, clientX: 200, clientY: 500 });
+  g14.onUp({});
+  const noReturnDragJump = g14.lanes.p1.jumpY === 0 && g14.lanes.p1.jumpVy === 0;
+  // (3) 300ms長押しホールドして離す
+  g14.onDown({ cancelable: true, preventDefault() {}, clientX: 200, clientY: 500 });
+  virtualNowMs += 300;
+  g14.onUp({});
+  const noHoldJump = g14.lanes.p1.jumpY === 0 && g14.lanes.p1.jumpVy === 0;
+  // (4) 上部HUD領域タップ
+  g14.onDown({ cancelable: true, preventDefault() {}, clientX: 200, clientY: 30 });
+  virtualNowMs += 60;
+  g14.onUp({});
+  const noHudTapJump = g14.lanes.p1.jumpY === 0 && g14.lanes.p1.jumpVy === 0;
+  // (5) クリーンタップ(4px微ブレ, 80ms) → 横ズレゼロでジャンプ発動＆tapJumpFx生成！
+  const xBeforeTap = g14.lanes.p1.x;
+  g14.onDown({ cancelable: true, preventDefault() {}, clientX: 220, clientY: 460 });
+  virtualNowMs += 40;
+  g14.onMove({ cancelable: true, preventDefault() {}, clientX: 224, clientY: 462 });
+  virtualNowMs += 40;
+  g14.onUp({});
+  const cleanTapJumped = g14.lanes.p1.jumpVy > 0 && g14.lanes.p1.x === xBeforeTap && g14.tapJumpFx.length === 1;
+  g14.render(virtualNowMs + 60);
   g14.destroy();
 
   check(
-    'v14.0/v14.1 GAME 04 案B刷新：トンネル奥スタート＋赤黄水マット3色＋爆速基準5回毎加速＋上スワイプジャンプ廃止',
-    spawnedFarInTunnel && only3Colors && all3ColorsSeen && allSharksPatrol && stepSpeedOk && noSwipeJump,
-    `z=${spawnedFarInTunnel}, colors=${Array.from(colorSet).join('/')}, patrol=${allSharksPatrol}, spds=[${spd0.toFixed(5)},${spd4.toFixed(5)},${spd5.toFixed(5)},${spd10.toFixed(5)}], noSwipeJump=${noSwipeJump}`
+    'v14.0/v14.7 GAME 04 案B刷新＋誤爆ゼロ画面タップジャンプ＆専用エフェクト＋45°刻み',
+    spawnedFarInTunnel && only3Colors && all3ColorsSeen && allSharksPatrol && stepSpeedOk && noSwipeJump && noReturnDragJump && noHoldJump && noHudTapJump && cleanTapJumped,
+    `z=${spawnedFarInTunnel}, colors=${Array.from(colorSet).join('/')}, patrol=${allSharksPatrol}, spds=[${spd0.toFixed(5)},${spd4.toFixed(5)},${spd5.toFixed(5)},${spd10.toFixed(5)}], tapGuard=[${noSwipeJump},${noReturnDragJump},${noHoldJump},${noHudTapJump},${cleanTapJumped}]`
   );
 
   // 6) v14.2 新ルール（出題コース: silhouette / action ＆ ライフ数: ♡1 / ♡5）＋ツイン並列シルエット壁（白枠固定＆自キャラ穴判定）

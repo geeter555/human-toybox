@@ -11,7 +11,7 @@
  * - 4タイプ別パッシブ特性 ＆ タイプ別SP必殺技（SP 100%・無敵＆ガード貫通）：
  *     POWER ：通常攻撃+22%・ガード破壊超強化 ／ SP「ギガインパクト正拳突き」（40HP一撃＆壁激突）
  *     WEIGHT：最大HP 118・ガード延長＆反撃強化 ／ SP「どすこいアースクエイク」（28HP＋4.6秒スーパーアーマー）
- *     SPEED ：発生-22ms最速＆硬直短縮 ／ SP「音速メテオラッシュ」（4連打30HP＋SP18%還元）
+ *     SPEED ：発生-22ms最速＆硬直短縮 ／ SP「音速メテオラッシュ」（8連打23HP＋SP10%還元）
  *     ROLL  ：SP増加+28%＆カウンター時SP強化 ／ SP「大回転サイクロン投げ」（空中大回転叩きつけ35HP）
  */
 
@@ -68,7 +68,7 @@ export const RAGDOLL_SP_TYPES = {
     bandGrad: ['#0284c7', '#38bdf8', '#e0f2fe'],
     passiveTitle: '神速インファイター',
     passiveDesc: '弱・強攻撃の発生-22ms最速＆硬直短縮で割り込み最強！',
-    spDesc: '超高速4連コンボ乱打30HP＋SP18%還元で怒涛の攻め継続！'
+    spDesc: '超高速8連コンボ乱打＋SP還元で怒涛の攻め継続！'
   },
   roll: {
     key: 'roll',
@@ -1425,15 +1425,19 @@ export class RagdollBrawlGame {
       victim.vx = 0;
       victim.vy = 0;
       victim.action = null;
-      victim.stunUntil = now + 560;
-      victim.hurtUntil = now + 900;
+      victim.stunUntil = now + 760;
+      victim.hurtUntil = now + 1100;
+      // v14.7 SPEED SP「音速メテオラッシュ」：総威力完全維持のままヒット数を2倍（4連打→8連打：高速7連打＋〆1発）！
+      // 通常時：ラッシュ計12HP([2,2,2,2,2,1,1])＋〆11HP＝計23HP / RAGE時：ラッシュ計15HP([2,2,2,2,2,2,3])＋〆13HP＝計28HP
+      const hitDamages = isCriticalSp ? [2, 2, 2, 2, 2, 2, 3] : [2, 2, 2, 2, 2, 1, 1];
       this.activeRush = {
         attacker,
         victim,
         dir,
         startAt: now,
         hitsDone: 0,
-        totalHits: 3,
+        totalHits: hitDamages.length,
+        hitDamages,
         nextHitAt: now,
         isCriticalSp: Boolean(isCriticalSp)
       };
@@ -1462,27 +1466,54 @@ export class RagdollBrawlGame {
   }
 
   updateActiveSpSequences(now) {
-    // 1) SPEED「音速メテオラッシュ」高速4連打コンボ＋SP18%還元！
+    // 1) SPEED「音速メテオラッシュ」超高速8連打コンボ（7連打＋〆1発・総威力完全維持）＋SP10%還元！
     if (this.activeRush) {
       const r = this.activeRush;
       if (this.finished || r.victim.hp <= 0) {
         this.activeRush = null;
       } else if (now >= r.nextHitAt) {
         if (r.hitsDone < r.totalHits) {
+          const hitIdx = r.hitsDone;
           r.hitsDone++;
-          r.nextHitAt = now + 90;
-          const rawMicro = r.isCriticalSp ? Math.round(4 * 1.25) : 4;
-          const microDmg = Math.min(Math.max(1, r.victim.hp - 1), rawMicro); // 〆のアッパーで気持ちよくKOさせるため1HP残し！
+          r.nextHitAt = now + 54;
+          const rawMicro = Array.isArray(r.hitDamages)
+            ? (r.hitDamages[hitIdx] ?? 2)
+            : (r.isCriticalSp ? 2 : 2);
+          const microDmg = Math.min(Math.max(0, r.victim.hp - 1), rawMicro); // 〆のアッパーで気持ちよくKOさせるため1HP残し！
           r.victim.hp = Math.max(1, r.victim.hp - microDmg);
           r.victim.hpPopAt = now;
-          r.victim.hurtUntil = now + 680;
-          r.victim.stunUntil = now + 380;
-          r.victim.y = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - r.hitsDone * 14;
-          const sideX = r.victim.x + (r.hitsDone % 2 === 0 ? -125 : 125);
+          r.victim.hurtUntil = now + 720;
+          r.victim.stunUntil = now + 420;
+          // 7連打で綺麗に45pxほど浮き上がるテンポ＆ヒットごとに左右斜めから高速乱打ワープ！
+          const liftPx = r.hitsDone * 6.5;
+          r.victim.y = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - liftPx;
+          r.victim.angle = (r.hitsDone % 2 === 0 ? -1 : 1) * 0.16;
+          const sideSign = (r.hitsDone % 2 === 0 ? -1 : 1);
+          const sideDist = 116 + (r.hitsDone % 3) * 14;
+          const sideX = r.victim.x + sideSign * sideDist;
           r.attacker.x = Math.max(this.arena.left + 15, Math.min(this.arena.right - 15, sideX));
+          r.attacker.y = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45 - Math.max(0, liftPx - 10);
           r.attacker.facing = r.victim.x >= r.attacker.x ? 1 : -1;
-          r.attacker.comboCount = Math.min(9, (r.attacker.comboCount || 0) + 1);
+          // 連打中もパンチ／キック／アッパーの技ポーズを交互に切り替えて躍動感ある8連ラッシュ演出！
+          const rushPoseKinds = ['punch', 'kick', 'punch', 'upper', 'punch', 'kick', 'sp'];
+          const poseKind = rushPoseKinds[(r.hitsDone - 1) % rushPoseKinds.length];
+          r.attacker.action = {
+            kind: poseKind,
+            startAt: now - 80,
+            startupMs: 0,
+            activeMs: 140,
+            recoveryMs: 60,
+            totalMs: 200,
+            comboStep: (r.hitsDone - 1) % 3,
+            hitResolved: true,
+            isCriticalSp: Boolean(r.isCriticalSp)
+          };
+          r.attacker.comboCount = Math.min(99, (r.attacker.comboCount || 0) + 1);
           r.victim.lastHitAt = now;
+          this.statsCounters[r.attacker.owner].maxCombo = Math.max(
+            this.statsCounters[r.attacker.owner].maxCombo,
+            r.attacker.comboCount
+          );
           if (r.attacker.comboCount >= 2) {
             this.comboBanner[r.attacker.owner] = {
               count: r.attacker.comboCount,
@@ -1491,14 +1522,18 @@ export class RagdollBrawlGame {
               dur: 1450
             };
           }
-          playSE('hit', 0.9);
-          playComboChime(r.hitsDone + 1, 0.56);
-          this.flashes.push({ x: r.victim.x, y: r.victim.y - 14, born: now, size: 195, style: 'sp' });
-          this.shockRings.push({ x: r.victim.x, y: r.victim.y - 14, maxR: 115, color: '#38bdf8', born: now, dur: 240 });
-          this.spawnBurst(r.victim.x, r.victim.y - 14, '#38bdf8', 16);
-          this.camShake?.add(0.45, r.dir, -0.25, 8);
+          playSE('hit', 0.72 + Math.min(0.24, r.hitsDone * 0.032));
+          playComboChime(r.hitsDone + 1, 0.52);
+          // キャラが粒子で隠れないようスッキリ鋭いヒット閃光＋小粒スパークで爽快な8連打視認性！
+          const hitOffX = (r.hitsDone % 2 === 0 ? -24 : 24);
+          const hitOffY = -36 + (r.hitsDone % 3) * 18;
+          this.flashes.push({ x: r.victim.x + hitOffX, y: r.victim.y + hitOffY, born: now, size: 96 + r.hitsDone * 5, style: 'sp' });
+          this.shockRings.push({ x: r.victim.x + hitOffX, y: r.victim.y + hitOffY, maxR: 62 + r.hitsDone * 4, color: r.hitsDone % 2 === 0 ? '#7dd3fc' : '#38bdf8', born: now, dur: 155 });
+          this.spawnBurst(r.victim.x + hitOffX, r.victim.y + hitOffY, r.hitsDone % 2 === 0 ? '#e0f2fe' : '#38bdf8', 4);
+          this.camShake?.add(0.28, -sideSign, -0.15, 5);
         } else {
           this.activeRush = null;
+          r.attacker.y = FLOOR_Y - FIGHTER_DRAW_SIZE * 0.45;
           r.attacker.facing = r.dir;
           this.addSpGauge(r.attacker, 10);
           this.applyDirectHit(r.attacker, r.victim, 'sp_speed', now, null, { isCriticalSp: Boolean(r.isCriticalSp) });
@@ -1597,7 +1632,7 @@ export class RagdollBrawlGame {
 
     this.statsCounters[attacker.owner].hits++;
     if (now - victim.lastHitAt < 2300) {
-      attacker.comboCount = Math.min(9, (attacker.comboCount || 0) + 1);
+      attacker.comboCount = Math.min(99, (attacker.comboCount || 0) + 1);
       if (attacker.comboCount >= 2) playComboChime(attacker.comboCount, 0.52);
     } else {
       attacker.comboCount = 1;

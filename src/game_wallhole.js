@@ -71,9 +71,14 @@ const CHAR_STAND_H = 54;
 // 低空バー回避専用のキレのある低めジャンプ（到達高度 約86px：barH=54..64を爽快に飛び越える）
 const JUMP_INIT_VY = 11.6;
 const JUMP_GRAVITY = 0.82;
-const ROTATE_STEP_RAD = Math.PI / 6; // 30°刻み（全シルエット・斜め壁・回転ボタンで厳密統一）
-// v14.3: 人型シルエット全360°ランダム回転（30°×12方向：-180°〜+150°）
-const FULL_360_SNAP_ANGLES = Array.from({ length: 12 }, (_, i) => ((i - 6) * Math.PI) / 6);
+const ROTATE_STEP_RAD = Math.PI / 4; // v14.7: 45°刻み（全シルエット・斜め壁・回転ボタンで厳密統一）
+// v14.7: 人型シルエット全360°ランダム回転（45°×8方向：-180°〜+135°）
+const FULL_360_SNAP_ANGLES = Array.from({ length: 8 }, (_, i) => ((i - 4) * Math.PI) / 4);
+// v14.7: 画面タップジャンプ誤操作防止しきい値（ドラッグ移動と厳密分離！）
+const TAP_DRAG_DEADZONE_PX = 10;
+const TAP_MAX_MOVE_PX = 12;
+const TAP_MAX_TRAVEL_PX = 14;
+const TAP_MAX_DURATION_MS = 230;
 
 // v14.1 案B準拠：光沢なしマット立体3D・赤黄水色3色パレット（つなぎ目ゼロ＋太線白縁取り！）
 const WALL_PALETTES = [
@@ -149,8 +154,10 @@ export class WallHoleGame {
     this.passFx = [];
     this.crashFx = [];
     this.splashFx = [];
+    this.tapJumpFx = [];
     this.speedLines = [];
     this.dragging = false;
+    this._lastTouchAt = 0;
     this.finishTimer = null;
     this.lastView = null;
     this.lastFrameAt = performance.now();
@@ -526,7 +533,7 @@ export class WallHoleGame {
     const safeComboGapZ = Math.max(0.35, Math.min(0.60, baseSpeedZ * rhythmFrames));
 
     if (type === 'photo_silhouette') {
-      // v14.3 ツイン並列シルエット壁：360°全方向（30°×12）ランダム＋天井無しジャンプ穴（最高到達付近）！
+      // v14.7 ツイン並列シルエット壁：360°全方向（45°×8）ランダム＋ジャンプシルエット穴！
       const p1OnLeft = this.rng() < 0.5;
       const leftX = Math.round(-115 + (this.rng() - 0.5) * 22);
       const rightX = Math.round(115 + (this.rng() - 0.5) * 22);
@@ -561,9 +568,9 @@ export class WallHoleGame {
       wall.holeH = 148;
       wall.fitToleranceX = Math.max(46, 56 - tighten * 0.4);
       wall.fitToleranceH = 52;
-      wall.fitToleranceAng = 0.50;
+      wall.fitToleranceAng = 0.48;
       wall.hintText = isJumpSil
-        ? 'ジャンプシルエット！360°回転＆ジャンプで飛び込め！'
+        ? 'ジャンプシルエット！45°回転＆タップジャンプで飛び込め！'
         : '2つの白枠シルエットから自分のポーズを見極めてフィット！';
       wall.cpuTargetX = p2Slot.holeX + (this.rng() - 0.5) * 14;
       wall.cpuTargetAng = p2Slot.tiltRad + (this.rng() - 0.5) * 0.14;
@@ -713,7 +720,7 @@ export class WallHoleGame {
         subCpuX = p2Slot.holeX + (this.rng() - 0.5) * 14;
         subCpuAng = p2Slot.tiltRad + (this.rng() - 0.5) * 0.14;
       } else if (subKind === 'tilted_slot') {
-        const tiltedSnapAngles = [-Math.PI / 3, -Math.PI / 6, Math.PI / 6, Math.PI / 3];
+        const tiltedSnapAngles = [-Math.PI / 4, Math.PI / 4];
         subWall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
         subWall.holeW = Math.max(114, Math.min(134, Math.round(reqW + 46 - tighten * 0.6)));
         subWall.holeH = 148;
@@ -792,15 +799,15 @@ export class WallHoleGame {
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 22;
       wall.cpuTargetAng = slim2.bestAng + (this.rng() - 0.5) * 0.2;
     } else {
-      // v14.6 tilted_slot（斜め長方形穴）：全4頂点が床(0)〜壁上端(270)内に完全収まる綺麗な幾何学長方形！
-      const tiltedSnapAngles = [-Math.PI / 3, -Math.PI / 6, Math.PI / 6, Math.PI / 3];
+      // v14.7 tilted_slot（斜め長方形穴）：45°回転に完全一致＆全4頂点が床(0)〜壁上端(270)内に完全収まる綺麗な幾何学長方形！
+      const tiltedSnapAngles = [-Math.PI / 4, Math.PI / 4];
       wall.tiltRad = tiltedSnapAngles[Math.floor(this.rng() * tiltedSnapAngles.length)];
       wall.holeW = Math.max(114, Math.min(134, Math.round(reqW + 46 - tighten * 0.6)));
       wall.holeH = 148;
       const rotHalfH = Math.abs(wall.holeW * 0.5 * Math.sin(wall.tiltRad)) + Math.abs(wall.holeH * 0.5 * Math.cos(wall.tiltRad));
       wall.holeCenterH = Math.max(96, Math.ceil(rotHalfH + 6));
       wall.holeX = Math.round((this.rng() - 0.5) * 184);
-      wall.hintText = '30°回転で斜め長方形の穴にフィット！';
+      wall.hintText = '45°回転で斜め長方形の穴にフィット！';
       wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 24;
       wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.22;
     }
@@ -842,14 +849,14 @@ export class WallHoleGame {
     else setBgmIntensity('normal');
   }
 
-  // 操作API（左右ドラッグ／キーボード移動 ＋ 双方向30°スナップ回転 ＋ 低空ジャンプ）
+  // 操作API（左右ドラッグ／キーボード移動 ＋ 双方向45°スナップ回転 ＋ 画面タップ／ボタン低空ジャンプ）
   moveLeft(key = this.myKey) { this.adjustLane(key, -24, 0); }
   moveRight(key = this.myKey) { this.adjustLane(key, 24, 0); }
   rotateByStep(dir, key = this.myKey) {
     if (this.paused || this.readyLocked || this.finished) return;
     const ln = this.lanes[key];
     if (!ln || ln.knockback) return;
-    const step = ROTATE_STEP_RAD; // 30°刻み厳密スナップ
+    const step = ROTATE_STEP_RAD; // 45°刻み厳密スナップ
     let nextAng = Math.round((ln.angle + dir * step) / step) * step;
     while (nextAng > Math.PI) nextAng -= Math.PI * 2;
     while (nextAng <= -Math.PI) nextAng += Math.PI * 2;
@@ -872,17 +879,36 @@ export class WallHoleGame {
     }
   }
 
-  jump(key = this.myKey) {
-    if (this.paused || this.readyLocked || this.finished) return;
+  jump(key = this.myKey, tapPt = null) {
+    if (this.paused || this.readyLocked || this.finished) return false;
     const ln = this.lanes[key];
-    if (!ln || ln.knockback) return;
+    if (!ln || ln.knockback) return false;
     if (ln.jumpY <= 4) {
       ln.jumpVy = JUMP_INIT_VY;
       ln.jumpY = Math.max(ln.jumpY, 1);
       playSE('jump', 0.72);
       this.spawnDeckDust(ln.x, 8);
+      if (tapPt && Number.isFinite(tapPt.x) && Number.isFinite(tapPt.y)) {
+        this.spawnTapJumpFx(tapPt.x, tapPt.y, key);
+      }
       this.sendOnlinePose(key, true);
+      return true;
     }
+    return false;
+  }
+
+  spawnTapJumpFx(screenX, screenY, key = 'p1') {
+    const now = performance.now();
+    this.tapJumpFx.push({
+      x: screenX,
+      y: screenY,
+      color: key === 'p2' ? '#ff5ca8' : '#38d8ff',
+      coreColor: '#ffffff',
+      accentColor: '#ffe047',
+      born: now,
+      dur: 380
+    });
+    if (this.tapJumpFx.length > 8) this.tapJumpFx.shift();
   }
 
   setMoveInput(dir, key = this.myKey) {
@@ -975,17 +1001,30 @@ export class WallHoleGame {
 
     this.onDown = (e) => {
       if (this.paused || this.readyLocked || this.finished) return;
+      const now = performance.now();
+      const makeDragEntry = (pt, targetKey) => ({
+        pt,
+        startPt: pt,
+        startTime: now,
+        targetKey,
+        maxMovePx: 0,
+        totalTravelPx: 0,
+        hasDragged: false
+      });
       if (e.touches) {
+        this._lastTouchAt = now;
         if (e.cancelable) e.preventDefault();
         for (const t of Array.from(e.changedTouches || [])) {
           const pt = toLocalPt(t.clientX, t.clientY);
           const targetKey = pickTargetKey(pt);
-          this.activeDrags.set(t.identifier, { pt, startPt: pt, targetKey, jumped: false });
+          this.activeDrags.set(t.identifier, makeDragEntry(pt, targetKey));
         }
       } else {
+        // スマホのタッチ直後にブラウザが発火する合成mousedownの二重判定を完全防止
+        if (now - this._lastTouchAt < 420) return;
         const pt = toLocalPt(e.clientX, e.clientY);
         const targetKey = pickTargetKey(pt);
-        this.activeDrags.set('mouse', { pt, startPt: pt, targetKey, jumped: false });
+        this.activeDrags.set('mouse', makeDragEntry(pt, targetKey));
       }
       this.dragging = this.activeDrags.size > 0;
     };
@@ -994,15 +1033,37 @@ export class WallHoleGame {
       if (this.paused || !this.activeDrags.size || this.readyLocked || this.finished) return;
       if (e.cancelable) e.preventDefault();
       const applyDrag = (st, pt) => {
-        const dxPx = pt.x - st.pt.x;
+        const stepDx = pt.x - st.pt.x;
+        const stepDy = pt.y - st.pt.y;
+        const stepDist = Math.hypot(stepDx, stepDy);
+        st.totalTravelPx += stepDist;
+        const distFromStart = Math.hypot(pt.x - st.startPt.x, pt.y - st.startPt.y);
+        if (distFromStart > st.maxMovePx) st.maxMovePx = distFromStart;
+
+        // v14.7 誤ジャンプ＆微ブレ防止：10px以内はタップ候補デッドゾーン（キャラ位置をズラさない）。
+        // 10px超または累積移動14px超で即ドラッグモードへロックし、以降どれだけ戻しても絶対に誤ジャンプしない！
+        if (!st.hasDragged) {
+          if (st.maxMovePx <= TAP_DRAG_DEADZONE_PX && st.totalTravelPx <= TAP_MAX_TRAVEL_PX) {
+            st.pt = pt;
+            return;
+          }
+          st.hasDragged = true;
+          const initDx = pt.x - st.startPt.x;
+          st.pt = pt;
+          const deckPxW = Math.max(160, (this.lastView?.deckHalfPx0 || 180) * 2);
+          const worldDx = (initDx / deckPxW) * (RUNWAY_HALF_W * 2) * 1.15;
+          this.adjustLane(st.targetKey, worldDx, 0);
+          return;
+        }
+
         st.pt = pt;
         const deckPxW = Math.max(160, (this.lastView?.deckHalfPx0 || 180) * 2);
-        const worldDx = (dxPx / deckPxW) * (RUNWAY_HALF_W * 2) * 1.15;
+        const worldDx = (stepDx / deckPxW) * (RUNWAY_HALF_W * 2) * 1.15;
         this.adjustLane(st.targetKey, worldDx, 0);
-        // v14.1: ジャンプ暴発防止のため上スワイプジャンプを撤去（ジャンプは専用ボタン／Spaceキーのみ！）
       };
 
       if (e.touches) {
+        this._lastTouchAt = performance.now();
         for (const t of Array.from(e.changedTouches || [])) {
           const st = this.activeDrags.get(t.identifier);
           if (!st) continue;
@@ -1015,13 +1076,43 @@ export class WallHoleGame {
       }
     };
 
+    const finishDrag = (idKey, isCancel = false) => {
+      const st = this.activeDrags.get(idKey);
+      this.activeDrags.delete(idKey);
+      if (!st || isCancel || this.paused || this.readyLocked || this.finished) return;
+      const elapsed = performance.now() - st.startTime;
+      const hudGuardY = this.lastView?.hudSafeBottomPx || 84;
+      // 厳格タップ判定：一度もドラッグ化せず・移動<=12px・累積<=14px・短時間<=230ms・HUD領域外のみジャンプ発動！
+      const isCleanTap =
+        !st.hasDragged &&
+        st.maxMovePx <= TAP_MAX_MOVE_PX &&
+        st.totalTravelPx <= TAP_MAX_TRAVEL_PX &&
+        elapsed <= TAP_MAX_DURATION_MS &&
+        st.startPt.y >= hudGuardY;
+      if (isCleanTap) {
+        this.jump(st.targetKey, st.startPt);
+      }
+    };
+
     this.onUp = (e) => {
       if (e?.changedTouches) {
+        this._lastTouchAt = performance.now();
         for (const t of Array.from(e.changedTouches)) {
-          this.activeDrags.delete(t.identifier);
+          finishDrag(t.identifier, false);
         }
       } else {
-        this.activeDrags.delete('mouse');
+        finishDrag('mouse', false);
+      }
+      this.dragging = this.activeDrags.size > 0;
+    };
+
+    this.onCancel = (e) => {
+      if (e?.changedTouches) {
+        for (const t of Array.from(e.changedTouches)) {
+          finishDrag(t.identifier, true);
+        }
+      } else {
+        this.activeDrags.clear();
       }
       this.dragging = this.activeDrags.size > 0;
     };
@@ -1032,7 +1123,7 @@ export class WallHoleGame {
     this.canvas.addEventListener('touchstart', this.onDown, { passive: false });
     window.addEventListener('touchmove', this.onMove, { passive: false });
     window.addEventListener('touchend', this.onUp);
-    window.addEventListener('touchcancel', this.onUp);
+    window.addEventListener('touchcancel', this.onCancel);
   }
 
   unlockAfterGo() {
@@ -2773,6 +2864,101 @@ export class WallHoleGame {
     ctx.restore();
   }
 
+  drawTapJumpFx(ctx, view, now) {
+    if (!Array.isArray(this.tapJumpFx) || this.tapJumpFx.length === 0) return;
+    this.tapJumpFx = this.tapJumpFx.filter((fx) => now - fx.born < fx.dur);
+    if (this.tapJumpFx.length === 0) return;
+    const sc = view?.isCompact ? 0.86 : 1.0;
+    for (const fx of this.tapJumpFx) {
+      const p = Math.max(0, Math.min(1, (now - fx.born) / fx.dur));
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const fade = Math.max(0, 1 - Math.pow(p, 1.55));
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.miterLimit = 2;
+
+      // 1) 外側リップル波紋（爽やかシアン／ピンク＋白コア）
+      const rOuter = (18 + easeOut * 44) * sc;
+      ctx.globalAlpha = fade * 0.88;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = (7.5 * (1 - p * 0.55)) * sc;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, rOuter, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = (4.2 * (1 - p * 0.55)) * sc;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, rOuter, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 2) 内側の瞬間フラッシュリング
+      if (p < 0.55) {
+        const ip = p / 0.55;
+        ctx.globalAlpha = (1 - ip) * 0.42;
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, (14 + ip * 22) * sc, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3) タップ地点からスッと上昇するダブル上向きシェブロン矢印＋上昇スピード線（ジャンプ認知100%！）
+      const riseY = easeOut * 56 * sc;
+      const chevHalfW = 19 * sc;
+      const chevH = 12 * sc;
+      for (let i = 0; i < 2; i++) {
+        const yOff = fx.y - 16 * sc - riseY + i * 16 * sc;
+        const cAlpha = fade * (i === 0 ? 1.0 : 0.80);
+        ctx.globalAlpha = cAlpha;
+        ctx.beginPath();
+        ctx.moveTo(fx.x - chevHalfW, yOff + chevH);
+        ctx.lineTo(fx.x, yOff);
+        ctx.lineTo(fx.x + chevHalfW, yOff + chevH);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 8.5 * sc;
+        ctx.stroke();
+        ctx.strokeStyle = i === 0 ? fx.accentColor : fx.color;
+        ctx.lineWidth = 4.4 * sc;
+        ctx.stroke();
+      }
+
+      // 左右の短い上昇スピードライン2本
+      ctx.globalAlpha = fade * 0.78;
+      for (const sgn of [-1, 1]) {
+        const lx = fx.x + sgn * (22 + easeOut * 8) * sc;
+        const lyBot = fx.y + 4 * sc - riseY * 0.65;
+        const lyTop = lyBot - (22 * (1 - p * 0.45)) * sc;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5 * sc;
+        ctx.beginPath();
+        ctx.moveTo(lx, lyBot);
+        ctx.lineTo(lx, lyTop);
+        ctx.stroke();
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 2.4 * sc;
+        ctx.stroke();
+      }
+
+      // 4) 小さなポップスパークル4粒
+      const sparkR = (16 + easeOut * 36) * sc;
+      const angles = [-Math.PI * 0.78, -Math.PI * 0.22, Math.PI * 0.15, Math.PI * 0.85];
+      ctx.globalAlpha = fade * 0.92;
+      for (let i = 0; i < angles.length; i++) {
+        const a = angles[i];
+        const sx = fx.x + Math.cos(a) * sparkR;
+        const sy = fx.y + Math.sin(a) * sparkR - riseY * 0.35;
+        const sr = Math.max(1.5, (4.2 * (1 - p * 0.7)) * sc);
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : fx.accentColor;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
   render(now = 0) {
     const view = this.computeViewLayout();
     const ctx = this.ctx;
@@ -2840,7 +3026,10 @@ export class WallHoleGame {
 
     ctx.restore();
 
-    // 5. 上部コミックHUD ＆ 1単語キャッチフラッシュ ＆ サドンデス延長→READY/GO直列演出
+    // 5. タップジャンプ専用エフェクト（リップル＋上向きダブルシェブロン＋スパークル）
+    this.drawTapJumpFx(ctx, view, now);
+
+    // 6. 上部コミックHUD ＆ 1単語キャッチフラッシュ ＆ サドンデス延長→READY/GO直列演出
     this.drawArcadeHUD(ctx, view, now);
     if (this.suddenDeathSeq) {
       this.drawSuddenDeathOverlay(ctx, view, now);
@@ -2919,7 +3108,7 @@ export class WallHoleGame {
     this.canvas.removeEventListener('touchstart', this.onDown);
     window.removeEventListener('touchmove', this.onMove);
     window.removeEventListener('touchend', this.onUp);
-    window.removeEventListener('touchcancel', this.onUp);
+    window.removeEventListener('touchcancel', this.onCancel);
     this.activeDrags?.clear();
     this.canvas.width = 1080;
     this.canvas.height = 1080;
