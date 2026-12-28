@@ -431,12 +431,13 @@ export class RagdollBrawlGame {
       };
     }
     if (kind === 'guard') {
-      // v13.5 全タイプ完全統一ガード仕様（発生0ms・完全持続・全キャラ同一ジャスト受付480ms＆硬直！）
+      // v13.6 全タイプ共通のガード動作・挙動（発生0ms・持続580ms・ジャスト窓220ms・硬直155ms）
+      // ※反撃威力(WEIGHT)・SP回収(ROLL)などのタイプ個性は反撃解決側で維持！
       return {
         startupMs: 0,
         activeMs: 580,
         minActiveMs: 190,
-        justWindowMs: 480,
+        justWindowMs: 220,
         recoveryMs: 155
       };
     }
@@ -454,6 +455,10 @@ export class RagdollBrawlGame {
     if (actor.hp <= 0) return false;
     if (now < actor.stunUntil) return false;
     if (kind === 'sp') {
+      // v13.6 跳びアッパー空振り降下中（無防備ペナルティ中）はSPでの無敵脱出を不可に！
+      if (actor.upperWhiffVulnerable || (!actor.grounded && actor.action?.kind === 'upper' && !actor.action.upperHitConfirm)) {
+        return false;
+      }
       // 相手のSPが暗転終了後すでに発動中（発生〜判定前）の時は割り込み受付終了済みのため、
       // 無駄にSPゲージを100%消費して不発になるバグを防止（ゲージを温存！）
       const foe = actor === this.p1 ? this.p2 : this.p1;
@@ -1070,11 +1075,11 @@ export class RagdollBrawlGame {
         (!def.grounded && defAirHeight >= 22)
       );
 
-      // --- パターンA：弱攻撃（パンチ／跳びアッパー） vs ガード → 通常ガードは完全0ダメージ受けきり！ジャストガード時のみ反撃カウンター!! ---
+      // --- パターンA：弱攻撃（パンチ／跳びアッパー） vs ガード → 通常ガードは完全0ダメージ受けきり！ジャストガード(220ms)時のみ反撃カウンター!! ---
       if ((atkAct.kind === 'punch' || atkAct.kind === 'upper') && defGuarding) {
         const guardElapsed = Math.max(0, now - defAct.startAt);
-        const justWin = defAct.justWindowMs || 420;
-        const isJustParry = !defAct.held || guardElapsed <= justWin;
+        const justWin = defAct.justWindowMs || 220;
+        const isJustParry = guardElapsed <= justWin;
         const dir = atk.x >= def.x ? 1 : -1;
         const mx = (atk.x + def.x) * 0.5;
         const my = (atk.y + def.y) * 0.5 - 24;
@@ -1095,9 +1100,11 @@ export class RagdollBrawlGame {
 
         defAct.counterTriggered = true;
         this.statsCounters[def.owner].counters++;
+        const isDefWeight = def.typeKey === 'weight';
+        const isDefRoll = def.typeKey === 'roll';
         const atkHasArmor = now < (atk.armorUntil || 0);
-        // v13.5 ジャストガード反撃も全タイプ同一基準に完全統一！（ダメージ9・ノックバック11.5・基本SP14）
-        const rawCounterDmg = 9;
+        // ガード動作・挙動は全タイプ統一しつつ、ジャスト反撃の威力(WEIGHT)・SP回収(ROLL)の個性は維持！
+        const rawCounterDmg = isDefWeight ? 11 : 9;
         const counterDmg = Math.max(4, Math.round(rawCounterDmg * (atkHasArmor ? 0.65 : 1.0)));
 
         atk.hp = Math.max(0, atk.hp - counterDmg);
@@ -1108,12 +1115,12 @@ export class RagdollBrawlGame {
         atk.punchComboStep = 0;
         atk.punchComboUntil = 0;
 
-        const kb = 11.5 * (this.stageMode === 'ice' ? 1.32 : 1.0) * (atkHasArmor ? 0.45 : 1.0);
+        const kb = (11.5 * (isDefWeight ? 1.25 : 1.0)) * (this.stageMode === 'ice' ? 1.32 : 1.0) * (atkHasArmor ? 0.45 : 1.0);
         atk.vx = dir * kb;
         atk.vy = -4.2 * (atkHasArmor ? 0.4 : 1.0);
         atk.angVel = dir * 0.14;
 
-        this.addSpGauge(def, 14);
+        this.addSpGauge(def, isDefRoll ? 16 : 14);
         this.addSpGauge(atk, 3);
 
         this.flashes.push({ x: def.x + def.facing * 45, y: my, born: now, size: 285, style: 'parry', facing: def.facing });
@@ -1564,7 +1571,7 @@ export class RagdollBrawlGame {
       };
     }
 
-    // HP制ダメージ設計（v13.3 長期戦＆読み合い重視調整：弱6→7→11 / アッパー10 / キック12 / 投げ15 / ブレイク17 / SP22〜30）
+    // HP制ダメージ設計（v13.6 スト6準拠棲み分け：弱6→7→11 / アッパー10 / 強キック14 / 強投げ12 / ブレイク17 / SP22〜30）
     const atkPow = attacker.fighter?.stats?.power || 60;
     const powBonus = ((atkPow - 60) / 40) * (isSp ? 3 : 1.5);
     let baseDmg = 6;
@@ -1574,9 +1581,9 @@ export class RagdollBrawlGame {
     else if (isSpSpeed) baseDmg = 11;
     else if (isSp) baseDmg = 24;
     else if (isGuardBreak) baseDmg = 17;
-    else if (isThrow) baseDmg = 15;
+    else if (isThrow) baseDmg = 12;
     else if (isInterrupt) baseDmg = isUpper ? 14 : 12;
-    else if (isKick) baseDmg = 12;
+    else if (isKick) baseDmg = 14;
     else if (isUpper) baseDmg = 10;
     else if (isPunchCombo2) baseDmg = 11;
     else if (isPunchCombo1) baseDmg = 7;
@@ -1593,7 +1600,9 @@ export class RagdollBrawlGame {
     victim.hpPopAt = now;
     const stunFactor = defHasArmor ? 0.35 : 1.0;
     victim.hurtUntil = now + Math.round((isSp ? 1100 : (isGuardBreak || isThrow || isUpper || isPunchCombo2 ? 840 : 540)) * (defHasArmor ? 0.55 : 1.0));
-    victim.stunUntil = now + Math.round((isSp ? 520 : (isGuardBreak || isThrow || isUpper || isPunchCombo2 ? 430 : 220)) * stunFactor);
+    // v13.6 弱1・2段目ヒット硬直を315msへ延長し、1発目クリーンヒット時は3連目まで確定連続ヒット！（スト6連打キャンセル準拠）
+    const baseStunMs = isSp ? 520 : (isGuardBreak || isThrow || isUpper || isPunchCombo2 ? 430 : (isPunchCombo0 || isPunchCombo1 ? 315 : 220));
+    victim.stunUntil = now + Math.round(baseStunMs * stunFactor);
     if (!defHasArmor || isSp || isThrow) {
       victim.action = null;
       victim.punchComboStep = 0;

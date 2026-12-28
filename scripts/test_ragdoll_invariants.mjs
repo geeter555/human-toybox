@@ -489,12 +489,12 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   const foeHpNoCounter = gn.p2.hp;
   gn.destroy();
 
-  // 2) ジャストガードでアッパーを受けるとCOUNTER!!反撃発動
+  // 2) ジャストガード(220ms)でアッパーを受けるとCOUNTER!!反撃発動
   const { g: gj } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
-  gj.actionGuardHold(true);
-  advanceMs(gj, 40);
   gj.triggerAction('p2', 'upper');
-  advanceMs(gj, 400);
+  advanceMs(gj, 60);
+  gj.actionGuardHold(true);
+  advanceMs(gj, 340);
   const justCounteredUpper = gj.p1.hp === gj.p1.maxHp && gj.p2.hp < gj.p2.maxHp && gj.popups.some((p) => String(p.text).includes('COUNTER'));
   gj.destroy();
 
@@ -505,7 +505,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   const upperLaunched = gu.p2.hp < gu.p2.maxHp && !gu.p2.grounded && gu.p2.vy < -5 && !gu.p1.grounded;
   gu.destroy();
 
-  // 4) 強長押し投げ：ガード中の相手を完全貫通して叩きつけ20HP+
+  // 4) 強長押し投げ：ガード中の相手を完全貫通して叩きつけ
   const { g: gt } = createMatch('standard', { f1: F_POWER(), f2: F_WEIGHT() });
   gt.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
   advanceMs(gt, 50);
@@ -518,7 +518,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   check(
     'v11.3/11.4 4技＆ガード基本仕様：通常ガード0ダメ／アッパージャスト反撃／跳びアッパー打ち上げ／投げガード貫通',
     hpAfterNormalPunchBlock === 100 && foeHpNoCounter === 100 &&
-    justCounteredUpper && upperLaunched && throwDealt >= 20 && throwPop,
+    justCounteredUpper && upperLaunched && throwDealt >= 14 && throwPop,
     `normBlkHp=${hpAfterNormalPunchBlock}, foeHp=${foeHpNoCounter}, justUpper=${justCounteredUpper}, upperLaunch=${upperLaunched}, throwDmg=${throwDealt}, throwPop=${throwPop}`
   );
 }
@@ -1111,7 +1111,7 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
-// Test 27: v13.5 ガード性能の全4タイプ完全統一（発生・持続・ジャスト窓・硬直・反撃ダメージがPOWER/WEIGHT/SPEED/ROLL全一致！）
+// Test 27: v13.5/v13.6 ガード動作・挙動の全4タイプ完全統一（反撃威力WEIGHT11・SP回収ROLLのタイプ個性は維持！）
 {
   const typeFighters = [F_POWER(), F_WEIGHT(), F_SPEED(), F_ROLL()];
   const guardTimings = [];
@@ -1127,11 +1127,80 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
     g.destroy();
   }
   const allTimingsEqual = guardTimings.every((s) => s === guardTimings[0]);
-  const allCounterDmgEqual = counterDmgs.every((d) => d === counterDmgs[0] && d === 9);
+  const weightHigherCounter = counterDmgs[1] === 11 && counterDmgs[0] === 9 && counterDmgs[2] === 9 && counterDmgs[3] === 9;
   check(
-    'v13.5 ガード性能の全4タイプ完全統一（発生/持続/ジャスト窓/硬直/反撃ダメージ9HPが全タイプ一致）',
-    allTimingsEqual && allCounterDmgEqual,
+    'v13.6 ガード動作・挙動の全4タイプ完全統一（発生/持続/ジャスト窓220ms/硬直一致＋WEIGHT反撃個性維持）',
+    allTimingsEqual && weightHigherCounter,
     `timings=${new Set(guardTimings).size}種, counterDmgs=[${counterDmgs.join(',')}]`
+  );
+}
+
+// Test 28: v13.6 スト6準拠4項目（弱3連確定コンボ・ジャスト220ms・アッパー空振り中SP不可・強キック14＞強投げ12）
+{
+  // 1) 弱1発目クリーンヒット時は相手がガード入力していても3連目まで確定で繋がる！
+  let true3HitOk = true;
+  for (const f1 of [F_POWER(), F_SPEED(), F_WEIGHT()]) {
+    const { g } = createMatch('standard', { f1, f2: F_POWER() });
+    g.triggerAction('p1', 'punch');
+    let hits = 0;
+    let lastHp = g.p2.hp;
+    for (let i = 0; i < 85; i++) {
+      advanceMs(g, 16);
+      if (g.p2.hp < lastHp) { hits++; lastHp = g.p2.hp; }
+      if (hits >= 1 && g.canStartAction(g.p2, virtualNowMs, 'guard')) {
+        g.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
+      }
+      if (hits < 3 && g.canStartAction(g.p1, virtualNowMs, 'punch')) {
+        g.triggerAction('p1', 'punch', virtualNowMs);
+      }
+    }
+    if (hits < 3) true3HitOk = false;
+    g.destroy();
+  }
+
+  // 2) ジャストガード受付220ms：180ms到達はCOUNTER!!、280ms到達は通常ガード（0ダメ防御のみ・反撃なし）
+  const { g: gj1 } = createMatch('standard', { f1: F_POWER(), f2: F_POWER() });
+  gj1.triggerAction('p1', 'guard', virtualNowMs, { hold: true });
+  advanceMs(gj1, 30); // guard経過30ms + punch発生165ms = 195ms <= 220ms → ジャスト！
+  gj1.triggerAction('p2', 'punch');
+  advanceMs(gj1, 260);
+  const justHitAt195 = gj1.p2.hp < gj1.p2.maxHp && gj1.popups.some((p) => String(p.text).includes('COUNTER'));
+  gj1.destroy();
+
+  const { g: gj2 } = createMatch('standard', { f1: F_POWER(), f2: F_POWER() });
+  gj2.triggerAction('p1', 'guard', virtualNowMs, { hold: true });
+  advanceMs(gj2, 160); // guard経過160ms + punch発生165ms = 325ms > 220ms → 通常ガード！
+  gj2.triggerAction('p2', 'punch');
+  advanceMs(gj2, 260);
+  const normalBlockAt325 = gj2.p1.hp === gj2.p1.maxHp && gj2.p2.hp === gj2.p2.maxHp && !gj2.popups.some((p) => String(p.text).includes('COUNTER'));
+  gj2.destroy();
+
+  // 3) 跳びアッパー空振り降下中はSPゲージ100%でも発動不可！
+  const { g: gWh } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gWh.p1.x = 240; gWh.p2.x = 760;
+  gWh.p1.spGauge = 100;
+  gWh.triggerAction('p1', 'upper');
+  advanceMs(gWh, 420); // 空振り降下中（upperWhiffVulnerable=true）
+  const spBlockedDuringWhiff = gWh.p1.upperWhiffVulnerable && !gWh.canStartAction(gWh.p1, virtualNowMs, 'sp');
+  gWh.destroy();
+
+  // 4) 強単押しキック(14) ＞ 強長押し投げ(12) の役割棲み分け！
+  const { g: gK } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gK.triggerAction('p1', 'kick');
+  advanceMs(gK, 600);
+  const kickDmg = gK.p2.maxHp - gK.p2.hp;
+  gK.destroy();
+
+  const { g: gT } = createMatch('standard', { f1: F_SPEED(), f2: F_POWER() });
+  gT.triggerAction('p1', 'throw');
+  advanceMs(gT, 900);
+  const throwDmg = gT.p2.maxHp - gT.p2.hp;
+  gT.destroy();
+
+  check(
+    'v13.6 スト6準拠4項目：弱3連確定コンボ＋ジャスト220ms＋アッパー空振り中SP不可＋強キック＞強投げ',
+    true3HitOk && justHitAt195 && normalBlockAt325 && spBlockedDuringWhiff && kickDmg > throwDmg,
+    `3hit=${true3HitOk}, just195=${justHitAt195}, norm325=${normalBlockAt325}, whiffNoSp=${spBlockedDuringWhiff}, kick=${kickDmg}>throw=${throwDmg}`
   );
 }
 
