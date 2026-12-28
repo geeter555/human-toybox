@@ -574,8 +574,23 @@ function pickSoundUrl(key) {
   return list[idx];
 }
 
+// UI操作SEの短時間二重再生防止（pointerdown＋click等でのズレ2重鳴りをシステムレベルで根絶）
+const UI_SE_DEDUPE_MS = {
+  confirm_big: 220,
+  cancel: 180,
+  pop: 120,
+  cursor: 70
+};
+const lastUiSePlayedAt = {};
+
 export function playSE(key, volume = 0.85, opts = {}) {
   if (appSettings.masterMuted || appSettings.seVolume <= 0) return;
+  const dedupeMs = !opts.force ? UI_SE_DEDUPE_MS[key] : 0;
+  if (dedupeMs > 0) {
+    const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (nowMs - (lastUiSePlayedAt[key] || -9999) < dedupeMs) return;
+    lastUiSePlayedAt[key] = nowMs;
+  }
   const url = pickSoundUrl(key);
   if (!url) return;
 

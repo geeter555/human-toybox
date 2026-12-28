@@ -1361,6 +1361,12 @@ const BIG_CONFIRM_IDS = new Set([
   'btn-rematch',
   'btn-next-gp',
   'btn-save-fighter',
+  'btn-save-result-card',
+  'btn-photo-editor-done',
+  'btn-player-crop-save',
+  'btn-rag-layout-save',
+  'btn-fourkoma-download',
+  'btn-fourkoma-share',
   'btn-create-room',
   'btn-title-room-share',
   'btn-lobby-oneclick-room'
@@ -1373,6 +1379,7 @@ const CANCEL_BTN_IDS = new Set([
   'btn-deck-return-game',
   'btn-stamps-back',
   'btn-player-profile-back',
+  'btn-clear-player-avatar',
   'btn-close-cutout',
   'btn-photo-editor-cancel',
   'btn-close-online',
@@ -1391,9 +1398,12 @@ const CANCEL_BTN_IDS = new Set([
 function attachSpringButtons() {
   document.querySelectorAll('.img-btn, .mini-pill, .lobby-game-card, .playmode-tab, .slot-tab, .shape-btn, .angle-btn, .bg-swatch, .share-type-tab').forEach((btn) => {
     btn.addEventListener('pointerdown', () => {
+      if (btn.disabled) return;
       const id = btn.id || '';
+      if ((id === 'btn-launch-match' || id === 'btn-launch-match-mobile' || id === 'btn-next-gp') && battleLaunchAnimating) return;
+      if (id === 'btn-enter-lobby' && isTitleTransitionPlaying) return;
       if (BIG_CONFIRM_IDS.has(id)) {
-        playSE('confirm_big', 0.86);
+        playSE('confirm_big', 0.88);
       } else if (CANCEL_BTN_IDS.has(id)) {
         playSE('cancel', 0.86);
       } else if (
@@ -1999,7 +2009,6 @@ function openWhatIsGameModal() {
   const modal = document.getElementById('what-is-game-modal');
   if (!modal) return;
   closeAllAccordions(modal);
-  playSE('pop', 0.8);
   modal.classList.remove('hidden');
   resetModalScroll(modal);
 }
@@ -2030,7 +2039,6 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
   if (isTitleTransitionPlaying) return;
   isTitleTransitionPlaying = true;
   ensureBGM();
-  playSE('confirm_big', 0.95);
   updateLobbyCounts();
   setLobbyDogSpeech('遊ぶモードとゲームカードをえらんでね！');
 
@@ -2627,13 +2635,11 @@ document.getElementById('btn-player-crop-save')?.addEventListener('click', async
   playerCropState.img = null;
   document.getElementById('player-crop-stage-wrap')?.classList.add('hidden');
   syncProfileAvatarUI();
-  playSE('confirm_big', 0.88);
   showShareToast('プレイヤー画像を保存しました！');
 });
 document.getElementById('btn-clear-player-avatar')?.addEventListener('click', () => {
   clearProfileAvatar();
   syncProfileAvatarUI();
-  playSE('cancel', 0.75);
   showShareToast('プレイヤー画像を解除しました（使用キャラを表示します）');
 });
 
@@ -2685,7 +2691,6 @@ function closeRagdollLayoutEditor(commit = false) {
   if (commit) {
     editingRagdollLayout = saveRagdollLayout(editingRagdollLayout);
     applyRagdollLayoutToDom(editingRagdollLayout);
-    playSE('confirm_big', 0.85);
     showShareToast('ぼこすかタイマンバトルのボタン配置を保存しました！');
   } else {
     editingRagdollLayout = loadRagdollLayout();
@@ -2841,7 +2846,6 @@ document.getElementById('btn-rag-layout-save')?.addEventListener('click', () => 
 document.getElementById('btn-rag-layout-reset')?.addEventListener('click', () => {
   editingRagdollLayout = getDefaultRagdollLayout();
   syncRagdollLayoutEditorUI();
-  playSE('pop', 0.8);
 });
 document.querySelectorAll('.rlp-preset-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2858,7 +2862,6 @@ document.querySelectorAll('.rlp-preset-btn').forEach((btn) => {
       }
     };
     syncRagdollLayoutEditorUI();
-    playSE('pop', 0.8);
   });
 });
 document.getElementById('slider-rag-btn-scale')?.addEventListener('input', (e) => {
@@ -4384,7 +4387,6 @@ function openCutoutEditor(editDeckIndex = null) {
 }
 
 document.getElementById('btn-open-photo-editor')?.addEventListener('click', () => {
-  playSE('pop', 0.8);
   openPhotoEditorStudio('cut');
 });
 document.getElementById('cutout-preview-box')?.addEventListener('click', () => {
@@ -4392,11 +4394,9 @@ document.getElementById('cutout-preview-box')?.addEventListener('click', () => {
   openPhotoEditorStudio('cut');
 });
 document.getElementById('btn-photo-editor-cancel')?.addEventListener('click', () => {
-  playSE('cancel', 0.72);
   closePhotoEditorStudio(false);
 });
 document.getElementById('btn-photo-editor-done')?.addEventListener('click', () => {
-  playSE('confirm_big', 0.84);
   closePhotoEditorStudio(true);
 });
 document.querySelectorAll('.photo-etab').forEach((btn) => {
@@ -5918,7 +5918,7 @@ function playKoFreezeDramatic(loserFighter, loserName, onComplete) {
 
 let battleLaunchAnimating = false;
 
-function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen) {
+function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen, opts = {}) {
   const overlay = document.getElementById('battle-launch-transition');
   if (!overlay) {
     onSwapScreen();
@@ -5959,7 +5959,9 @@ function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen) {
 
   gsap.killTweensOf([overlay, sunburst, ring, stage, ...stars]);
   overlay.classList.remove('hidden');
-  playSE('confirm_big', 0.92);
+  if (opts.playSound) {
+    playSE('confirm_big', 0.92);
+  }
 
   const swapAt = needsRotatePrep ? 1.55 : 0.92;
   const fadeAt = swapAt + 0.10;
@@ -6019,7 +6021,8 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
   playBattleLaunchTransition(
     targetStage,
     () => launchSingleStage(targetStage, true),
-    () => startReadyGoSequence(targetStage)
+    () => startReadyGoSequence(targetStage),
+    { playSound: Boolean(triggeredRemotely) }
   );
 }
 
@@ -6556,13 +6559,11 @@ document.getElementById('fourkoma-modal')?.addEventListener('click', (e) => {
 });
 document.getElementById('btn-fourkoma-download')?.addEventListener('click', async () => {
   if (!lastFourKomaCanvas) return;
-  playSE('confirm_big', 0.85);
   const ok = await downloadCanvasPng(lastFourKomaCanvas, `human_toybox_4koma_${Date.now()}.png`);
   if (ok) showShareToast('爆笑4コマ画像を保存しました！友達に送ろう！');
 });
 document.getElementById('btn-fourkoma-share')?.addEventListener('click', async () => {
   if (!lastFourKomaCanvas) return;
-  playSE('confirm_big', 0.85);
   const shared = await shareCanvasImageNative(
     lastFourKomaCanvas,
     '『HUMAN TOYBOX』の爆笑4コマハイライト！実写ポーズ大乱闘 https://human-toybox.pages.dev/'
@@ -6603,7 +6604,6 @@ document.querySelectorAll('.cutout-mtab').forEach((btn) => {
 
 document.getElementById('btn-save-result-card').addEventListener('click', async () => {
   if (!lastFinishedSummary) return;
-  playSE('confirm_big', 0.88);
   const ok = await generateAndDownloadResultCard({
     ...lastFinishedSummary,
     p1AvatarImg: lastFinishedSummary?.p1AvatarImg ?? null,
