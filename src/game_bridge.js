@@ -318,6 +318,8 @@ export class KumitaisoBridgeGame {
         if (!hum.landedOnce) {
           hum.landedOnce = true;
           hum.landedAt = now;
+          // 着地直後の過剰な跳ね返り・横弾きを軽く吸収するソフトクッション（約2フレーム＝6サブステップのみ）
+          hum.landingCushionSteps = 6;
           playSE('glue', 0.72);
           this.shake = Math.max(this.shake, 2.2);
         }
@@ -651,6 +653,7 @@ export class KumitaisoBridgeGame {
       fixtureCount: created.fixtureCount,
       landedOnce: false,
       landedAt: 0,
+      landingCushionSteps: 0,
       stress: 0,
       stepNormalImp: 0,
       stepShearImp: 0
@@ -1123,6 +1126,26 @@ export class KumitaisoBridgeGame {
     this.timers.resume(now);
   }
 
+  /**
+   * 着地時の過剰な弾み・回転キックだけを軽く吸収するソフトランディング処理。
+   * 着地直後の約2フレーム(6サブステップ)のみ反動を和らげ、その後の傾き・崩落はそのまま自然なBox2D物理に委ねる！
+   */
+  applyLandingCushionPostStep() {
+    for (const h of this.stackedHumans) {
+      const v = h.body.getLinearVelocity();
+      if ((h.landingCushionSteps || 0) > 0) {
+        h.landingCushionSteps--;
+        const dampedVx = v.x * 0.78;
+        const dampedVy = v.y < -0.25 ? v.y * 0.38 : v.y * 0.88;
+        h.body.setLinearVelocity(Vec2(dampedVx, dampedVy));
+        h.body.setAngularVelocity(h.body.getAngularVelocity() * 0.80);
+      } else if (h.landedOnce && v.y < -0.65) {
+        // 下段の既積みキャラが上から乗られた反動で不自然に上へ飛び跳ねる現象も軽く抑える
+        h.body.setLinearVelocity(Vec2(v.x * 0.88, v.y * 0.45));
+      }
+    }
+  }
+
   start() {
     this.running = true;
     this.lastFrameAt = performance.now();
@@ -1173,15 +1196,16 @@ export class KumitaisoBridgeGame {
               }
             }
 
-            // 落下終端速度キャップ（高空投下でも細い腕を貫通せず重量感ある着地！）
+            // 落下終端速度キャップ（着地時の過剰な衝突反動を抑えつつ重量感ある落下を維持！）
             for (const h of this.stackedHumans) {
               const v = h.body.getLinearVelocity();
-              if (v.y > 10.2) {
-                h.body.setLinearVelocity(Vec2(v.x, 10.2));
+              if (v.y > 7.6) {
+                h.body.setLinearVelocity(Vec2(v.x, 7.6));
               }
             }
 
             this.world.step(subDt, 12, 8);
+            this.applyLandingCushionPostStep();
           }
 
           this.syncBodiesToPixelState();

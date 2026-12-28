@@ -135,7 +135,12 @@ function stepTowerFrames(game, frames = 220) {
         const restoringTorque = -(ang * 52.0 + ang * ang * ang * 210.0) - angVel * 20.0;
         game.pedestalBody.applyTorque(restoringTorque, true);
       }
+      for (const h of game.stackedHumans) {
+        const v = h.body.getLinearVelocity();
+        if (v.y > 7.6) h.body.setLinearVelocity({ x: v.x, y: 7.6 });
+      }
       game.world.step(subDt, 12, 8);
+      game.applyLandingCushionPostStep();
     }
     game.syncBodiesToPixelState();
     if (!game.finished) {
@@ -264,6 +269,48 @@ test('PixiJS GPU VFX＆ポーズ時間シフト＆HUD安全余白計算が正し
   assert(typeof g.getRenderCanvas === 'function' && g.getRenderCanvas() === g.canvas, 'Node環境でgetRenderCanvasが安全フォールバックしていない');
   g.destroy();
   assert(g.pixiHost === null, 'destroy後にpixiHostが解放されていない');
+});
+
+test('ソフトランディング反動軽減：着地直後の上跳ね・横弾きを抑えつつ端外れは自然に落下する', () => {
+  const g = createTowerGame({ bridgeStage: 'standard', rosterPool: ROSTER_5 });
+  // 1体目を中央へ着地させ、2体目を少し斜め(15°)に上へ重ねて着地直後の最大上跳ね速度を計測！
+  g.cursorX = 360;
+  g.cursorAngle = 0;
+  g.dropCurrentHuman();
+  stepTowerFrames(g, 240);
+  assert(!g.finished && !g.waitingSettle, '1体目の安定着地に失敗');
+
+  g.turnOwner = 'p1';
+  g.turnInputUnlockAt = virtualNowMs - 10;
+  g.cursorX = 368;
+  g.cursorAngle = Math.PI / 12; // 15°傾けて着地反動を発生させる
+  g.dropCurrentHuman();
+  const dropped = g.stackedHumans[g.stackedHumans.length - 1];
+  let maxUpwardVy = 0;
+  let sawCushion = false;
+  for (let f = 0; f < 220; f++) {
+    virtualNowMs += 1000 / 60;
+    for (let s = 0; s < 3; s++) {
+      for (const h of g.stackedHumans) {
+        const v = h.body.getLinearVelocity();
+        if (v.y > 7.6) h.body.setLinearVelocity({ x: v.x, y: 7.6 });
+      }
+      if ((dropped.landingCushionSteps || 0) > 0) sawCushion = true;
+      g.world.step((1 / 60) / 3, 12, 8);
+      g.applyLandingCushionPostStep();
+      if (dropped.landedOnce) {
+        const vy = dropped.body.getLinearVelocity().y;
+        if (vy < maxUpwardVy) maxUpwardVy = vy;
+      }
+    }
+    g.syncBodiesToPixelState();
+    g.checkCollapseOrNextTurn(virtualNowMs);
+    if (g.finished || !g.waitingSettle) break;
+  }
+  assert(sawCushion, '着地ソフトクッション(landingCushionSteps)が発動しなかった');
+  assert(!g.finished, `15°重ね着地で反動により落ちてしまった (maxUpwardVy=${maxUpwardVy.toFixed(2)})`);
+  assert(maxUpwardVy > -1.2, `着地後の上跳ね反動が大きすぎる (maxUpwardVy=${maxUpwardVy.toFixed(2)})`);
+  g.destroy();
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);

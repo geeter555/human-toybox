@@ -710,8 +710,8 @@ export function createPlanckHumanBody(world, spriteCenterX, spriteCenterY, angle
   const body = world.createDynamicBody({
     position: Vec2(spriteCenterX / PTM, spriteCenterY / PTM),
     angle,
-    linearDamping: 0.14,
-    angularDamping: 0.24,
+    linearDamping: 0.18,
+    angularDamping: 0.34,
     allowSleep: false,
     bullet: false
   });
