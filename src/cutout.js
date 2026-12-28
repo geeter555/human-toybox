@@ -14,7 +14,7 @@ export const DEFAULT_BORDER_OPTS = {
   outlineMode: 'thin'   // 'none' | 'thin' | 'bold'
 };
 export const BORDER_STYLE_VERSION = 2;
-export const STARTER_PHOTO_VERSION = 5;
+export const STARTER_PHOTO_VERSION = 6;
 
 export const QUIP_ICON_OPTIONS = ['💢', '🔥', '😱', '😎', '👑', '💀', '🤣', '⚡'];
 
@@ -665,6 +665,165 @@ export function bakeFaceCensorToNewCanvas(cutoutCanvas, censor) {
     drawFaceCensorEffect(bctx, baked, censor);
   }
   return baked;
+}
+
+/**
+ * v14.9 変顔「顔だけ登録」用：画像/Canvasから顔部分だけを滑らかな楕円フェザー付きで切り出す
+ * @param {HTMLImageElement|HTMLCanvasElement} source - 元画像（顔アップでも全身でもOK）
+ * @param {{x:number, y:number, r:number, normalized?:boolean}|null} faceRegion - 顔座標（省略時は中央フォールバック）
+ * @param {number} outSize - 出力サイズ（既定 256）
+ * @returns {HTMLCanvasElement} 楕円フェザー済みの顔パーツCanvas
+ */
+export function extractFaceOvalCanvas(source, faceRegion = null, outSize = 256) {
+  const sw = source?.naturalWidth || source?.width || 512;
+  const sh = source?.naturalHeight || source?.height || 512;
+  let cx = sw * 0.5;
+  let cy = sh * 0.46;
+  let rad = Math.min(sw, sh) * 0.34;
+  if (faceRegion) {
+    if (faceRegion.normalized) {
+      cx = faceRegion.x * sw;
+      cy = faceRegion.y * sh;
+      rad = faceRegion.r * Math.min(sw, sh);
+    } else {
+      cx = faceRegion.x;
+      cy = faceRegion.y;
+      rad = faceRegion.r;
+    }
+  }
+  // 顔の横幅・縦幅を少し余裕を持って正方形クロップ（縦長楕円マスクにフィットさせる）
+  const cropHalf = Math.max(16, rad * 1.15);
+  const out = document.createElement('canvas');
+  out.width = outSize;
+  out.height = outSize;
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const sx = cx - cropHalf;
+  const sy = cy - cropHalf;
+  const sSide = cropHalf * 2;
+  ctx.drawImage(source, sx, sy, sSide, sSide, 0, 0, outSize, outSize);
+
+  // 滑らかな縦長楕円フェザーマスク（内側74%はくっきり100%、外周74%〜98%で自然になじませる）
+  const maskCv = document.createElement('canvas');
+  maskCv.width = outSize;
+  maskCv.height = outSize;
+  const mctx = maskCv.getContext('2d');
+  mctx.save();
+  mctx.translate(outSize * 0.5, outSize * 0.5);
+  mctx.scale(0.84, 1.0);
+  const g = mctx.createRadialGradient(0, 0, outSize * 0.30, 0, 0, outSize * 0.48);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(0.72, 'rgba(0,0,0,1)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  mctx.fillStyle = g;
+  mctx.beginPath();
+  mctx.arc(0, 0, outSize * 0.50, 0, Math.PI * 2);
+  mctx.fill();
+  mctx.restore();
+
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(maskCv, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  maskCv.width = 0;
+  maskCv.height = 0;
+  return out;
+}
+
+/**
+ * v14.9 ユーザーが選んだ変顔写真ファイルから「顔だけ」をAI自動検出＆楕円切り抜きする
+ */
+export async function extractHurtFaceFromFile(file, outSize = 256) {
+  const img = await loadImageFromFile(file);
+  const sw = img.naturalWidth || img.width || 512;
+  const sh = img.naturalHeight || img.height || 512;
+  // WORK_SIZE キャンバスへアスペクト比維持フィットしてAI顔検出を実行
+  const work = document.createElement('canvas');
+  work.width = WORK_SIZE;
+  work.height = WORK_SIZE;
+  const wctx = work.getContext('2d');
+  const scale = Math.min(WORK_SIZE / sw, WORK_SIZE / sh);
+  const dw = sw * scale;
+  const dh = sh * scale;
+  const ox = (WORK_SIZE - dw) * 0.5;
+  const oy = (WORK_SIZE - dh) * 0.5;
+  wctx.imageSmoothingEnabled = true;
+  wctx.imageSmoothingQuality = 'high';
+  wctx.drawImage(img, ox, oy, dw, dh);
+
+  let faceRegion = null;
+  let detectedBy = 'center-fallback';
+  try {
+    const det = await detectFaceRegionSmart(work, null);
+    if (det && det.detectedBy === 'ai-face') {
+      // work座標 → 元画像座標へ逆変換（高解像度のまま切り出す！）
+      faceRegion = {
+        x: (det.x - ox) / scale,
+        y: (det.y - oy) / scale,
+        r: det.r / scale,
+        normalized: false
+      };
+      detectedBy = 'ai-face';
+    }
+  } catch (_) {
+    // フォールバック：中央の顔相当領域を使用
+  }
+  work.width = 0;
+  work.height = 0;
+
+  if (!faceRegion) {
+    faceRegion = {
+      x: sw * 0.5,
+      y: sh * 0.45,
+      r: Math.min(sw, sh) * 0.34,
+      normalized: false
+    };
+  }
+  const faceCanvas = extractFaceOvalCanvas(img, faceRegion, outSize);
+  const faceDataUrl = faceCanvas.toDataURL('image/png');
+  return { faceCanvas, faceDataUrl, detectedBy };
+}
+
+/**
+ * v14.9 元の全身ボディCanvasの「顔の位置だけ」へ変顔パーツCanvasを合成する
+ * 体のポーズ・シルエット・当たり判定は1ミリも変えず、顔だけが変顔に変化する！
+ */
+export function composeBodyWithHurtFace(bodyCanvas, hurtFaceCanvas, bodyFaceRegion) {
+  const bw = bodyCanvas?.naturalWidth || bodyCanvas?.width || WORK_SIZE;
+  const bh = bodyCanvas?.naturalHeight || bodyCanvas?.height || WORK_SIZE;
+  const out = document.createElement('canvas');
+  out.width = bw;
+  out.height = bh;
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bodyCanvas, 0, 0, bw, bh);
+
+  if (!hurtFaceCanvas || !bodyFaceRegion) return out;
+
+  let fx = bw * 0.5;
+  let fy = bh * 0.22;
+  let fr = Math.min(bw, bh) * 0.085;
+  if (bodyFaceRegion.normalized) {
+    fx = bodyFaceRegion.x * bw;
+    fy = bodyFaceRegion.y * bh;
+    fr = bodyFaceRegion.r * Math.min(bw, bh);
+  } else {
+    // detectFaceRegionSmart は WORK_SIZE (1024) 座標を返すので bw/bh へ自動スケール
+    const scaleToBody = bw / WORK_SIZE;
+    fx = bodyFaceRegion.x * scaleToBody;
+    fy = bodyFaceRegion.y * scaleToBody;
+    fr = bodyFaceRegion.r * scaleToBody;
+  }
+
+  // 元の顔領域を過不足なく覆うサイズ（extractFaceOvalCanvas の cropHalf=1.15r に対応）
+  const drawSize = Math.max(24, fr * 2.32);
+  ctx.save();
+  // 元の全身シルエットの不透明領域内に自然に収めつつ、顔パーツを鮮明に重ねる
+  ctx.drawImage(hurtFaceCanvas, fx - drawSize * 0.5, fy - drawSize * 0.5, drawSize, drawSize);
+  ctx.restore();
+  return out;
 }
 
 /**
@@ -1736,6 +1895,8 @@ export const STARTER_ROSTER = [
     title: '手足バタバタ風車',
     imgUrl: '/assets/starters/starter_roll.png',
     hurtImgUrl: '/assets/starters/presets/roll_hurt.png',
+    bodyFace: { x: 0.495, y: 0.195, r: 0.068, normalized: true },
+    hurtFace: { x: 0.498, y: 0.148, r: 0.072, normalized: true },
     actionImgUrls: {
       punch: '/assets/starters/presets/roll_punch.png',
       kick: '/assets/starters/presets/roll_kick.png',
@@ -1753,6 +1914,8 @@ export const STARTER_ROSTER = [
     title: '四股踏み重戦車',
     imgUrl: '/assets/starters/starter_weight.png',
     hurtImgUrl: '/assets/starters/presets/weight_hurt.png',
+    bodyFace: { x: 0.500, y: 0.180, r: 0.088, normalized: true },
+    hurtFace: { x: 0.556, y: 0.152, r: 0.082, normalized: true },
     actionImgUrls: {
       punch: '/assets/starters/presets/weight_punch.png',
       kick: '/assets/starters/presets/weight_kick.png',
@@ -1770,6 +1933,8 @@ export const STARTER_ROSTER = [
     title: '必殺ストライカー',
     imgUrl: '/assets/starters/starter_power.png',
     hurtImgUrl: '/assets/starters/presets/power_hurt.png',
+    bodyFace: { x: 0.260, y: 0.145, r: 0.072, normalized: true },
+    hurtFace: { x: 0.460, y: 0.140, r: 0.072, normalized: true },
     actionImgUrls: {
       punch: '/assets/starters/presets/power_punch.png',
       kick: '/assets/starters/presets/power_kick.png',
@@ -1787,6 +1952,8 @@ export const STARTER_ROSTER = [
     title: '音速ピーン直立マン',
     imgUrl: '/assets/starters/starter_speed.png',
     hurtImgUrl: '/assets/starters/presets/speed_hurt.png',
+    bodyFace: { x: 0.500, y: 0.145, r: 0.068, normalized: true },
+    hurtFace: { x: 0.468, y: 0.145, r: 0.070, normalized: true },
     actionImgUrls: {
       punch: '/assets/starters/presets/speed_punch.png',
       kick: '/assets/starters/presets/speed_kick.png',
@@ -1859,13 +2026,20 @@ export async function generateStarterFighterAsync(index = 0) {
 
     let hurtRaw = null;
     if (loadedHurtImg && (loadedHurtImg.naturalWidth || 0) >= 32) {
-      hurtRaw = document.createElement('canvas');
-      hurtRaw.width = STICKER_SIZE;
-      hurtRaw.height = STICKER_SIZE;
-      const hctx = hurtRaw.getContext('2d');
-      hctx.imageSmoothingEnabled = true;
-      hctx.imageSmoothingQuality = 'high';
-      hctx.drawImage(loadedHurtImg, 0, 0, STICKER_SIZE, STICKER_SIZE);
+      if (entry.bodyFace && entry.hurtFace) {
+        // v14.9 顔だけ変顔仕様：元の立ち絵ボディの顔の位置だけに変顔パーツを滑らかに合成！
+        const faceOval = extractFaceOvalCanvas(loadedHurtImg, entry.hurtFace, 256);
+        hurtRaw = composeBodyWithHurtFace(raw, faceOval, entry.bodyFace);
+        releaseTempCanvas(faceOval);
+      } else {
+        hurtRaw = document.createElement('canvas');
+        hurtRaw.width = STICKER_SIZE;
+        hurtRaw.height = STICKER_SIZE;
+        const hctx = hurtRaw.getContext('2d');
+        hctx.imageSmoothingEnabled = true;
+        hctx.imageSmoothingQuality = 'high';
+        hctx.drawImage(loadedHurtImg, 0, 0, STICKER_SIZE, STICKER_SIZE);
+      }
     }
 
     const built = buildStickerAndStats(raw, {

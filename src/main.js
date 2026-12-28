@@ -29,6 +29,9 @@ import {
   detectFaceRegionSmart,
   drawFaceCensorEffect,
   bakeFaceCensorToNewCanvas,
+  extractFaceOvalCanvas,
+  extractHurtFaceFromFile,
+  composeBodyWithHurtFace,
   stampMosaicBrushOnCanvas,
   buildStickerAndStats,
   buildActionPoseSticker,
@@ -2158,8 +2161,8 @@ const CONTEXT_HELP_TOPICS = {
     title: '変顔写真の効果・キャラ詳細の使い方',
     html: `
       <ul class="ctx-help-list">
-        <li><strong>変顔写真の効果：</strong><br>作成時に「ぶつかった時の変顔写真」を登録しておくと、激突した瞬間や落下KO時に<strong>自動で変顔写真へ切替</strong>！（未登録時は自動マンガ変顔）</li>
-        <li><strong>登録変顔を見る：</strong><br>キャラ右上のボタンから、通常ポーズと登録変顔をいつでも見比べられます。</li>
+        <li><strong>変顔（顔だけ登録）の効果：</strong><br>変顔写真を登録するとAIが顔だけを切り抜いて元の全身ポーズへ合成！各ゲームの被弾・激突・落下KO時に<strong>元の体のまま顔だけ変顔へ変化</strong>します（未登録時は自動マンガ変顔）。</li>
+        <li><strong>登録変顔を見る／変更：</strong><br>キャラ右上のボタンから通常顔と変顔を見比べたり、顔だけの変顔写真を後から差し替えられます。</li>
         <li><strong>一言吹き出し設定：</strong><br>「攻撃・成功」「被弾・ミス」「KO・負け」の3枠を、全ゲーム共通で最大12文字まで自由に設定できます。</li>
       </ul>
     `
@@ -2170,7 +2173,7 @@ const CONTEXT_HELP_TOPICS = {
       <ul class="ctx-help-list">
         <li><strong>既存キャラの再編集：</strong><br>上部の作成済キャラ一覧をタップすると、名前・切り抜き・顔隠し・変顔を何度でもやり直せます！</li>
         <li><strong>詳細編集スタジオ：</strong><br>写真取り込み後に「詳細編集」を押すと大画面スタジオが開き、拡大縮小して細かい切り抜き・顔モザイク・サイズ回転ができます。</li>
-        <li><strong>変顔写真（任意）：</strong><br>追加登録すると、試合中の強打・落下KO時に自動で変顔へ切り替わります！</li>
+        <li><strong>変顔（顔だけ登録・任意）：</strong><br>顔の写真を登録するとAIが顔だけを切り抜き、試合中の強打・落下KO時に元のポーズのまま顔だけ変顔へ変化します！</li>
       </ul>
     `
   },
@@ -3670,6 +3673,54 @@ document.getElementById('btn-toggle-hurt-preview').addEventListener('click', () 
   showingHurtPreview = !showingHurtPreview;
   renderFullDeckScreen();
 });
+document.getElementById('deck-hurt-face-input')?.addEventListener('change', async (e) => {
+  const inputEl = e.target;
+  const file = inputEl.files?.[0];
+  const target = deck[detailIdx];
+  if (!file || !target) return;
+  try {
+    showShareToast('変顔から顔だけを自動抽出しています...');
+    const { faceCanvas } = await extractHurtFaceFromFile(file, 256);
+    const bodySrc = getFighterCleanDrawable(target) || getFighterDrawable(target, false);
+    if (!bodySrc) throw new Error('Body source missing');
+    // 元の全身ボディをWORK_SIZEへ描画して顔位置をAI自動検出
+    const bodyWork = document.createElement('canvas');
+    bodyWork.width = WORK_SIZE;
+    bodyWork.height = WORK_SIZE;
+    const bctx = bodyWork.getContext('2d');
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = 'high';
+    bctx.drawImage(bodySrc, 0, 0, WORK_SIZE, WORK_SIZE);
+    const bodyFaceDet = await detectFaceRegionSmart(bodyWork, bodyWork);
+    const composed = composeBodyWithHurtFace(bodyWork, faceCanvas, bodyFaceDet);
+    bodyWork.width = 0; bodyWork.height = 0;
+    faceCanvas.width = 0; faceCanvas.height = 0;
+
+    // 元の白フチ設定のまま顔だけ変顔ステッカーを生成して上書き保存
+    const tempBuilt = buildStickerAndStats(composed, {
+      borderOpts: target.borderOpts || DEFAULT_BORDER_OPTS
+    });
+    composed.width = 0; composed.height = 0;
+    target.hurtDataUrl = tempBuilt.dataUrl;
+    target.hurtImg = tempBuilt.img;
+    target.hurtCanvas = tempBuilt.canvas;
+    target.cleanHurtDataUrl = tempBuilt.cleanDataUrl;
+    target.cleanHurtImg = tempBuilt.cleanImg;
+    target.cleanHurtCanvas = tempBuilt.cleanCanvas;
+
+    showingHurtPreview = true;
+    await saveDeck(deck);
+    if (p2p.isOnline() && detailIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+    renderFullDeckScreen();
+    playSE('confirm', 0.85);
+    showShareToast(`「${target.title}」の変顔（顔だけ）を登録しました！`);
+  } catch (_) {
+    playSE('buzz', 0.85);
+    showShareToast('変顔の読み込みに失敗しました。顔がはっきり写った写真でお試しください！');
+  } finally {
+    inputEl.value = '';
+  }
+});
 document.getElementById('btn-detail-rename').addEventListener('click', async () => {
   const target = deck[detailIdx];
   const val = document.getElementById('detail-rename-input').value.trim();
@@ -4218,6 +4269,25 @@ let originalPhotoCanvas = null;
 let initialAICutCanvas = null;
 let currentMaskObj = null;
 let hurtCutoutSource = null;
+let hurtFaceOnlySource = null;
+function syncHurtFaceUI(labelText = null, faceThumbUrl = null) {
+  const badge = document.getElementById('hurt-photo-badge');
+  const thumb = document.getElementById('hurt-face-thumb');
+  const clearBtn = document.getElementById('btn-clear-hurt-face');
+  if (badge && labelText !== null) badge.textContent = labelText;
+  if (thumb) {
+    if (faceThumbUrl) {
+      thumb.src = faceThumbUrl;
+      thumb.classList.remove('hidden');
+    } else {
+      thumb.removeAttribute('src');
+      thumb.classList.add('hidden');
+    }
+  }
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !hurtFaceOnlySource && !hurtCutoutSource);
+  }
+}
 
 let brushMode = 'erase';
 let brushShape = 'circle';
@@ -4292,6 +4362,8 @@ function openCutoutEditor(editDeckIndex = null) {
   masterInitialOrigCanvas = null;
   currentMaskObj = null;
   hurtCutoutSource = null;
+  hurtFaceOnlySource = null;
+  syncHurtFaceUI('自動マンガ変顔', null);
   undoStack = [];
   redoStack = [];
   transformBaseCutCanvas = null;
@@ -4324,9 +4396,9 @@ function openCutoutEditor(editDeckIndex = null) {
       hc.width = WORK_SIZE; hc.height = WORK_SIZE;
       hc.getContext('2d').drawImage(existingHurt, 0, 0, WORK_SIZE, WORK_SIZE);
       hurtCutoutSource = hc;
-      document.getElementById('hurt-photo-badge').textContent = '登録済み変顔';
+      syncHurtFaceUI('登録済み変顔', null);
     } else {
-      document.getElementById('hurt-photo-badge').textContent = '自動マンガ変顔';
+      syncHurtFaceUI('自動マンガ変顔', null);
     }
     document.getElementById('fighter-custom-name').value = targetFighter.title || '';
     const allowShareEl = document.getElementById('chk-allow-share');
@@ -5301,26 +5373,28 @@ document.getElementById('hurt-photo-input').addEventListener('change', async (e)
   const inputEl = e.target;
   const file = inputEl.files?.[0];
   if (!file) return;
-  const badge = document.getElementById('hurt-photo-badge');
-  badge.textContent = '変顔AI切り抜き中...';
+  syncHurtFaceUI('顔だけ自動抽出中...', null);
   try {
-    const res = await autoCutoutHuman(file);
-    const check = validateCutoutHasSubject(res.cutCanvas, res.engine);
-    if (!check.ok) {
-      inputEl.value = '';
-      badge.textContent = hurtCutoutSource ? '変顔セット済' : '自動マンガ変顔';
-      playSE('buzz', 0.85);
-      showShareToast(check.message);
-      return;
-    }
-    hurtCutoutSource = res.cutCanvas;
-    badge.textContent = '変顔セット完了！';
+    const { faceCanvas, faceDataUrl, detectedBy } = await extractHurtFaceFromFile(file, 256);
+    if (hurtFaceOnlySource) { hurtFaceOnlySource.width = 0; hurtFaceOnlySource.height = 0; }
+    hurtFaceOnlySource = faceCanvas;
+    hurtCutoutSource = null;
+    syncHurtFaceUI(detectedBy === 'ai-face' ? '顔だけ抽出完了！' : '顔セット完了！', faceDataUrl);
+    playSE('confirm', 0.72);
   } catch (_) {
     inputEl.value = '';
-    badge.textContent = hurtCutoutSource ? '変顔セット済' : '自動マンガ変顔';
+    syncHurtFaceUI(hurtFaceOnlySource || hurtCutoutSource ? '変顔セット済' : '自動マンガ変顔', null);
     playSE('buzz', 0.85);
     showShareToast('変顔写真の読み込みに失敗しました。別の写真でお試しください！');
   }
+});
+document.getElementById('btn-clear-hurt-face')?.addEventListener('click', () => {
+  if (hurtFaceOnlySource) { hurtFaceOnlySource.width = 0; hurtFaceOnlySource.height = 0; }
+  hurtFaceOnlySource = null;
+  hurtCutoutSource = null;
+  const inp = document.getElementById('hurt-photo-input');
+  if (inp) inp.value = '';
+  syncHurtFaceUI('自動マンガ変顔', null);
 });
 
 async function saveCutoutFighterToDeck(forceAsNew = false) {
@@ -5339,15 +5413,35 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
     ? bakeFaceCensorToNewCanvas(cutoutCanvas, faceCensorState)
     : cutoutCanvas;
 
-  let finalHurtSource = hurtCutoutSource;
-  if (hurtCutoutSource && hasFaceCensor) {
-    const hurtDet = await detectFaceRegionSmart(hurtCutoutSource, hurtCutoutSource);
-    finalHurtSource = bakeFaceCensorToNewCanvas(hurtCutoutSource, {
-      ...faceCensorState,
-      x: hurtDet.x,
-      y: hurtDet.y,
-      r: hurtDet.r
-    });
+  let finalHurtSource = null;
+  if (hurtFaceOnlySource) {
+    // v14.9 顔だけ変顔仕様：元の全身ボディ(cutoutCanvas)の顔位置だけに変顔パーツを合成！
+    const bodyFaceDet = (faceCensorState?.x && faceCensorState?.y && faceCensorState?.r && faceCensorState.autoDetected)
+      ? { x: faceCensorState.x, y: faceCensorState.y, r: faceCensorState.r }
+      : await detectFaceRegionSmart(originalPhotoCanvas || cutoutCanvas, cutoutCanvas);
+    const composedHurt = composeBodyWithHurtFace(cutoutCanvas, hurtFaceOnlySource, bodyFaceDet);
+    if (hasFaceCensor) {
+      finalHurtSource = bakeFaceCensorToNewCanvas(composedHurt, {
+        ...faceCensorState,
+        x: bodyFaceDet.x,
+        y: bodyFaceDet.y,
+        r: bodyFaceDet.r
+      });
+      composedHurt.width = 0; composedHurt.height = 0;
+    } else {
+      finalHurtSource = composedHurt;
+    }
+  } else if (hurtCutoutSource) {
+    finalHurtSource = hurtCutoutSource;
+    if (hasFaceCensor) {
+      const hurtDet = await detectFaceRegionSmart(hurtCutoutSource, hurtCutoutSource);
+      finalHurtSource = bakeFaceCensorToNewCanvas(hurtCutoutSource, {
+        ...faceCensorState,
+        x: hurtDet.x,
+        y: hurtDet.y,
+        r: hurtDet.r
+      });
+    }
   }
 
   const existingIdx = (!forceAsNew && editingFighterId)

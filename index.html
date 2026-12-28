@@ -685,7 +685,13 @@
           <button type="button" class="ctx-help-btn" data-help-topic="deck_detail" title="変顔写真の効果・パラメータの見方を見る" aria-label="キャラ詳細のヘルプ">?</button>
           <div class="fighter-header">
             <span id="detail-fighter-title" class="title-chip">手足バタバタ風車</span>
-            <button id="btn-toggle-hurt-preview" class="mini-pill">ダメージ顔を見る</button>
+            <div class="detail-hurt-actions">
+              <button id="btn-toggle-hurt-preview" class="mini-pill">ダメージ顔を見る</button>
+              <label class="mini-pill deck-hurt-upload-btn" style="cursor:pointer;" title="変顔写真から顔だけを自動抽出して登録">
+                <input type="file" id="deck-hurt-face-input" accept="image/*" hidden />
+                <span>変顔(顔だけ)変更</span>
+              </label>
+            </div>
           </div>
           <div class="detail-stage">
             <img id="detail-fighter-img" class="detail-fighter-img is-loading-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E" alt="キャラ詳細プレビュー" draggable="false" />
@@ -1047,14 +1053,16 @@
             </div>
           </div>
 
-          <!-- ダメージ変顔＆名前＆登録 -->
+          <!-- 変顔（顔だけ登録）＆名前＆登録 -->
           <div class="tool-box" data-cutout-tab="save">
             <div class="hurt-and-name">
               <label class="mini-pill" style="cursor:pointer;">
                 <input type="file" id="hurt-photo-input" accept="image/*" hidden />
-                <span>＋ダメージ・KO時の変顔写真（任意）</span>
+                <span>＋変顔（顔だけ登録・任意）</span>
               </label>
+              <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
               <span id="hurt-photo-badge" class="hurt-badge">自動マンガ変顔</span>
+              <button id="btn-clear-hurt-face" type="button" class="mini-pill hidden">解除</button>
             </div>
             <input type="text" id="fighter-custom-name" maxlength="12" placeholder="キャラ名（空欄ならポーズから自動命名）" />
             <label class="consent-line">
@@ -1679,7 +1687,7 @@
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>AI切り抜き＆自動薄フチ：</strong>全身写真を自動で切り抜き、ポーズの輪郭を活かす薄い白フチをシステム側で自動付与します。透過PNG（VTuber・イラスト素材）やGBクロマキー透過、詳細編集スタジオでの拡大ブラシ修正・サイズ回転にも対応！</li>
-                <li><strong>変顔写真の効果：</strong>作成時に「ぶつかった時の変顔写真（任意）」を登録しておくと、激突時やKO時に自動で変顔へ切り替わります（未登録時も自動マンガ変顔が発動）。</li>
+                <li><strong>変顔（顔だけ登録）の効果：</strong>作成時またはデッキ詳細から「変顔写真（任意）」を選ぶと、AIが顔部分だけを自動切り抜きして元のポーズに合成します。各ゲームの激突・被弾・落下KO時に、体のポーズはそのまま<strong>顔だけ変顔へ変化</strong>します（未登録時も自動マンガ変顔が発動）。</li>
                 <li><strong>配信パック保存・読込：</strong>マイキャラデッキ一覧の<strong>「配信パック保存」</strong>で登録キャラ一式を `.json` ファイルとして書き出し、別端末や友達の<strong>「パック読込」</strong>で丸ごと共有できます。</li>
                 <li><strong>対戦スタンプ編集：</strong>ロビーの「カスタマイズ → 対戦スタンプ編集」から4枠のアイコンとセリフ（最大8文字）を自由に変更できます。試合中はアイコンのみ表示され、押すと文章が吹き出しで飛び出します。</li>
                 <li><strong>顔モザイク焼き込み＆配信セーフモード：</strong>モザイク・黒目線・グラサン・お面は保存時にピクセルへ直接焼き込まれるため素顔データは残りません。配信セーフモードON時は対戦相手をシルエット保護します。</li>
