@@ -11,6 +11,7 @@
 - 通信・音声: PeerJS (4桁ルームP2P), `msedge-tts` (`scripts/prepare_voices.mjs`)
 - 開発起動: `npm run dev`（`fix_env.mjs` と `prepare_voices.mjs` 実行後にポート5173で起動）
 - 本番ビルド: `npm run build`（`dist/` に出力）
+- 本番デプロイ検証: `npm run verify:deploy`（Cloudflare Pages ビルド成功＆実URL配信バンドル一致を自動検証）
 - バックアップ作成: `npm run backup`（Gitセーブポイント作成＋プロジェクト外 `../HUMAN_TOYBOX_backups/backup_YYYYMMDD_HHMM.zip` 出力）
 
 ## ディレクトリ・主要ファイル構成
@@ -35,12 +36,13 @@
 7. 既存の画像アセット、設定ファイル、ソースファイルを削除・上書きする場合は、勝手に削除コマンド（rm / del 等）を実行せず、対象ファイル一覧を示してユーザーの確認を取ること。
 8. **要素の重なり・干渉厳禁**：UI改修やHUD・ステージ調整の際は、HUD・バッジ・星・文字・リング・壁・ボタン等の要素同士が絶対に被らないよう座標と余白を数値で確認し、実画面スクリーンショットで干渉ゼロを検証すること（意図的に重ねる場合は必ずユーザーから指示がある時のみ）。
 9. **開始演出の完全直列化＆コイントス標準化**：全ゲーム共通で、`READY / GO（FIGHT）` →（完全消滅＋余白）→ `先攻コイントス演出`（対戦・ターン制ゲーム）→（完全消滅＋余白）→ `〇〇の番！` ターンカットイン → 操作解禁、の順番で**1つずつ完全に終わってから次へ遷移**させ、絶対に演出同士を重ねないこと。実装時はタイムライン実機検証で非重複を必ず確かめること。
-10. **本番プッシュ一気通貫ルール**：ユーザーから直接の実装・改修依頼を受けた場合は、自動回帰テスト・ビルド・実画面QAの通過後にローカル `main` コミットだけでなく `git push origin main`（本番反映）まで一気通貫で完了させること（ただし夜間自動タスクなど未マージ・未プッシュ指定があるタスクや、ルール7の削除確認が必要なケースは除外）。
+10. **本番プッシュ一気通貫＆デプロイ完了検証ゲート**：ユーザーから直接の実装・改修依頼を受けた場合は、自動回帰テスト・ビルド・実画面QAの通過後にローカル `main` コミット＋`git push origin main` を実行し、**必ず続けて `npm run verify:deploy` を実行して「Cloudflare Pages `conclusion=success`」かつ「本番URL（`https://human-toybox.pages.dev/`）の配信JS/CSSハッシュ＆SW版数一致」が確認できてから**初めてユーザーへ「本番反映済み」と報告すること（ただし夜間自動タスクなど未マージ・未プッシュ指定があるタスクや、ルール7の削除確認が必要なケースは除外）。
 11. **PWAキャッシュ滞留防止＆本番配信検証ルール**：`public/assets/` 配下の既存画像・音声・JSON等の非ハッシュ静的アセットを差し替える際は、スマホPWAで旧キャッシュが残り続けないよう以下を厳守すること。
    - `public/sw.js` の非ハッシュ静的アセットは必ず **Network-First（`cache: 'no-cache'`）** を維持し、旧 `Stale-While-Revalidate` に戻さないこと。
    - `public/sw.js` の `__HTB_SW_BUILD_STAMP__` と `vite.config.js` のビルド時自動採番プラグイン（`human-toybox-sw-stamp`）を維持し、毎回の本番ビルドで旧キャッシュを自動破棄させること。
-   - 既存アセットを差し替えて本番プッシュした際は、Cloudflare Pages の実URL（`https://human-toybox.pages.dev/...`）の `Content-Length` や配信バンドルハッシュを確認し、旧ファイル配信のまま「反映済み」と誤報告しないこと。
+   - 既存アセットを差し替えて本番プッシュした際は、`npm run verify:deploy` に加え、差し替え対象アセットの実URL（`https://human-toybox.pages.dev/...`）の `Content-Length` も確認し、旧ファイル配信のまま「反映済み」と誤報告しないこと。
 12. **Canvas 2D `strokeText` 文字トゲ（Miter Spike）永久防止ルール**：全ゲームのメイン `ctx` および `overlayCtx` では、毎フレームの `render()` 冒頭で必ず `ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.miterLimit = 2;` を設定すること。`lineJoin` が既定の `'miter'` のままだと、`Luckiest Guy` / `Lilita One` 等のポップフォントで太い縁取りを描いた際に `W` や `2` の鋭角から黒いトゲが飛び出す。`scripts/test_assets_and_docs.mjs` の自動回帰テストで全5ゲームのガード維持を常時検証すること。
+13. **デプロイ失敗時の即時自律復旧ルール**：`npm run verify:deploy` が Cloudflare Pages または併走CI（`.github/workflows/ci.yml`）の失敗（`failure` / `cancelled` / `timed_out`）や配信ハッシュ不一致を検知した場合は、「反映済み」と報告せず直ちに復旧フローへ移行すること。具体的には、① GitHub Actions ログまたは `npm run test:all` の連続実行で原因（Flakyテスト・Linux環境差分・アセット欠損等）を特定、② 根本原因を修正して再テスト＆再ビルド、③ 修正コミットを `origin/main` へ再プッシュ、④ 再度 `npm run verify:deploy` の `[PASS]` を確認したうえでユーザーへ原因と復旧結果を報告すること。
 
 ## 今後の展望（検討中・忘備録）
 - 全ゲーム・全ルールの実装が完全に完了したタイミングで「遊び方ガイド」を最新仕様へ総仕上げする

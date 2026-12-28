@@ -14,6 +14,8 @@
     "test:ragdoll": "node scripts/test_ragdoll_invariants.mjs",
     "test:minigames": "node scripts/test_wallhole_findclone_invariants.mjs",
     "test:assets": "node scripts/test_assets_and_docs.mjs",
+    "test:all": "node scripts/test_ohajiki_invariants.mjs && node scripts/test_tower_invariants.mjs && node scripts/test_ragdoll_invariants.mjs && node scripts/test_wallhole_findclone_invariants.mjs && node scripts/test_assets_and_docs.mjs",
+    "verify:deploy": "node scripts/verify_deploy.mjs",
     "preview": "vite preview",
     "backup": "node scripts/backup.mjs",
     "mobile:sync": "npm run build && npx cap sync"
