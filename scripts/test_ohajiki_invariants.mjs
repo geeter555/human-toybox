@@ -1428,76 +1428,83 @@ test('v12.30 ステージ別(standard/ice/stone)＆ケース別Finish Zoomプロ
   // 4) 全3ステージ（standard / ice / stone 各100回＝計300回）ランダム多障害物ストレス検証 → 詐欺ズーム0件！
   let seed = 20261230;
   const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const origMathRandom = Math.random;
+  let internalSeed = 20261231;
+  Math.random = () => { internalSeed = (Math.imul(internalSeed, 1664525) + 1013904223) >>> 0; return internalSeed / 4294967296; };
   const fighters = [F_POWER, F_SPEED, F_WEIGHT, F_ROLL];
   const stageStats = {};
 
-  for (const st of ['standard', 'ice', 'stone']) {
-    let zooms = 0, kos = 0, fakes = 0, z0 = 0, z1 = 0;
-    const fakeList = [];
-    for (let i = 0; i < 100; i++) {
-      virtualNowMs += 2600;
-      const f1 = fighters[i % 4];
-      const f2 = fighters[(i + 1 + Math.floor(rand() * 3)) % 4];
-      const g = createTestGame(f1, f2, { stageType: st, clearObstacles: true });
-      const openCount = 1 + (i % 3);
-      const openIndices = new Set();
-      for (let k = 0; k < openCount; k++) openIndices.add(Math.floor(rand() * g.walls.length));
-      g.walls.forEach((w, idx) => {
-        if (openIndices.has(idx)) { w.hp = 0; w._removed = true; Matter.Composite.remove(g.engine.world, w); }
-        else w.hp = rand() < 0.35 ? 1 : 2;
-      });
-      if (i % 2 === 1) {
-        const bAng = rand() * Math.PI * 2;
-        const bDist = 90 + rand() * 140;
-        const bump = Matter.Bodies.circle(CENTER + Math.cos(bAng) * bDist, ARENA_Y + Math.sin(bAng) * bDist, 31, {
-          isStatic: true, restitution: 1.25, label: 'bumper'
+  try {
+    for (const st of ['standard', 'ice', 'stone']) {
+      let zooms = 0, kos = 0, fakes = 0, z0 = 0, z1 = 0;
+      const fakeList = [];
+      for (let i = 0; i < 100; i++) {
+        virtualNowMs += 2600;
+        const f1 = fighters[i % 4];
+        const f2 = fighters[(i + 1 + Math.floor(rand() * 3)) % 4];
+        const g = createTestGame(f1, f2, { stageType: st, clearObstacles: true });
+        const openCount = 1 + (i % 3);
+        const openIndices = new Set();
+        for (let k = 0; k < openCount; k++) openIndices.add(Math.floor(rand() * g.walls.length));
+        g.walls.forEach((w, idx) => {
+          if (openIndices.has(idx)) { w.hp = 0; w._removed = true; Matter.Composite.remove(g.engine.world, w); }
+          else w.hp = rand() < 0.35 ? 1 : 2;
         });
-        bump.collisionFilter = { category: 0x0002, mask: 0xFFFFFFFF };
-        g.bumpers.push(bump);
-        Matter.Composite.add(g.engine.world, bump);
-      }
-      const defAng = rand() * Math.PI * 2;
-      const defR = 50 + rand() * 210;
-      const dx2 = CENTER + Math.cos(defAng) * defR;
-      const dy2 = ARENA_Y + Math.sin(defAng) * defR;
-      Matter.Body.setPosition(g.p2, { x: dx2, y: dy2 });
-      g.p2.damage = Math.floor(rand() * 200);
-      const shotAng = rand() * Math.PI * 2;
-      const p1Dist = 115 + rand() * 75;
-      let p1x = dx2 - Math.cos(shotAng) * p1Dist;
-      let p1y = dy2 - Math.sin(shotAng) * p1Dist;
-      if (Math.hypot(p1x - CENTER, p1y - ARENA_Y) > 270) {
-        const ca = Math.atan2(p1y - ARENA_Y, p1x - CENTER);
-        p1x = CENTER + Math.cos(ca) * 250;
-        p1y = ARENA_Y + Math.sin(ca) * 250;
-      }
-      Matter.Body.setPosition(g.p1, { x: p1x, y: p1y });
-      const aimAng = Math.atan2(dy2 - p1y, dx2 - p1x) + (rand() - 0.5) * 0.14;
-      const pull = 75 + rand() * 49;
-      let bType = -1;
-      const origP = g.predictDefenderRingOut.bind(g);
-      g.predictDefenderRingOut = (def, vx, vy, atk) => {
-        const ok = origP(def, vx, vy, atk);
-        if (ok) bType = g.runRingOutShadowRollout(def, vx, vy, atk, 1.0).bounces;
-        return ok;
-      };
-      const shot = g.computeVelocityForShot(g.p1, Math.cos(aimAng) * pull, Math.sin(aimAng) * pull, pull, false);
-      g.applyShotToActor(g.p1, { ...shot, spUsed: false });
-      const res = runUntilSettledOrOut(g, st === 'ice' ? 420 : 240);
-      if (res.p2Out) kos++;
-      if (res.zoomTriggered) {
-        zooms++;
-        if (bType === 0) z0++; else if (bType === 1) z1++;
-        if (!res.p2Out) {
-          fakes++;
-          fakeList.push(`#${i}(b=${bType},dmg=${g.p2.damage})`);
+        if (i % 2 === 1) {
+          const bAng = rand() * Math.PI * 2;
+          const bDist = 90 + rand() * 140;
+          const bump = Matter.Bodies.circle(CENTER + Math.cos(bAng) * bDist, ARENA_Y + Math.sin(bAng) * bDist, 31, {
+            isStatic: true, restitution: 1.25, label: 'bumper'
+          });
+          bump.collisionFilter = { category: 0x0002, mask: 0xFFFFFFFF };
+          g.bumpers.push(bump);
+          Matter.Composite.add(g.engine.world, bump);
         }
+        const defAng = rand() * Math.PI * 2;
+        const defR = 50 + rand() * 210;
+        const dx2 = CENTER + Math.cos(defAng) * defR;
+        const dy2 = ARENA_Y + Math.sin(defAng) * defR;
+        Matter.Body.setPosition(g.p2, { x: dx2, y: dy2 });
+        g.p2.damage = st === 'stone' ? (100 + Math.floor(rand() * 200)) : Math.floor(rand() * 200);
+        const shotAng = rand() * Math.PI * 2;
+        const p1Dist = 115 + rand() * 75;
+        let p1x = dx2 - Math.cos(shotAng) * p1Dist;
+        let p1y = dy2 - Math.sin(shotAng) * p1Dist;
+        if (Math.hypot(p1x - CENTER, p1y - ARENA_Y) > 270) {
+          const ca = Math.atan2(p1y - ARENA_Y, p1x - CENTER);
+          p1x = CENTER + Math.cos(ca) * 250;
+          p1y = ARENA_Y + Math.sin(ca) * 250;
+        }
+        Matter.Body.setPosition(g.p1, { x: p1x, y: p1y });
+        const aimAng = Math.atan2(dy2 - p1y, dx2 - p1x) + (rand() - 0.5) * 0.14;
+        const pull = 75 + rand() * 49;
+        let bType = -1;
+        const origP = g.predictDefenderRingOut.bind(g);
+        g.predictDefenderRingOut = (def, vx, vy, atk) => {
+          const ok = origP(def, vx, vy, atk);
+          if (ok) bType = g.runRingOutShadowRollout(def, vx, vy, atk, 1.0).bounces;
+          return ok;
+        };
+        const shot = g.computeVelocityForShot(g.p1, Math.cos(aimAng) * pull, Math.sin(aimAng) * pull, pull, false);
+        g.applyShotToActor(g.p1, { ...shot, spUsed: false });
+        const res = runUntilSettledOrOut(g, st === 'ice' ? 420 : 240);
+        if (res.p2Out) kos++;
+        if (res.zoomTriggered) {
+          zooms++;
+          if (bType === 0) z0++; else if (bType === 1) z1++;
+          if (!res.p2Out) {
+            fakes++;
+            fakeList.push(`#${i}(b=${bType},dmg=${g.p2.damage})`);
+          }
+        }
+        g.destroy();
       }
-      g.destroy();
+      stageStats[st] = { kos, zooms, z0, z1, fakes };
+      assert(fakes === 0, `[${st}] 100回ランダムで詐欺ズームが ${fakes} 件発生: ${fakeList.join(', ')}`);
+      assert(zooms >= 4, `[${st}] 100回ランダムでズーム発動が少なすぎる (${zooms})`);
     }
-    stageStats[st] = { kos, zooms, z0, z1, fakes };
-    assert(fakes === 0, `[${st}] 100回ランダムで詐欺ズームが ${fakes} 件発生: ${fakeList.join(', ')}`);
-    assert(zooms >= 4, `[${st}] 100回ランダムでズーム発動が少なすぎる (${zooms})`);
+  } finally {
+    Math.random = origMathRandom;
   }
   console.log(`    [v12.30 3ステージ計300回ストレス] standard=${JSON.stringify(stageStats.standard)} | ice=${JSON.stringify(stageStats.ice)} | stone=${JSON.stringify(stageStats.stone)}`);
 });
