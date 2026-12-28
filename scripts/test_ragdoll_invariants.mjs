@@ -1265,7 +1265,8 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
     gc.p2.stunUntil = 0;
     gc.p2.grounded = true;
     gc.p1.x = 400; gc.p2.x = 580;
-    gc.p1.chargingMove = { kind: 'throw', startAt: virtualNowMs };
+    gc.p1.chargingMove = { kind: 'throw', startAt: virtualNowMs - 180 - trial };
+    gc.aiLastReactedFoeActAt = 0;
     gc.aiNextThinkAt = virtualNowMs;
     gc.updateCpuAI(virtualNowMs);
     if (gc.p2.action && (gc.p2.action.kind === 'upper' || gc.p2.action.kind === 'punch')) {
@@ -1279,6 +1280,105 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
     launchedAir && techOk && stunCleared && dizzyDurationOk && lockedDuringDizzy && stillLockedAt1700 && recoveredAfter2500 && guardReduced && counteredThrowCount >= 12,
     `airTech=${launchedAir}/${techOk}/${stunCleared}, dizzy=${dizzyDurationOk}/${lockedDuringDizzy}/${stillLockedAt1700}/${recoveredAfter2500}, cpuAntiThrow=${guardReduced}/${counteredThrowCount}/20`
   );
+}
+
+// Test 31: v13.10 CPU永久ガードロック根絶（TECH!後も攻撃継続）＋強攻撃キック連打への自発ガード解除＆弱カウンター迎撃
+{
+  const origRand = Math.random;
+  let s = 20261310;
+  Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  try {
+    // 1) CPUが空中受身(TECH!)を発動しても guardHeldInput が true にロックされず、着地後6秒間で普通に攻撃を繰り出すこと！
+    const { g: gTech } = createMatch('standard', { isLocal2P: false, cpuDifficulty: 'strong', f1: F_POWER(), f2: F_SPEED() });
+    gTech.triggerAction('p1', 'upper', virtualNowMs);
+    gTech.aiNextThinkAt = virtualNowMs + 600;
+    gTech.aiLastReactedFoeActAt = gTech.p1.action.startAt; // アッパーを確実にクリーンヒットさせる
+    advanceMs(gTech, 240);
+    // アッパー打ち上げ後、updateCpuAI 経由で確実にTECH!を発動させてから、着地後6秒間でガードロックせず攻撃を継続できることを検証
+    let techSeen = false;
+    let attacksAfterTech = 0;
+    let heldLocked = false;
+    let lastCpuActStart = 0;
+    for (let i = 0; i < 420; i++) {
+      if (!techSeen && gTech.p2.airTechArmedAt > 0 && virtualNowMs + 17 >= gTech.p2.airTechArmedAt + 220) {
+        const prevR = Math.random;
+        Math.random = () => 0.05; // 確実に updateCpuAI 内の TECH! 分岐を踏ませる
+        advanceMs(gTech, 16);
+        Math.random = prevR;
+      } else {
+        advanceMs(gTech, 16);
+      }
+      if (gTech.p2.guardHeldInput) heldLocked = true;
+      if (!techSeen && gTech.popups.some((p) => String(p.text).includes('TECH'))) {
+        techSeen = true;
+      }
+      if (techSeen && gTech.p2.action && gTech.p2.action.startAt !== lastCpuActStart) {
+        lastCpuActStart = gTech.p2.action.startAt;
+        if (['punch', 'upper', 'kick', 'throw', 'sp'].includes(gTech.p2.action.kind)) {
+          attacksAfterTech++;
+        }
+      }
+    }
+    // 念のためCPUに明示的に guard(hold:true) を渡しても永久ロックされない二重防御も確認
+    gTech.triggerAction('p2', 'guard', virtualNowMs, { hold: true });
+    const doubleGuardSafe = !gTech.p2.guardHeldInput && !(gTech.p2.action?.held);
+    gTech.destroy();
+
+    // 2) ガード中に相手の強攻撃キックが来たらCPUが自発的にガードを解除して弱パンチで迎撃できること！
+    const { g: gCan } = createMatch('standard', { isLocal2P: false, cpuDifficulty: 'strong', f1: F_POWER(), f2: F_SPEED() });
+    gCan.triggerAction('p2', 'guard', virtualNowMs, { hold: false });
+    gCan.cpuRecentFoeStrongs = [{ kind: 'kick', at: virtualNowMs - 1000 }, { kind: 'kick', at: virtualNowMs - 300 }];
+    gCan.triggerAction('p1', 'kick', virtualNowMs);
+    advanceMs(gCan, 110);
+    gCan.updateCpuAI(virtualNowMs);
+    const canceledGuardIntoPunch = gCan.p2.action?.kind === 'punch';
+    gCan.destroy();
+
+    // 3) 実戦12秒ループ：強攻撃キック連打プレイヤー vs ふつう／つよいCPU → CPUがガード一辺倒にならず弱パンチで迎撃し明確にダメージを返す！
+    const spamResults = {};
+    for (const diff of ['normal', 'strong']) {
+      const { g } = createMatch('standard', { isLocal2P: false, cpuDifficulty: diff, f1: F_POWER(), f2: F_SPEED() });
+      g.p1.maxHp = 400; g.p1.hp = 400; g.p1.displayHp = 400;
+      g.p2.maxHp = 400; g.p2.hp = 400; g.p2.displayHp = 400;
+      let cpuGuardCount = 0;
+      let cpuAttackCount = 0;
+      let lastActAt = 0;
+      for (let i = 0; i < 750; i++) {
+        advanceMs(g, 16);
+        if (g.canStartAction(g.p1, virtualNowMs, 'kick')) {
+          g.triggerAction('p1', 'kick', virtualNowMs);
+        }
+        g.updateCpuAI(virtualNowMs);
+        if (g.p2.action && g.p2.action.startAt !== lastActAt) {
+          lastActAt = g.p2.action.startAt;
+          if (g.p2.action.kind === 'guard') cpuGuardCount++;
+          else cpuAttackCount++;
+        }
+      }
+      spamResults[diff] = {
+        p1DmgTaken: 400 - g.p1.hp,
+        p2DmgTaken: 400 - g.p2.hp,
+        cpuAttackCount,
+        cpuGuardCount
+      };
+      g.destroy();
+    }
+    const spamBalanced =
+      spamResults.normal.cpuAttackCount >= 6 &&
+      spamResults.normal.cpuGuardCount <= 2 &&
+      spamResults.normal.p1DmgTaken >= 40 &&
+      spamResults.strong.cpuAttackCount >= 10 &&
+      spamResults.strong.cpuGuardCount <= 2 &&
+      spamResults.strong.p1DmgTaken > spamResults.strong.p2DmgTaken;
+
+    check(
+      'v13.10 CPU永久ガードロック根絶（TECH!後も攻撃継続）＋ガード自発解除反撃＋強攻撃キック連打迎撃',
+      !heldLocked && doubleGuardSafe && attacksAfterTech >= 3 && canceledGuardIntoPunch && spamBalanced,
+      `heldLock=${heldLocked}, dblSafe=${doubleGuardSafe}, techSeen=${techSeen}, atkAfterTech=${attacksAfterTech}, cancelGuard=${canceledGuardIntoPunch}, spam=${JSON.stringify(spamResults)}`
+    );
+  } finally {
+    Math.random = origRand;
+  }
 }
 
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);

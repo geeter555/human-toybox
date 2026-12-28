@@ -168,12 +168,14 @@ export class RagdollBrawlGame {
     this.lastFrameAt = performance.now();
     this.physicsAccum = 0;
     this.aiNextThinkAt = 0;
+    this.aiLastReactedFoeActAt = 0;
+    this.aiLastReactedAirTechAt = 0;
     this.cpuRecentFoeThrows = [];
+    this.cpuRecentFoeStrongs = [];
     this._lastSpNotifyKey = '';
     this.wallImpacts = [];
     this.shards = [];
     this.comboBanner = { p1: null, p2: null };
-    this.cpuRecentFoeThrows = [];
 
     this.bgImg = new Image();
     this.bgImg.src = '/assets/ui/stage_ragdoll.jpg';
@@ -524,7 +526,8 @@ export class RagdollBrawlGame {
     const foe = targetKey === 'p1' ? this.p2 : this.p1;
     if (!actor) return false;
 
-    if (kind === 'guard' && opts.hold && !opts.fromBuffer) {
+    const isCpuP2 = !this.isOnline && !this.isLocal2P && targetKey === 'p2';
+    if (kind === 'guard' && opts.hold && !opts.fromBuffer && !isCpuP2) {
       actor.guardHeldInput = true;
     }
 
@@ -689,7 +692,7 @@ export class RagdollBrawlGame {
         foe.vy = Math.min(foe.vy, -2.6);
       }
     }
-    const isHoldGuard = kind === 'guard' && Boolean(opts.hold);
+    const isHoldGuard = kind === 'guard' && Boolean(opts.hold) && !isCpuP2;
     actor.action = {
       kind,
       comboStep,
@@ -705,6 +708,15 @@ export class RagdollBrawlGame {
       jumpLaunched: false,
       upperHitConfirm: false
     };
+
+    if (targetKey === 'p1' && (kind === 'kick' || kind === 'throw')) {
+      this.cpuRecentFoeStrongs.push({ kind, at: now });
+      if (this.cpuRecentFoeStrongs.length > 10) this.cpuRecentFoeStrongs.shift();
+      if (kind === 'throw') {
+        this.cpuRecentFoeThrows.push(now);
+        if (this.cpuRecentFoeThrows.length > 8) this.cpuRecentFoeThrows.shift();
+      }
+    }
 
     if (kind === 'punch') playSE('cursor', comboStep === 2 ? 0.92 : 0.72);
     else if (kind === 'upper') playSE('confirm_big', 0.78);
@@ -1967,29 +1979,40 @@ export class RagdollBrawlGame {
   getCpuProfile() {
     if (this.cpuDifficulty === 'weak') {
       return {
-        thinkBaseMs: 1380, thinkRandMs: 670,
+        thinkBaseMs: 1220, thinkRandMs: 560, reactDelayMs: 210,
         spUseRate: 0.24, spCutinCounterRate: 0.06, spCutinGuardRate: 0.08,
-        reactKickRate: 0.14, reactPunchRate: 0.06, antiGuardRate: 0.18,
-        antiThrowRate: 0.24, punishChargeRate: 0.24, neutralGuardRate: 0.03,
-        comboFollowRate: 0.18, airKickRate: 0.08, airTechRate: 0.0
+        reactKickRate: 0.22, reactPunchRate: 0.06, antiGuardRate: 0.22,
+        antiThrowRate: 0.24, punishChargeRate: 0.24, neutralGuardRate: 0.04,
+        comboFollowRate: 0.22, airKickRate: 0.10, airTechRate: 0.0
       };
     }
     if (this.cpuDifficulty === 'strong') {
       return {
-        thinkBaseMs: 540, thinkRandMs: 300,
-        spUseRate: 0.68, spCutinCounterRate: 0.50, spCutinGuardRate: 0.44,
-        reactKickRate: 0.62, reactPunchRate: 0.28, antiGuardRate: 0.74,
-        antiThrowRate: 0.86, punishChargeRate: 0.80, neutralGuardRate: 0.05,
-        comboFollowRate: 0.76, airKickRate: 0.78, airTechRate: 0.38
+        thinkBaseMs: 500, thinkRandMs: 260, reactDelayMs: 85,
+        spUseRate: 0.72, spCutinCounterRate: 0.50, spCutinGuardRate: 0.44,
+        reactKickRate: 0.72, reactPunchRate: 0.24, antiGuardRate: 0.76,
+        antiThrowRate: 0.80, punishChargeRate: 0.78, neutralGuardRate: 0.05,
+        comboFollowRate: 0.78, airKickRate: 0.78, airTechRate: 0.38
       };
     }
     return {
-      thinkBaseMs: 920, thinkRandMs: 440,
-      spUseRate: 0.44, spCutinCounterRate: 0.25, spCutinGuardRate: 0.18,
-      reactKickRate: 0.34, reactPunchRate: 0.14, antiGuardRate: 0.45,
-      antiThrowRate: 0.58, punishChargeRate: 0.52, neutralGuardRate: 0.04,
-      comboFollowRate: 0.44, airKickRate: 0.36, airTechRate: 0.14
+      thinkBaseMs: 840, thinkRandMs: 380, reactDelayMs: 135,
+      spUseRate: 0.46, spCutinCounterRate: 0.25, spCutinGuardRate: 0.18,
+      reactKickRate: 0.48, reactPunchRate: 0.14, antiGuardRate: 0.48,
+      antiThrowRate: 0.56, punishChargeRate: 0.52, neutralGuardRate: 0.04,
+      comboFollowRate: 0.48, airKickRate: 0.38, airTechRate: 0.16
     };
+  }
+
+  cpuCancelGuardAndAct(kind, now) {
+    const cpu = this.p2;
+    if (!cpu) return false;
+    cpu.guardHeldInput = false;
+    if (cpu.action && cpu.action.kind === 'guard') {
+      this.releaseGuard('p2', now);
+    }
+    if (!this.canStartAction(cpu, now, kind)) return false;
+    return this.triggerAction('p2', kind, now);
   }
 
   updateCpuAI(now) {
@@ -2001,57 +2024,95 @@ export class RagdollBrawlGame {
     const prof = this.getCpuProfile();
     const dist = Math.abs(foe.x - cpu.x);
 
-    // プレイヤーの直近5秒の投げ回数を監視（投げハメ学習：2回以上投げられたらガードを封印してアッパー／パンチで迎撃！）
-    this.cpuRecentFoeThrows = (this.cpuRecentFoeThrows || []).filter((ts) => now - ts <= 5200);
-    const foeSpammingThrow = this.cpuRecentFoeThrows.length >= 2;
+    // v13.10 安全保証：CPUは絶対に guardHeldInput 押しっぱなしロックにならない！
+    if (cpu.guardHeldInput) {
+      cpu.guardHeldInput = false;
+    }
 
-    // 1) 空中受身ガード（TECH!）＆ 跳びアッパー命中時の空中キック追撃（アッパー単発後220ms経過してから判定し、プレイヤーの空中追撃も楽しく成立！）
+    // プレイヤーの直近5.5秒の強攻撃（キック＋投げ）＆投げ履歴を学習
+    this.cpuRecentFoeThrows = (this.cpuRecentFoeThrows || []).filter((ts) => now - ts <= 5500);
+    this.cpuRecentFoeStrongs = (this.cpuRecentFoeStrongs || []).filter((it) => now - it.at <= 5500);
+    const foeSpammingThrow = this.cpuRecentFoeThrows.length >= 2;
+    const foeSpammingStrong = this.cpuRecentFoeStrongs.length >= 2;
+    const guardCracked = (cpu.guardCrackCount || 0) >= 1;
+
+    // 1) 空中受身ガード（TECH!）：同じ空中浮きにつき1回だけ判定し、必ず hold:false（単発受身）で実行！
     if (
       now <= (cpu.airTechWindowUntil || 0) &&
       now >= (cpu.airTechArmedAt || 0) + 220 &&
-      prof.airTechRate > 0 &&
-      now >= (this.aiNextThinkAt - 450)
+      (cpu.airTechArmedAt || 0) !== this.aiLastReactedAirTechAt &&
+      prof.airTechRate > 0
     ) {
+      this.aiLastReactedAirTechAt = cpu.airTechArmedAt || now;
       if (Math.random() < prof.airTechRate) {
-        this.triggerAction('p2', 'guard', now, { hold: true });
+        this.triggerAction('p2', 'guard', now, { hold: false });
+        this.aiNextThinkAt = Math.max(this.aiNextThinkAt, now + Math.round(prof.thinkBaseMs * 0.45));
+        return;
       }
-      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.55);
-      return;
     }
+    // 跳びアッパー命中時の空中キック追撃
     if (!cpu.grounded && now <= (cpu.airKickReadyUntil || 0) && this.canStartAction(cpu, now, 'kick') && Math.random() < prof.airKickRate) {
       this.triggerAction('p2', 'kick', now);
-      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.75);
+      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.7);
       return;
     }
 
-    // 1.5) アンチ投げハメ緊急反応：プレイヤーが投げタメ中／投げ発生中にCPUがガード中なら即ガード解除して跳びアッパー（投げ無敵！）or パンチで潰す！
+    // 2) リアルタイム3すくみ割り込み反応（プレイヤーの1行動につき正確に1回・反応ディレイ後に抽選！）
+    //    ガード中でも自発解除（cpuCancelGuardAndAct）して弱パンチ／跳びアッパーで強攻撃連打・投げハメを確実に迎撃！
     const foeAct = foe.action;
     const foePh = this.getActionPhase(foe, now);
-    const foeThreateningThrow = Boolean(
-      foe.chargingMove?.kind === 'throw' ||
-      (foeAct && foeAct.kind === 'throw' && foePh.phase === 'startup')
-    );
-    if (foeThreateningThrow && dist <= 345 && now >= (this.aiNextThinkAt - Math.round(prof.thinkBaseMs * 0.65))) {
-      const antiRate = Math.min(0.96, prof.antiThrowRate + (foeSpammingThrow ? 0.24 : 0));
-      const counterMove = Math.random() < 0.55 ? 'upper' : 'punch';
-      if (Math.random() < antiRate && this.canStartAction(cpu, now, counterMove)) {
-        this.triggerAction('p2', counterMove, now);
-        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.85);
-        return;
+    const foeCharge = foe.chargingMove;
+
+    if (dist <= 355 && cpu.hp > 0 && now >= (cpu.stunUntil || 0) && now >= (cpu.guardBreakStunUntil || 0)) {
+      // 2a) プレイヤーの無防備タメ（投げタメ・アッパータメ）への割り込み
+      if (foeCharge && now - foeCharge.startAt >= prof.reactDelayMs && foeCharge.startAt !== this.aiLastReactedFoeActAt) {
+        this.aiLastReactedFoeActAt = foeCharge.startAt;
+        const isThrowCh = foeCharge.kind === 'throw';
+        const reactRate = isThrowCh
+          ? Math.min(0.94, prof.antiThrowRate + (foeSpammingThrow || foeSpammingStrong ? 0.22 : 0))
+          : prof.punishChargeRate;
+        if (Math.random() < reactRate) {
+          const counterMove = isThrowCh ? (Math.random() < 0.56 ? 'upper' : 'punch') : 'punch';
+          if (this.cpuCancelGuardAndAct(counterMove, now)) {
+            this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.72);
+            return;
+          }
+        }
+      }
+
+      // 2b) プレイヤーの攻撃予備動作（startup）への3すくみ反応
+      if (foeAct && foePh.phase === 'startup' && now - foeAct.startAt >= prof.reactDelayMs && foeAct.startAt !== this.aiLastReactedFoeActAt) {
+        this.aiLastReactedFoeActAt = foeAct.startAt;
+        if (foeAct.kind === 'kick') {
+          const kickCounterRate = Math.min(
+            0.94,
+            prof.reactKickRate + (foeSpammingStrong ? 0.22 : 0) + (guardCracked ? 0.16 : 0)
+          );
+          if (Math.random() < kickCounterRate && this.cpuCancelGuardAndAct('punch', now)) {
+            this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.72);
+            return;
+          }
+        } else if (foeAct.kind === 'throw') {
+          const throwCounterRate = Math.min(
+            0.94,
+            prof.antiThrowRate + (foeSpammingThrow || foeSpammingStrong ? 0.22 : 0)
+          );
+          const counterMove = Math.random() < 0.58 ? 'upper' : 'punch';
+          if (Math.random() < throwCounterRate && this.cpuCancelGuardAndAct(counterMove, now)) {
+            this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.78);
+            return;
+          }
+        } else if (!foeSpammingStrong && !foeSpammingThrow && !guardCracked && (foeAct.kind === 'punch' || foeAct.kind === 'upper')) {
+          if (Math.random() < prof.reactPunchRate && this.canStartAction(cpu, now, 'guard')) {
+            this.triggerAction('p2', 'guard', now, { hold: false });
+            this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.85);
+            return;
+          }
+        }
       }
     }
 
     if (now < this.aiNextThinkAt) return;
-
-    // 2) プレイヤーの無防備タメ（投げタメ・アッパータメ）を積極的に潰す！
-    if (foe.chargingMove && dist <= 345 && Math.random() < prof.punishChargeRate) {
-      const punishMove = foe.chargingMove.kind === 'throw' ? (Math.random() < 0.5 ? 'upper' : 'punch') : 'punch';
-      if (this.canStartAction(cpu, now, punishMove)) {
-        this.triggerAction('p2', punishMove, now);
-        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.85);
-        return;
-      }
-    }
 
     // 3) 3連パンチ継続（1・2段目ヒット後に難易度に応じた確率で繋ぐ）
     if (cpu.punchComboStep > 0 && now <= (cpu.punchComboUntil || 0) && dist <= 325 && this.canStartAction(cpu, now, 'punch') && Math.random() < prof.comboFollowRate) {
@@ -2065,57 +2126,45 @@ export class RagdollBrawlGame {
       const bigMove = (cpu.spGauge || 0) >= 100 && this.canStartAction(cpu, now, 'sp')
         ? 'sp'
         : (Math.random() < 0.55 ? 'upper' : 'kick');
-      if (this.canStartAction(cpu, now, bigMove)) {
-        this.triggerAction('p2', bigMove, now);
-        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.9);
+      if (this.cpuCancelGuardAndAct(bigMove, now)) {
+        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 0.88);
         return;
       }
     }
 
-    if ((cpu.spGauge || 0) >= 100 && dist <= 420 && this.canStartAction(cpu, now, 'sp') && Math.random() < prof.spUseRate) {
-      this.triggerAction('p2', 'sp', now);
-      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 1.25);
+    // 5) SP必殺技の発動
+    if ((cpu.spGauge || 0) >= 100 && dist <= 420 && Math.random() < prof.spUseRate && this.cpuCancelGuardAndAct('sp', now)) {
+      this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 1.2);
       return;
     }
 
-    // 5) 3すくみ読み合い反応（ガード多用を抑制し、攻撃的な攻防バランスへ！）
-    if (foeAct && foePh.phase === 'startup' && dist <= 345) {
-      const reactRoll = Math.random();
-      if ((foeAct.kind === 'kick' || foeAct.kind === 'throw') && reactRoll < prof.reactKickRate && this.canStartAction(cpu, now, 'punch')) {
-        this.triggerAction('p2', 'punch', now);
-        this.aiNextThinkAt = now + prof.thinkBaseMs;
-        return;
-      }
-      if (!foeSpammingThrow && (foeAct.kind === 'punch' || foeAct.kind === 'upper') && reactRoll < prof.reactPunchRate && this.canStartAction(cpu, now, 'guard')) {
-        this.triggerAction('p2', 'guard', now);
-        this.aiNextThinkAt = now + prof.thinkBaseMs;
-        return;
-      }
-    }
-
+    // 6) 相手がガードを固めているならキック／投げで崩す！
     if (foeAct && foeAct.kind === 'guard' && foePh.phase === 'active' && dist <= 355 && Math.random() < prof.antiGuardRate) {
       const antiGuard = dist <= 310 && Math.random() < 0.45 ? 'throw' : 'kick';
-      if (this.canStartAction(cpu, now, antiGuard)) {
-        this.triggerAction('p2', antiGuard, now);
-        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 1.08);
+      if (this.cpuCancelGuardAndAct(antiGuard, now)) {
+        this.aiNextThinkAt = now + Math.round(prof.thinkBaseMs * 1.02);
         return;
       }
     }
 
+    // 7) 立ち回り攻防（強攻撃連打やガードひび割れ中はガードせず攻撃主体で殴り合う！）
     this.aiNextThinkAt = now + prof.thinkBaseMs + Math.random() * prof.thinkRandMs;
     if (dist <= 350) {
+      // 立ち回りターンが来たら、受身着地等で残っていたガードも解除して能動的に攻める
       const r = Math.random();
-      const guardThresh = foeSpammingThrow ? 0 : prof.neutralGuardRate;
+      const guardThresh = (foeSpammingStrong || foeSpammingThrow || guardCracked) ? 0 : prof.neutralGuardRate;
       if (r < guardThresh) {
-        this.triggerAction('p2', 'guard', now);
-      } else if (r < guardThresh + 0.36) {
-        this.triggerAction('p2', 'punch', now);
-      } else if (r < guardThresh + 0.54) {
-        this.triggerAction('p2', 'upper', now);
-      } else if (r < guardThresh + 0.80) {
-        this.triggerAction('p2', 'kick', now);
-      } else if (r < 0.94) {
-        this.triggerAction('p2', 'throw', now);
+        if (this.canStartAction(cpu, now, 'guard')) {
+          this.triggerAction('p2', 'guard', now, { hold: false });
+        }
+      } else if (r < guardThresh + (foeSpammingStrong ? 0.52 : 0.38)) {
+        this.cpuCancelGuardAndAct('punch', now);
+      } else if (r < guardThresh + (foeSpammingStrong ? 0.76 : 0.56)) {
+        this.cpuCancelGuardAndAct('upper', now);
+      } else if (r < guardThresh + 0.84) {
+        this.cpuCancelGuardAndAct('kick', now);
+      } else if (r < 0.96) {
+        this.cpuCancelGuardAndAct('throw', now);
       }
     }
   }
@@ -2331,6 +2380,9 @@ export class RagdollBrawlGame {
       f.upperLandingPunishUntil = 0;
       f.spBlockedPunishUntil = 0;
       f.chargingMove = null;
+      if (!this.isOnline && !this.isLocal2P && f.owner === 'p2') {
+        f.guardHeldInput = false;
+      }
       f.bufferedInput = f.guardHeldInput
         ? { kind: 'guard', opts: { hold: true, fromBuffer: true }, expiresAt: Infinity }
         : null;
@@ -2351,6 +2403,9 @@ export class RagdollBrawlGame {
     this.koSequence = null;
     this.comboBanner = { p1: null, p2: null };
     this.cpuRecentFoeThrows = [];
+    this.cpuRecentFoeStrongs = [];
+    this.aiLastReactedFoeActAt = 0;
+    this.aiLastReactedAirTechAt = 0;
     const isFinal = this.p1Wins === this.targetWins - 1 && this.p2Wins === this.targetWins - 1 && this.targetWins > 1;
     this.roundCutin = { text: isFinal ? 'FINAL ROUND' : `ROUND ${this.currentRound}`, born: now, dur: 940 };
     this.roundPauseUntil = now + 960;
@@ -2374,6 +2429,11 @@ export class RagdollBrawlGame {
 
   shiftTimersAfterSpFreeze(freezeMs) {
     if (!(freezeMs > 0)) return;
+    for (const k of ['aiNextThinkAt', 'aiLastReactedFoeActAt', 'aiLastReactedAirTechAt']) {
+      if (typeof this[k] === 'number' && this[k] > 0) this[k] += freezeMs;
+    }
+    this.cpuRecentFoeThrows = (this.cpuRecentFoeThrows || []).map((ts) => ts + freezeMs);
+    this.cpuRecentFoeStrongs = (this.cpuRecentFoeStrongs || []).map((it) => ({ ...it, at: it.at + freezeMs }));
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
       for (const k of ['armorUntil', 'hurtUntil', 'stunUntil', 'cooldownUntil', 'lastHitAt', 'hpPopAt', 'guardReleasedAt', 'guardCrackedAt', 'guardResetAt', 'airKickReadyUntil', 'upperJuggledUntil', 'airComboInvulnUntil', 'airTechWindowUntil', 'airTechArmedAt', 'guardBreakStunUntil', 'upperLandingPunishUntil', 'spBlockedPunishUntil', 'punchComboUntil']) {
@@ -2463,6 +2523,10 @@ export class RagdollBrawlGame {
     shiftVal('roundPauseUntil');
     shiftVal('hitStopUntil');
     shiftVal('aiNextThinkAt');
+    shiftVal('aiLastReactedFoeActAt');
+    shiftVal('aiLastReactedAirTechAt');
+    this.cpuRecentFoeThrows = (this.cpuRecentFoeThrows || []).map((ts) => ts + delta);
+    this.cpuRecentFoeStrongs = (this.cpuRecentFoeStrongs || []).map((it) => ({ ...it, at: it.at + delta }));
     if (this.roundCutin?.born) this.roundCutin.born += delta;
     if (this.spCutin) {
       if (this.spCutin.startAt) this.spCutin.startAt += delta;
