@@ -476,10 +476,11 @@ export class RagdollBrawlGame {
     if (!actor.grounded) {
       return false;
     }
-    // v12.27 地上ガード割り込みキャンセル：地上にいるときは通常攻撃（パンチ/アッパー/キック/投げ）・タメ・硬直/クールダウン中からでも即座にガードへ切替可能！
-    // ※自身のSP発生/判定中および被弾スタン中（上で除外済み）は除く
+    // v12.27/v13.2 地上ガード即時切替＆連打対応：
+    // 地上にいるときは通常攻撃・タメ・硬直・前回ガード解除直後からでも0msで即ガードONに切替可能！
+    // ※長押し継続中（held=true）の重複発火・自身SP発生/判定中・被弾スタン中のみ除外
     if (kind === 'guard') {
-      if (actor.action && actor.action.kind === 'guard') return false;
+      if (actor.action && actor.action.kind === 'guard' && actor.action.held) return false;
       if (actor.action && actor.action.kind === 'sp') {
         const spPh = this.getActionPhase(actor, now);
         if (spPh.phase === 'startup' || spPh.phase === 'active') return false;
@@ -710,17 +711,11 @@ export class RagdollBrawlGame {
       }
     }
     if (!actor.action || actor.action.kind !== 'guard') return;
-    actor.action.held = false;
+    // v13.2 ガード即時解除：ボタンを離した瞬間に作動⇔解除が0msで切り替わり、
+    // 長押し⇒離し⇒単押し連打でも一切引っかからず即座に再ガードできる！
+    actor.action = null;
+    actor.cooldownUntil = 0;
     actor.guardReleasedAt = now;
-    if (actor.action.spGuardCancelReady) {
-      // SPガード成功直後はガード硬直ゼロで即確定反撃へ移行可能！
-      actor.action = null;
-      actor.cooldownUntil = 0;
-      return;
-    }
-    const elapsed = Math.max(0, now - actor.action.startAt);
-    const minActive = actor.action.minActiveMs || 180;
-    actor.action.activeMs = Math.max(minActive, elapsed);
   }
 
   sendAndAct(kind, opts = {}) {
@@ -924,11 +919,44 @@ export class RagdollBrawlGame {
     const dist = Math.abs(this.p2.x - this.p1.x);
 
     const isAtkKind = (k) => k === 'punch' || k === 'upper' || k === 'kick' || k === 'throw' || k === 'sp';
+    const getAtkCategory = (k) => (
+      k === 'sp' ? 'sp' :
+      (k === 'punch' || k === 'upper') ? 'weak' :
+      (k === 'kick' || k === 'throw') ? 'strong' : ''
+    );
     const p1AtkReady = a1 && !a1.hitResolved && p1Ph.phase === 'active' && isAtkKind(a1.kind);
     const p2AtkReady = a2 && !a2.hitResolved && p2Ph.phase === 'active' && isAtkKind(a2.kind);
+    // 同一カテゴリ相殺用「同時ぶつかり窓」：相手が同カテゴリ技の判定中または発生後半（残り110ms以内／進行45%以上）なら確実に相殺！
+    const isNearClashStartup = (act, ph) => {
+      if (!act || act.hitResolved || !isAtkKind(act.kind)) return false;
+      if (ph.phase === 'active') return true;
+      if (ph.phase === 'startup') {
+        const remMs = Math.max(0, (act.startupMs || 0) - (now - act.startAt));
+        return remMs <= 110 || ph.progress >= 0.45;
+      }
+      return false;
+    };
 
-    // 1) 同技同時ぶつかり → 相殺クラッシュ!!
-    if (p1AtkReady && p2AtkReady && a1.kind === a2.kind && dist <= 340) {
+    // 1) 同一カテゴリ技同士のぶつかり → 相殺クラッシュ!!（双方ダメージ0！）
+    //    ・弱同士（パンチ/アッパー vs パンチ/アッパー）
+    //    ・強同士（キック/投げ vs キック/投げ）※発生差・1P優先バグを完全解消！
+    //    ・SP同士（SP vs SP → SP CLASH!!）
+    const sameCatClash = Boolean(
+      a1 && a2 &&
+      !a1.hitResolved && !a2.hitResolved &&
+      getAtkCategory(a1.kind) !== '' &&
+      getAtkCategory(a1.kind) === getAtkCategory(a2.kind) &&
+      (
+        (p1AtkReady && isNearClashStartup(a2, p2Ph)) ||
+        (p2AtkReady && isNearClashStartup(a1, p1Ph))
+      ) &&
+      dist <= 340
+    );
+    if (sameCatClash) {
+      if (a1.kind === 'sp' && a2.kind === 'sp') {
+        this.executeSpClash(this.p1, this.p2, now);
+        return;
+      }
       a1.hitResolved = true;
       a2.hitResolved = true;
       const mx = (this.p1.x + this.p2.x) * 0.5;

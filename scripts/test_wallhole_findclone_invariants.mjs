@@ -200,6 +200,36 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
     }
   }
 
+  // 2.9) v13.2 2連ハードル＆サメの背ビレ＆サドンデス延長戦（同時ミス⇒演出⇒仕切り直しREADY/GO）検証
+  const dblWall = { type: 'double_hurdle', barH: 58, z: 0.01, hurdleGapZ: 0.42 };
+  const sharkWall = { type: 'shark_fin', barH: 56, sharkMode: 'sweep', sharkDir: 1, z: 0.01 };
+  g.lanes.p1.x = 0; g.lanes.p1.angle = 0; g.lanes.p1.jumpY = 0;
+  const sharkHitsGround = g.evaluateFighterFitsWall(f1, g.lanes.p1, sharkWall) === false;
+  const dblHitsGround = g.evaluateFighterFitsWall(f1, g.lanes.p1, dblWall) === false;
+  g.lanes.p1.jumpY = 78;
+  const sharkJumpClears = g.evaluateFighterFitsWall(f1, g.lanes.p1, sharkWall) === true;
+  const dblJumpClears = g.evaluateFighterFitsWall(f1, g.lanes.p1, dblWall) === true;
+
+  // サドンデス延長シーケンス（同時3ミス → 演出ロック → ♡1復活＆整列 → READY → GOで操作解禁！）
+  g.lanes.p1.hearts = 0;
+  g.lanes.p2.hearts = 0;
+  g.startSuddenDeathExtension(virtualNowMs);
+  const sdLockedAtStart = g.readyLocked === true && Boolean(g.suddenDeathSeq);
+  virtualNowMs += 500;
+  g.updateSuddenDeathExtension(virtualNowMs);
+  const sdRevivedBoth = g.lanes.p1.hearts === 1 && g.lanes.p2.hearts === 1 && g.readyLocked === true;
+  virtualNowMs += 1500; // el=2000ms (READY中：まだロック)
+  g.updateSuddenDeathExtension(virtualNowMs);
+  const sdLockedInReady = g.readyLocked === true;
+  virtualNowMs += 800; // el=2800ms (GO!!：操作解禁＆次壁スポーン!)
+  g.updateSuddenDeathExtension(virtualNowMs);
+  const sdUnlockedOnGo = g.readyLocked === false && Boolean(g.currentWall);
+  virtualNowMs += 700; // el=3500ms (シーケンス完全終了)
+  g.updateSuddenDeathExtension(virtualNowMs);
+  const sdDoneClean = g.suddenDeathSeq === null;
+  const v132ExtrasOk = sharkHitsGround && dblHitsGround && sharkJumpClears && dblJumpClears &&
+    sdLockedAtStart && sdRevivedBoth && sdLockedInReady && sdUnlockedOnGo && sdDoneClean;
+
   // 3) 無限耐久の勝敗判定（3回ミスで即敗北・残ハート優先・同数なら突破数）
   g.lanes.p1.passed = 9;
   g.lanes.p2.passed = 7;
@@ -209,11 +239,12 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.finishMatch();
   const heartTieBreakOk = summary.p1Won === false && finishedRes?.win === false;
 
-  // 4) 狭幅320px＆PC1280px描画（全壁タイプ）で例外ゼロ
+  // 4) 狭幅320px＆PC1280px描画（新2連ハードル・サメの背ビレ含む全7壁タイプ）で例外ゼロ
   let renderOk = true;
-  const testTypes = ['photo_silhouette', 'tall_slot', 'low_bar', 'corner_gap', 'tilted_slot'];
+  const testTypes = ['photo_silhouette', 'tall_slot', 'low_bar', 'double_hurdle', 'shark_fin', 'corner_gap', 'tilted_slot'];
   for (const t of testTypes) {
     g.currentWall.type = t;
+    g.currentWall.hurdleGapZ = 0.42;
     for (const [w, h] of [[320, 568], [390, 844], [1280, 840]]) {
       cv.width = w; cv.height = h; cv.clientWidth = w; cv.clientHeight = h;
       cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h });
@@ -223,9 +254,9 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.destroy();
 
   check(
-    'GAME 04 3Dカベ穴：無限耐久＋双方向30°回転＋地上シルエット＆低空バー専用ジャンプ＋♡勝敗＋全壁描画OK',
-    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noAerialOrSkyArch && allAngles30Deg && heartTieBreakOk && renderOk,
-    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noAerial=${noAerialOrSkyArch}, ang30=${allAngles30Deg}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
+    'GAME 04 3Dカベ穴：無限耐久＋双方向30°回転＋2連ハードル＆サメ背ビレ＋サドンデス延長READY/GO＋全7壁描画OK',
+    blockedWhilePaused && movedAfterResume && lockOk && noHijack && wall3dFitOk && secondIsPhotoSilhouette && noAerialOrSkyArch && allAngles30Deg && v132ExtrasOk && heartTieBreakOk && renderOk,
+    `pause=${blockedWhilePaused}/${movedAfterResume}, lock=${lockOk}, noHijack=${noHijack}, wall3d=${wall3dFitOk}, sil2nd=${secondIsPhotoSilhouette}, noAerial=${noAerialOrSkyArch}, ang30=${allAngles30Deg}, v132=${v132ExtrasOk}, tieBreak=${heartTieBreakOk}, render=${renderOk}`
   );
 }
 

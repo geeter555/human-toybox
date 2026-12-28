@@ -1151,8 +1151,10 @@ function openSettingsModal() {
     tipCard.classList.toggle('hidden', !inBattle);
     if (inBattle) {
       const curInfo = GAME_INFO[effectiveGame] || GAME_INFO.ohajiki;
+      const tNum = document.getElementById('sbt-game-num');
       const tTitle = document.getElementById('sbt-game-title');
       const tTip = document.getElementById('sbt-game-tip');
+      if (tNum) tNum.textContent = curInfo.num || 'GAME';
       if (tTitle) tTitle.textContent = curInfo.title || 'HUMAN TOYBOX';
       if (tTip) tTip.textContent = curInfo.tip || curInfo.rule || '';
     }
@@ -2087,7 +2089,10 @@ function buildPrepGameHelpContent() {
       <div class="ctx-help-game-hero">
         <img src="${info.img}" alt="${info.title}" class="ctx-help-game-thumb" />
         <div class="ctx-help-game-rule">
-          <span class="ctx-help-game-badge">${info.num}</span>
+          <div class="game-title-2row">
+            <span class="ctx-help-game-badge">${info.num}</span>
+            <strong class="ctx-help-game-name">${info.title}</strong>
+          </div>
           ${ruleHtml}
         </div>
       </div>

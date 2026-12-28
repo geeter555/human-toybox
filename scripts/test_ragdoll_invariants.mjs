@@ -983,6 +983,54 @@ console.log('=== GAME 03 ぼこすかタイマンバトル v11.0（HP制・地�
   );
 }
 
+// Test 24: v13.2 ガード連打即時作動⇔解除（長押し⇒離し⇒単押し0ms）＆同一カテゴリ技相殺（弱同士／強同士とも双方0ダメCLASH!!）
+{
+  // 1) 長押し ⇒ 離し ⇒ 16ms後に単押し再ガード ⇒ 離し即解除 ⇒ 16ms後に再ガード（全連打0ms切替！）
+  const { g: gGd } = createMatch('standard', { f1: F_POWER(), f2: F_SPEED() });
+  gGd.actionGuardHold(true);
+  const on1 = gGd.p1.action?.kind === 'guard';
+  advanceMs(gGd, 450);
+  gGd.actionGuardHold(false);
+  const off1Instant = gGd.p1.action === null;
+  advanceMs(gGd, 16);
+  gGd.actionGuardHold(true);
+  const on2Instant = gGd.p1.action?.kind === 'guard';
+  advanceMs(gGd, 32);
+  gGd.actionGuardHold(false);
+  const off2Instant = gGd.p1.action === null;
+  advanceMs(gGd, 16);
+  gGd.actionGuardHold(true);
+  const on3Instant = gGd.p1.action?.kind === 'guard';
+  gGd.destroy();
+
+  // 2) 弱カテゴリ異種（punch vs upper）が同時活性時に相殺CLASH!!（双方0ダメ）
+  const { g: gWeak } = createMatch('standard', { f1: F_POWER(), f2: F_POWER() });
+  const p1MaxW = gWeak.p1.hp;
+  const p2MaxW = gWeak.p2.hp;
+  gWeak.triggerAction('p2', 'upper');
+  advanceMs(gWeak, 70);
+  gWeak.triggerAction('p1', 'punch');
+  advanceMs(gWeak, 260);
+  const weakClashZeroDmg = gWeak.p1.hp === p1MaxW && gWeak.p2.hp === p2MaxW && gWeak.popups.some((p) => String(p.text).includes('CLASH'));
+  gWeak.destroy();
+
+  // 3) 強カテゴリ異種（kick vs throw）が同時活性時に相殺CLASH!!（双方0ダメ・1P優先バグなし！）
+  const { g: gStr } = createMatch('standard', { f1: F_POWER(), f2: F_POWER() });
+  const p1MaxS = gStr.p1.hp;
+  const p2MaxS = gStr.p2.hp;
+  gStr.triggerAction('p2', 'throw');
+  gStr.triggerAction('p1', 'kick');
+  advanceMs(gStr, 360);
+  const strongClashZeroDmg = gStr.p1.hp === p1MaxS && gStr.p2.hp === p2MaxS && gStr.popups.some((p) => String(p.text).includes('CLASH'));
+  gStr.destroy();
+
+  check(
+    'v13.2 ガード連打0ms即時切替（長押し⇒単押しOK）＆同カテゴリ技相殺（弱同士／強同士とも双方0ダメCLASH!!）',
+    on1 && off1Instant && on2Instant && off2Instant && on3Instant && weakClashZeroDmg && strongClashZeroDmg,
+    `guard=${on1}/${off1Instant}/${on2Instant}/${off2Instant}/${on3Instant}, weakClash=${weakClashZeroDmg}, strongClash=${strongClashZeroDmg}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

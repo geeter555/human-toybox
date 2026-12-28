@@ -10,7 +10,8 @@ import { WALLHOLE_PIXI_VFX_ASSETS, syncWallHolePixiCamera, renderWallHolePixiVfx
 
 const WALLHOLE_STAGE_ASSETS = {
   bg_water: '/assets/stage/wallhole/bg_wallhole_water.jpg',
-  hud_emblem: '/assets/ui/hud_round_emblem_3d.png'
+  hud_emblem: '/assets/ui/hud_round_emblem_3d.png',
+  shark_fin: '/assets/stage/wallhole/shark_fin_3d.png'
 };
 const _wallholeAssetCache = new Map();
 let _wallholeAssetsBooted = false;
@@ -99,6 +100,7 @@ export class WallHoleGame {
     this.readyLocked = true;
     this.finished = false;
     this.verbFlash = null;
+    this.suddenDeathSeq = null;
     this.camShake = new TraumaCamera({ maxPx: 22, maxRot: 0.014, decayPerSec: 2.3 });
     this._shakeLegacy = 0;
     this.phaseMachine = new MatchPhaseMachine(MATCH_PHASES.INTRO_READY);
@@ -241,8 +243,8 @@ export class WallHoleGame {
     // 壁より完全に上は通過OK
     if (ph > WALL_HEIGHT + 24) return true;
 
-    if (wall.type === 'low_bar') {
-      // 低空ジャンプバー：barH より上なら全面通過OK！
+    if (wall.type === 'low_bar' || wall.type === 'double_hurdle' || wall.type === 'shark_fin') {
+      // 低空ジャンプバー・2連ハードル・サメの背ビレハザード：barH より上なら全面通過OK！
       return ph >= wall.barH - pad;
     }
 
@@ -331,7 +333,7 @@ export class WallHoleGame {
     const slim2 = this.findSlimmestAngle(this.p2Fighter);
     const reqW = Math.max(74, Math.max(slim1.minWidth, slim2.minWidth));
 
-    // v13.1 無限耐久：全5種の地上系＋低空ジャンプバー壁をバランスよく展開！（天空アーチ・空中シルエット廃止）
+    // v13.2 無限耐久：地上系カベ＋低空バー＋「2連ハードル」リズム跳び＋「おもちゃのサメの背ビレ」ハザードを展開！
     // 1枚目＝分かりやすい縦スリット/低空バー、2枚目＝必ず目玉の「実写シルエット壁」！
     let type;
     if (this.wallIndex === 1) {
@@ -339,7 +341,11 @@ export class WallHoleGame {
     } else if (this.wallIndex === 2) {
       type = 'photo_silhouette';
     } else {
-      const seqPool = ['photo_silhouette', 'photo_silhouette', 'low_bar', 'low_bar', 'tall_slot', 'corner_gap', 'tilted_slot'];
+      const seqPool = [
+        'photo_silhouette', 'photo_silhouette',
+        'low_bar', 'double_hurdle', 'shark_fin',
+        'tall_slot', 'corner_gap', 'tilted_slot'
+      ];
       type = seqPool[Math.floor(this.rng() * seqPool.length)];
     }
     const palIndex = (this.wallIndex - 1) % WALL_PALETTES.length;
@@ -356,6 +362,10 @@ export class WallHoleGame {
       speedZ: baseSpeedZ,
       palette: pal,
       resolved: false,
+      resolved2: false,
+      hurdleGapZ: 0,
+      sharkMode: 'sweep',
+      sharkDir: 1,
       splatsOnWall: [],
       // 穴パラメータ（タイプ別）
       holeX: 0,
@@ -378,6 +388,7 @@ export class WallHoleGame {
       cpuNeedsJump: false,
       cpuJumpZ: 0.16,
       cpuJumped: false,
+      cpuJumped2: false,
       hintText: ''
     };
 
@@ -412,6 +423,31 @@ export class WallHoleGame {
       wall.holeW = RUNWAY_HALF_W * 2;
       wall.hintText = 'タイミングよくジャンプでバーを飛び越えろ！';
       wall.cpuTargetX = Math.round((this.rng() - 0.5) * 160);
+      wall.cpuTargetAng = 0;
+      wall.cpuNeedsJump = true;
+      wall.cpuJumpZ = 0.14 + this.rng() * 0.06;
+    } else if (type === 'double_hurdle') {
+      // v13.2 「2連ハードル」リズム跳び（1本目を着地してトン・トン！と2本目を飛び越える爽快2連バー！）
+      wall.barH = Math.round(52 + Math.min(10, this.wallIndex * 1.1));
+      wall.hurdleGapZ = Math.max(0.38, Math.min(0.58, baseSpeedZ * 50));
+      wall.holeX = 0;
+      wall.holeW = RUNWAY_HALF_W * 2;
+      wall.hintText = '2連ハードル！トン・トンとリズムよく2回ジャンプ！';
+      wall.cpuTargetX = Math.round((this.rng() - 0.5) * 140);
+      wall.cpuTargetAng = 0;
+      wall.cpuNeedsJump = true;
+      wall.cpuJumpZ = 0.14 + this.rng() * 0.05;
+    } else if (type === 'shark_fin') {
+      // v13.2 「おもちゃのサメの背ビレ」ハザード（床スレスレを横切る／手前へ滑ってくる3Dサメ背ビレをジャンプ回避！）
+      wall.barH = Math.round(52 + Math.min(10, this.wallIndex * 1.0));
+      wall.sharkMode = this.rng() < 0.55 ? 'sweep' : 'rush';
+      wall.sharkDir = this.rng() < 0.5 ? 1 : -1;
+      wall.holeX = 0;
+      wall.holeW = RUNWAY_HALF_W * 2;
+      wall.hintText = wall.sharkMode === 'sweep'
+        ? 'おもちゃのサメが床を横切る！タイミングよくジャンプ回避！'
+        : 'おもちゃのサメ軍団が迫る！足元をジャンプで飛び越えろ！';
+      wall.cpuTargetX = Math.round((this.rng() - 0.5) * 150);
       wall.cpuTargetAng = 0;
       wall.cpuNeedsJump = true;
       wall.cpuJumpZ = 0.14 + this.rng() * 0.06;
@@ -706,25 +742,30 @@ export class WallHoleGame {
     }
   }
 
-  evaluateWallPass(key, fighter, now) {
+  evaluateWallPass(key, fighter, now, opts = {}) {
     const ln = this.lanes[key];
     const w = this.currentWall;
+    // 2連ハードル2本目：1本目でプールへ吹っ飛び中（knockback中）なら2重ハート減少させない公正ガード！
+    if (opts.isSecondHurdle && ln.knockback) return;
     const cleanFit = this.evaluateFighterFitsWall(fighter, ln, w);
     const q = sanitizeFighterQuips(fighter.quips, key === 'p1' ? 0 : 1);
 
     if (cleanFit) {
-      ln.passed++;
+      if (!opts.isFirstOfDouble) {
+        ln.passed++;
+      }
       ln.passPopAt = now;
       playSE('confirm_big', 0.88);
-      playComboChime(ln.passed, 0.45);
+      playComboChime(ln.passed + (opts.isFirstOfDouble ? 1 : 0), 0.45);
       this.passFx.push({ worldX: ln.x, worldH: CHAR_STAND_H + ln.jumpY, born: now, dur: 480 });
       this.spawnWorldBurst(ln.x, CHAR_STAND_H + ln.jumpY, '#2ee6b8', 16);
-      ln.balloon = { text: `クリア!「${q.attack}」`, col: '#1fd173', born: now };
-      this.commandLog.record('WALL_PASS', key, { wall: w.num, type: w.type });
+      const passLabel = opts.isFirstOfDouble ? '1本目OK!' : (opts.isSecondHurdle ? '2連クリア!!' : `クリア!「${q.attack}」`);
+      ln.balloon = { text: passLabel, col: '#1fd173', born: now };
+      this.commandLog.record('WALL_PASS', key, { wall: w.num, type: w.type, step: opts.isSecondHurdle ? 2 : 1 });
     } else {
       ln.hearts = Math.max(0, ln.hearts - 1);
       ln.hurtUntil = now + 980;
-      // 壁に吹き飛ばされ、木製デッキから下のきらめく水プールへ豪快にドボン！
+      // 壁・サメに吹き飛ばされ、木製デッキから下のきらめく水プールへ豪快にドボン！
       const pushSide = ln.x >= 0 ? 1 : -1;
       ln.knockback = {
         x: ln.x,
@@ -742,7 +783,7 @@ export class WallHoleGame {
       this.camShake?.add(0.68, 0, 1, 13);
       playSE('wall_break', 0.96);
       this.crashFx.push({ worldX: ln.x, worldH: CHAR_STAND_H + ln.jumpY, born: now, dur: 420 });
-      this.spawnWorldBurst(ln.x, CHAR_STAND_H + ln.jumpY, w.palette?.front || '#ff47a3', 20);
+      this.spawnWorldBurst(ln.x, CHAR_STAND_H + ln.jumpY, w.type === 'shark_fin' ? '#38c9ff' : (w.palette?.front || '#ff47a3'), 20);
       battleShaderFX.triggerShockwave({
         normX: Math.max(0.15, Math.min(0.85, 0.5 + (ln.x / RUNWAY_HALF_W) * 0.36)),
         normY: 0.68,
@@ -751,20 +792,81 @@ export class WallHoleGame {
         rainbow: 0.55,
         durationMs: 360
       });
-      const stamp = getFighterInkStamp(fighter);
-      if (stamp) {
-        w.splatsOnWall.push({
-          stamp,
-          x: ln.x,
-          h: CHAR_STAND_H + ln.jumpY,
-          angle: ln.angle
-        });
+      if (w.type !== 'shark_fin') {
+        const stamp = getFighterInkStamp(fighter);
+        if (stamp) {
+          w.splatsOnWall.push({
+            stamp,
+            x: ln.x,
+            h: CHAR_STAND_H + ln.jumpY,
+            angle: ln.angle
+          });
+        }
       }
-      ln.balloon = { text: `ドボン!「${q.hit}」`, col: '#0096e6', born: now };
-      this.callbacks.onHighlight?.('clash', '② 3Dカベに顔面激突!! プールへドボン!!', 190);
+      ln.balloon = { text: w.type === 'shark_fin' ? `ガブッ!「${q.hit}」` : `ドボン!「${q.hit}」`, col: '#0096e6', born: now };
+      this.callbacks.onHighlight?.('clash', w.type === 'shark_fin' ? '② サメの背ビレに直撃!! プールへドボン!!' : '② 3Dカベに顔面激突!! プールへドボン!!', 190);
       this.commandLog.record('WALL_CRASH', key, { wall: w.num, hearts: ln.hearts });
     }
     this.syncDynamicBgm();
+  }
+
+  // v13.2 サドンデス延長戦シーケンス（同時3ミス ⇒ サドンデス演出 ⇒ 仕切り直し READY... GO! 完全直列化！）
+  startSuddenDeathExtension(now = performance.now()) {
+    if (this.finished || this.suddenDeathSeq) return;
+    this.readyLocked = true;
+    this.dragging = false;
+    this.activeDrags?.clear();
+    if (this.finishTimer) {
+      this.timers.clearTimeout(this.finishTimer);
+      this.finishTimer = null;
+    }
+    this.suddenDeathSeq = {
+      startAt: now,
+      bannerEnd: 1500,
+      readyStart: 1750,
+      readyEnd: 2550,
+      goStart: 2700,
+      dur: 3350,
+      revived: false,
+      readySfx: false,
+      goTriggered: false
+    };
+    this.camShake?.add(0.8, 0, 1, 14);
+    playSE('confirm_big', 0.98);
+    this.callbacks.onTurn?.('同時ミス!! サドンデス延長戦（♡1）仕切り直し!!');
+    this.commandLog.record('SUDDEN_DEATH_EXT', 'both', { wall: this.wallIndex });
+  }
+
+  updateSuddenDeathExtension(now) {
+    const seq = this.suddenDeathSeq;
+    if (!seq) return;
+    const el = now - seq.startAt;
+    // Phase 1中盤（0.45s）で両者♡1復活＆ランウェイ中央整列＆旧壁クリア
+    if (!seq.revived && el >= 450) {
+      seq.revived = true;
+      this.currentWall = null;
+      this.lanes.p1.hearts = 1;
+      this.lanes.p2.hearts = 1;
+      this.lanes.p1.x = -72; this.lanes.p1.y = -72; this.lanes.p1.angle = 0; this.lanes.p1.jumpY = 0; this.lanes.p1.jumpVy = 0; this.lanes.p1.knockback = null;
+      this.lanes.p2.x = 72;  this.lanes.p2.y = 72;  this.lanes.p2.angle = 0; this.lanes.p2.jumpY = 0; this.lanes.p2.jumpVy = 0; this.lanes.p2.knockback = null;
+      this.syncDynamicBgm();
+    }
+    // Phase 3: 仕切り直し READY...
+    if (!seq.readySfx && el >= seq.readyStart) {
+      seq.readySfx = true;
+      playSE('cursor', 0.88);
+    }
+    // Phase 5: GO!! で操作解禁＆次の延長カベ出現！
+    if (!seq.goTriggered && el >= seq.goStart) {
+      seq.goTriggered = true;
+      this.readyLocked = false;
+      playSE('confirm_big', 1.0);
+      this.spawnNextWall();
+      this.callbacks.onTurn?.('サドンデス再開!! ラスト♡1、絶対にミスするな！');
+    }
+    if (el >= seq.dur) {
+      this.suddenDeathSeq = null;
+    }
   }
 
   finishMatch() {
@@ -797,6 +899,7 @@ export class WallHoleGame {
     this.paused = false;
     this.lastFrameAt = now;
     if (this.verbFlash?.born) this.verbFlash.born += delta;
+    if (this.suddenDeathSeq?.startAt) this.suddenDeathSeq.startAt += delta;
     for (const ln of [this.lanes.p1, this.lanes.p2]) {
       if (!ln) continue;
       if (ln.hurtUntil > 0) ln.hurtUntil += delta;
@@ -830,6 +933,10 @@ export class WallHoleGame {
       const now = performance.now();
       const dtScale = Math.min(2.2, Math.max(0.5, (now - this.lastFrameAt) / 16.667));
       this.lastFrameAt = now;
+
+      if (this.suddenDeathSeq && !this.finished) {
+        this.updateSuddenDeathExtension(now);
+      }
 
       if (!this.readyLocked && !this.finished) {
         // プレイヤー物理（連続移動入力・ジャンプ重力・ノックバック吹き飛び更新）
@@ -895,31 +1002,47 @@ export class WallHoleGame {
               w.cpuJumped = true;
               this.jump('p2');
             }
-          }
-
-          // 壁がプレイヤー面（z = 0）へ到達した瞬間に判定！
-          if (!w.resolved && w.z <= 0.015) {
-            w.resolved = true;
-            this.evaluateWallPass('p1', this.p1Fighter, now);
-            this.evaluateWallPass('p2', this.p2Fighter, now);
-
-            const p1Dead = this.lanes.p1.hearts <= 0;
-            const p2Dead = this.lanes.p2.hearts <= 0;
-            if (p1Dead && p2Dead && this.lanes.p1.passed === this.lanes.p2.passed) {
-              // 同時3ミス完全同点 → 両者♡1復活でアツいサドンデス延長！
-              this.lanes.p1.hearts = 1;
-              this.lanes.p2.hearts = 1;
-              this.verbFlash = { text: 'サドンデス延長!!', born: now, dur: 980 };
-              playSE('confirm_big', 0.92);
-            } else if (p1Dead || p2Dead) {
-              this.finishTimer = this.timers.setTimeout(() => {
-                if (this.running) this.finishMatch();
-              }, 760);
+            if (w.type === 'double_hurdle' && w.resolved && !w.cpuJumped2 && (w.z + w.hurdleGapZ) <= w.cpuJumpZ && l2.jumpY <= 2) {
+              w.cpuJumped2 = true;
+              this.jump('p2');
             }
           }
 
+          const checkHeartOutcome = () => {
+            const p1Dead = this.lanes.p1.hearts <= 0;
+            const p2Dead = this.lanes.p2.hearts <= 0;
+            if (p1Dead && p2Dead) {
+              // 同時3ミス → サドンデス延長演出 ⇒ 仕切り直し READY... GO!
+              this.startSuddenDeathExtension(now);
+            } else if (p1Dead || p2Dead) {
+              if (!this.finishTimer) {
+                this.finishTimer = this.timers.setTimeout(() => {
+                  if (this.running) this.finishMatch();
+                }, 760);
+              }
+            }
+          };
+
+          // 壁（または2連ハードル1本目）がプレイヤー面（z = 0）へ到達した瞬間に判定！
+          if (!w.resolved && w.z <= 0.015) {
+            w.resolved = true;
+            const isFirstDbl = w.type === 'double_hurdle';
+            this.evaluateWallPass('p1', this.p1Fighter, now, { isFirstOfDouble: isFirstDbl });
+            this.evaluateWallPass('p2', this.p2Fighter, now, { isFirstOfDouble: isFirstDbl });
+            checkHeartOutcome();
+          }
+
+          // 2連ハードル2本目がプレイヤー面（z2 = 0）へ到達した瞬間に判定！
+          if (w.type === 'double_hurdle' && !w.resolved2 && !this.suddenDeathSeq && (w.z + w.hurdleGapZ) <= 0.015) {
+            w.resolved2 = true;
+            this.evaluateWallPass('p1', this.p1Fighter, now, { isSecondHurdle: true });
+            this.evaluateWallPass('p2', this.p2Fighter, now, { isSecondHurdle: true });
+            checkHeartOutcome();
+          }
+
           // カメラを勢いよく通り過ぎたら次の壁へ！（無限耐久：どちらかが3回ミスするまで終わらない！）
-          if (w.z < -0.32 && !this.finished) {
+          const tailZ = w.type === 'double_hurdle' ? (w.z + w.hurdleGapZ) : w.z;
+          if (tailZ < -0.32 && !this.finished && !this.suddenDeathSeq) {
             if (this.lanes.p1.hearts <= 0 || this.lanes.p2.hearts <= 0) {
               this.finishMatch();
             } else {
@@ -1317,11 +1440,13 @@ export class WallHoleGame {
     if (!wall) return;
     const zF = wall.z;
     const zB = wall.z + WALL_THICK_Z;
-    if (zF < -0.33) return;
+    const effTailZ = wall.type === 'double_hurdle' ? (zF + (wall.hurdleGapZ || 0)) : zF;
+    if (effTailZ < -0.33) return;
 
     const pal = wall.palette;
     // プレイヤー面(z=0)を通り過ぎたら素早くフェードアウトし、後ろのクリア演出・プール水しぶきを絶対に遮らない！
-    const alpha = zF < -0.01 ? Math.max(0, 1 - (-0.01 - zF) / 0.10) : 1;
+    // ※double_hurdle は1本目・2本目それぞれが独自フェードを持つため全体alphaは1を維持
+    const alpha = wall.type === 'double_hurdle' ? 1 : (zF < -0.01 ? Math.max(0, 1 - (-0.01 - zF) / 0.10) : 1);
     if (alpha <= 0.01) return;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -1450,6 +1575,172 @@ export class WallHoleGame {
       ctx.lineTo(fTR.x, fTR.y);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (wall.type === 'double_hurdle') {
+      // v13.2 「2連ハードル」：奥の2本目→手前の1本目の順にZソート描画！
+      const drawOneHurdle = (hz, tagStr, tintFront, tintTop, tintSide) => {
+        if (hz > 1.25 || hz < -0.14) return;
+        const hAlpha = hz < -0.01 ? Math.max(0, 1 - (-0.01 - hz) / 0.10) : (hz > 1.0 ? Math.max(0, 1 - (hz - 1.0) / 0.25) : 1);
+        if (hAlpha <= 0.02) return;
+        const hB = hz + WALL_THICK_Z * 0.72;
+        const fBL = this.project(L, 0, hz, view);
+        const fBR = this.project(R, 0, hz, view);
+        const fTL = this.project(L, wall.barH, hz, view);
+        const fTR = this.project(R, wall.barH, hz, view);
+        const bTL = this.project(L, wall.barH, hB, view);
+        const bTR = this.project(R, wall.barH, hB, view);
+        ctx.save();
+        ctx.globalAlpha = hAlpha;
+        // 上面
+        ctx.fillStyle = tintTop;
+        ctx.beginPath();
+        ctx.moveTo(fTL.x, fTL.y); ctx.lineTo(fTR.x, fTR.y);
+        ctx.lineTo(bTR.x, bTR.y); ctx.lineTo(bTL.x, bTL.y);
+        ctx.closePath();
+        ctx.fill();
+        // 正面
+        const fg = ctx.createLinearGradient(fTL.x, fTL.y, fBR.x, fBR.y);
+        fg.addColorStop(0, tintTop);
+        fg.addColorStop(0.45, tintFront);
+        fg.addColorStop(1, tintSide);
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.moveTo(fBL.x, fBL.y); ctx.lineTo(fBR.x, fBR.y);
+        ctx.lineTo(fTR.x, fTR.y); ctx.lineTo(fTL.x, fTL.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = Math.max(1.5, 3.4 * fBL.p);
+        ctx.stroke();
+        // 警告ライン
+        ctx.strokeStyle = '#ffe047';
+        ctx.lineWidth = Math.max(2, 5 * fTL.p);
+        ctx.setLineDash([12 * fTL.p, 10 * fTL.p]);
+        ctx.beginPath();
+        ctx.moveTo(fTL.x, fTL.y);
+        ctx.lineTo(fTR.x, fTR.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (hz > 0.04) {
+          const tp = this.project(0, wall.barH + 40, hz, view);
+          const pulse = 1 + Math.sin(now * 0.015) * 0.08;
+          ctx.translate(tp.x, tp.y);
+          ctx.scale(pulse, pulse);
+          const fs = Math.max(10, Math.round(22 * tp.p));
+          ctx.font = `900 ${fs}px "M PLUS Rounded 1c", "Lilita One", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = Math.max(3, 5.5 * tp.p);
+          ctx.fillStyle = '#ffe047';
+          ctx.strokeText(tagStr, 0, 0);
+          ctx.fillText(tagStr, 0, 0);
+        }
+        ctx.restore();
+      };
+      drawOneHurdle(zF + wall.hurdleGapZ, '▲ 2/2 JUMP!', '#ff9214', '#ffd066', '#c45b00');
+      drawOneHurdle(zF, '▲ 2連 JUMP! (1/2)', '#ff4d4d', '#ff8a80', '#b81d24');
+    } else if (wall.type === 'shark_fin') {
+      // v13.2 「おもちゃのサメの背ビレ」ハザード：床スレスレの水波リボン＋3Dおもちゃサメ背ビレ！
+      const sharkImg = getWallHoleAsset('shark_fin');
+      const fBL = this.project(L, 0, zF, view);
+      const fBR = this.project(R, 0, zF, view);
+      const fTL = this.project(L, wall.barH * 0.56, zF, view);
+      const fTR = this.project(R, wall.barH * 0.56, zF, view);
+
+      // 1) 床スレスレのシアン水しぶきウェーブ帯（横幅いっぱいの足元危険エリアを直感表示！）
+      ctx.save();
+      const waveGrad = ctx.createLinearGradient(0, fTL.y, 0, fBL.y);
+      waveGrad.addColorStop(0, 'rgba(130, 238, 255, 0.88)');
+      waveGrad.addColorStop(0.55, 'rgba(14, 174, 240, 0.86)');
+      waveGrad.addColorStop(1, 'rgba(0, 118, 200, 0.82)');
+      ctx.fillStyle = waveGrad;
+      ctx.beginPath();
+      ctx.moveTo(fBL.x, fBL.y);
+      const waveSegs = 14;
+      for (let i = 0; i <= waveSegs; i++) {
+        const u = i / waveSegs;
+        const wx = L + (R - L) * u;
+        const crest = wall.barH * (0.46 + 0.14 * Math.sin(u * Math.PI * 5 + now * 0.012));
+        const wp = this.project(wx, crest, zF, view);
+        ctx.lineTo(wp.x, wp.y);
+      }
+      ctx.lineTo(fBR.x, fBR.y);
+      ctx.closePath();
+      ctx.fill();
+      // 白い泡の波頭ライン
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.lineWidth = Math.max(2, 4.5 * fBL.p);
+      ctx.beginPath();
+      for (let i = 0; i <= waveSegs; i++) {
+        const u = i / waveSegs;
+        const wx = L + (R - L) * u;
+        const crest = wall.barH * (0.46 + 0.14 * Math.sin(u * Math.PI * 5 + now * 0.012));
+        const wp = this.project(wx, crest, zF, view);
+        if (i === 0) ctx.moveTo(wp.x, wp.y);
+        else ctx.lineTo(wp.x, wp.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 2) 3Dおもちゃサメ背ビレ配置（sweep: 床を横切る大背ビレ / rush: 3体並んで手前へ滑走！）
+      const drawOneSharkFin = (sx, finScale, flipX, bobPhase) => {
+        const bob = Math.sin(now * 0.014 + bobPhase) * 4;
+        const basePos = this.project(sx, 2, zF, view);
+        const topPos = this.project(sx, wall.barH * 1.48 * finScale + bob, zF, view);
+        const finH = Math.max(24, basePos.y - topPos.y);
+        const finW = finH * 1.08;
+        ctx.save();
+        ctx.translate(basePos.x, basePos.y + finH * 0.08);
+        if (flipX < 0) ctx.scale(-1, 1);
+        ctx.rotate(Math.sin(now * 0.012 + bobPhase) * 0.07);
+        if (sharkImg) {
+          ctx.drawImage(sharkImg, -finW * 0.5, -finH, finW, finH);
+        } else {
+          // ロード前フォールバック用3D風シアン背ビレ
+          ctx.fillStyle = '#2ec4ff';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-finW * 0.38, 0);
+          ctx.quadraticCurveTo(-finW * 0.12, -finH * 0.95, finW * 0.36, -finH * 0.92);
+          ctx.quadraticCurveTo(finW * 0.14, -finH * 0.35, finW * 0.34, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      if (wall.sharkMode === 'sweep') {
+        const sweepPhase = (1 - zF) * Math.PI * 3.0 * (wall.sharkDir || 1);
+        const mainX = Math.sin(sweepPhase) * 168;
+        const velX = Math.cos(sweepPhase) * (wall.sharkDir || 1);
+        const subX = -Math.sin(sweepPhase + 0.9) * 135;
+        drawOneSharkFin(subX, 0.78, -velX >= 0 ? 1 : -1, 1.8);
+        drawOneSharkFin(mainX, 1.12, velX >= 0 ? 1 : -1, 0);
+      } else {
+        drawOneSharkFin(-138, 0.86, 1, 0.6);
+        drawOneSharkFin(0, 1.12, 1, 0);
+        drawOneSharkFin(138, 0.86, -1, 1.2);
+      }
+
+      if (zF > 0.04) {
+        const tagPos = this.project(0, wall.barH + 62, zF, view);
+        const pulse = 1 + Math.sin(now * 0.015) * 0.08;
+        ctx.save();
+        ctx.translate(tagPos.x, tagPos.y);
+        ctx.scale(pulse, pulse);
+        const fs = Math.max(11, Math.round(23 * tagPos.p));
+        ctx.font = `900 ${fs}px "M PLUS Rounded 1c", "Lilita One", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = '#1c103b';
+        ctx.lineWidth = Math.max(3, 5.8 * tagPos.p);
+        ctx.fillStyle = '#7bf0ff';
+        ctx.strokeText('▲ サメ回避 JUMP!', 0, 0);
+        ctx.fillText('▲ サメ回避 JUMP!', 0, 0);
+        ctx.restore();
+      }
     } else if (wall.type === 'tall_slot' || wall.type === 'corner_gap') {
       const hL = Math.max(L, wall.holeX - wall.holeW / 2);
       const hR = Math.min(R, wall.holeX + wall.holeW / 2);
@@ -1892,6 +2183,114 @@ export class WallHoleGame {
     ctx.restore();
   }
 
+  // v13.2 サドンデス延長演出（同時ミス ⇒ SUDDEN DEATH演出 ⇒ 余白 ⇒ READY... ⇒ 余白 ⇒ GO!! 完全直列化！）
+  drawSuddenDeathOverlay(ctx, view, now) {
+    const seq = this.suddenDeathSeq;
+    if (!seq) return;
+    const el = now - seq.startAt;
+    if (el < 0 || el >= seq.dur) return;
+    const { cssW, cssH, isCompact, hudSafeBottomPx } = view;
+    const cx = cssW * 0.5;
+    const cy = hudSafeBottomPx + (cssH - hudSafeBottomPx) * 0.44;
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
+
+    if (el < seq.bannerEnd) {
+      // Phase 1: SUDDEN DEATH!! 延長戦カットイン（0..1500ms）
+      const p = el / seq.bannerEnd;
+      const enter = Math.min(1, el / 220);
+      const exit = el > seq.bannerEnd - 240 ? Math.max(0, (seq.bannerEnd - el) / 240) : 1;
+      const alpha = Math.min(enter, exit);
+      const sc = 0.52 + EASINGS.easeOutBack(enter) * 0.48;
+
+      ctx.globalAlpha = 0.48 * alpha;
+      ctx.fillStyle = '#18082b';
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      ctx.globalAlpha = alpha;
+      // 斜めクリムゾン＆ゴールド帯
+      const bandH = isCompact ? 116 : 148;
+      const grad = ctx.createLinearGradient(0, cy - bandH * 0.5, 0, cy + bandH * 0.5);
+      grad.addColorStop(0, '#ff2d68');
+      grad.addColorStop(0.5, '#d9043d');
+      grad.addColorStop(1, '#7a002b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, cy - bandH * 0.5, cssW, bandH);
+      ctx.fillStyle = '#ffe047';
+      ctx.fillRect(0, cy - bandH * 0.5 - 5, cssW, 6);
+      ctx.fillRect(0, cy + bandH * 0.5 - 1, cssW, 6);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const mainFs = isCompact ? 34 : 54;
+      ctx.font = `900 ${mainFs}px "Luckiest Guy", "Lilita One", sans-serif`;
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = isCompact ? 9 : 13;
+      ctx.strokeText('SUDDEN DEATH!!', 0, isCompact ? -16 : -22);
+      ctx.fillStyle = '#ffe047';
+      ctx.fillText('SUDDEN DEATH!!', 0, isCompact ? -16 : -22);
+
+      const subFs = isCompact ? 15 : 22;
+      ctx.font = `900 ${subFs}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = isCompact ? 5 : 6.5;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeText('同時ミス延長戦！♡1で仕切り直し!!', 0, isCompact ? 24 : 32);
+      ctx.fillText('同時ミス延長戦！♡1で仕切り直し!!', 0, isCompact ? 24 : 32);
+      ctx.restore();
+    } else if (el >= seq.readyStart && el < seq.readyEnd) {
+      // Phase 3: 仕切り直し READY...（1750..2550ms・前後に完全ブランク余白あり！）
+      const rEl = el - seq.readyStart;
+      const rDur = seq.readyEnd - seq.readyStart;
+      const enter = Math.min(1, rEl / 180);
+      const exit = rEl > rDur - 180 ? Math.max(0, (rDur - rEl) / 180) : 1;
+      const sc = 0.55 + EASINGS.easeOutBack(enter) * 0.45;
+      ctx.globalAlpha = Math.min(enter, exit);
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${isCompact ? 46 : 68}px "Luckiest Guy", "Lilita One", sans-serif`;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = isCompact ? 14 : 18;
+      ctx.strokeText('READY...', 0, 0);
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = isCompact ? 8 : 11;
+      ctx.strokeText('READY...', 0, 0);
+      ctx.fillStyle = '#38d8ff';
+      ctx.fillText('READY...', 0, 0);
+    } else if (el >= seq.goStart && el < seq.dur) {
+      // Phase 5: GO!!（2700..3350ms・操作解禁＆延長カベ発進！）
+      const gEl = el - seq.goStart;
+      const gDur = seq.dur - seq.goStart;
+      const enter = Math.min(1, gEl / 150);
+      const exit = gEl > gDur - 200 ? Math.max(0, (gDur - gEl) / 200) : 1;
+      const sc = 0.45 + EASINGS.easeOutBack(enter) * 0.65;
+      ctx.globalAlpha = Math.min(enter, exit);
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${isCompact ? 56 : 82}px "Luckiest Guy", "Lilita One", sans-serif`;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = isCompact ? 16 : 22;
+      ctx.strokeText('GO!!', 0, 0);
+      ctx.strokeStyle = '#1c103b';
+      ctx.lineWidth = isCompact ? 9 : 13;
+      ctx.strokeText('GO!!', 0, 0);
+      ctx.fillStyle = '#ffe047';
+      ctx.fillText('GO!!', 0, 0);
+    }
+    ctx.restore();
+  }
+
   render(now = 0) {
     const view = this.computeViewLayout();
     const ctx = this.ctx;
@@ -1917,7 +2316,8 @@ export class WallHoleGame {
 
     // 3. 奥行ソート（Zバッファ）：壁が奥（z > 0）なら「壁 → プレイヤー」、壁が手前へ抜けたら「プレイヤー → 壁」！
     const w = this.currentWall;
-    const wallBehindPlayers = Boolean(w && w.z > 0.015);
+    const effSortZ = w ? (w.type === 'double_hurdle' ? (w.z + w.hurdleGapZ) : w.z) : 1;
+    const wallBehindPlayers = Boolean(w && effSortZ > 0.015);
     if (wallBehindPlayers) {
       this.draw3DWall(ctx, view, w, now);
     }
@@ -1950,8 +2350,11 @@ export class WallHoleGame {
 
     ctx.restore();
 
-    // 5. 上部コミックHUD ＆ 1単語キャッチフラッシュ
+    // 5. 上部コミックHUD ＆ 1単語キャッチフラッシュ ＆ サドンデス延長→READY/GO直列演出
     this.drawArcadeHUD(ctx, view, now);
+    if (this.suddenDeathSeq) {
+      this.drawSuddenDeathOverlay(ctx, view, now);
+    }
 
     if (this.verbFlash) {
       const el = now - this.verbFlash.born;
