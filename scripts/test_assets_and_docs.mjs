@@ -126,17 +126,22 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
-// Test 5: PWA & モバイルストア公開基盤チェック
+// Test 5: PWA & モバイルストア公開基盤＋キャッシュ滞留防止チェック
 {
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.json'), 'utf8'));
-  const hasSw = fs.existsSync(path.join(PUBLIC_DIR, 'sw.js'));
+  const swPath = path.join(PUBLIC_DIR, 'sw.js');
+  const hasSw = fs.existsSync(swPath);
+  const swSrc = hasSw ? fs.readFileSync(swPath, 'utf8') : '';
+  const viteCfgSrc = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+  const hasAutoStamp = swSrc.includes('__HTB_SW_BUILD_STAMP__') && viteCfgSrc.includes('human-toybox-sw-stamp');
+  const usesNetworkFirstAssets = swSrc.includes("fetch(req, { cache: 'no-cache' })");
   const hasViewportCover = indexHtml.includes('viewport-fit=cover');
   const hasMaskable = Array.isArray(manifest.icons) && manifest.icons.some((ic) => ic.purpose === 'maskable');
   check(
-    'PWA基盤（viewport-fit=cover / public/sw.js / manifest.json maskableアイコン）完備',
-    hasSw && hasViewportCover && hasMaskable && Boolean(manifest.id) && Boolean(manifest.scope),
-    `sw=${hasSw}, cover=${hasViewportCover}, maskable=${hasMaskable}`
+    'PWA基盤（viewport-fit=cover / SW自動版数採番＆Network-First / manifest maskableアイコン）完備',
+    hasSw && hasAutoStamp && usesNetworkFirstAssets && hasViewportCover && hasMaskable && Boolean(manifest.id) && Boolean(manifest.scope),
+    `sw=${hasSw}, autoStamp=${hasAutoStamp}, netFirst=${usesNetworkFirstAssets}, cover=${hasViewportCover}, maskable=${hasMaskable}`
   );
 }
 

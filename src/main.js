@@ -5876,7 +5876,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   document.getElementById('btn-next-gp').classList.add('hidden');
   document.getElementById('fourkoma-modal')?.classList.add('hidden');
 
-  const showSharedStamps = stageMode !== 'bridge' && stageMode !== 'ragdoll';
+  const showSharedStamps = stageMode !== 'bridge' && stageMode !== 'ragdoll' && stageMode !== 'wallhole';
   const stageBox = document.getElementById('battle-stage-box');
   if (stageBox) {
     stageBox.classList.toggle('has-sub-controls', false);
@@ -5909,7 +5909,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   document.getElementById('ragdoll-controls').classList.toggle('hidden', stageMode !== 'ragdoll');
   document.getElementById('wallhole-controls').classList.toggle('hidden', stageMode !== 'wallhole');
   document.getElementById('battle-stamp-dock')?.classList.toggle('hidden', !showSharedStamps);
-  updateTowerStampFabLayout({ visible: stageMode === 'ragdoll', leftPx: 0, bottomPx: 8 });
+  updateTowerStampFabLayout({ visible: stageMode === 'ragdoll' || stageMode === 'wallhole', leftPx: 0, bottomPx: 8 });
 
   currentTurnGuidance = GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX';
   setMcDogSpeech(currentTurnGuidance, false);
@@ -6682,8 +6682,7 @@ bindInstantActionButton('btn-rag-sp', () => activeGame?.actionSp?.());
 attachHoldRepeatButton('btn-wh-left', () => activeGame?.moveLeft?.(), 55);
 attachHoldRepeatButton('btn-wh-right', () => activeGame?.moveRight?.(), 55);
 bindInstantActionButton('btn-wh-jump', () => activeGame?.jump?.());
-attachHoldRepeatButton('btn-wh-rotl', () => activeGame?.rotateLeft?.(), 75);
-attachHoldRepeatButton('btn-wh-rotr', () => activeGame?.rotateRight?.(), 75);
+bindInstantActionButton('btn-wh-rotr', () => activeGame?.rotateSnap?.());
 
 window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;

@@ -8294,26 +8294,78 @@ body.findclone-battle-active .ready-cutin {
 
 .wallhole-controls-dock {
   flex: 0 0 auto;
-  width: min(96vw, 580px);
-  padding: 6px 8px 3px;
+  width: min(96vw, 540px);
+  padding: 8px 10px 6px;
   position: relative;
   z-index: 4;
 }
 .wallhole-btn-row {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: 1fr 1fr 1.65fr 1.25fr;
+  gap: 8px;
 }
-.wallhole-btn-row .img-btn {
+.wh-3d-btn {
+  position: relative;
   width: 100%;
   min-width: 0;
-  min-height: 46px;
-  padding: 7px 2px 9px;
-  font-size: 0.80rem;
-  border-radius: 14px;
+  min-height: 52px;
+  padding: 8px 6px 10px;
+  border-radius: 16px;
+  border: 2.5px solid #180d36;
+  font-family: "M PLUS Rounded 1c", sans-serif;
+  font-weight: 900;
+  font-size: 0.96rem;
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(24, 13, 54, 0.72);
+  cursor: pointer;
   touch-action: manipulation;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.wh-3d-btn::before {
+  content: "";
+  position: absolute;
+  inset: 2px 4px auto 4px;
+  height: 44%;
+  border-radius: 12px 12px 6px 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.04));
+  pointer-events: none;
+}
+.wh-3d-btn:active {
+  transform: translateY(3px);
+}
+.wh-btn-move {
+  background: linear-gradient(180deg, #38c9ff 0%, #0088e8 100%);
+  box-shadow: 0 5px 0 #00549e, 0 8px 16px rgba(0, 120, 220, 0.35);
+  font-size: 1.18rem;
+}
+.wh-btn-move:active {
+  box-shadow: 0 2px 0 #00549e, 0 3px 8px rgba(0, 120, 220, 0.28);
+}
+.wh-btn-jump {
+  background: linear-gradient(180deg, #ffb838 0%, #ff6a14 100%);
+  box-shadow: 0 5px 0 #b33c00, 0 8px 18px rgba(255, 110, 20, 0.42);
+  font-size: 1.02rem;
+}
+.wh-btn-jump:active {
+  box-shadow: 0 2px 0 #b33c00, 0 3px 8px rgba(255, 110, 20, 0.3);
+}
+.wh-btn-rot {
+  background: linear-gradient(180deg, #b86eff 0%, #7a2ee6 100%);
+  box-shadow: 0 5px 0 #4a149e, 0 8px 16px rgba(130, 50, 230, 0.36);
+}
+.wh-btn-rot:active {
+  box-shadow: 0 2px 0 #4a149e, 0 3px 8px rgba(130, 50, 230, 0.26);
+}
+body.wallhole-battle-active .tower-stamp-fab-wrap {
+  left: auto !important;
+  right: 12px !important;
+  bottom: 78px !important;
+  transform: none !important;
 }
 body.wallhole-battle-active .battle-stamp-dock,
 body.findclone-battle-active .battle-stamp-dock {
@@ -8325,16 +8377,24 @@ body.findclone-battle-active .battle-stamp-dock {
     top: 122px !important;
   }
   .wallhole-controls-dock {
-    width: 98vw;
-    padding: 5px 4px 2px;
+    width: 96vw;
+    padding: 6px 6px 4px;
   }
   .wallhole-btn-row {
-    gap: 4px;
+    gap: 6px;
   }
-  .wallhole-btn-row .img-btn {
-    min-height: 44px;
-    font-size: 0.68rem;
-    padding: 6px 1px 8px;
+  .wh-3d-btn {
+    min-height: 48px;
+    font-size: 0.86rem;
+    padding: 6px 4px 8px;
+    border-radius: 14px;
+  }
+  .wh-btn-move {
+    font-size: 1.08rem;
+  }
+  body.wallhole-battle-active .tower-stamp-fab-wrap {
+    right: 8px !important;
+    bottom: 68px !important;
   }
 }
 

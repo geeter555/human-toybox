@@ -5,6 +5,40 @@ import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { MATCH_PHASES, MatchPhaseMachine, CommandLog, PausableTimers } from './game_core.js';
+import { PixiStageHost } from './pixi_stage.js';
+import { WALLHOLE_PIXI_VFX_ASSETS, syncWallHolePixiCamera, renderWallHolePixiVfx } from './pixi_wallhole_vfx.js';
+
+const WALLHOLE_STAGE_ASSETS = {
+  bg_water: '/assets/stage/wallhole/bg_wallhole_water.jpg',
+  hud_emblem: '/assets/ui/hud_round_emblem_3d.png'
+};
+const _wallholeAssetCache = new Map();
+let _wallholeAssetsBooted = false;
+
+function ensureWallHoleAssetsLoaded() {
+  if (_wallholeAssetsBooted) return;
+  _wallholeAssetsBooted = true;
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return;
+  for (const [k, url] of Object.entries(WALLHOLE_STAGE_ASSETS)) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = url;
+    _wallholeAssetCache.set(k, im);
+  }
+}
+
+function getWallHoleAsset(key) {
+  const im = _wallholeAssetCache.get(key);
+  if (im && im.complete && im.naturalWidth > 0) return im;
+  return null;
+}
+
+function normalizeAngleDiff(a, b) {
+  let d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 987654321;
@@ -95,6 +129,9 @@ export class WallHoleGame {
     this.currentWall = null;
     this.passedWalls = [];
     this.particles = [];
+    this.passFx = [];
+    this.crashFx = [];
+    this.splashFx = [];
     this.speedLines = [];
     this.dragging = false;
     this.finishTimer = null;
@@ -103,6 +140,22 @@ export class WallHoleGame {
     this.paused = false;
     this.pausedAt = 0;
     this.timers = new PausableTimers();
+    this._silhouetteWallCache = new Map();
+
+    ensureWallHoleAssetsLoaded();
+    this.pixiHost = null;
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' && this.canvas?.parentElement) {
+      try {
+        this.pixiHost = new PixiStageHost(this.canvas, {
+          gameId: 'wallhole',
+          maxDpr: 2,
+          vfxAssets: WALLHOLE_PIXI_VFX_ASSETS
+        });
+        this.pixiHost.init().catch(() => {});
+      } catch (_) {
+        this.pixiHost = null;
+      }
+    }
 
     this.spawnNextWall();
     this.bindInput();
@@ -231,12 +284,33 @@ export class WallHoleGame {
       return Math.abs(rx) <= wall.holeW / 2 + pad && Math.abs(rh) <= wall.holeH / 2 + pad;
     }
 
+    if (wall.type === 'photo_silhouette') {
+      // 実写シルエット脳カベ：シルエット穴の楕円包含＋本体 evaluateFighterFitsWall 側で角度＆位置も総合評価
+      const dx = px - wall.holeX;
+      const dh = ph - wall.holeCenterH;
+      const c = Math.cos(-wall.tiltRad);
+      const s = Math.sin(-wall.tiltRad);
+      const rx = dx * c - dh * s;
+      const rh = dx * s + dh * c;
+      return Math.abs(rx) <= (wall.holeW * 0.52) + pad && Math.abs(rh) <= (wall.holeH * 0.52) + pad;
+    }
+
     return true;
   }
 
   evaluateFighterFitsWall(fighter, lane, wall) {
     if (!wall || !lane) return true;
     const ch = CHAR_STAND_H + (lane.jumpY || 0);
+    if (wall.type === 'photo_silhouette') {
+      // 実写シルエット壁：位置（X・高さ）とポーズ角度（±24°の納得ある許容幅）が一致すれば気持ちよくフィット通過！
+      const dx = Math.abs((lane.x || 0) - wall.holeX);
+      const dh = Math.abs(ch - wall.holeCenterH);
+      const angDiff = Math.abs(normalizeAngleDiff(lane.angle || 0, wall.tiltRad || 0));
+      const tolX = wall.fitToleranceX || 44;
+      const tolH = wall.fitToleranceH || 44;
+      const tolAng = wall.fitToleranceAng || 0.44;
+      return dx <= tolX && dh <= tolH && angDiff <= tolAng;
+    }
     const pts = this.getFighterWorldPoints(fighter, lane.x, ch, lane.angle || 0, CHAR_RADIUS);
     let insideCount = 0;
     for (const pt of pts) {
@@ -250,15 +324,23 @@ export class WallHoleGame {
 
   spawnNextWall() {
     this.wallIndex++;
+    this._silhouetteWallCache?.clear();
     const slim1 = this.findSlimmestAngle(this.p1Fighter);
     const slim2 = this.findSlimmestAngle(this.p2Fighter);
     const reqW = Math.max(74, Math.max(slim1.minWidth, slim2.minWidth));
 
-    // 5タイプの壁をバランスよくローテーション＆ランダム抽選（最初は分かりやすい縦スリットor低空バー！）
-    const seqPool = this.wallIndex === 1
-      ? ['tall_slot', 'low_bar']
-      : ['tall_slot', 'low_bar', 'sky_arch', 'corner_gap', 'tilted_slot'];
-    const type = seqPool[Math.floor(this.rng() * seqPool.length)];
+    // 6タイプの壁をバランスよく抽選：
+    // 1枚目＝分かりやすい縦スリット/低空バー、2枚目＝必ず目玉の「実写シルエット壁」！
+    // 3枚目以降＝実写シルエット壁を高頻度で混ぜつつ全6種を多彩に展開！
+    let type;
+    if (this.wallIndex === 1) {
+      type = this.rng() < 0.5 ? 'tall_slot' : 'low_bar';
+    } else if (this.wallIndex === 2) {
+      type = 'photo_silhouette';
+    } else {
+      const seqPool = ['photo_silhouette', 'photo_silhouette', 'tall_slot', 'low_bar', 'sky_arch', 'corner_gap', 'tilted_slot'];
+      type = seqPool[Math.floor(this.rng() * seqPool.length)];
+    }
     const palIndex = (this.wallIndex - 1) % WALL_PALETTES.length;
     const pal = WALL_PALETTES[palIndex];
 
@@ -285,6 +367,10 @@ export class WallHoleGame {
       holeCenterH: 96,
       holeH: 184,
       tiltRad: 0,
+      silhouetteFighter: null,
+      fitToleranceX: 44,
+      fitToleranceH: 44,
+      fitToleranceAng: 0.44,
       // CPU目標
       cpuTargetX: 0,
       cpuTargetAng: 0,
@@ -294,7 +380,26 @@ export class WallHoleGame {
       hintText: ''
     };
 
-    if (type === 'tall_slot') {
+    if (type === 'photo_silhouette') {
+      // 目玉ギミック：実写ポーズそのものをくり抜いた「実写シルエット脳カベ」！
+      // 30°刻み(-60°, -30°, 0°, +30°, +60°)から抽選するため、↻ボタン(30°刻み)でピタッと気持ちよく揃う！
+      const snapAngles = [-Math.PI / 3, -Math.PI / 6, 0, Math.PI / 6, Math.PI / 3];
+      wall.silhouetteFighter = (this.isLocal2P && this.wallIndex % 2 === 1) ? this.p2Fighter : this.p1Fighter;
+      wall.tiltRad = snapAngles[Math.floor(this.rng() * snapAngles.length)];
+      wall.holeX = Math.round((this.rng() - 0.5) * 190);
+      const aerialSilhouette = this.wallIndex >= 4 && this.rng() < 0.35;
+      wall.holeCenterH = aerialSilhouette ? CHAR_STAND_H + 56 : CHAR_STAND_H + 4;
+      wall.holeW = Math.max(108, Math.round(reqW + 34));
+      wall.holeH = 136;
+      wall.fitToleranceX = Math.max(38, 48 - tighten * 0.45);
+      wall.fitToleranceH = aerialSilhouette ? 48 : 44;
+      wall.fitToleranceAng = 0.44;
+      wall.hintText = aerialSilhouette ? '実写ポーズ壁！回転＆ジャンプで抜けろ！' : '実写ポーズ壁！角度を合わせてフィット！';
+      wall.cpuTargetX = wall.holeX + (this.rng() - 0.5) * 16;
+      wall.cpuTargetAng = wall.tiltRad + (this.rng() - 0.5) * 0.16;
+      wall.cpuNeedsJump = aerialSilhouette;
+      wall.cpuJumpZ = 0.20 + this.rng() * 0.08;
+    } else if (type === 'tall_slot') {
       wall.holeW = Math.max(106, Math.min(156, Math.round(reqW + 46 - tighten)));
       wall.holeX = Math.round((this.rng() - 0.5) * 250);
       wall.holeTop = 222;
@@ -367,11 +472,23 @@ export class WallHoleGame {
     else setBgmIntensity('normal');
   }
 
-  // 操作API（ボタン・キーボード・タッチ共通）
+  // 操作API（シンプル4ボタン・キーボード・タッチ共通）
   moveLeft(key = this.myKey) { this.adjustLane(key, -24, 0); }
   moveRight(key = this.myKey) { this.adjustLane(key, 24, 0); }
-  rotateLeft(key = this.myKey) { this.adjustLane(key, 0, -0.26); }
-  rotateRight(key = this.myKey) { this.adjustLane(key, 0, 0.26); }
+  rotateLeft(key = this.myKey) { this.adjustLane(key, 0, -Math.PI / 6); }
+  rotateRight(key = this.myKey) { this.adjustLane(key, 0, Math.PI / 6); }
+  // シンプル1ボタン回転：1タップで気持ちよく+30°スナップ（実写シルエット壁・斜め壁に即フィット！）
+  rotateSnap(key = this.myKey) {
+    if (this.paused || this.readyLocked || this.finished) return;
+    const ln = this.lanes[key];
+    if (!ln || ln.knockback) return;
+    const step = Math.PI / 6; // 30°
+    let nextAng = Math.round((ln.angle + step) / step) * step;
+    if (nextAng > Math.PI) nextAng -= Math.PI * 2;
+    ln.angle = nextAng;
+    playSE('cursor', 0.46);
+    this.sendOnlinePose(key, true);
+  }
   moveUp(key = this.myKey) { this.jump(key); }
   moveDown(key = this.myKey) {
     if (this.paused || this.readyLocked || this.finished) return;
@@ -609,29 +726,32 @@ export class WallHoleGame {
       ln.passPopAt = now;
       playSE('confirm_big', 0.88);
       playComboChime(ln.passed, 0.45);
+      this.passFx.push({ worldX: ln.x, worldH: CHAR_STAND_H + ln.jumpY, born: now, dur: 480 });
       this.spawnWorldBurst(ln.x, CHAR_STAND_H + ln.jumpY, '#2ee6b8', 16);
       ln.balloon = { text: `クリア!「${q.attack}」`, col: '#1fd173', born: now };
       this.commandLog.record('WALL_PASS', key, { wall: w.num, type: w.type });
     } else {
       ln.hearts = Math.max(0, ln.hearts - 1);
       ln.hurtUntil = now + 980;
-      // 動画のように壁に吹き飛ばされ、木製デッキから下の赤ピットへ豪快に吹っ飛ぶ！
+      // 壁に吹き飛ばされ、木製デッキから下のきらめく水プールへ豪快にドボン！
       const pushSide = ln.x >= 0 ? 1 : -1;
       ln.knockback = {
         x: ln.x,
         h: CHAR_STAND_H + ln.jumpY,
         z: 0,
-        vx: pushSide * (5.2 + Math.random() * 3.4),
+        vx: pushSide * (5.6 + Math.random() * 3.4),
         vh: 7.4,
-        vz: -0.024,
+        vz: -0.022,
         rot: ln.angle,
         vrot: pushSide * 0.24,
+        splashed: false,
         born: now,
-        dur: 760
+        dur: 820
       };
       this.camShake?.add(0.68, 0, 1, 13);
       playSE('wall_break', 0.96);
-      this.spawnWorldBurst(ln.x, CHAR_STAND_H + ln.jumpY, '#ff2a5f', 22);
+      this.crashFx.push({ worldX: ln.x, worldH: CHAR_STAND_H + ln.jumpY, born: now, dur: 420 });
+      this.spawnWorldBurst(ln.x, CHAR_STAND_H + ln.jumpY, w.palette?.front || '#ff47a3', 20);
       battleShaderFX.triggerShockwave({
         normX: Math.max(0.15, Math.min(0.85, 0.5 + (ln.x / RUNWAY_HALF_W) * 0.36)),
         normY: 0.68,
@@ -649,8 +769,8 @@ export class WallHoleGame {
           angle: ln.angle
         });
       }
-      ln.balloon = { text: `激突!「${q.hit}」`, col: '#ff2442', born: now };
-      this.callbacks.onHighlight?.('clash', '② 3Dカベに顔面激突!! 赤ピットへ吹き飛んだ！', 190);
+      ln.balloon = { text: `ドボン!「${q.hit}」`, col: '#0096e6', born: now };
+      this.callbacks.onHighlight?.('clash', '② 3Dカベに顔面激突!! プールへドボン!!', 190);
       this.commandLog.record('WALL_CRASH', key, { wall: w.num, hearts: ln.hearts });
     }
     this.syncDynamicBgm();
@@ -698,6 +818,12 @@ export class WallHoleGame {
     for (const pt of this.particles) {
       if (pt && typeof pt.born === 'number') pt.born += delta;
     }
+    for (const arr of [this.passFx, this.crashFx, this.splashFx]) {
+      if (!Array.isArray(arr)) continue;
+      for (const fx of arr) {
+        if (fx && typeof fx.born === 'number') fx.born += delta;
+      }
+    }
     this.timers.resume(now);
   }
 
@@ -726,6 +852,17 @@ export class WallHoleGame {
             kb.vh -= 0.78 * dtScale;
             kb.z += kb.vz * dtScale;
             kb.rot += kb.vrot * dtScale;
+            // 水面高さまで落ちたら大型ウォータースプラッシュを発火！（プールの見える水面高さへ安全クランプ）
+            if (!kb.splashed && kb.h <= -12) {
+              kb.splashed = true;
+              const vNow = this.lastView || this.computeViewLayout();
+              const sp = this.project(kb.x, -12, Math.max(-0.12, kb.z), vNow);
+              const splashX = Math.max(48, Math.min(vNow.cssW - 48, sp.x));
+              const splashY = Math.min(vNow.cssH - 64, Math.max(vNow.vpY + 90, sp.y));
+              this.splashFx.push({ screenX: splashX, screenY: splashY, born: now, dur: 760 });
+              playComicFoley('mochi_squelch', 0.74);
+              this.spawnWorldBurst(kb.x, 8, '#b8f3ff', 18);
+            }
             if (now - kb.born >= kb.dur) {
               ln.knockback = null;
               ln.jumpY = 0;
@@ -834,8 +971,22 @@ export class WallHoleGame {
     }
 
     const isCompact = cssW < 720;
-    const hudTopY = isCompact ? 38 : 12;
-    const hudCardH = isCompact ? 56 : 64;
+    let toolsReserveRight = isCompact ? 82 : 112;
+    let toolsBottomY = 0;
+    if (typeof document !== 'undefined') {
+      const stageBox = this.canvas?.parentElement;
+      const tools = stageBox?.querySelector?.('.battle-float-tools');
+      if (tools && typeof tools.getBoundingClientRect === 'function') {
+        const tr = tools.getBoundingClientRect();
+        if (tr.width > 0 && tr.height > 0) {
+          toolsReserveRight = Math.max(toolsReserveRight, Math.ceil((rect.right || cssW) - tr.left + 8));
+          toolsBottomY = Math.max(0, Math.ceil(tr.bottom - (rect.top || 0)));
+        }
+      }
+    }
+
+    const hudTopY = isCompact ? Math.max(46, toolsBottomY + 4) : 10;
+    const hudCardH = isCompact ? 58 : 68;
     const hudSafeBottomPx = hudTopY + hudCardH + (isCompact ? 6 : 8);
 
     const playH = Math.max(180, cssH - hudSafeBottomPx);
@@ -846,7 +997,7 @@ export class WallHoleGame {
     const wallPxH0 = (deckY0 - vpY) * 1.06;
 
     const view = {
-      cssW, cssH, dpr, isCompact,
+      cssW, cssH, dpr, isCompact, toolsReserveRight,
       hudTopY, hudCardH, hudSafeBottomPx, playH,
       vpX, vpY, deckY0, deckHalfPx0, wallPxH0
     };
@@ -879,58 +1030,60 @@ export class WallHoleGame {
     ctx.restore();
   }
 
-  // 昼の爽やか空＋赤落下ゾーン＋遠近感あふれる木製ランウェイ＋シアン光の左右柵を描画！
+  // 昼の爽やか3Dウォータープール特設スタジオ＋木製トイランウェイを描画！
   draw3DRunwayStage(ctx, view, now) {
     const { cssW, cssH, vpX, vpY } = view;
+    const bgImg = getWallHoleAsset('bg_water');
 
-    // 1. 明るい昼バラエティ空グラデーション
-    const sky = ctx.createLinearGradient(0, 0, 0, vpY + 80);
-    sky.addColorStop(0, '#6ecbff');
-    sky.addColorStop(0.58, '#b8e8ff');
-    sky.addColorStop(1, '#eaf8ff');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, cssW, cssH);
+    if (bgImg) {
+      // 3Dウォータープール背景（水平線 y=52% を vpY+14 へ厳密同期し、PC横・スマホ縦とも歪みゼロで全面カバー！）
+      const horizonY = vpY + 14;
+      const srcH = bgImg.naturalHeight || 720;
+      const srcW = bgImg.naturalWidth || 1280;
+      const needTopScale = horizonY / (srcH * 0.52);
+      const needBotScale = (cssH - horizonY) / (srcH * 0.48);
+      const needWScale = cssW / srcW;
+      const scale = Math.max(needTopScale, needBotScale, needWScale);
+      const drawW = srcW * scale;
+      const drawH = srcH * scale;
+      const drawX = (cssW - drawW) * 0.5;
+      const drawY = horizonY - drawH * 0.52;
+      ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
 
-    // ふわふわ雲（昼の開放感）
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    const cloudDrift = ((now * 0.006) % (cssW + 180)) - 90;
-    const clouds = [
-      { x: (cloudDrift + cssW * 0.15) % (cssW + 140) - 70, y: vpY * 0.52, r: 26 },
-      { x: (cloudDrift * 0.7 + cssW * 0.78) % (cssW + 140) - 70, y: vpY * 0.68, r: 22 }
-    ];
-    for (const cl of clouds) {
-      ctx.beginPath();
-      ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
-      ctx.arc(cl.x + cl.r * 0.9, cl.y - 4, cl.r * 0.82, 0, Math.PI * 2);
-      ctx.arc(cl.x - cl.r * 0.85, cl.y + 2, cl.r * 0.72, 0, Math.PI * 2);
-      ctx.fill();
+      // きらめく水面のさざなみハイライト（生き生きしたプールの動き）
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+      ctx.lineWidth = 2.0;
+      const drift = (now * 0.018) % 80;
+      for (let i = 1; i <= 5; i++) {
+        const t = i / 5;
+        const gy = horizonY + 18 + (cssH - horizonY - 22) * (t * t);
+        const segW = 36 + t * 54;
+        const ox = ((i * 173 + drift * (0.6 + t)) % (cssW + 140)) - 70;
+        ctx.beginPath();
+        ctx.moveTo(ox, gy);
+        ctx.lineTo(ox + segW, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // フォールバック（Nodeテスト・画像読込中）：明るい昼空＋きらめくターコイズプール
+      const sky = ctx.createLinearGradient(0, 0, 0, vpY + 80);
+      sky.addColorStop(0, '#5ec6ff');
+      sky.addColorStop(0.65, '#b8e8ff');
+      sky.addColorStop(1, '#eaf8ff');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      const poolGrad = ctx.createLinearGradient(0, vpY + 12, 0, cssH);
+      poolGrad.addColorStop(0, '#5ad8f8');
+      poolGrad.addColorStop(0.45, '#19b6eb');
+      poolGrad.addColorStop(1, '#0082cc');
+      ctx.fillStyle = poolGrad;
+      ctx.fillRect(0, vpY + 14, cssW, cssH - (vpY + 14));
     }
-    ctx.restore();
 
-    // 2. 下層の赤色エリミネーション・ピット（動画の赤い落下ゾーン！）
-    const pitGrad = ctx.createLinearGradient(0, vpY + 12, 0, cssH);
-    pitGrad.addColorStop(0, '#5a1428');
-    pitGrad.addColorStop(0.32, '#a31538');
-    pitGrad.addColorStop(0.75, '#e01e4a');
-    pitGrad.addColorStop(1, '#850b26');
-    ctx.fillStyle = pitGrad;
-    ctx.fillRect(0, vpY + 18, cssW, cssH - (vpY + 18));
-
-    // 赤ピット内のうっすら警戒グリッド光
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 130, 160, 0.22)';
-    ctx.lineWidth = 1.5;
-    for (let i = 1; i <= 6; i++) {
-      const gy = vpY + 26 + ((cssH - vpY - 26) * (i * i)) / 36;
-      ctx.beginPath();
-      ctx.moveTo(0, gy);
-      ctx.lineTo(cssW, gy);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 3. 木製デッキの厚み側面（浮遊プラットフォーム感！）
+    // 3. 木製デッキの厚み側面＆水面へ落ちるソフトな水影（浮遊プラットフォーム感！）
     const farL = this.project(-RUNWAY_HALF_W, 0, 1.05, view);
     const farR = this.project(RUNWAY_HALF_W, 0, 1.05, view);
     const nearL = this.project(-RUNWAY_HALF_W, 0, -0.22, view);
@@ -940,7 +1093,19 @@ export class WallHoleGame {
     const farLBot = this.project(-RUNWAY_HALF_W, -32, 1.05, view);
     const farRBot = this.project(RUNWAY_HALF_W, -32, 1.05, view);
 
-    ctx.fillStyle = '#754b2c';
+    // プール水面へのソフト反射影
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 56, 112, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(farLBot.x - 10, farLBot.y + 4);
+    ctx.lineTo(farRBot.x + 10, farRBot.y + 4);
+    ctx.lineTo(nearRBot.x + 28, nearRBot.y + 18);
+    ctx.lineTo(nearLBot.x - 28, nearLBot.y + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#8b5732';
     ctx.beginPath();
     ctx.moveTo(farL.x, farL.y); ctx.lineTo(nearL.x, nearL.y);
     ctx.lineTo(nearLBot.x, nearLBot.y); ctx.lineTo(farLBot.x, farLBot.y);
@@ -953,11 +1118,11 @@ export class WallHoleGame {
     ctx.closePath();
     ctx.fill();
 
-    // 4. 温かみのある木製プランク・ランウェイ本体（動画と同じ縦板パース！）
+    // 4. 明るい木製トイ・ランウェイ本体
     const deckGrad = ctx.createLinearGradient(0, farL.y, 0, cssH);
-    deckGrad.addColorStop(0, '#c29268');
-    deckGrad.addColorStop(0.35, '#d6aa82');
-    deckGrad.addColorStop(1, '#e7c29e');
+    deckGrad.addColorStop(0, '#d8aa78');
+    deckGrad.addColorStop(0.42, '#ecc596');
+    deckGrad.addColorStop(1, '#f7dbb2');
     ctx.fillStyle = deckGrad;
     ctx.beginPath();
     ctx.moveTo(farL.x, farL.y);
@@ -969,9 +1134,9 @@ export class WallHoleGame {
 
     // 縦方向の木板目（自然なガイドラインとして奥行き＆位置合わせを直感化！）
     ctx.save();
-    ctx.strokeStyle = 'rgba(116, 72, 36, 0.34)';
-    ctx.lineWidth = 1.6;
-    const plankCount = 12;
+    ctx.strokeStyle = 'rgba(138, 86, 42, 0.26)';
+    ctx.lineWidth = 1.5;
+    const plankCount = 10;
     for (let i = 1; i < plankCount; i++) {
       const wx = -RUNWAY_HALF_W + (RUNWAY_HALF_W * 2 * i) / plankCount;
       const pFar = this.project(wx, 0, 1.05, view);
@@ -981,9 +1146,8 @@ export class WallHoleGame {
       ctx.lineTo(pNear.x, pNear.y);
       ctx.stroke();
     }
-    // 横方向の板継ぎ目（奥から手前へうっすら距離感を刻む）
-    ctx.strokeStyle = 'rgba(116, 72, 36, 0.16)';
-    for (const zMark of [0.82, 0.62, 0.44, 0.28, 0.14]) {
+    ctx.strokeStyle = 'rgba(138, 86, 42, 0.14)';
+    for (const zMark of [0.80, 0.56, 0.34, 0.14]) {
       const ml = this.project(-RUNWAY_HALF_W, 0, zMark, view);
       const mr = this.project(RUNWAY_HALF_W, 0, zMark, view);
       ctx.beginPath();
@@ -992,106 +1156,146 @@ export class WallHoleGame {
       ctx.stroke();
     }
 
-    // プレイヤー立ち位置ライン（z = 0）をクリーンな白ラインで強調
-    const plL = this.project(-RUNWAY_HALF_W, 0, 0, view);
-    const plR = this.project(RUNWAY_HALF_W, 0, 0, view);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-    ctx.lineWidth = 3.2;
+    // プレイヤー立ち位置ライン（z = 0）をクリーンな白＋ゴールドの光沢ラインで控えめに表示
+    const plL = this.project(-RUNWAY_HALF_W + 4, 0, 0, view);
+    const plR = this.project(RUNWAY_HALF_W - 4, 0, 0, view);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
     ctx.moveTo(plL.x, plL.y);
     ctx.lineTo(plR.x, plR.y);
     ctx.stroke();
     ctx.restore();
 
-    // 5. 左右の光るシアン・ブルー半透明サイドピラー＆バリア（動画 step_18 / step_28 準拠！）
-    const pillarZs = [1.0, 0.66, 0.36, 0.10];
+    // 5. 左右の清潔感あるホワイト＆アクア3Dトイ・サイドバンパー
     for (const side of [-1, 1]) {
-      const wx = side * (RUNWAY_HALF_W + 6);
-      // サイドの光のレール帯
+      const wx = side * (RUNWAY_HALF_W + 4);
       const bFar = this.project(wx, 0, 1.05, view);
       const bNear = this.project(wx, 0, -0.22, view);
-      const tFar = this.project(wx, 230, 1.05, view);
-      const tNear = this.project(wx, 230, -0.22, view);
-
       ctx.save();
-      const railGrad = ctx.createLinearGradient(0, tNear.y, 0, bNear.y);
-      railGrad.addColorStop(0, 'rgba(0, 212, 255, 0.04)');
-      railGrad.addColorStop(1, 'rgba(0, 212, 255, 0.24)');
-      ctx.fillStyle = railGrad;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(bFar.x, bFar.y);
       ctx.lineTo(bNear.x, bNear.y);
-      ctx.lineTo(tNear.x, tNear.y);
-      ctx.lineTo(tFar.x, tFar.y);
-      ctx.closePath();
-      ctx.fill();
-
-      // 発光するシアン柱（遠近サイズ付き）
-      for (const pz of pillarZs) {
-        const pb = this.project(wx, 0, pz, view);
-        const pt = this.project(wx, 260, pz, view);
-        const pw = Math.max(4, 18 * pb.p);
-        const pGrad = ctx.createLinearGradient(pb.x - pw / 2, 0, pb.x + pw / 2, 0);
-        pGrad.addColorStop(0, 'rgba(0, 195, 255, 0.32)');
-        pGrad.addColorStop(0.5, 'rgba(180, 248, 255, 0.92)');
-        pGrad.addColorStop(1, 'rgba(0, 195, 255, 0.32)');
-        ctx.fillStyle = pGrad;
-        ctx.fillRect(pb.x - pw / 2, pt.y, pw, pb.y - pt.y);
-      }
-
-      // デッキ縁のシアン発光エッジライン
-      ctx.strokeStyle = '#38e8ff';
-      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = '#38d8ff';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(bFar.x, bFar.y);
       ctx.lineTo(bNear.x, bNear.y);
       ctx.stroke();
       ctx.restore();
     }
+  }
 
-    // 6. 迫る壁の「通過目標ガイド」を床(z=0)にうっすら投影（直感的に穴位置とジャンプ必要性がわかる！）
-    const w = this.currentWall;
-    if (w && w.z > -0.05) {
-      const p1Fits = this.evaluateFighterFitsWall(this.p1Fighter, this.lanes.p1, w);
-      const guideCol = p1Fits ? 'rgba(31, 209, 115, 0.38)' : 'rgba(255, 224, 71, 0.34)';
-      const borderCol = p1Fits ? '#1fd173' : '#ffe047';
-      ctx.save();
-      if (w.type === 'low_bar') {
-        const gL = this.project(-RUNWAY_HALF_W + 8, 0, 0.04, view);
-        const gR = this.project(RUNWAY_HALF_W - 8, 0, 0.04, view);
-        const gL2 = this.project(-RUNWAY_HALF_W + 8, 0, -0.04, view);
-        const gR2 = this.project(RUNWAY_HALF_W - 8, 0, -0.04, view);
-        ctx.fillStyle = guideCol;
-        ctx.beginPath();
-        ctx.moveTo(gL.x, gL.y); ctx.lineTo(gR.x, gR.y);
-        ctx.lineTo(gR2.x, gR2.y); ctx.lineTo(gL2.x, gL2.y);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        const hw = Math.max(36, (w.holeW || 120) * 0.5);
-        const gx1 = Math.max(-RUNWAY_HALF_W + 4, w.holeX - hw);
-        const gx2 = Math.min(RUNWAY_HALF_W - 4, w.holeX + hw);
-        const bL = this.project(gx1, 0, Math.min(0.95, Math.max(0.05, w.z)), view);
-        const bR = this.project(gx2, 0, Math.min(0.95, Math.max(0.05, w.z)), view);
-        const fL = this.project(gx1, 0, -0.04, view);
-        const fR = this.project(gx2, 0, -0.04, view);
-        ctx.fillStyle = guideCol;
-        ctx.beginPath();
-        ctx.moveTo(bL.x, bL.y); ctx.lineTo(bR.x, bR.y);
-        ctx.lineTo(fR.x, fR.y); ctx.lineTo(fL.x, fL.y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = borderCol;
-        ctx.lineWidth = 2.4;
-        ctx.setLineDash([7, 6]);
-        ctx.beginPath();
-        ctx.moveTo(bL.x, bL.y); ctx.lineTo(fL.x, fL.y);
-        ctx.moveTo(bR.x, bR.y); ctx.lineTo(fR.x, fR.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      ctx.restore();
+  /**
+   * 実写シルエット壁用の高精細くり抜きキャンバスをキャッシュ生成する。
+   * プレイヤーの実写切り抜きポーズをそのまま穴としてくり抜き、フィット判定色のネオン輪郭を付与！
+   */
+  getPhotoSilhouetteWallCanvases(wall, fitsNow, view) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    const aspectBucket = view ? Math.round((view.wallPxH0 / Math.max(1, view.deckHalfPx0 * 2)) * 100) : 100;
+    const cacheKey = `${wall.num}:${fitsNow ? 'fit' : 'unfit'}:${aspectBucket}`;
+    if (this._silhouetteWallCache?.has(cacheKey)) {
+      return this._silhouetteWallCache.get(cacheKey);
     }
+
+    const W = 512;
+    const H = 288;
+    const pal = wall.palette;
+    const fighter = wall.silhouetteFighter || this.p1Fighter;
+    const drawable = getFighterDrawable(fighter, false);
+    const cx = ((wall.holeX + RUNWAY_HALF_W) / (RUNWAY_HALF_W * 2)) * W;
+    const cy = (1 - wall.holeCenterH / WALL_HEIGHT) * H;
+    // 縦長スマホでもPC横でも「キャラと完全1:1正方形比率」になるよう壁アスペクト比で横スケールを厳密補正！
+    const wallHOverW = view ? (view.wallPxH0 / Math.max(1, view.deckHalfPx0 * 2)) : (H / W);
+    const silH = ((CHAR_RADIUS * 2.1 * 1.26) / WALL_HEIGHT) * H;
+    const silW = silH * wallHOverW * (W / H);
+
+    const drawCutoutShape = (g, scaleMul = 1.0) => {
+      g.save();
+      g.translate(cx, cy);
+      // 画面投影で縦横比が戻るよう、先にスケール補正空間へ入ってから回転！
+      g.scale(silW / silH, 1);
+      g.rotate(wall.tiltRad || 0);
+      const sz = silH * scaleMul;
+      if (drawable && (drawable.naturalWidth || drawable.width) > 0) {
+        g.drawImage(drawable, -sz / 2, -sz / 2, sz, sz);
+      } else {
+        g.beginPath();
+        g.ellipse(0, 0, sz * 0.34, sz * 0.48, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    };
+
+    const buildPlate = (fillStyle, isFront) => {
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const g = c.getContext('2d');
+
+      if (isFront) {
+        const grad = g.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, pal.top || pal.front);
+        grad.addColorStop(0.45, pal.front);
+        grad.addColorStop(1, pal.side || pal.front);
+        g.fillStyle = grad;
+      } else {
+        g.fillStyle = fillStyle;
+      }
+      g.fillRect(0, 0, W, H);
+
+      if (isFront) {
+        g.save();
+        g.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        g.beginPath();
+        g.moveTo(W * 0.08, 0); g.lineTo(W * 0.30, 0);
+        g.lineTo(W * 0.14, H); g.lineTo(-W * 0.06, H);
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
+
+      // 実写シルエットを destination-out でそのままくり抜く！（背面スライスも同穴で抜くため背景のプール＆床がくっきり透ける！）
+      g.save();
+      g.globalCompositeOperation = 'destination-out';
+      drawCutoutShape(g, 1.0);
+      g.restore();
+
+      if (isFront) {
+        const rimCol = fitsNow ? '#2ee6b8' : '#ffe047';
+        const rimC = document.createElement('canvas');
+        rimC.width = W;
+        rimC.height = H;
+        const rg = rimC.getContext('2d');
+        drawCutoutShape(rg, 1.08);
+        rg.globalCompositeOperation = 'source-in';
+        rg.fillStyle = rimCol;
+        rg.fillRect(0, 0, W, H);
+        rg.globalCompositeOperation = 'destination-out';
+        drawCutoutShape(rg, 1.0);
+        g.drawImage(rimC, 0, 0);
+
+        g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        g.lineWidth = 4;
+        g.strokeRect(3, 3, W - 6, H - 6);
+        g.strokeStyle = '#1c103b';
+        g.lineWidth = 6;
+        g.strokeRect(1, 1, W - 2, H - 2);
+      }
+
+      return c;
+    };
+
+    const bundle = {
+      front: buildPlate(pal.front, true),
+      side: buildPlate(pal.side, false)
+    };
+    this._silhouetteWallCache?.set(cacheKey, bundle);
+    return bundle;
   }
 
   // 厚みのある3Dカラー壁（動画のピンク/オレンジ/白/赤/緑の立体スラブ＋穴の内壁シャドウ！）を描画
@@ -1102,7 +1306,9 @@ export class WallHoleGame {
     if (zF < -0.33) return;
 
     const pal = wall.palette;
-    const alpha = zF < -0.14 ? Math.max(0, 1 - (-0.14 - zF) / 0.19) : 1;
+    // プレイヤー面(z=0)を通り過ぎたら素早くフェードアウトし、後ろのクリア演出・プール水しぶきを絶対に遮らない！
+    const alpha = zF < -0.01 ? Math.max(0, 1 - (-0.01 - zF) / 0.10) : 1;
+    if (alpha <= 0.01) return;
     ctx.save();
     ctx.globalAlpha = alpha;
 
@@ -1156,8 +1362,12 @@ export class WallHoleGame {
         ctx.fill();
       }
 
-      // 5) 手前正面（ビビッドカラー＋黒縁のポップな立体壁！）
-      ctx.fillStyle = pal.front;
+      // 5) 手前正面（3D光沢発泡トイ壁グラデーション＋立体縁取り！）
+      const fg = ctx.createLinearGradient(fTL.x, fTL.y, fBR.x, fBR.y);
+      fg.addColorStop(0, pal.top || pal.front);
+      fg.addColorStop(0.42, pal.front);
+      fg.addColorStop(1, pal.side || pal.front);
+      ctx.fillStyle = fg;
       ctx.beginPath();
       ctx.moveTo(fBL.x, fBL.y);
       ctx.lineTo(fBR.x, fBR.y);
@@ -1166,7 +1376,7 @@ export class WallHoleGame {
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = Math.max(1.5, 3.6 * fBL.p);
+      ctx.lineWidth = Math.max(1.5, 3.4 * fBL.p);
       ctx.stroke();
     };
 
@@ -1174,7 +1384,46 @@ export class WallHoleGame {
     const R = RUNWAY_HALF_W;
     const H = WALL_HEIGHT;
 
-    if (wall.type === 'low_bar') {
+    if (wall.type === 'photo_silhouette') {
+      // 実写シルエット脳カベ：自分の写真ポーズがそのままくり抜かれた3D発泡スチロール壁！
+      const fitsP1 = this.evaluateFighterFitsWall(this.p1Fighter, this.lanes.p1, wall);
+      const bundle = this.getPhotoSilhouetteWallCanvases(wall, fitsP1, view);
+      if (bundle) {
+        // 1) 奥行き3層スライス（抜け穴を塞がない絶妙な立体厚みでプール＆ランウェイがくっきり透ける！）
+        for (let layer = 3; layer >= 1; layer--) {
+          const lz = zF + (WALL_THICK_Z * 0.42 * layer) / 3;
+          const pTL = this.project(L, H, lz, view);
+          const pBR = this.project(R, 0, lz, view);
+          ctx.drawImage(bundle.side, pTL.x, pTL.y, pBR.x - pTL.x, pBR.y - pTL.y);
+        }
+        // 2) 手前正面（光沢トイ壁＋実写シルエットくり抜き＋ネオン発光枠）
+        const fTL = this.project(L, H, zF, view);
+        const fBR = this.project(R, 0, zF, view);
+        ctx.drawImage(bundle.front, fTL.x, fTL.y, fBR.x - fTL.x, fBR.y - fTL.y);
+      }
+
+      // 角度ズレがある時は壁上に控えめな「↻」回転ガイド、空中実写シルエットなら「▲ JUMP!」を表示
+      if (zF > 0.05) {
+        const angDiff = Math.abs(normalizeAngleDiff(this.lanes.p1.angle || 0, wall.tiltRad || 0));
+        const needsJump = wall.holeCenterH > CHAR_STAND_H + 24;
+        const badgeTxt = needsJump ? '▲ JUMP!' : (angDiff > 0.35 ? '↻ 回転フィット!' : (fitsP1 ? 'OK!' : ''));
+        if (badgeTxt) {
+          const tagPos = this.project(wall.holeX, Math.min(H - 22, wall.holeCenterH + 92), zF, view);
+          const fs = Math.max(11, Math.round(21 * tagPos.p));
+          ctx.save();
+          ctx.translate(tagPos.x, tagPos.y);
+          ctx.font = `900 ${fs}px "M PLUS Rounded 1c", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = Math.max(3, 5.5 * tagPos.p);
+          ctx.fillStyle = fitsP1 ? '#2ee6b8' : '#ffe047';
+          ctx.strokeText(badgeTxt, 0, 0);
+          ctx.fillText(badgeTxt, 0, 0);
+          ctx.restore();
+        }
+      }
+    } else if (wall.type === 'low_bar') {
       drawSlab3D(L, R, 0, wall.barH);
       // 上辺に「▲ JUMP!」ストライプ警告ライン
       const fTL = this.project(L, wall.barH, zF, view);
@@ -1386,23 +1635,14 @@ export class WallHoleGame {
     const footPos = this.project(drawX, 0, drawZ, view);
     const spritePx = Math.max(46, (CHAR_RADIUS * 2.1 / WALL_HEIGHT) * view.wallPxH0 * pos.p);
 
-    // 1. 足元の接地影（ジャンプ高さに応じて縮小＆薄くなるリアル影！）
+    // 1. 足元の自然な接地影のみ（重ならないスマートサイズ）
     if (!ln.knockback) {
       const jumpRatio = Math.max(0.32, 1 - ln.jumpY / 190);
-      const fitsNow = this.currentWall ? this.evaluateFighterFitsWall(fighter, ln, this.currentWall) : true;
       ctx.save();
-      ctx.fillStyle = 'rgba(28, 16, 59, 0.34)';
+      ctx.fillStyle = 'rgba(28, 16, 59, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(footPos.x, footPos.y, spritePx * 0.38 * jumpRatio, spritePx * 0.11 * jumpRatio, 0, 0, Math.PI * 2);
+      ctx.ellipse(footPos.x, footPos.y, spritePx * 0.26 * jumpRatio, spritePx * 0.072 * jumpRatio, 0, 0, Math.PI * 2);
       ctx.fill();
-      // フィット状態の足元リング（緑＝通過OK / オレンジ＝調整して！）
-      if (this.currentWall && this.currentWall.z > 0 && !this.readyLocked) {
-        ctx.strokeStyle = fitsNow ? '#1fd173' : '#ff6b35';
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.ellipse(footPos.x, footPos.y, spritePx * 0.44 * jumpRatio, spritePx * 0.14 * jumpRatio, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
       ctx.restore();
     }
 
@@ -1499,31 +1739,55 @@ export class WallHoleGame {
   }
 
   drawArcadeHUD(ctx, view, now) {
-    const { cssW, isCompact, hudTopY, hudCardH } = view;
+    const { cssW, isCompact, hudTopY, hudCardH, toolsReserveRight } = view;
     const appSt = getAppSettings();
-    const cardW = isCompact
-      ? Math.min(142, Math.floor((cssW - 102) / 2))
-      : Math.min(256, Math.floor((cssW - 350) / 2));
-    const leftX = isCompact ? 8 : Math.max(96, Math.floor(cssW * 0.085));
-    const rightX = cssW - leftX - cardW;
+    const emblemImg = getWallHoleAsset('hud_emblem');
+    const emblemW = isCompact ? 114 : 162;
+    const emblemH = isCompact ? 50 : 70;
+    const sideSafe = isCompact ? 6 : Math.max(114, toolsReserveRight || 114);
+    const cardGap = isCompact ? 6 : 16;
+    const maxCardW = isCompact
+      ? Math.floor((cssW - sideSafe * 2 - emblemW - cardGap * 2) / 2)
+      : Math.min(276, Math.floor((cssW / 2 - sideSafe) - emblemW / 2 - cardGap));
+    const cardW = Math.max(106, maxCardW);
+    const leftX = cssW / 2 - emblemW / 2 - cardGap - cardW;
+    const rightX = cssW / 2 + emblemW / 2 + cardGap;
 
     const drawCard = (x, key, dispName, fighter, isP1) => {
       const ln = this.lanes[key];
-      const grad = ctx.createLinearGradient(x, hudTopY, x, hudTopY + hudCardH);
-      grad.addColorStop(0, isP1 ? '#00b4ff' : '#ff2d78');
-      grad.addColorStop(1, isP1 ? '#0077cc' : '#c81458');
-
+      const tilt = isCompact ? 5 : 9;
       ctx.save();
+      ctx.shadowColor = 'rgba(18, 10, 44, 0.36)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+
+      const grad = ctx.createLinearGradient(x, hudTopY, x, hudTopY + hudCardH);
+      grad.addColorStop(0, isP1 ? '#30c7ff' : '#ff4d94');
+      grad.addColorStop(0.55, isP1 ? '#0095e8' : '#e61968');
+      grad.addColorStop(1, isP1 ? '#0068b8' : '#b30e4d');
+
+      ctx.beginPath();
+      if (isP1) {
+        ctx.moveTo(x, hudTopY);
+        ctx.lineTo(x + cardW, hudTopY + 3);
+        ctx.lineTo(x + cardW - tilt, hudTopY + hudCardH);
+        ctx.lineTo(x + tilt * 0.5, hudTopY + hudCardH - 2);
+      } else {
+        ctx.moveTo(x, hudTopY + 3);
+        ctx.lineTo(x + cardW, hudTopY);
+        ctx.lineTo(x + cardW - tilt * 0.5, hudTopY + hudCardH - 2);
+        ctx.lineTo(x + tilt, hudTopY + hudCardH);
+      }
+      ctx.closePath();
       ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.roundRect(x, hudTopY, cardW, hudCardH, 14);
-      ctx.fill();
       ctx.stroke();
 
-      const avSz = isCompact ? 34 : 42;
-      const avX = isP1 ? x + 6 : x + cardW - avSz - 6;
+      const avSz = isCompact ? 34 : 46;
+      const avX = isP1 ? x + 8 : x + cardW - avSz - 8;
       const avY = hudTopY + (hudCardH - avSz) / 2;
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#1c103b';
@@ -1541,21 +1805,21 @@ export class WallHoleGame {
         drawAvatarInsideRect(ctx, avInfo, avX + 2, avY + 2, avSz - 4, avSz - 4, 6);
       }
 
-      const textX = isP1 ? avX + avSz + 6 : x + 6;
-      const textW = cardW - avSz - 18;
+      const textX = isP1 ? avX + avSz + 7 : x + 10;
+      const textW = Math.max(36, cardW - avSz - 24);
       const nameStr = appSt.colorblindAssist ? `${isP1 ? '★' : '◆'}${dispName}` : dispName;
-      ctx.font = `900 ${isCompact ? 11.5 : 14}px "M PLUS Rounded 1c", sans-serif`;
+      ctx.font = `900 ${isCompact ? 11.5 : 14.5}px "M PLUS Rounded 1c", sans-serif`;
       ctx.textAlign = isP1 ? 'left' : 'right';
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 3.4;
       ctx.fillStyle = '#ffffff';
       const nx = isP1 ? textX : textX + textW;
-      ctx.strokeText(nameStr, nx, hudTopY + (isCompact ? 16 : 19), textW);
-      ctx.fillText(nameStr, nx, hudTopY + (isCompact ? 16 : 19), textW);
+      ctx.strokeText(nameStr, nx, hudTopY + (isCompact ? 18 : 22), textW);
+      ctx.fillText(nameStr, nx, hudTopY + (isCompact ? 18 : 22), textW);
 
-      const hr = isCompact ? Math.min(4.8, Math.max(3.6, textW / 18)) : 6.8;
-      const hGap = isCompact ? hr * 2.35 : 16.5;
-      const hy = hudTopY + (isCompact ? 33 : 37);
+      const hr = isCompact ? Math.min(4.8, Math.max(3.6, textW / 18)) : 7.0;
+      const hGap = isCompact ? hr * 2.35 : 17.0;
+      const hy = hudTopY + (isCompact ? 37 : 44);
       for (let i = 0; i < 3; i++) {
         const hx = isP1 ? textX + hr + i * hGap : textX + textW - hr - (2 - i) * hGap;
         this.drawHeart(ctx, hx, hy, hr, i < ln.hearts);
@@ -1567,14 +1831,14 @@ export class WallHoleGame {
         if (age >= 0 && age < 1) popSc = 1 + (1 - EASINGS.easeOutElastic(age)) * (isCompact ? 0.22 : 0.36);
       }
       const scoreX = isP1 ? textX + textW : textX;
-      const scoreY = isCompact ? (hudTopY + hudCardH - 6) : (hudTopY + hudCardH - 11);
+      const scoreY = isCompact ? (hudTopY + hudCardH - 8) : (hudTopY + hudCardH - 12);
       ctx.save();
       ctx.translate(scoreX, scoreY);
       ctx.scale(popSc, popSc);
       ctx.font = `900 ${isCompact ? 14 : 22}px "Lilita One", sans-serif`;
       ctx.textAlign = isP1 ? 'right' : 'left';
       ctx.strokeStyle = '#1c103b';
-      ctx.lineWidth = isCompact ? 3.8 : 4.6;
+      ctx.lineWidth = isCompact ? 3.8 : 4.8;
       ctx.fillStyle = '#ffe047';
       ctx.strokeText(`${ln.passed}/${this.totalWalls}`, 0, 0);
       ctx.fillText(`${ln.passed}/${this.totalWalls}`, 0, 0);
@@ -1585,24 +1849,29 @@ export class WallHoleGame {
     drawCard(leftX, 'p1', this.p1Name, this.p1Fighter, true);
     drawCard(rightX, 'p2', this.p2Name, this.p2Fighter, false);
 
-    // 中央 WALL バッジ
-    const bw = isCompact ? 82 : 122;
-    const bh = isCompact ? 34 : 42;
-    const bx = cssW / 2 - bw / 2;
-    const by = hudTopY + (hudCardH - bh) / 2;
+    // 中央 3D光沢ゴールド WALL エンブレム（GAME 01〜03 統一デザイン！）
+    const ex = cssW / 2 - emblemW / 2;
+    const ey = hudTopY + (hudCardH - emblemH) / 2;
     ctx.save();
-    ctx.fillStyle = '#1c103b';
-    ctx.strokeStyle = '#ffe047';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 12);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `900 ${isCompact ? 14 : 18}px "Luckiest Guy", "Lilita One", sans-serif`;
+    if (emblemImg) {
+      ctx.drawImage(emblemImg, ex, ey, emblemW, emblemH);
+    } else {
+      ctx.fillStyle = '#d62839';
+      ctx.strokeStyle = '#ffe047';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(ex + 6, ey + 6, emblemW - 12, emblemH - 12, 14);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.font = `900 ${isCompact ? 15 : 21}px "Luckiest Guy", "Lilita One", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffe047';
-    ctx.fillText(`WALL ${this.wallIndex}/${this.totalWalls}`, cssW / 2, by + bh / 2 + 1, bw - 10);
+    ctx.strokeStyle = '#1c103b';
+    ctx.lineWidth = isCompact ? 4.0 : 5.0;
+    ctx.fillStyle = '#fff5a8';
+    ctx.strokeText(`WALL ${this.wallIndex}/${this.totalWalls}`, cssW / 2, ey + emblemH / 2 + 1, emblemW - 22);
+    ctx.fillText(`WALL ${this.wallIndex}/${this.totalWalls}`, cssW / 2, ey + emblemH / 2 + 1, emblemW - 22);
     ctx.restore();
   }
 
@@ -1694,12 +1963,42 @@ export class WallHoleGame {
     }
 
     battleShaderFX.renderFrom2D(this.canvas, now);
+
+    // 6. PixiJS v8 GPU VFX レイヤー（通過クリア閃光・壁激突・プール水しぶきスプラッシュ）
+    let pixiRendered = false;
+    if (this.pixiHost && this.pixiHost.ready && !this.pixiHost.contextLost) {
+      this.pixiHost.resize(view.cssW, view.cssH, view.dpr);
+      syncWallHolePixiCamera(this.pixiHost, view, camSample);
+      this.pixiHost.beginFrame();
+      pixiRendered = renderWallHolePixiVfx(this.pixiHost, this, view, now);
+      this.pixiHost.endFrame();
+    }
+    // WebGL非対応端末・初期ロード直後の安全な2Dフォールバック水面スプラッシュ描画
+    if (!pixiRendered && this.splashFx.length > 0) {
+      this.splashFx = this.splashFx.filter((fx) => now - fx.born < fx.dur);
+      for (const fx of this.splashFx) {
+        const p = Math.max(0, Math.min(1, (now - fx.born) / fx.dur));
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.85;
+        ctx.strokeStyle = '#d8f8ff';
+        ctx.lineWidth = 4 * (1 - p) + 1.5;
+        ctx.beginPath();
+        ctx.ellipse(fx.screenX, fx.screenY, 34 + p * 78, 12 + p * 26, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
   }
 
   destroy() {
     this.running = false;
     setBgmIntensity('normal');
     battleShaderFX.clear();
+    if (this.pixiHost) {
+      try { this.pixiHost.destroy(); } catch (_) {}
+      this.pixiHost = null;
+    }
+    this._silhouetteWallCache?.clear();
     this.timers?.clearAll();
     this.canvas.removeEventListener('mousedown', this.onDown);
     window.removeEventListener('mousemove', this.onMove);

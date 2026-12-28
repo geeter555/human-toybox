@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, createLogger } from 'vite';
 
 const logger = createLogger();
@@ -13,8 +15,24 @@ logger.error = (msg, options) => {
   origError(msg, options);
 };
 
+// 本番ビルドごとに dist/sw.js の CACHE_VERSION を自動採番し、スマホPWAの旧キャッシュ滞留を恒久防止
+function autoStampServiceWorkerPlugin() {
+  return {
+    name: 'human-toybox-sw-stamp',
+    closeBundle() {
+      const distSw = path.resolve(process.cwd(), 'dist', 'sw.js');
+      if (!fs.existsSync(distSw)) return;
+      const raw = fs.readFileSync(distSw, 'utf8');
+      if (!raw.includes('__HTB_SW_BUILD_STAMP__')) return;
+      const stamp = `human-toybox-build-${Date.now()}`;
+      fs.writeFileSync(distSw, raw.replace(/__HTB_SW_BUILD_STAMP__/g, stamp), 'utf8');
+    }
+  };
+}
+
 export default defineConfig({
   customLogger: logger,
+  plugins: [autoStampServiceWorkerPlugin()],
   server: {
     port: 5173,
     host: true
