@@ -459,6 +459,27 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 16 (v18.1 BGM再生冒頭ノイズ・途中ハンドオーバー根絶ガード)
+{
+  const audioJs = fs.readFileSync(path.join(ROOT, 'src', 'audio.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const noMidIntroHandover = !audioJs.includes('startWebBgmIfReady(key, true)');
+  const hasSoftFadeInOut =
+    audioJs.includes('linearRampToValueAtTime(0.0001, now + 0.025)') &&
+    audioJs.includes('gNode.gain.setValueAtTime(0.0001, now)') &&
+    audioJs.includes('linearRampToValueAtTime(gain, now + 0.025)') &&
+    audioJs.includes('0.5 * (1 - Math.cos(Math.PI * t))');
+  const hasGestureDedupAndPrepPreload =
+    audioJs.includes('ensureBgmInFlight') &&
+    audioJs.includes('export function preloadBgmTrack') &&
+    mainJs.includes('preloadBgmTrack(');
+  check(
+    'v18.1 BGM冒頭クリック・HTML→WebAudio途中ハンドオーバーノイズ根絶＆準備画面先読み完備',
+    noMidIntroHandover && hasSoftFadeInOut && hasGestureDedupAndPrepPreload,
+    `noHandover=${noMidIntroHandover}, softFade=${hasSoftFadeInOut}, dedupPrep=${hasGestureDedupAndPrepPreload}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

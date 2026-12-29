@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import {
   preloadSounds,
+  preloadBgmTrack,
   ensureBGM,
   setBgmTrack,
   setAppBackgroundAudioPaused,
@@ -3732,6 +3733,8 @@ document.getElementById('prep-p2-username').addEventListener('click', (e) => e.s
 
 function renderGamePrepScreen() {
   const info = GAME_INFO[selectedGame] || GAME_INFO.ohajiki;
+  // 準備画面のうちに該当バトルBGMをWeb Audio先読みデコードしておき、試合開始時の0msノイズレス再生を保証
+  preloadBgmTrack(selectedGame === 'gp' ? 'ohajiki' : selectedGame);
   document.getElementById('prep-game-num').textContent = info.num;
   document.getElementById('prep-game-title').textContent = info.title;
   document.getElementById('prep-game-img').src = info.img;
