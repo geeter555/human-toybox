@@ -69,7 +69,7 @@
           <path d="M0,6 Q300,46 600,10 Q900,46 1200,6" fill="none" stroke="#1c103b" stroke-width="4.2" stroke-linecap="round" />
         </svg>
         <div class="title-top-tools">
-          <span class="brand-badge">Ver.3.8</span>
+          <span class="brand-badge">Ver.1.0</span>
           <div class="top-right-pills">
             <button id="btn-title-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
           </div>
@@ -593,8 +593,8 @@
               <div class="poke-avatar-wrap" id="prep-poke-p1" title="タップでつつく！"><img id="prep-p1-img" class="fighter-preview-img is-loading-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E" alt="1Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p1" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p1-name" class="matchup-name-chip">手足バタバタ風車</strong>
               <div class="stats-grid prep-fighter-graph">
-                <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p1-bar-weight"></i></div><b id="p1-val-weight">60</b></div>
                 <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="p1-bar-power"></i></div><b id="p1-val-power">60</b></div>
+                <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p1-bar-weight"></i></div><b id="p1-val-weight">60</b></div>
                 <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="p1-bar-speed"></i></div><b id="p1-val-speed">60</b></div>
                 <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="p1-bar-spin"></i></div><b id="p1-val-spin">60</b></div>
               </div>
@@ -611,8 +611,8 @@
               <div class="poke-avatar-wrap" id="prep-poke-p2" title="タップでつつく！"><img id="prep-p2-img" class="fighter-preview-img is-loading-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E" alt="2Pキャラプレビュー" draggable="false" /><span id="prep-bubble-p2" class="poke-pop-bubble hidden"></span></div>
               <strong id="prep-p2-name" class="matchup-name-chip">四股踏み重戦車</strong>
               <div class="stats-grid prep-fighter-graph">
-                <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p2-bar-weight"></i></div><b id="p2-val-weight">60</b></div>
                 <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="p2-bar-power"></i></div><b id="p2-val-power">60</b></div>
+                <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="p2-bar-weight"></i></div><b id="p2-val-weight">60</b></div>
                 <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="p2-bar-speed"></i></div><b id="p2-val-speed">60</b></div>
                 <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="p2-bar-spin"></i></div><b id="p2-val-spin">60</b></div>
               </div>
@@ -702,8 +702,8 @@
           <div id="detail-pose-reason" class="pose-reason-note">ポーズ骨格から自動計算（バランス型）</div>
 
           <div class="stats-grid">
-            <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="d-bar-weight"></i></div><b id="d-val-weight">60</b></div>
             <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="d-bar-power"></i></div><b id="d-val-power">60</b></div>
+            <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="d-bar-weight"></i></div><b id="d-val-weight">60</b></div>
             <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="d-bar-speed"></i></div><b id="d-val-speed">60</b></div>
             <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="d-bar-spin"></i></div><b id="d-val-spin">60</b></div>
           </div>
@@ -944,7 +944,8 @@
     </section>
 
     <!-- =================================================================
-         キャラ作成・再編集メイン画面 (#screen-cutout)
+         キャラ新規作成メイン画面 (#screen-cutout)
+         ※既存キャラの再編集はマイキャラデッキ一覧「キャラを再編集」から遷移
          ================================================================= -->
     <section id="screen-cutout" class="screen">
       <header class="top-bar cutout-top-bar">
@@ -954,14 +955,6 @@
           <button id="btn-cutout-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
         </div>
       </header>
-
-      <!-- 既存キャラの再編集ピッカーバー（新規作成 ↔ 作成済キャラ再編集をワンタップ切替！） -->
-      <div class="cutout-reedit-bar card-panel">
-        <div class="reedit-bar-head">
-          <strong id="cutout-edit-mode-badge" class="reedit-mode-pill">＋ 新規キャラ作成中</strong>
-        </div>
-        <div id="cutout-existing-strip" class="cutout-existing-strip"></div>
-      </div>
 
       <div id="cutout-work-layout" class="cutout-work-layout no-photo-yet">
         <!-- 左：仕上がりプレビュー ＋ 詳細編集 ＋ ポーズ診断（新規作成で写真未読込時は非表示！） -->
@@ -982,8 +975,8 @@
             </div>
             <div id="live-pose-reason" class="live-reason-txt">ポーズのシルエット比率から標準バランスで自動計算中</div>
             <div class="stats-grid compact-stats">
-              <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="c-bar-weight"></i></div><b id="c-val-weight">60</b></div>
               <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="c-bar-power"></i></div><b id="c-val-power">60</b></div>
+              <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="c-bar-weight"></i></div><b id="c-val-weight">60</b></div>
               <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="c-bar-speed"></i></div><b id="c-val-speed">60</b></div>
               <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="c-bar-spin"></i></div><b id="c-val-spin">60</b></div>
             </div>
@@ -1895,115 +1888,132 @@
         </div>
 
         <div class="whatis-hero-box">
-          <span class="whatis-hero-pill">アプリ不要・登録不要・無料 ／ 1人CPU＆スマホ1台2P対戦</span>
-          <h3>撮った写真の人物が、<br>そのまま5大ゲームで大暴れ!!</h3>
-          <p>自分や友達の全力ポーズ写真をパシャッと撮るだけ！<br class="pc-br">AIが2秒で自動切り抜きし、<strong>ポーズの形のまま物理演算で弾き飛び・積み上がり・格闘する</strong>爆笑パーティゲームです！</p>
+          <span class="whatis-hero-pill">登録不要・無料 ／ 1人CPU＆同端末2P対戦</span>
+          <h3>撮った全身ポーズ写真が、<br class="sp-br">そのまま5大ゲームで大暴れ!!</h3>
+          <p>AIが2秒で自動切り抜き＆能力値化！初期キャラ4体入りなので写真なしでも0秒で遊べます。</p>
         </div>
 
-        <!-- 3ステップ図解（撮る → 切り抜き → そのまま対戦！） -->
-        <div class="whatis-flow-grid">
-          <div class="whatis-flow-card">
-            <div class="whatis-svg-box">
-              <svg viewBox="0 0 110 74" xmlns="http://www.w3.org/2000/svg">
-                <rect width="110" height="74" fill="#eef9ff"/>
-                <rect x="24" y="10" width="62" height="54" rx="10" fill="#ffffff" stroke="#1c103b" stroke-width="3"/>
-                <circle cx="55" cy="24" r="7" fill="#ffcf99" stroke="#1c103b" stroke-width="2"/>
-                <path d="M55 31 V46 M38 26 L55 36 L72 26 M45 58 L55 46 L65 58" stroke="#00a8ff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                <rect x="74" y="6" width="24" height="16" rx="5" fill="#ff9f1c" stroke="#1c103b" stroke-width="2"/>
-                <circle cx="86" cy="14" r="4" fill="#ffffff" stroke="#1c103b" stroke-width="1.8"/>
-              </svg>
+        <!-- 実写・実画面ベースの3ステップ図解 -->
+        <div class="whatis-sec-block">
+          <div class="ctx-help-sec-label">カンタン3ステップで即バトル!!</div>
+          <div class="whatis-flow-grid">
+            <div class="whatis-flow-card">
+              <div class="whatis-step-thumb is-contain">
+                <img src="/assets/starters/starter_power.png" alt="全力ポーズ写真" />
+              </div>
+              <div class="whatis-step-head">
+                <span class="whatis-step-tag">STEP 1</span>
+                <strong>ポーズ写真をパシャッ！</strong>
+              </div>
+              <small>カメラ撮影・手持ち写真・VTuber透過PNGもOK</small>
             </div>
-            <span class="whatis-step-tag">STEP 1</span>
-            <strong>写真をパシャッ！</strong>
-            <small>スマホ・PCカメラや<br class="pc-br">手持ち写真・V立ち絵OK</small>
-          </div>
 
-          <div class="whatis-flow-card">
-            <div class="whatis-svg-box">
-              <svg viewBox="0 0 110 74" xmlns="http://www.w3.org/2000/svg">
-                <rect width="110" height="74" fill="#fff9db"/>
-                <rect x="14" y="12" width="82" height="50" rx="10" fill="#ffffff" stroke="#ff2442" stroke-width="2.5" stroke-dasharray="5 3"/>
-                <circle cx="55" cy="24" r="7" fill="#ffcf99" stroke="#1c103b" stroke-width="2"/>
-                <path d="M55 31 V46 M38 26 L55 36 L72 26 M45 58 L55 46 L65 58" stroke="#ff5e9c" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                <rect x="64" y="42" width="36" height="16" rx="8" fill="#1c103b"/>
-                <text x="82" y="53" font-size="8.5" font-weight="900" fill="#ffe047" text-anchor="middle">AI 2秒</text>
-              </svg>
+            <div class="whatis-flow-card">
+              <div class="whatis-step-thumb">
+                <img src="/assets/guide/ref_cutout_studio.jpg" alt="AI自動切り抜き画面" />
+              </div>
+              <div class="whatis-step-head">
+                <span class="whatis-step-tag">STEP 2</span>
+                <strong>AIが2秒でキャラ化！</strong>
+              </div>
+              <small>白フチ自動切り抜き＋顔モザイク焼き込み安心</small>
             </div>
-            <span class="whatis-step-tag">STEP 2</span>
-            <strong>自動でキャラ化！</strong>
-            <small>ポーズの輪郭そのまま<br class="pc-br"><span class="jp-k">当たり判定＆能力値に</span></small>
-          </div>
 
-          <div class="whatis-flow-card">
-            <div class="whatis-svg-box">
-              <svg viewBox="0 0 110 74" xmlns="http://www.w3.org/2000/svg">
-                <rect width="110" height="74" fill="#fff0f6"/>
-                <circle cx="34" cy="40" r="14" fill="#2ec4ff" stroke="#1c103b" stroke-width="2.5"/>
-                <circle cx="78" cy="34" r="14" fill="#ff6b4a" stroke="#1c103b" stroke-width="2.5"/>
-                <polygon points="56,14 60,26 72,24 62,34 70,46 57,41 51,54 48,40 36,41 46,31" fill="#ffe047" stroke="#1c103b" stroke-width="2"/>
-                <text x="55" y="68" font-size="9.5" font-weight="900" fill="#e0115f" text-anchor="middle">物理で大激突!!</text>
-              </svg>
+            <div class="whatis-flow-card">
+              <div class="whatis-step-thumb">
+                <img src="/assets/cards/card_ohajiki.jpg" alt="ポーズのまま物理バトル" />
+              </div>
+              <div class="whatis-step-head">
+                <span class="whatis-step-tag">STEP 3</span>
+                <strong>ポーズのまま物理バトル!!</strong>
+              </div>
+              <small>弾き飛ばし・積み上げ・格ゲーなど全5種目！</small>
             </div>
-            <span class="whatis-step-tag">STEP 3</span>
-            <strong>そのまま対戦!!</strong>
-            <small>弾き飛ばしたり積み上げたり<br class="pc-br"><span class="jp-k">全5種目のバカゲー勝負</span></small>
           </div>
         </div>
 
-        <!-- 実際の全5ゲームイメージギャラリー -->
+        <!-- 公式リッチカード6種（GAME 01〜05 ＋ PARTY GP） -->
         <div class="whatis-gallery-block">
-          <div class="ctx-help-sec-label">全5種目のバカゲーで遊べます！（＋連戦H-1グランプリ）</div>
+          <div class="ctx-help-sec-label">全5種目＋H-1グランプリで遊べます！</div>
           <div class="whatis-gallery-grid">
             <div class="whatis-game-mini">
-              <img src="/assets/guide/hud_ohajiki.jpg" alt="おはじきスマッシュ" loading="lazy" />
-              <strong>01 おはじきスマッシュ</strong>
-              <small>引っ張り物理×壁破壊×BANK HIT!で場外へ弾き飛ばせ！</small>
+              <img src="/assets/cards/card_ohajiki.jpg" alt="GAME 01 おはじきスマッシュ" />
+              <div class="whatis-game-meta">
+                <span class="whatis-game-code">GAME 01</span>
+                <strong>おはじきスマッシュ</strong>
+              </div>
+              <small>引っ張り物理×壁破壊×BANK HIT!</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/guide/hud_bridge.jpg" alt="ぐらぐらタワーバトル" loading="lazy" />
-              <strong>02 ぐらぐらタワーバトル</strong>
-              <small>15°回転＆ポーズ物理でキャラを高く積み上げろ！</small>
+              <img src="/assets/cards/card_bridge.jpg" alt="GAME 02 ぐらぐらタワーバトル" />
+              <div class="whatis-game-meta">
+                <span class="whatis-game-code">GAME 02</span>
+                <strong>ぐらぐらタワーバトル</strong>
+              </div>
+              <small>15°回転＆重心物理で高く積め！</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/guide/hud_ragdoll.jpg" alt="ぼこすかタイマンバトル" loading="lazy" />
-              <strong>03 ぼこすかタイマンバトル</strong>
-              <small>3すくみ＆専用6技ポーズが炸裂する本格実写格ゲー！</small>
+              <img src="/assets/cards/card_ragdoll.jpg" alt="GAME 03 ぼこすかタイマンバトル" />
+              <div class="whatis-game-meta">
+                <span class="whatis-game-code">GAME 03</span>
+                <strong>ぼこすかタイマンバトル</strong>
+              </div>
+              <small>3すくみ＆6技ポーズ実写格ゲー！</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/guide/hud_wallhole.jpg" alt="ドキドキしょうがいパニック" loading="lazy" />
-              <strong>04 ドキドキしょうがいパニック</strong>
-              <small>45°回転＆タップジャンプで迫る立体カベとサメを突破！</small>
+              <img src="/assets/cards/card_wallhole.jpg" alt="GAME 04 ドキドキしょうがいパニック" />
+              <div class="whatis-game-meta">
+                <span class="whatis-game-code">GAME 04</span>
+                <strong>ドキドキしょうがいパニック</strong>
+              </div>
+              <small>45°回転＆ジャンプで壁とサメ突破！</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/guide/hud_findclone.jpg" alt="ぞろぞろニセモノかくれんぼ" loading="lazy" />
-              <strong>05 ぞろぞろニセモノかくれんぼ</strong>
-              <small>変装＆色違いの大群衆から本物1体だけを早押し捕獲！</small>
+              <img src="/assets/cards/card_findclone.jpg" alt="GAME 05 ぞろぞろニセモノかくれんぼ" />
+              <div class="whatis-game-meta">
+                <span class="whatis-game-code">GAME 05</span>
+                <strong>ぞろぞろニセモノかくれんぼ</strong>
+              </div>
+              <small>変装大群衆から本物1体を早押し！</small>
+            </div>
+            <div class="whatis-game-mini is-gp">
+              <img src="/assets/cards/card_gp.jpg" alt="PARTY GP H-1グランプリ" />
+              <div class="whatis-game-meta">
+                <span class="whatis-game-code is-gp">PARTY GP</span>
+                <strong>H-1グランプリ</strong>
+              </div>
+              <small>3種目／全5種目の総合連戦ツアー！</small>
             </div>
           </div>
         </div>
 
-        <!-- バトル画面の見方ダイジェスト（番号付き実機図解） -->
-        <div class="whatis-hud-preview">
-          <div class="ctx-help-sec-label">バトル画面は直感操作でカンタン！（おはじきスマッシュ例）</div>
-          <div class="hud-guide-figure">
-            <img src="/assets/guide/hud_ohajiki.jpg" alt="おはじきスマッシュ画面の見方" loading="lazy" />
+        <!-- 魅力＆安心の4ポイント -->
+        <div class="whatis-sec-block">
+          <div class="ctx-help-sec-label">ここが面白い＆安心ポイント</div>
+          <div class="whatis-points-grid">
+            <div class="whatis-point-card is-amber">
+              <strong>ポーズで決まる4能力値</strong>
+              <p>POWER・WEIGHT・SPEED・ROLLの4タイプへ自動計算＆専用必殺SPが変化！</p>
+            </div>
+            <div class="whatis-point-card is-sky">
+              <strong>初期4体で0秒プレイ</strong>
+              <p>全6技ポーズ＆変顔登録済の4体入り！写真なしですぐCPU戦＆2P対戦OK。</p>
+            </div>
+            <div class="whatis-point-card is-emerald">
+              <strong>顔隠し焼き込み＆ローカル完結</strong>
+              <p>478点AI顔隠しをピクセル焼き込み！写真は外部サーバー送信ゼロで安心。</p>
+            </div>
+            <div class="whatis-point-card is-pink">
+              <strong>変顔・スタンプ・爆笑4コマ</strong>
+              <p>顔だけ変顔切替や対戦スタンプ、決着後の勝敗カード＆爆笑4コマ保存に対応！</p>
+            </div>
           </div>
-          <ol class="hud-guide-list is-compact">
-            <li><span class="hud-num-pill">1</span><div><strong>勝利★＆SPゲージ</strong><p>100%でタイプ別必殺技が炸裂！</p></div></li>
-            <li><span class="hud-num-pill">3</span><div><strong>吹っ飛びダメージ％</strong><p>溜まるほど場外KOしやすい！</p></div></li>
-            <li><span class="hud-num-pill">4</span><div><strong>反射ハイライト＆危険予測</strong><p>壁破壊や穴落下を事前に警告！</p></div></li>
-            <li><span class="hud-num-pill">5</span><div><strong>引っ張り＆2バウンドガイド</strong><p>反射後の軌道まで見えて狙いやすい！</p></div></li>
-          </ol>
         </div>
 
-        <!-- 安心・爆笑ポイント -->
-        <div class="ctx-help-tip-box whatis-points-box">
-          <strong>ここが面白い＆安心ポイント</strong>
-          <ul class="ctx-help-tip-list">
-            <li><strong>ポーズ次第で強さが変わる！：</strong>大の字は回転力MAX、四股踏みは超ヘビー級など、撮った姿勢がそのまま戦法・必殺技になります。</li>
-            <li><strong>写真なしでも即プレイOK：</strong>全6技ポーズ＆変顔登録済みの初期プリセット4体で、すぐCPU戦やスマホ1台2P対戦を楽しめます。</li>
-            <li><strong>顔隠しモザイク＆変顔・4コマ：</strong>顔出しNGでも安心の焼き込みモザイク、顔だけ変顔切替、勝敗カード＆爆笑4コマ保存も搭載！</li>
-          </ul>
+        <div class="whatis-cta-footer">
+          <button id="btn-whatis-open-guide" type="button" class="img-btn btn-orange whatis-guide-btn">
+            <span>詳しい遊び方・操作ガイドを見る ▶</span>
+          </button>
         </div>
       </div>
     </div>

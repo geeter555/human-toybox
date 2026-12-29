@@ -49,8 +49,8 @@ export const GUIDE_CATEGORIES = [
             heading: '4タイプ能力値（合計270ptトレードオフ計算）',
             accent: '#f59e0b',
             items: [
-              { img: '/assets/starters/starter_weight.png', title: 'WEIGHT（重さ・踏ん張り）', text: '四股踏み・しゃがみ姿勢で上昇。吹っ飛びにくく、タイマンでは最大体力＆ガード性能がアップ！', tone: 'amber' },
               { img: '/assets/starters/starter_power.png', title: 'POWER（吹き飛ばし・攻撃力）', text: '横蹴り・仁王立ち等で上昇。おはじき吹っ飛び力＆タイマン攻撃ダメージが最強クラス！', tone: 'pink' },
+              { img: '/assets/starters/starter_weight.png', title: 'WEIGHT（重さ・踏ん張り）', text: '四股踏み・しゃがみ姿勢で上昇。吹っ飛びにくく、タイマンでは最大体力＆ガード性能がアップ！', tone: 'amber' },
               { img: '/assets/starters/starter_speed.png', title: 'SPEED（初速・機動力）', text: '直立・スリム姿勢で上昇。おはじき初速と壁反射、タイマンの技発生の速さがトップクラス！', tone: 'sky' },
               { img: '/assets/starters/starter_roll.png', title: 'ROLL（回転力・暴れ性能）', text: '大の字・バンザイ姿勢で上昇。激突時の回転吹き飛ばし＆タワーでの手足引っ掛けが強み！', tone: 'purple' }
             ]
@@ -514,7 +514,7 @@ export const GUIDE_CATEGORIES = [
         cards: [
           { title: '4種の自動切り抜き＆透過PNG保護', text: '実写人物AI・二次元高精細AI・透過PNGそのまま（VTuber立ち絵保護）・GB/BBクロマキー透過にワンタップ対応！ポーズを活かす極薄白フチを自動付与します。', tone: 'sky' },
           { title: '詳細編集スタジオ（最大400%拡大）', text: '消しゴム＆復元ブラシでの細かい手直し、サイズ・回転・左右反転、お好みの顔隠し設定を大画面スタジオで仕上げられます。', tone: 'emerald' },
-          { title: '既存キャラの再編集＆ムチャぶりお題ガチャ', text: '作成画面の上部一覧から登録済キャラを何度でも再編集可能！ポーズに迷ったら36種の「ムチャぶりお題ガチャ」を回してみよう。', tone: 'amber' }
+          { title: 'ムチャぶりお題ガチャ＆デッキから再編集', text: 'ポーズに迷ったら36種の「ムチャぶりお題ガチャ」を回してみよう！登録済みキャラの修正は、マイキャラデッキ一覧の「キャラを再編集」からいつでも行えます。', tone: 'amber' }
         ]
       },
       {

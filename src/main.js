@@ -2209,6 +2209,10 @@ function closeWhatIsGameModal() {
 
 document.getElementById('btn-title-whatis')?.addEventListener('click', openWhatIsGameModal);
 document.getElementById('btn-close-whatis-modal')?.addEventListener('click', closeWhatIsGameModal);
+document.getElementById('btn-whatis-open-guide')?.addEventListener('click', () => {
+  closeWhatIsGameModal();
+  openGuideModal();
+});
 document.getElementById('what-is-game-modal')?.addEventListener('click', (e) => {
   if (e.target.id === 'what-is-game-modal') closeWhatIsGameModal();
 });
@@ -4499,61 +4503,20 @@ function updateUndoRedoButtons() {
 }
 
 function syncCutoutEditModeUI() {
-  const badge = document.getElementById('cutout-edit-mode-badge');
   const saveLbl = document.getElementById('btn-save-fighter-label');
   const copyBtn = document.getElementById('btn-save-fighter-as-new');
+  const backSpan = document.querySelector('#btn-close-cutout span');
   const target = editingFighterId ? deck.find((f) => f.id === editingFighterId) : null;
+  if (backSpan) {
+    backSpan.textContent = (returnScreenFromCutout === 'screen-deck') ? 'デッキへ戻る' : 'ロビーへ戻る';
+  }
   if (target) {
-    if (badge) {
-      badge.textContent = `再編集中：${target.title}`;
-      badge.classList.add('is-reedit');
-    }
     if (saveLbl) saveLbl.textContent = '変更を上書き保存！';
     if (copyBtn) copyBtn.classList.remove('hidden');
   } else {
-    if (badge) {
-      badge.textContent = '＋ 新規キャラ作成中';
-      badge.classList.remove('is-reedit');
-    }
     if (saveLbl) saveLbl.textContent = 'デッキに保存！';
     if (copyBtn) copyBtn.classList.add('hidden');
   }
-  renderCutoutExistingStrip();
-}
-
-function renderCutoutExistingStrip() {
-  const strip = document.getElementById('cutout-existing-strip');
-  if (!strip) return;
-  strip.innerHTML = '';
-
-  const newBtn = document.createElement('button');
-  newBtn.type = 'button';
-  newBtn.className = `reedit-chip reedit-chip-new ${!editingFighterId ? 'active' : ''}`;
-  newBtn.innerHTML = '<span>＋</span><small>新規作成</small>';
-  newBtn.addEventListener('click', () => {
-    playSE('pop', 0.72);
-    openCutoutEditor(null);
-  });
-  strip.appendChild(newBtn);
-
-  deck.forEach((f, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `reedit-chip ${editingFighterId === f.id ? 'active' : ''}`;
-    const img = document.createElement('img');
-    img.alt = f.title;
-    img.draggable = false;
-    applyFighterPreview(f, img);
-    const sm = document.createElement('small');
-    sm.textContent = f.title;
-    btn.appendChild(img);
-    btn.appendChild(sm);
-    btn.addEventListener('click', () => {
-      playSE('cursor', 0.78);
-      openCutoutEditor(idx);
-    });
-    strip.appendChild(btn);
-  });
 }
 
 function openPhotoEditorStudio(initialTab = 'cut') {

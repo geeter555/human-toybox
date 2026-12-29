@@ -2,89 +2,287 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>利用規約・プライバシーポリシー・画像ガイドライン | HUMAN TOYBOX</title>
   <style>
-    body {
-      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
-      max-width: 820px;
-      margin: 24px auto;
-      padding: 0 18px 48px;
-      line-height: 1.78;
-      color: #1c103b;
-      background: #f7fbff;
+    :root {
+      --ink: #1c103b;
+      --sub: #3b2d63;
+      --accent: #e0115f;
+      --gold: #ffe047;
+      --orange: #ff9f1c;
+      --sky: #f2faff;
     }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'M PLUS Rounded 1c', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      margin: 0;
+      padding: 20px 14px 52px;
+      line-height: 1.72;
+      color: var(--ink);
+      background: linear-gradient(180deg, #dff4ff 0%, #f7fbff 42%, #fff8eb 100%);
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .hero-bar {
+      background: var(--ink);
+      color: #ffffff;
+      border: 3.5px solid var(--ink);
+      border-radius: 22px 22px 0 0;
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hero-title-group {
+      display: grid;
+      gap: 4px;
+    }
+    .hero-badge {
+      display: inline-block;
+      width: fit-content;
+      background: var(--gold);
+      color: var(--ink);
+      font-weight: 900;
+      font-size: 0.74rem;
+      padding: 2px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+    .hero-bar h1 {
+      margin: 0;
+      font-size: clamp(1.12rem, 3.2vw, 1.48rem);
+      line-height: 1.3;
+      color: #ffffff;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(180deg, #ffbe3b 0%, #ff8c1a 100%);
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 900;
+      font-size: 0.88rem;
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .back-btn:hover { filter: brightness(1.05); }
+
     .card {
       background: #ffffff;
-      border: 3px solid #1c103b;
-      border-radius: 20px;
-      padding: 22px 26px;
-      box-shadow: 0 8px 0 rgba(28, 16, 59, 0.12);
+      border: 3.5px solid var(--ink);
+      border-top: none;
+      border-radius: 0 0 22px 22px;
+      padding: 22px 24px 28px;
+      box-shadow: 0 10px 0 rgba(28, 16, 59, 0.12);
+      display: grid;
+      gap: 18px;
     }
-    h1 { border-bottom: 4px solid #ff9f1c; padding-bottom: 10px; font-size: 1.45rem; margin-top: 0; }
-    h2 {
-      margin-top: 26px; font-size: 1.1rem; color: #b80038;
-      background: #fff5f8; border-left: 6px solid #e0115f; padding: 6px 12px; border-radius: 8px;
+    .lead {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--sub);
     }
-    .ok-ng-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
-    @media (max-width: 600px) { .ok-ng-grid { grid-template-columns: 1fr; } }
-    .ok-box { background: #ebfff4; border: 2.5px solid #1fd173; border-radius: 14px; padding: 12px 14px; }
-    .ng-box { background: #fff0f3; border: 2.5px solid #ff2442; border-radius: 14px; padding: 12px 14px; }
-    ul { padding-left: 20px; }
-    li { margin-bottom: 6px; }
+
+    .promise-box {
+      background: #ebfff4;
+      border: 3px solid #16a34a;
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: grid;
+      gap: 6px;
+    }
+    .promise-box strong {
+      font-size: 0.98rem;
+      color: #065f46;
+    }
+    .promise-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 4px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .ok-ng-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .ok-box, .ng-box {
+      border-radius: 16px;
+      padding: 14px 16px;
+      border: 3px solid var(--ink);
+    }
+    .ok-box { background: #ecfff5; border-color: #1fd173; }
+    .ng-box { background: #fff0f4; border-color: #ff2442; }
+    .ok-box strong { color: #065f46; font-size: 0.96rem; display: block; margin-bottom: 6px; }
+    .ng-box strong { color: #b80038; font-size: 0.96rem; display: block; margin-bottom: 6px; }
+    .ok-box ul, .ng-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.86rem;
+    }
+    .ok-box li, .ng-box li { margin-bottom: 4px; }
+
+    .sec-card {
+      background: #fafdff;
+      border: 2.5px solid var(--ink);
+      border-left: 7px solid var(--accent);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: grid;
+      gap: 8px;
+    }
+    .sec-card h2 {
+      margin: 0;
+      font-size: 1.02rem;
+      color: #b80038;
+      line-height: 1.35;
+    }
+    .sec-card ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: var(--sub);
+    }
+    .sec-card li { margin-bottom: 5px; }
+    .sec-card li:last-child { margin-bottom: 0; }
+
+    .doc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 2px dashed rgba(28, 16, 59, 0.16);
+      font-size: 0.82rem;
+      color: #5b4d82;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 12px 10px 40px; }
+      .hero-bar { padding: 14px 14px; }
+      .card { padding: 16px 14px 22px; gap: 14px; }
+      .ok-ng-grid { grid-template-columns: 1fr; gap: 10px; }
+      .sec-card { padding: 12px 13px; }
+      .back-btn { font-size: 0.82rem; padding: 7px 14px; }
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>『HUMAN TOYBOX（ヒューマントイボックス）』利用規約・画像ガイドライン・プライバシーポリシー</h1>
-    <p>『HUMAN TOYBOX（ヒューマントイボックス）』（以下「本ゲーム」）は、プレイヤー自身の自由な発想によるポーズ写真を使って楽しむパーティゲームです。すべてのプレイヤーおよび実況配信者・視聴者が安心して遊べるよう、以下の規約への同意のうえでご利用ください。</p>
-
-    <div class="ok-ng-grid">
-      <div class="ok-box">
-        <strong>◎ 使ってOKな写真</strong>
-        <ul>
-          <li>あなた自身が自由な発想でポーズをとった写真</li>
-          <li>本ゲームで使うことを本人から直接許可された家族・友人の写真</li>
-          <li>自分で描いたオリジナルイラストや自分のペット・自作造形物</li>
-        </ul>
+  <div class="wrap">
+    <header class="hero-bar">
+      <div class="hero-title-group">
+        <span class="hero-badge">HUMAN TOYBOX Ver.1.0</span>
+        <h1>利用規約・プライバシーポリシー・画像ガイドライン</h1>
       </div>
-      <div class="ng-box">
-        <strong>✕ 使ってはいけないNG写真</strong>
-        <ul>
-          <li>芸能人・有名人・インフルエンサー等の写真（肖像権・パブリシティ権侵害）</li>
-          <li>アニメ・漫画・他社ゲーム・映画等の画像やSNSの無断転載（著作権侵害）</li>
-          <li>許可を得ていない他人や背景の通行人が写り込んだ写真</li>
-          <li>過度な肌の露出・性的表現・暴力・差別的表現を含む公序良俗違反の画像</li>
-          <li>本名の名札・学生証・住所・車のナンバー等の個人情報が判読できる画像</li>
+      <a class="back-btn" href="/" onclick="if (window.opener) { window.close(); return false; }">← ゲームへ戻る</a>
+    </header>
+
+    <main class="card">
+      <p class="lead">『HUMAN TOYBOX（ヒューマントイボックス）』（以下「本ゲーム」）は、撮った全身ポーズ写真をAI自動切り抜きして物理演算で戦わせるパーティゲームです。すべてのプレイヤー・実況配信者・視聴者が安心して楽しめるよう、以下の内容をご確認・ご同意のうえご利用ください。</p>
+
+      <section class="promise-box" aria-label="安心の3大お約束">
+        <strong>安心の3大お約束（要点サマリー）</strong>
+        <ul class="promise-list">
+          <li>① 写真・AI切り抜き・AI顔検出はすべてお使いの端末（ブラウザ）内で完結し、外部サーバーへ保存・送信されません。</li>
+          <li>② 顔隠しモザイクは保存時に画像ピクセルへ直接焼き込むため、素顔データがアプリ内や書き出しファイルに残りません。</li>
+          <li>③ 個人・法人を問わずゲーム実況配信・勝敗カード＆爆笑4コマのSNS投稿を大歓迎しています！</li>
         </ul>
-      </div>
-    </div>
+      </section>
 
-    <h2>1. 写真データの端末内処理と通信範囲について</h2>
-    <ul>
-      <li>カメラ撮影および選択された写真のAI人物切り抜き処理は、すべてお客様のブラウザ（端末内）で完結して実行され、運営サーバーへ自動収集・保存されることはありません。</li>
-      <li>作成したキャラデータは、お客様の端末内ストレージ（IndexedDB / LocalStorage）にのみ保存されます。</li>
-      <li>「オンライン4桁ルーム対戦」または「配信パックJSON書き出し」をお客様ご自身の操作で利用した場合に限り、対戦相手とのP2P通信（WebRTC）または書き出しファイルへキャラクター画像・設定ネーム・一言セリフが送信されます。</li>
-    </ul>
+      <section class="ok-ng-grid" aria-label="利用可能な画像と禁止画像">
+        <div class="ok-box">
+          <strong>◎ 使ってOKな画像</strong>
+          <ul>
+            <li>あなた自身が自由な発想で撮影した全身ポーズ・変顔写真</li>
+            <li>本ゲームでの使用について本人から直接許可を得た家族・友人の写真</li>
+            <li>ご自身のVTuber立ち絵・透過PNG・オリジナルイラスト</li>
+            <li>ご自身のペットや自作の立体物・ぬいぐるみ等の写真</li>
+            <li>本ゲームに最初から収録されている初期プリセットキャラ4体</li>
+          </ul>
+        </div>
+        <div class="ng-box">
+          <strong>✕ 使ってはいけないNG画像</strong>
+          <ul>
+            <li>芸能人・有名人・インフルエンサー等の無断写真（肖像権・パブリシティ権侵害）</li>
+            <li>アニメ・漫画・他社ゲーム・映画等の画像やSNSの無断転載（著作権侵害）</li>
+            <li>許可を得ていない他人や背景の通行人が写り込んだ写真</li>
+            <li>過度な露出・性的表現・暴力・差別的表現など公序良俗に反する画像</li>
+            <li>本名の名札・学生証・住所・車のナンバー等の個人情報が判読できる画像</li>
+          </ul>
+        </div>
+      </section>
 
-    <h2>2. 肖像権・著作権および利用者責任</h2>
-    <ul>
-      <li>本ゲームに取り込む画像・入力するネームおよび一言セリフについて、利用者は第三者の肖像権、パブリシティ権、プライバシー権、著作権、商標権その他の権利を侵害していないことを保証するものとします。</li>
-      <li>万一、無断使用等に起因して第三者との間で紛争が生じた場合、当該画像を登録・送信した利用者自身の責任において解決するものとします。</li>
-    </ul>
+      <section class="sec-card">
+        <h2>1. 写真データの端末内ローカル処理と保存範囲（プライバシー）</h2>
+        <ul>
+          <li>カメラ撮影・ファイル選択された画像のAI人物切り抜き、3段ハイブリッドAI顔検出（FaceDetector／PoseLandmarker／478点FaceLandmarker）、顔だけ変顔合成は、すべてお客様の端末（ブラウザ）内のみで実行されます。</li>
+          <li>「顔隠し（モザイク・黒目線・サングラス・ニコニコお面）」を設定した場合、キャラクター保存時に画像ピクセル自体へ直接焼き込まれるため、元の素顔画像データは保持されません。</li>
+          <li>作成したキャラクター・カスタム6技ポーズ・変顔・プロフィール画像・プレイヤー名・対戦スタンプ・戦績・各種設定は、お使いのブラウザ内ストレージ（IndexedDB／LocalStorage）にのみ保存されます。</li>
+        </ul>
+      </section>
 
-    <h2>3. オンライン対戦・実況配信・SNS共有に関する同意</h2>
-    <ul>
-      <li>本ゲームは個人・法人を問わずゲーム実況配信およびSNSへのプレイ画像・動画投稿を歓迎しています。</li>
-      <li>オンライン招待ルームへ参加（入室）する場合、ご自身がセットしたキャラクター画像・ネーム・一言セリフが対戦相手の画面に表示され、生配信映像や記念リザルト画像のSNS投稿に含まれる場合があることにあらかじめ同意のうえ入室してください。</li>
-      <li>視聴者参加型配信などを安全に行うため、本ゲームには相手キャラクターを黒塗りシルエットのまま対戦でき、ホスト確認後にのみ実写表示を解禁できる<strong>「配信者セーフモード（シルエット承認機能）」</strong>を搭載しています。</li>
-    </ul>
+      <section class="sec-card">
+        <h2>2. 配信パック書き出し・今後のオンライン対戦機能について</h2>
+        <ul>
+          <li>マイキャラデッキ一覧の「配信パック保存（.json）」は、お客様ご自身の操作によって端末内へファイルを書き出す機能です。書き出される画像にも顔隠し焼き込みが適用された安全な状態のみが含まれます。</li>
+          <li>現在のバージョン（Ver.1.0）では「シングルプレイ（CPU対戦）」および「マルチプレイ（同じ端末で2P対戦）」をお楽しみいただけます。リアルタイム同期による本格オンライン対戦機能は今後のアップデートで公開予定であり、公開時には通信範囲および安全保護措置を本規約へ改めて明記します。</li>
+        </ul>
+      </section>
 
-    <h2>4. 不適切画像の通報・削除・ローカルブロック措置</h2>
-    <ul>
-      <li>オンライン対戦画面およびデッキ管理画面の「通報・切断・ブロック」ボタンを使用すると、該当ユーザーの通信を即座に遮断し、端末内のブロックリストに記録して以降の再接続を自動的に拒否できます（設定画面からブロック解除も可能です）。</li>
-      <li>また、オンライン対戦中はワンタップで相手キャラクターの外見を初期サンプルキャラへ強制差し替えすることができます。</li>
-    </ul>
+      <section class="sec-card">
+        <h2>3. 肖像権・著作権および利用者責任</h2>
+        <ul>
+          <li>本ゲームに取り込む画像・入力するキャラ名・プレイヤー名・一言セリフ・対戦スタンプ文言について、利用者は第三者の肖像権、パブリシティ権、プライバシー権、著作権、商標権その他の権利を侵害していないことを保証するものとします。</li>
+          <li>万一、無断使用等に起因して第三者との間で紛争・損害が生じた場合、当該画像を登録・使用・投稿した利用者自身の責任において解決するものとし、開発者は一切の責任を負いません。</li>
+        </ul>
+      </section>
+
+      <section class="sec-card">
+        <h2>4. 実況配信・SNS投稿・配信者セーフモード</h2>
+        <ul>
+          <li>本ゲームは個人・法人・収益化チャンネルを問わず、ゲーム実況配信、動画投稿、ならびにゲーム内で生成した「勝敗カード」「爆笑4コマハイライト」のSNS共有を歓迎しています（公序良俗に反する利用や第三者の権利侵害を除く）。</li>
+          <li>配信時の安全対策として、設定画面に相手キャラクターを黒塗りシルエットで保護表示できる<strong>「配信セーフモード」</strong>および<strong>「ブロック管理」</strong>機能を搭載しています。</li>
+        </ul>
+      </section>
+
+      <section class="sec-card">
+        <h2>5. 外部リソースの読み込みおよびPWAキャッシュについて</h2>
+        <ul>
+          <li>本ゲームは動作に必要なWebフォント（Google Fonts）およびローカル実行用AIモデルファイル（CDN）をブラウザから読み込むことがありますが、お客様の顔写真・マイキャラ・設定データを外部サーバーへ送信することはありません。</li>
+          <li>PWA（ホーム画面追加）による高速起動のため、ブラウザのService Workerキャッシュを使用します。保存データおよびキャッシュは、お使いのブラウザの設定画面からいつでも削除できます。</li>
+        </ul>
+      </section>
+
+      <section class="sec-card">
+        <h2>6. 免責事項・規約の変更</h2>
+        <ul>
+          <li>開発者は、本ゲームの動作保証、特定端末での完全互換性、ならびにブラウザデータ消去・端末故障等による保存データ消失について一切の責任を負いません。大事なキャラは「配信パック保存」でバックアップしておくことをおすすめします。</li>
+          <li>本規約およびプライバシーポリシーは、機能追加や法令対応等に伴い予告なく改定することがあります。改定後の内容は本ページに掲載した時点から効力を生じます。</li>
+        </ul>
+      </section>
+
+      <footer class="doc-footer">
+        <span>HUMAN TOYBOX（ヒューマントイボックス）</span>
+        <span>制定・最終改定：Ver.1.0 リリース版</span>
+      </footer>
+    </main>
   </div>
 </body>
 </html>
