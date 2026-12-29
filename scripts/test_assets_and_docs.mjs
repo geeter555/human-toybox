@@ -427,6 +427,38 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 15 (Step 1-A): クライアント完結AI NSFW自動ブロック＆オンライン初回シルエット保護デフォルトON
+{
+  const { evaluateNsfwScores } = await import('../src/nsfw_guard.js');
+  const nsfwSrc = fs.readFileSync(path.join(ROOT, 'src', 'nsfw_guard.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+
+  const okNeutral = evaluateNsfwScores([{ className: 'Neutral', probability: 0.95 }]).safe === true;
+  const okSexyOnly = evaluateNsfwScores([{ className: 'Sexy', probability: 0.88 }, { className: 'Porn', probability: 0.08 }]).safe === true;
+  const ngPorn = evaluateNsfwScores([{ className: 'Porn', probability: 0.78 }, { className: 'Neutral', probability: 0.2 }]).blocked === true;
+  const ngHentai = evaluateNsfwScores([{ className: 'Hentai', probability: 0.82 }]).blocked === true;
+  const ngCombined = evaluateNsfwScores([{ className: 'Porn', probability: 0.45 }, { className: 'Hentai', probability: 0.42 }]).blocked === true;
+  const scoreLogicOk = okNeutral && okSexyOnly && ngPorn && ngHentai && ngCombined;
+
+  const lightweightModelOnly =
+    nsfwSrc.includes("'/assets/models/nsfw/model.json'") &&
+    fs.existsSync(path.join(ROOT, 'public', 'assets', 'models', 'nsfw', 'model.json')) &&
+    fs.existsSync(path.join(ROOT, 'public', 'assets', 'models', 'nsfw', 'group1-shard1of1')) &&
+    !nsfwSrc.includes('inception_v3') &&
+    viteCfg.includes("'vendor-nsfw'");
+
+  const allSixEntriesGuarded =
+    (mainJs.match(/verifyUserPhotoSafety\(/g) || []).length >= 6 &&
+    mainJs.includes("localStorage.getItem(SAFE_MODE_STORAGE_KEY) !== '0'");
+
+  check(
+    'Step 1-A クライアント完結AI NSFWブロック（軽量MobileNetV2動的分離・全6入口）＆初回シルエット保護ON',
+    scoreLogicOk && lightweightModelOnly && allSixEntriesGuarded,
+    `scoreLogic=${scoreLogicOk}, lightModel=${lightweightModelOnly}, entriesAndSafeDefault=${allSixEntriesGuarded}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

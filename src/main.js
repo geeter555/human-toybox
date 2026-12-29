@@ -624,11 +624,32 @@ function getFindcloneActiveRoster() {
 const SAFE_MODE_STORAGE_KEY = 'nb_streamer_safemode_v35';
 let streamerSafeMode = (() => {
   try {
-    return localStorage.getItem(SAFE_MODE_STORAGE_KEY) === '1';
+    // Step 1-A：初回起動時は安全デフォルトON（オンライン初回合流相手を必ずシルエット保護）
+    // ユーザーが明示的にOFF('0')へ切り替えた場合のみOFFを維持
+    return localStorage.getItem(SAFE_MODE_STORAGE_KEY) !== '0';
   } catch (_) {
-    return false;
+    return true;
   }
 })();
+
+// Step 1-A：クライアント完結 AI 不適切画像（NSFW）自動ブロック（動的チャンク遅延読込で初期ロード0ms影響）
+async function verifyUserPhotoSafety(source, { onStatus = null, showCutoutBanner = false } = {}) {
+  try {
+    if (onStatus) onStatus('端末内AIで画像の安全性を確認中...');
+    const mod = await import('./nsfw_guard.js');
+    const res = await mod.checkImageSafeForRegistration(source);
+    if (res && res.blocked) {
+      playSE('buzz', 0.88);
+      if (showCutoutBanner) showCutoutErrorBanner(mod.NSFW_BLOCK_MESSAGE);
+      showShareToast(mod.NSFW_BLOCK_MESSAGE);
+      return { ok: false, result: res };
+    }
+    return { ok: true, result: res };
+  } catch (err) {
+    console.warn('[verifyUserPhotoSafety]', err);
+    return { ok: true, result: null };
+  }
+}
 
 function setStreamerSafeMode(enabled) {
   streamerSafeMode = Boolean(enabled);
@@ -2104,8 +2125,12 @@ document.getElementById('btn-hurt-cam-deck')?.addEventListener('click', () => {
 // 変顔撮影・選択後の2択モーダル（「自動で切り取る」vs「自分で編集する」）
 let pendingHurtChoice = null; // { file, targetMode: 'cutout'|'deck', objectUrl }
 
-function openHurtChoiceModal(file, targetMode = 'cutout') {
+async function openHurtChoiceModal(file, targetMode = 'cutout') {
   if (!file) return;
+  const safety = await verifyUserPhotoSafety(file, {
+    showCutoutBanner: targetMode === 'cutout'
+  });
+  if (!safety.ok) return;
   closeHurtChoiceModal();
   const objectUrl = URL.createObjectURL(file);
   pendingHurtChoice = { file, targetMode, objectUrl };
@@ -3088,6 +3113,8 @@ document.getElementById('player-avatar-file-input')?.addEventListener('change', 
   const file = e.target.files?.[0];
   e.target.value = '';
   if (!file) return;
+  const safety = await verifyUserPhotoSafety(file);
+  if (!safety.ok) return;
   try {
     const rawUrl = await new Promise((resolve, reject) => {
       const fr = new FileReader();
@@ -4836,6 +4863,9 @@ async function applyDeckBodyPhotoFile(file) {
   const target = deck[detailIdx];
   if (!file || !target) return;
   try {
+    showShareToast('端末内AIで画像の安全性を確認中...');
+    const safety = await verifyUserPhotoSafety(file);
+    if (!safety.ok) return;
     showShareToast('全身写真をAI切り抜きしています...');
     const res = await autoCutoutHuman(file);
     const check = validateCutoutHasSubject(res.cutCanvas, res.engine);
@@ -5130,6 +5160,9 @@ async function applyDeckActionPoseFile(actKey, file) {
   const target = deck[detailIdx];
   if (!file || !target) return;
   const label = ACTION_POSE_LABELS[actKey] || actKey;
+  showShareToast(`「${label}」ポーズの安全性を確認中…`);
+  const safety = await verifyUserPhotoSafety(file);
+  if (!safety.ok) return;
   showShareToast(`「${label}」ポーズをAI切り抜き中…`);
   try {
     const res = await autoCutoutHuman(file);
@@ -5235,11 +5268,27 @@ document.getElementById('pack-import-input').addEventListener('change', async (e
   inputEl.value = '';
   if (!file) return;
   try {
-    const incoming = await parsePackFileToFighters(file);
-    if (!incoming.length) {
+    const incomingRaw = await parsePackFileToFighters(file);
+    if (!incomingRaw.length) {
       playSE('buzz', 0.72);
       showShareToast('パック内に読み込めるキャラが見つかりませんでした。');
       return;
+    }
+    const incoming = [];
+    let blockedCount = 0;
+    for (const f of incomingRaw) {
+      const checkSrc = f.cleanDataUrl || f.dataUrl;
+      const safety = checkSrc ? await verifyUserPhotoSafety(checkSrc) : { ok: true };
+      if (safety.ok) incoming.push(f);
+      else blockedCount++;
+    }
+    if (!incoming.length) {
+      playSE('buzz', 0.85);
+      showShareToast('パック内の画像が不適切画像チェックでブロックされたため読み込めませんでした。');
+      return;
+    }
+    if (blockedCount > 0) {
+      showShareToast(`安全チェックにより${blockedCount}体を除外し、安全な${incoming.length}体を読み込みます`);
     }
     const cappedIncoming = incoming.slice(0, MAX_DECK_SIZE);
     if (deck.length + cappedIncoming.length <= MAX_DECK_SIZE) {
@@ -5912,6 +5961,8 @@ function pushUndoSnapshot() {
 }
 
 function openCutoutEditor(editDeckIndex = null) {
+  // 作成画面を開いた裏で軽量NSFWモデルを先読みキャッシュ（初期画面のロード速度には影響0）
+  import('./nsfw_guard.js').then((m) => m.preloadNsfwGuard?.()).catch(() => {});
   const targetFighter = (typeof editDeckIndex === 'number' && deck[editDeckIndex]) ? deck[editDeckIndex] : null;
   editingFighterId = targetFighter ? targetFighter.id : null;
   hasCutoutPhoto = Boolean(targetFighter);
@@ -6209,8 +6260,22 @@ async function processSelectedPhoto(file) {
   if (!file) return;
   const status = document.getElementById('cutout-status');
   hideCutoutErrorBanner();
-  status.textContent = '高画質（1024px）で画像を解析＆切り抜き中...';
+  status.textContent = '端末内AIで画像の安全性を確認中...';
   try {
+    const safety = await verifyUserPhotoSafety(file, {
+      onStatus: (m) => { status.textContent = m; },
+      showCutoutBanner: true
+    });
+    if (!safety.ok) {
+      resetPhotoFileInputs();
+      if (!editingFighterId) {
+        hasCutoutPhoto = false;
+        syncCutoutPhotoVisibility();
+      }
+      status.textContent = '不適切な可能性のある画像のため取り込みを中止しました';
+      return;
+    }
+    status.textContent = '高画質（1024px）で画像を解析＆切り抜き中...';
     const res = await autoCutoutHuman(file, (msg) => { status.textContent = msg; });
     const subjectCheck = validateCutoutHasSubject(res.cutCanvas, res.engine);
     if (!subjectCheck.ok) {

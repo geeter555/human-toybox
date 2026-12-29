@@ -29,6 +29,7 @@
     "@capacitor/ios": "^7.0.0",
     "@imgly/background-removal": "1.5.8",
     "@mediapipe/tasks-vision": "^0.10.18",
+    "@tensorflow/tfjs": "^4.22.0",
     "gsap": "^3.12.5",
     "lottie-web": "^5.12.2",
     "matter-js": "^0.20.0",

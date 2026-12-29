@@ -50,6 +50,7 @@ export default defineConfig({
             if (norm.includes('/pixi.js/') || norm.includes('/@pixi/')) return 'vendor-pixi';
             if (norm.includes('/matter-js/') || norm.includes('/planck/') || norm.includes('/poly-decomp/')) return 'vendor-physics';
             if (norm.includes('/@mediapipe/')) return 'vendor-ai';
+            if (norm.includes('/@tensorflow/')) return 'vendor-nsfw';
             if (norm.includes('/peerjs/')) return 'vendor-peer';
             if (norm.includes('/gsap/') || norm.includes('/lottie-web/')) return 'vendor-anim';
             return;
