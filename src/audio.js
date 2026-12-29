@@ -73,9 +73,9 @@ export const COMMENTARY_VOICE_ENABLED = false;
 
 export const DEFAULT_APP_SETTINGS = {
   masterMuted: false,
-  bgmVolume: 60,         // 0..100
-  seVolume: 85,          // 0..100
-  voiceVolume: 90,       // 0..100
+  bgmVolume: 50,         // 0..100（初回起動時の既定音量バランスはすべて50%）
+  seVolume: 50,          // 0..100
+  voiceVolume: 50,       // 0..100
   screenShake: true,     // true | false
   reduceFlash: false,    // 点滅・フラッシュ控えめ（アクセシビリティ）
   colorblindAssist: false // 1P(★)/2P(◆)シンボル併用サポート

@@ -1467,7 +1467,8 @@ const CANCEL_BTN_IDS = new Set([
   'btn-cancel-rename-modal',
   'btn-close-deck-customize',
   'btn-close-deck-confirm',
-  'btn-deck-confirm-cancel'
+  'btn-deck-confirm-cancel',
+  'btn-hurt-clear-deck'
 ]);
 
 // click側で専用SE(confirm/confirm_big/buzz等)を1回だけ鳴らすボタンはpointerdown側のSEを抑止して二重鳴りを完全防止
@@ -4476,6 +4477,24 @@ document.getElementById('btn-hurt-edit-deck')?.addEventListener('click', () => {
   closeDeckCustomizeModal();
   openDeckHurtFaceInPhotoEditor(detailIdx);
 });
+document.getElementById('btn-hurt-clear-deck')?.addEventListener('click', () => {
+  const target = deck[detailIdx];
+  if (!target) return;
+  const hasHurt = Boolean(target.hurtDataUrl || target.hurtImg || target.hurtCanvas);
+  if (!hasHurt) return;
+  ensureDeckBaseline(target);
+  target.hurtDataUrl = null;
+  target.hurtImg = null;
+  target.hurtCanvas = null;
+  target.cleanHurtDataUrl = null;
+  target.cleanHurtImg = null;
+  target.cleanHurtCanvas = null;
+  showingHurtPreview = false;
+  markDeckTargetDirty(target);
+  closeDeckCustomizeModal();
+  renderFullDeckScreen();
+  showShareToast(`「${target.title}」の変顔を解除しました（下の「変更を保存」で確定）`);
+});
 
 // デッキ：名前変更ポップアップ（最大12文字表記＆リアルタイムカウンター付き・ドラフト反映）
 function syncDeckRenameCounter() {
@@ -4547,6 +4566,8 @@ function openDeckCustomizeModal() {
   const hasHurt = Boolean(target.hurtDataUrl || target.hurtImg || target.hurtCanvas);
   const hurtEditBtn = document.getElementById('btn-hurt-edit-deck');
   if (hurtEditBtn) hurtEditBtn.disabled = !hasHurt;
+  const hurtClearBtn = document.getElementById('btn-hurt-clear-deck');
+  if (hurtClearBtn) hurtClearBtn.disabled = !hasHurt;
   ACTION_POSE_KEYS.forEach((actKey) => {
     const clearBtn = document.getElementById(`btn-deck-act-clear-${actKey}`);
     if (clearBtn) clearBtn.disabled = !target.actionDataUrls?.[actKey];

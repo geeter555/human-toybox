@@ -317,7 +317,11 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   const hasV177Features =
     audioJs.includes('BGM_LOOP_CONFIG') &&
     audioJs.includes('buildSeamlessLoopAudioBuffer') &&
+    /bgmVolume:\s*50/.test(audioJs) &&
+    /seVolume:\s*50/.test(audioJs) &&
+    /voiceVolume:\s*50/.test(audioJs) &&
     indexHtml.includes('id="btn-auto-pose-name"') &&
+    indexHtml.includes('id="btn-hurt-clear-deck"') &&
     indexHtml.includes('id="deck-rename-count"') &&
     indexHtml.includes('id="btn-deck-revert"') &&
     indexHtml.includes('id="btn-deck-save"') &&

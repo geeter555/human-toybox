@@ -1432,6 +1432,9 @@ img.is-loading-preview {
   display: grid;
   gap: 7px;
 }
+.deck-cust-btn-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .deck-cust-btn-row-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
