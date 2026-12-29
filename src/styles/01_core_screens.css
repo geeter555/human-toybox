@@ -2403,18 +2403,39 @@ input[type="range"]::-webkit-slider-thumb:hover {
   line-height: 1.4;
 }
 
-/* 3秒タイマー撮影：仮想カメラ選択バー */
+/* ライブカメラ：機器選択＆前後切替・左右反転バー */
 .selfie-device-bar {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: 6px;
-  flex-wrap: wrap;
 }
 .selfie-cam-select {
-  flex: 1 1 200px;
+  width: 100%;
   max-width: 100%;
   padding: 6px 10px;
   font-size: 0.76rem;
+}
+.selfie-device-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.selfie-mirror-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.selfie-mirror-lbl {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #1c103b;
+  white-space: nowrap;
+}
+#btn-toggle-mirror-cam {
+  min-width: 56px;
+  text-align: center;
 }
 #selfie-live-video.no-mirror {
   transform: none;

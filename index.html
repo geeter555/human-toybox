@@ -1841,12 +1841,17 @@
           <select id="selfie-camera-select" class="mini-select selfie-cam-select" title="カメラ機器・仮想カメラを選択">
             <option value="">カメラ機器を自動選択中...</option>
           </select>
-          <button id="btn-toggle-mirror-cam" type="button" class="mini-pill active-tool">左右反転: ON</button>
-          <button id="btn-flip-timer-cam" type="button" class="mini-pill">前後切替</button>
+          <div class="selfie-device-actions">
+            <button id="btn-flip-timer-cam" type="button" class="mini-pill">前後切替</button>
+            <div class="selfie-mirror-group">
+              <span class="selfie-mirror-lbl">左右反転</span>
+              <button id="btn-toggle-mirror-cam" type="button" class="mini-pill active-tool">ON</button>
+            </div>
+          </div>
         </div>
         <div class="selfie-video-wrap">
           <video id="selfie-live-video" autoplay playsinline muted></video>
-          <div id="selfie-bust-hint" class="selfie-bust-hint hidden" aria-hidden="true">胸から上で変顔して撮ろう！<br>顔だけ自動で切り取ります</div>
+          <div id="selfie-bust-hint" class="selfie-bust-hint hidden" aria-hidden="true">自由に変顔して撮ろう！<br>髪ごと首から上を自動切り取りします</div>
           <div id="selfie-countdown-num" class="selfie-countdown-num hidden">3</div>
           <div id="selfie-shutter-flash" class="selfie-shutter-flash hidden"></div>
         </div>

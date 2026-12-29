@@ -1884,7 +1884,7 @@ function syncSelfieMirrorUI() {
   const shouldMirror = selfieMirrorOn && selfieFacingMode !== 'environment';
   if (video) video.classList.toggle('no-mirror', !shouldMirror);
   if (btn) {
-    btn.textContent = shouldMirror ? '左右反転: ON' : '左右反転: OFF (V向き)';
+    btn.textContent = shouldMirror ? 'ON' : 'OFF';
     btn.classList.toggle('active-tool', shouldMirror);
   }
 }
@@ -5817,8 +5817,8 @@ async function applyCutoutHurtFaceFile(file) {
     syncHurtFaceUI(aiOk ? '顔抽出OK!' : 'セット済', faceDataUrl);
     playSE('confirm', 0.72);
     showShareToast(aiOk
-      ? '変顔の顔部分だけをAI自動切り取りしました！'
-      : '変顔写真をセットしました（少し離れて胸から上で撮るとさらに高精度になります！）');
+      ? '髪の毛ごと首から上の変顔をAI自動切り取りしました！'
+      : '変顔写真をセットしました！');
   } catch (_) {
     syncHurtFaceUI(hurtFaceOnlySource || hurtCutoutSource ? '登録済' : '未登録（自動）', null);
     playSE('buzz', 0.85);

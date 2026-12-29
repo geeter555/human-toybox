@@ -1057,12 +1057,26 @@ async function loadImageFromFile(file) {
  * @param {number} outSize - 出力サイズ（既定 256）
  * @returns {HTMLCanvasElement} 楕円フェザー済みの顔パーツCanvas
  */
-export function extractFaceOvalCanvas(source, faceRegion = null, outSize = 256) {
+export const HEAD_CROP_HALF_RATIO = 1.80;
+
+/**
+ * 頭部全体（髪の毛・耳・顔〜顎の首から上）を顔中心基準の正方形へ水平補正＆切り抜きする。
+ * - `segmentedBg=true`（人物AIで背景透過済み）：上側＆左右の髪の毛を1pxも削らず丸ごと残し、顎下（首・肩・服）だけを滑らかにカット！
+ * - `segmentedBg=false`（オフライン等フォールバック）：髪を含めた大きめの頭部楕円フェザーで切り抜き。
+ *
+ * @param {HTMLImageElement|HTMLCanvasElement} source - 元画像（顔アップ・バストアップ・全身いずれもOK）
+ * @param {{x:number, y:number, r:number, normalized?:boolean, angleDeg?:number}|null} faceRegion - 顔座標
+ * @param {number} outSize - 出力サイズ（既定 256）
+ * @param {{segmentedBg?:boolean}} options - オプション
+ * @returns {HTMLCanvasElement} 首から上（髪込み）の頭部パーツCanvas
+ */
+export function extractFaceOvalCanvas(source, faceRegion = null, outSize = 256, options = {}) {
+  const segmentedBg = Boolean(options?.segmentedBg);
   const sw = source?.naturalWidth || source?.width || 512;
   const sh = source?.naturalHeight || source?.height || 512;
   let cx = sw * 0.5;
   let cy = sh * 0.46;
-  let rad = Math.min(sw, sh) * 0.34;
+  let rad = Math.min(sw, sh) * 0.28;
   if (faceRegion) {
     if (faceRegion.normalized) {
       cx = faceRegion.x * sw;
@@ -1074,8 +1088,8 @@ export function extractFaceOvalCanvas(source, faceRegion = null, outSize = 256) 
       rad = faceRegion.r;
     }
   }
-  // 顔の横幅・縦幅を少し余裕を持って正方形クロップ（縦長楕円マスクにフィットさせる）
-  const cropHalf = Math.max(16, rad * 1.15);
+  // 髪の毛のトップ・両耳まで余裕を持って収まるクロップ半幅（顔中心は常に出力キャンバスど真ん中！）
+  const cropHalf = Math.max(20, rad * HEAD_CROP_HALF_RATIO);
   const out = document.createElement('canvas');
   out.width = outSize;
   out.height = outSize;
@@ -1086,7 +1100,7 @@ export function extractFaceOvalCanvas(source, faceRegion = null, outSize = 256) 
   const sx = cx - cropHalf;
   const sy = cy - cropHalf;
   const sSide = cropHalf * 2;
-  // 顔の傾き(angleDeg)が検出されていれば、切り出し時に自動で水平補正して自然な正面変顔パーツを生成！
+  // 顔の傾き(angleDeg)が検出されていれば、切り出し時に自動で水平補正して自然な正面パーツを生成！
   const srcAngleDeg = (faceRegion && typeof faceRegion.angleDeg === 'number' && Number.isFinite(faceRegion.angleDeg))
     ? Math.max(-35, Math.min(35, faceRegion.angleDeg))
     : 0;
@@ -1100,40 +1114,77 @@ export function extractFaceOvalCanvas(source, faceRegion = null, outSize = 256) 
     ctx.drawImage(source, sx, sy, sSide, sSide, 0, 0, outSize, outSize);
   }
 
-  // 滑らかな縦長楕円フェザーマスク（内側74%はくっきり100%、外周74%〜98%で自然になじませる）
   const maskCv = document.createElement('canvas');
   maskCv.width = outSize;
   maskCv.height = outSize;
   const mctx = maskCv.getContext('2d');
-  mctx.save();
-  mctx.translate(outSize * 0.5, outSize * 0.5);
-  mctx.scale(0.84, 1.0);
-  const g = mctx.createRadialGradient(0, 0, outSize * 0.30, 0, 0, outSize * 0.48);
-  g.addColorStop(0, 'rgba(0,0,0,1)');
-  g.addColorStop(0.72, 'rgba(0,0,0,1)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  mctx.fillStyle = g;
-  mctx.beginPath();
-  mctx.arc(0, 0, outSize * 0.50, 0, Math.PI * 2);
-  mctx.fill();
-  mctx.restore();
+  const half = outSize * 0.5;
+  const rPx = outSize / (HEAD_CROP_HALF_RATIO * 2); // 1.0 * faceRadius in output px
+
+  if (segmentedBg) {
+    // 背景はすでにAI透過済み！
+    // 1) 上側（頭頂・前髪・横髪・耳）：全幅をそのまま残して髪を一切カットしない！
+    const jawSplitY = half + rPx * 0.28;
+    mctx.fillStyle = '#000000';
+    mctx.fillRect(0, 0, outSize, jawSplitY);
+
+    // 2) 下側（頬〜顎先）：首・襟・肩だけを顎下カーブで滑らかにカット！
+    mctx.save();
+    mctx.translate(half, half + rPx * 0.16);
+    mctx.scale(1.30, 0.96);
+    const chinG = mctx.createRadialGradient(0, 0, rPx * 0.66, 0, 0, rPx * 1.06);
+    chinG.addColorStop(0, 'rgba(0,0,0,1)');
+    chinG.addColorStop(0.76, 'rgba(0,0,0,1)');
+    chinG.addColorStop(1, 'rgba(0,0,0,0)');
+    mctx.fillStyle = chinG;
+    mctx.beginPath();
+    mctx.arc(0, 0, rPx * 1.08, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.restore();
+
+    // 3) キャンバス四辺のごく外側（端4%）だけ微フェザーして角張り防止
+    const edgeG = mctx.createRadialGradient(half, half, outSize * 0.44, half, half, outSize * 0.51);
+    edgeG.addColorStop(0, 'rgba(0,0,0,1)');
+    edgeG.addColorStop(1, 'rgba(0,0,0,0)');
+    mctx.globalCompositeOperation = 'destination-in';
+    mctx.fillStyle = edgeG;
+    mctx.fillRect(0, 0, outSize, outSize);
+    mctx.globalCompositeOperation = 'source-over';
+  } else {
+    // オフライン／背景未透過フォールバック：髪の毛・頭頂部まで広く包む頭部楕円フェザー
+    mctx.save();
+    mctx.translate(half, half - rPx * 0.18);
+    mctx.scale(1.26, 1.42);
+    const g = mctx.createRadialGradient(0, 0, rPx * 0.62, 0, 0, rPx * 1.02);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(0.74, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    mctx.fillStyle = g;
+    mctx.beginPath();
+    mctx.arc(0, 0, rPx * 1.04, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.restore();
+  }
 
   ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(maskCv, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   maskCv.width = 0;
   maskCv.height = 0;
+  out._cropHalfRatio = HEAD_CROP_HALF_RATIO;
+  out._hasFullHead = true;
   return out;
 }
 
 /**
- * v14.9 ユーザーが選んだ変顔写真ファイルから「顔だけ」をAI自動検出＆楕円切り抜きする
+ * v17.3 変顔写真（顔アップ・バストアップ・全身いずれも対応）から
+ * 「髪の毛も含めた首から上の頭部全体」をAI背景透過＋AI顔検出で自動切り抜きする！
  */
 export async function extractHurtFaceFromFile(file, outSize = 256) {
   const img = await loadImageFromFile(file);
   const sw = img.naturalWidth || img.width || 512;
   const sh = img.naturalHeight || img.height || 512;
-  // WORK_SIZE キャンバスへアスペクト比維持フィットしてAI顔検出を実行
+  // WORK_SIZE キャンバスへアスペクト比維持フィットしてAI顔検出＆背景透過を実行
   const work = document.createElement('canvas');
   work.width = WORK_SIZE;
   work.height = WORK_SIZE;
@@ -1147,44 +1198,98 @@ export async function extractHurtFaceFromFile(file, outSize = 256) {
   wctx.imageSmoothingQuality = 'high';
   wctx.drawImage(img, ox, oy, dw, dh);
 
-  let faceRegion = null;
+  let faceWork = null;
   let detectedBy = 'center-fallback';
   try {
-    // バストアップ／ポートレート専用モードでAI顔検出（背景付き生写真のシルエット誤認＆210px上限カットを完全回避！）
+    // 顔アップ・バストアップ両対応のポートレートモードでAI顔検出
     const det = await detectFaceRegionSmart(work, null, { portraitMode: true });
     if (det && typeof det.detectedBy === 'string' && det.detectedBy.startsWith('ai-')) {
-      // work座標 → 元画像座標へ逆変換（高解像度のまま切り出す！）
-      faceRegion = {
-        x: (det.x - ox) / scale,
-        y: (det.y - oy) / scale,
-        r: det.r / scale,
+      faceWork = {
+        x: det.x,
+        y: det.y,
+        r: det.r,
         angleDeg: det.angleDeg || 0,
         normalized: false
       };
       detectedBy = det.detectedBy;
     }
   } catch (_) {
-    // フォールバック：バストアップ中央の顔相当領域を使用
+    // フォールバックへ
+  }
+
+  if (!faceWork) {
+    faceWork = {
+      x: ox + dw * 0.5,
+      y: oy + dh * 0.42,
+      r: Math.min(dw, dh) * 0.28,
+      angleDeg: 0,
+      normalized: false
+    };
+  }
+
+  // 髪の毛の輪郭をそのまま残すため、背景が不透明なら人物セグメンテーションAIで背景透過！
+  let sourceForCrop = work;
+  let segmentedBg = false;
+  try {
+    const sample = wctx.getImageData(0, 0, WORK_SIZE, WORK_SIZE).data;
+    const cornerIdxs = [
+      (Math.round(oy + 4) * WORK_SIZE + Math.round(ox + 4)) * 4 + 3,
+      (Math.round(oy + 4) * WORK_SIZE + Math.round(ox + dw - 5)) * 4 + 3,
+      (Math.round(oy + dh - 5) * WORK_SIZE + Math.round(ox + 4)) * 4 + 3,
+      (Math.round(oy + dh - 5) * WORK_SIZE + Math.round(ox + dw - 5)) * 4 + 3
+    ];
+    const alreadyTransparent = cornerIdxs.filter((idx) => (sample[idx] ?? 255) < 40).length >= 3;
+    if (alreadyTransparent) {
+      segmentedBg = true;
+    } else {
+      const maskObj = await segmentHumanFast(work);
+      const segCv = renderConfidenceMaskToCanvas(work, maskObj, 36, true);
+      // 顔中心付近がちゃんと不透明に残っているか健全性チェック（誤消去防止）
+      const sctx = segCv.getContext('2d');
+      const pr = Math.max(24, Math.round(faceWork.r * 0.6));
+      const px0 = Math.max(0, Math.round(faceWork.x - pr));
+      const py0 = Math.max(0, Math.round(faceWork.y - pr));
+      const pw = Math.min(WORK_SIZE - px0, pr * 2);
+      const ph = Math.min(WORK_SIZE - py0, pr * 2);
+      if (pw > 8 && ph > 8) {
+        const pd = sctx.getImageData(px0, py0, pw, ph).data;
+        let opaque = 0;
+        let total = 0;
+        for (let i = 3; i < pd.length; i += 16) {
+          total++;
+          if (pd[i] > 120) opaque++;
+        }
+        if (total > 0 && opaque / total >= 0.35) {
+          sourceForCrop = segCv;
+          segmentedBg = true;
+        } else {
+          segCv.width = 0;
+          segCv.height = 0;
+        }
+      } else {
+        segCv.width = 0;
+        segCv.height = 0;
+      }
+    }
+  } catch (_) {
+    // セグメンテーション不可時は安全に頭部楕円フォールバック
+  }
+
+  const faceCanvas = extractFaceOvalCanvas(sourceForCrop, faceWork, outSize, { segmentedBg });
+  if (sourceForCrop !== work) {
+    sourceForCrop.width = 0;
+    sourceForCrop.height = 0;
   }
   work.width = 0;
   work.height = 0;
 
-  if (!faceRegion) {
-    faceRegion = {
-      x: sw * 0.5,
-      y: sh * 0.38,
-      r: Math.min(sw, sh) * 0.24,
-      normalized: false
-    };
-  }
-  const faceCanvas = extractFaceOvalCanvas(img, faceRegion, outSize);
   const faceDataUrl = faceCanvas.toDataURL('image/png');
-  return { faceCanvas, faceDataUrl, detectedBy };
+  return { faceCanvas, faceDataUrl, detectedBy, segmentedBg };
 }
 
 /**
- * v14.9 元の全身ボディCanvasの「顔の位置だけ」へ変顔パーツCanvasを合成する
- * 体のポーズ・シルエット・当たり判定は1ミリも変えず、顔だけが変顔に変化する！
+ * v17.3 元の全身ボディCanvasの「首から上（髪＋顔）」を変顔パーツCanvasへ自然差し替え合成する
+ * 体のポーズ・シルエット・当たり判定は維持しつつ、元の髪が後ろからはみ出ないよう頭部を入れ替え！
  */
 export function composeBodyWithHurtFace(bodyCanvas, hurtFaceCanvas, bodyFaceRegion) {
   const bw = bodyCanvas?.naturalWidth || bodyCanvas?.width || WORK_SIZE;
@@ -1214,16 +1319,30 @@ export function composeBodyWithHurtFace(bodyCanvas, hurtFaceCanvas, bodyFaceRegi
     fr = bodyFaceRegion.r * scaleToBody;
   }
 
-  // 元の顔領域を過不足なく覆うサイズ（extractFaceOvalCanvas の cropHalf=1.15r に対応）
-  const drawSize = Math.max(24, fr * 2.32);
+  const cropHalfRatio = Number(hurtFaceCanvas._cropHalfRatio) || HEAD_CROP_HALF_RATIO;
+  const drawSize = Math.max(24, fr * cropHalfRatio * 2);
   const bodyAngleDeg = (bodyFaceRegion && typeof bodyFaceRegion.angleDeg === 'number' && Number.isFinite(bodyFaceRegion.angleDeg))
     ? Math.max(-35, Math.min(35, bodyFaceRegion.angleDeg))
     : 0;
+
   ctx.save();
-  // ボディ側の顔の傾きに合わせて変顔パーツも自然に回転フィット！
   ctx.translate(fx, fy);
   if (Math.abs(bodyAngleDeg) > 1.5) {
     ctx.rotate((bodyAngleDeg * Math.PI) / 180);
+  }
+  // 髪込み頭部パーツで差し替える際は、元の頭・髪が後ろからはみ出ないよう首から上を綺麗にクリア！
+  if (hurtFaceCanvas._hasFullHead) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    const clearG = ctx.createRadialGradient(0, -fr * 0.22, fr * 0.88, 0, -fr * 0.22, fr * 1.48);
+    clearG.addColorStop(0, 'rgba(0,0,0,1)');
+    clearG.addColorStop(0.76, 'rgba(0,0,0,1)');
+    clearG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = clearG;
+    ctx.beginPath();
+    ctx.arc(0, -fr * 0.22, fr * 1.50, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   ctx.drawImage(hurtFaceCanvas, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
   ctx.restore();
