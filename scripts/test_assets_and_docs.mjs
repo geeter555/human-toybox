@@ -289,19 +289,25 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   const hasNoNormGuard = /renderLiveBorderBackdrop[\s\S]*?addHighResStickerBorder\([^)]*\{\s*normalizeBounds:\s*false\s*\}/.test(cutoutSrc);
   const hasPortraitFaceGuard = cutoutSrc.includes('portraitMode: true') && cutoutSrc.includes('const maxFaceRadius = portraitMode ? 460 : 210');
   const hasHurtCamBtns =
+    indexHtml.includes('id="btn-body-cam-cutout"') &&
     indexHtml.includes('id="btn-hurt-cam-cutout"') &&
     indexHtml.includes('id="btn-hurt-cam-deck"') &&
     indexHtml.includes('id="btn-edit-hurt-face-cutout"') &&
     indexHtml.includes('id="btn-hurt-edit-deck"') &&
+    indexHtml.includes('id="hurt-choice-modal"') &&
+    indexHtml.includes('id="deck-customize-modal"') &&
+    indexHtml.includes('id="deck-rename-modal"') &&
+    !indexHtml.includes('id="cutout-mobile-tabs"') &&
+    !indexHtml.includes('id="btn-detail-reedit"') &&
     indexHtml.includes('id="btn-instant-shutter"') &&
     indexHtml.includes('id="selfie-bust-hint"') &&
     !indexHtml.includes('id="selfie-face-guide"') &&
     mainJs.includes("openLiveCameraModal('hurt-cutout')") &&
     mainJs.includes("openLiveCameraModal('hurt-deck')") &&
-    mainJs.includes('openCutoutHurtFaceInPhotoEditor') &&
-    mainJs.includes('openDeckHurtFaceInPhotoEditor');
+    mainJs.includes('openHurtChoiceModal') &&
+    mainJs.includes('openDeckCustomizeModal');
   check(
-    'v17.1〜v17.4 二重重なり防止 ＆ 変顔カメラ撮影・髪込み首上抽出・変顔詳細編集(作成/デッキ両対応)完備',
+    'v17.1〜v17.5 二重重なり防止・変顔2択・作成1画面縦並び・デッキカスタマイズモーダル＆名前変更完備',
     hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns,
     `noNormGuard=${hasNoNormGuard}, portraitFace=${hasPortraitFaceGuard}, hurtCamBtns=${hasHurtCamBtns}`
   );

@@ -1123,14 +1123,7 @@ input, select, button {
     transform: translateY(-1px);
   }
 
-  /* 選択中タブのパネルのみ表示（PCではdisplay:blockのまま全表示！） */
-  .cutout-tools-col[data-active-tab="capture"] [data-cutout-tab]:not([data-cutout-tab="capture"]),
-  .cutout-tools-col[data-active-tab="cut"]     [data-cutout-tab]:not([data-cutout-tab="cut"]),
-  .cutout-tools-col[data-active-tab="face"]    [data-cutout-tab]:not([data-cutout-tab="face"]),
-  .cutout-tools-col[data-active-tab="border"]  [data-cutout-tab]:not([data-cutout-tab="border"]),
-  .cutout-tools-col[data-active-tab="save"]    [data-cutout-tab]:not([data-cutout-tab="save"]) {
-    display: none;
-  }
+  /* v17.5: キャラ作成画面はタブ制廃止・1画面縦並び完結 */
 }
 
 /* 5. KO 顔ズーム白黒ストップモーション（チーン…「完」） */

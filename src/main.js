@@ -21,7 +21,9 @@ import { GUIDE_CATEGORIES } from './guide_data.js';
 import { renderControlCalloutSvg } from './guide_ctrl_diagrams.js';
 import {
   WORK_SIZE,
+  HEAD_CROP_HALF_RATIO,
   DEFAULT_BORDER_OPTS,
+  loadPhotoToHighResCanvas,
   autoCutoutHuman,
   validateCutoutHasSubject,
   segmentHumanFast,
@@ -1662,7 +1664,8 @@ const p2p = new P2PRoomManager({
     [
       'share-modal', 'settings-modal', 'guide-modal', 'context-help-modal',
       'ragdoll-layout-editor-modal', 'quit-match-confirm-modal', 'customize-modal',
-      'what-is-game-modal', 'selfie-timer-modal', 'fourkoma-modal'
+      'what-is-game-modal', 'selfie-timer-modal', 'fourkoma-modal',
+      'hurt-choice-modal', 'deck-rename-modal', 'deck-customize-modal'
     ].forEach((mid) => document.getElementById(mid)?.classList.add('hidden'));
     playMode = 'multi';
     selectedGame = mode;
@@ -1922,15 +1925,28 @@ function triggerNativeCameraFallback(purpose) {
       return;
     }
   }
-  document.getElementById('camera-input')?.click();
+  const bCam = document.getElementById('camera-input');
+  if (bCam) {
+    bCam.dataset.purpose = purpose || 'body';
+    bCam.value = '';
+    bCam.click();
+  }
 }
 
 async function openLiveCameraModal(purpose = 'body') {
   selfieCapturePurpose = purpose;
   const isHurt = purpose === 'hurt-cutout' || purpose === 'hurt-deck';
+  const isAct = typeof purpose === 'string' && purpose.startsWith('act-deck:');
   const titleEl = document.getElementById('selfie-modal-title');
   if (titleEl) {
-    titleEl.textContent = isHurt ? '変顔を撮影（顔だけ自動切り取り）' : '3秒タイマー全身撮影';
+    if (isHurt) {
+      titleEl.textContent = '変顔を撮影';
+    } else if (isAct) {
+      const ak = purpose.split(':')[1];
+      titleEl.textContent = `【${ACTION_POSE_LABELS[ak] || ak}】技ポーズを撮影`;
+    } else {
+      titleEl.textContent = '全身を撮影';
+    }
   }
   document.getElementById('selfie-bust-hint')?.classList.toggle('hidden', !isHurt);
   if (isHurt) {
@@ -1976,12 +1992,16 @@ function captureCurrentSelfieFrame() {
     stopSelfieCameraStream();
     document.getElementById('selfie-timer-modal').classList.add('hidden');
     if (!blob) return;
-    const prefix = purpose === 'body' ? 'pose' : 'hurt_face';
+    const prefix = (purpose === 'hurt-cutout' || purpose === 'hurt-deck') ? 'hurt_face' : 'pose';
     const file = new File([blob], `${prefix}_${Date.now()}.png`, { type: 'image/png' });
     if (purpose === 'hurt-cutout') {
-      applyCutoutHurtFaceFile(file);
+      openHurtChoiceModal(file, 'cutout');
     } else if (purpose === 'hurt-deck') {
-      applyDeckHurtFaceFile(file);
+      openHurtChoiceModal(file, 'deck');
+    } else if (purpose === 'body-deck') {
+      applyDeckBodyPhotoFile(file);
+    } else if (typeof purpose === 'string' && purpose.startsWith('act-deck:')) {
+      applyDeckActionPoseFile(purpose.split(':')[1], file);
     } else {
       processSelectedPhoto(file);
     }
@@ -2032,13 +2052,63 @@ function stopSelfieCameraStream() {
 }
 
 document.getElementById('btn-open-timer-cam')?.addEventListener('click', () => openLiveCameraModal('body'));
+document.getElementById('btn-body-cam-cutout')?.addEventListener('click', () => {
+  playSE('pop', 0.78);
+  openLiveCameraModal('body');
+});
 document.getElementById('btn-hurt-cam-cutout')?.addEventListener('click', () => {
   playSE('pop', 0.78);
   openLiveCameraModal('hurt-cutout');
 });
 document.getElementById('btn-hurt-cam-deck')?.addEventListener('click', () => {
+  closeDeckCustomizeModal();
   playSE('pop', 0.78);
   openLiveCameraModal('hurt-deck');
+});
+
+// 変顔撮影・選択後の2択モーダル（「自動で切り取る」vs「自分で編集する」）
+let pendingHurtChoice = null; // { file, targetMode: 'cutout'|'deck', objectUrl }
+
+function openHurtChoiceModal(file, targetMode = 'cutout') {
+  if (!file) return;
+  closeHurtChoiceModal();
+  const objectUrl = URL.createObjectURL(file);
+  pendingHurtChoice = { file, targetMode, objectUrl };
+  const img = document.getElementById('hurt-choice-preview-img');
+  if (img) img.src = objectUrl;
+  document.getElementById('hurt-choice-modal')?.classList.remove('hidden');
+}
+
+function closeHurtChoiceModal() {
+  if (pendingHurtChoice?.objectUrl) {
+    try { URL.revokeObjectURL(pendingHurtChoice.objectUrl); } catch (_) {}
+  }
+  pendingHurtChoice = null;
+  document.getElementById('hurt-choice-modal')?.classList.add('hidden');
+}
+
+document.getElementById('btn-close-hurt-choice')?.addEventListener('click', closeHurtChoiceModal);
+document.getElementById('hurt-choice-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'hurt-choice-modal') closeHurtChoiceModal();
+});
+document.getElementById('btn-hurt-choice-auto')?.addEventListener('click', async () => {
+  if (!pendingHurtChoice) return;
+  const { file, targetMode } = pendingHurtChoice;
+  closeHurtChoiceModal();
+  playSE('pop', 0.8);
+  if (targetMode === 'deck') {
+    await applyDeckHurtFaceFile(file);
+  } else {
+    await applyCutoutHurtFaceFile(file);
+  }
+});
+document.getElementById('btn-hurt-choice-manual')?.addEventListener('click', async () => {
+  if (!pendingHurtChoice) return;
+  const { file, targetMode } = pendingHurtChoice;
+  closeHurtChoiceModal();
+  closeDeckCustomizeModal();
+  playSE('pop', 0.8);
+  await openManualHurtPhotoInEditor(file, targetMode);
 });
 
 document.getElementById('btn-close-timer-cam').addEventListener('click', () => {
@@ -4036,8 +4106,10 @@ function renderFullDeckScreen() {
     const spCard = document.getElementById('detail-sp-type-card');
     if (spCard) {
       const spProf = getFighterSpProfile(target);
+      const TYPE_NAME_MAP = { power: 'POWER', weight: 'WEIGHT', speed: 'SPEED', spin: 'ROLL' };
       spCard.style.setProperty('--sp-accent', spProf.color);
-      spCard.innerHTML = `<div class="dsp-head"><span class="dsp-pill">${spProf.statLabel}</span><strong>必殺：${spProf.name}</strong></div><small>${spProf.desc}</small>`;
+      const typeNameEl = document.getElementById('detail-type-name');
+      if (typeNameEl) typeNameEl.textContent = TYPE_NAME_MAP[spProf.id] || 'POWER';
     }
 
     // GAME 03 カスタム技ポーズ（殴る・蹴る・ガード）サムネイル更新
@@ -4187,32 +4259,175 @@ async function applyDeckHurtFaceFile(file) {
   }
 }
 
-document.getElementById('deck-hurt-face-input')?.addEventListener('change', async (e) => {
+document.getElementById('deck-hurt-face-input')?.addEventListener('change', (e) => {
   const inputEl = e.target;
   const file = inputEl.files?.[0];
+  inputEl.value = '';
   if (!file) return;
-  try {
-    await applyDeckHurtFaceFile(file);
-  } finally {
-    inputEl.value = '';
-  }
+  closeDeckCustomizeModal();
+  openHurtChoiceModal(file, 'deck');
 });
 document.getElementById('btn-hurt-edit-deck')?.addEventListener('click', () => {
+  closeDeckCustomizeModal();
   playSE('pop', 0.8);
   openDeckHurtFaceInPhotoEditor(detailIdx);
 });
-document.getElementById('btn-detail-rename').addEventListener('click', async () => {
+
+// デッキ：名前変更ポップアップ
+function openDeckRenameModal() {
   const target = deck[detailIdx];
-  const val = document.getElementById('detail-rename-input').value.trim();
-  if (!target || !val) return;
+  if (!target) return;
+  const modal = document.getElementById('deck-rename-modal');
+  const inp = document.getElementById('detail-rename-input');
+  if (inp) inp.value = target.title || '';
+  modal?.classList.remove('hidden');
+  setTimeout(() => {
+    if (inp) { inp.focus(); inp.select(); }
+  }, 40);
+}
+function closeDeckRenameModal() {
+  document.getElementById('deck-rename-modal')?.classList.add('hidden');
+}
+async function confirmDeckRename() {
+  const target = deck[detailIdx];
+  const val = document.getElementById('detail-rename-input')?.value?.trim();
+  if (!target || !val) {
+    showShareToast('キャラ名を入力してください！');
+    return;
+  }
   target.title = val;
-  await saveDeck(deck);
+  closeDeckRenameModal();
   renderFullDeckScreen();
+  playSE('confirm', 0.8);
+  showShareToast(`キャラ名を「${val}」に変更しました！`);
+  try {
+    await saveDeck(deck);
+    if (p2p.isOnline() && detailIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+  } catch (err) {
+    console.warn('confirmDeckRename saveDeck error:', err);
+  }
+}
+document.getElementById('btn-open-rename-modal')?.addEventListener('click', () => {
+  playSE('pop', 0.78);
+  openDeckRenameModal();
 });
-document.getElementById('btn-detail-reedit')?.addEventListener('click', () => {
-  returnScreenFromCutout = 'screen-deck';
-  openCutoutEditor(detailIdx);
+document.getElementById('btn-close-rename-modal')?.addEventListener('click', closeDeckRenameModal);
+document.getElementById('btn-cancel-rename-modal')?.addEventListener('click', closeDeckRenameModal);
+document.getElementById('deck-rename-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'deck-rename-modal') closeDeckRenameModal();
 });
+document.getElementById('btn-detail-rename')?.addEventListener('click', confirmDeckRename);
+document.getElementById('detail-rename-input')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    confirmDeckRename();
+  }
+});
+
+// デッキ：「キャラをカスタマイズ」統合モーダル（全身を編集／変顔を編集／技ポーズを編集）
+function openDeckCustomizeModal() {
+  const target = deck[detailIdx];
+  if (!target) return;
+  const titleEl = document.getElementById('deck-customize-modal-title');
+  if (titleEl) titleEl.textContent = `「${target.title}」をカスタマイズ`;
+  const hasHurt = Boolean(target.hurtDataUrl || target.hurtImg || target.hurtCanvas);
+  const hurtEditBtn = document.getElementById('btn-hurt-edit-deck');
+  if (hurtEditBtn) hurtEditBtn.disabled = !hasHurt;
+  ACTION_POSE_KEYS.forEach((actKey) => {
+    const clearBtn = document.getElementById(`btn-deck-act-clear-${actKey}`);
+    if (clearBtn) clearBtn.disabled = !target.actionDataUrls?.[actKey];
+  });
+  document.getElementById('deck-customize-modal')?.classList.remove('hidden');
+}
+function closeDeckCustomizeModal() {
+  document.getElementById('deck-customize-modal')?.classList.add('hidden');
+}
+document.getElementById('btn-open-deck-customize')?.addEventListener('click', () => {
+  playSE('pop', 0.8);
+  openDeckCustomizeModal();
+});
+document.getElementById('btn-close-deck-customize')?.addEventListener('click', closeDeckCustomizeModal);
+document.getElementById('deck-customize-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'deck-customize-modal') closeDeckCustomizeModal();
+});
+document.getElementById('btn-cust-body-edit')?.addEventListener('click', () => {
+  closeDeckCustomizeModal();
+  playSE('pop', 0.8);
+  openDeckBodyInPhotoEditor(detailIdx);
+});
+document.getElementById('btn-cust-body-recam')?.addEventListener('click', () => {
+  closeDeckCustomizeModal();
+  playSE('pop', 0.8);
+  openLiveCameraModal('body-deck');
+});
+document.getElementById('deck-body-photo-input')?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  closeDeckCustomizeModal();
+  await applyDeckBodyPhotoFile(file);
+});
+
+async function applyDeckBodyPhotoFile(file) {
+  const target = deck[detailIdx];
+  if (!file || !target) return;
+  try {
+    showShareToast('全身写真をAI切り抜きしています...');
+    const res = await autoCutoutHuman(file);
+    const check = validateCutoutHasSubject(res.cutCanvas, res.engine);
+    if (!check.ok) {
+      if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
+      if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
+      playSE('buzz', 0.85);
+      showShareToast(check.message || '人物を検出できませんでした。別の写真でお試しください！');
+      return;
+    }
+    let bodySrc = res.cutCanvas;
+    let bodyFaceDet = null;
+    try { bodyFaceDet = await detectFaceRegionSmart(res.originalCanvas, res.cutCanvas); } catch (_) {}
+    if (target.censorMeta && target.censorMeta.mode && target.censorMeta.mode !== 'none' && bodyFaceDet) {
+      bodySrc = bakeFaceCensorToNewCanvas(res.cutCanvas, {
+        ...target.censorMeta,
+        x: bodyFaceDet.x,
+        y: bodyFaceDet.y,
+        r: bodyFaceDet.r
+      });
+    }
+    const built = buildStickerAndStats(bodySrc, {
+      id: target.id,
+      customTitle: target.title,
+      allowShare: target.allowShare !== false,
+      borderOpts: target.borderOpts || DEFAULT_BORDER_OPTS,
+      quips: target.quips,
+      faceBox: bodyFaceDet || target.faceBox || null,
+      censorMeta: target.censorMeta || null
+    });
+    if (bodySrc !== res.cutCanvas) { bodySrc.width = 0; bodySrc.height = 0; }
+    if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
+    if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
+
+    target.dataUrl = built.dataUrl;
+    target.img = built.img;
+    target.canvas = built.canvas;
+    target.cleanDataUrl = built.cleanDataUrl;
+    target.cleanImg = built.cleanImg;
+    target.cleanCanvas = built.cleanCanvas;
+    target.stats = built.stats;
+    target.hull = built.hull;
+    target.poseReason = built.poseReason;
+    target.faceBox = built.faceBox;
+    showingHurtPreview = false;
+    await saveDeck(deck);
+    if (p2p.isOnline() && detailIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+    renderFullDeckScreen();
+    playSE('confirm', 0.85);
+    showShareToast(`「${target.title}」の全身写真を更新しました！`);
+  } catch (err) {
+    console.warn('[ApplyDeckBodyPhoto]', err);
+    playSE('buzz', 0.85);
+    showShareToast('全身写真の読み込みに失敗しました。別の写真でお試しください！');
+  }
+}
 
 // GAME 03 カスタム技ポーズ6枠（弱攻撃・強攻撃・ガード・弱タメ・強タメ・SP必殺）写真登録・詳細編集・解除
 const ACTION_POSE_LABELS = {
@@ -4224,7 +4439,7 @@ const ACTION_POSE_LABELS = {
   sp: 'SP必殺'
 };
 let actionPoseEditContext = null; // null | { fighterIdx, actKey }
-let hurtFaceEditContext = null;   // null | { mode: 'cutout', isFaceOnly, bodyBackup } | { mode: 'deck', fighterIdx }
+let hurtFaceEditContext = null;   // null | { mode: 'cutout'|'cutout-manual'|'deck'|'deck-manual'|'deck-body', isFaceOnly?, fighterIdx?, bodyBackup? }
 
 function cloneCanvasToWork(srcCanvas) {
   if (!srcCanvas) return null;
@@ -4236,6 +4451,98 @@ function cloneCanvasToWork(srcCanvas) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(srcCanvas, 0, 0, WORK_SIZE, WORK_SIZE);
   return c;
+}
+
+// 手動編集スタジオで残した不透明ピクセルを中央フィットした 256x256 頭部パーツへ変換
+function packManualEditedCanvasToHeadPart(srcCanvas, outSize = 256) {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const d = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      if (d[(y * w + x) * 4 + 3] > 28) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  const out = document.createElement('canvas');
+  out.width = outSize;
+  out.height = outSize;
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if (maxX > minX + 4 && maxY > minY + 4) {
+    const bw = maxX - minX + 2;
+    const bh = maxY - minY + 2;
+    const sc = Math.min((outSize * 0.86) / bw, (outSize * 0.86) / bh);
+    const dw = bw * sc;
+    const dh = bh * sc;
+    ctx.drawImage(srcCanvas, minX, minY, bw, bh, (outSize - dw) * 0.5, (outSize - dh) * 0.5, dw, dh);
+  } else {
+    ctx.drawImage(srcCanvas, 0, 0, outSize, outSize);
+  }
+  out._cropHalfRatio = 1.65;
+  out._hasFullHead = true;
+  return out;
+}
+
+async function openManualHurtPhotoInEditor(file, targetMode = 'cutout') {
+  try {
+    const rawWork = await loadPhotoToHighResCanvas(file);
+    let bodyBackup = null;
+    if (targetMode === 'cutout') {
+      bodyBackup = {
+        cut: cloneCanvasToWork(cutoutCanvas),
+        orig: cloneCanvasToWork(originalPhotoCanvas),
+        initCut: cloneCanvasToWork(initialAICutCanvas),
+        masterCut: cloneCanvasToWork(masterInitialCutCanvas),
+        masterOrig: cloneCanvasToWork(masterInitialOrigCanvas),
+        maskObj: currentMaskObj,
+        censor: { ...faceCensorState }
+      };
+    }
+    cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+    cutoutCtx.drawImage(rawWork, 0, 0);
+    originalPhotoCanvas = rawWork;
+    initialAICutCanvas = cloneCanvasToWork(rawWork);
+    masterInitialCutCanvas = cloneCanvasToWork(rawWork);
+    masterInitialOrigCanvas = cloneCanvasToWork(rawWork);
+    currentMaskObj = null;
+    faceCensorState = { mode: 'none', x: WORK_SIZE / 2, y: WORK_SIZE / 2, r: 160, blockSize: 24, angleDeg: 0, autoDetected: false };
+    hurtFaceEditContext = targetMode === 'deck'
+      ? { mode: 'deck-manual', fighterIdx: detailIdx }
+      : { mode: 'cutout-manual', isFaceOnly: true, bodyBackup };
+    openPhotoEditorStudio('cut', '変顔を手動編集中！消しゴム・AI切抜・サイズ回転で顔（髪込み）だけ残して「編集完了」を押そう');
+  } catch (err) {
+    console.warn('[OpenManualHurtEditor]', err);
+    playSE('buzz', 0.85);
+    showShareToast('変顔写真の読み込みに失敗しました。別の写真でお試しください！');
+  }
+}
+
+async function openDeckBodyInPhotoEditor(fighterIdx) {
+  const target = deck[fighterIdx];
+  if (!target) return;
+  const bodyDrawable = getFighterCleanDrawable(target) || getFighterDrawable(target, false);
+  if (!bodyDrawable) {
+    showShareToast('キャラ画像が見つかりませんでした。');
+    return;
+  }
+  const baseCv = cloneCanvasToWork(bodyDrawable);
+  cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
+  cutoutCtx.drawImage(baseCv, 0, 0);
+  originalPhotoCanvas = baseCv;
+  initialAICutCanvas = cloneCanvasToWork(baseCv);
+  masterInitialCutCanvas = cloneCanvasToWork(baseCv);
+  masterInitialOrigCanvas = cloneCanvasToWork(baseCv);
+  currentMaskObj = null;
+  faceCensorState = { mode: 'none', x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.25), r: 96, blockSize: 24, angleDeg: 0, autoDetected: false };
+  hurtFaceEditContext = { mode: 'deck-body', fighterIdx };
+  openPhotoEditorStudio('cut', `「${target.title}」の全身を詳細編集中！切り抜き修正・顔隠し・サイズ回転ができます`);
 }
 
 async function openDeckHurtFaceInPhotoEditor(fighterIdx) {
@@ -4356,57 +4663,61 @@ async function openActionPoseInPhotoEditor(fighterIdx, actKey) {
   }
 }
 
+async function applyDeckActionPoseFile(actKey, file) {
+  const target = deck[detailIdx];
+  if (!file || !target) return;
+  const label = ACTION_POSE_LABELS[actKey] || actKey;
+  showShareToast(`「${label}」ポーズをAI切り抜き中…`);
+  try {
+    const res = await autoCutoutHuman(file);
+    const check = validateCutoutHasSubject(res.cutCanvas, res.engine);
+    if (!check.ok) {
+      if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
+      if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
+      showShareToast(check.message || '人物・被写体を検出できませんでした。別の写真でお試しください！');
+      return;
+    }
+    const sticker = await buildActionPoseSticker(res.cutCanvas, currentEditorBorderOpts());
+    if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
+    if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
+    if (!target.actionDataUrls) target.actionDataUrls = {};
+    if (!target.actionImgs) target.actionImgs = {};
+    target.actionDataUrls[actKey] = sticker.dataUrl;
+    target.actionImgs[actKey] = sticker.img;
+    await saveDeck(deck);
+    renderFullDeckScreen();
+    playSE('confirm', 0.8);
+    showShareToast(`「${target.title}」の【${label}】技ポーズを登録しました！`);
+  } catch (err) {
+    console.warn('[ActionPoseUpload]', err);
+    showShareToast('技ポーズの切り抜きに失敗しました。別の写真でお試しください。');
+  }
+}
+
 ACTION_POSE_KEYS.forEach((actKey) => {
   const fileEl = document.getElementById(`deck-act-file-${actKey}`);
   const editBtn = document.getElementById(`btn-deck-act-edit-${actKey}`);
+  const camBtn = document.getElementById(`btn-deck-act-cam-${actKey}`);
   const clearBtn = document.getElementById(`btn-deck-act-clear-${actKey}`);
 
   editBtn?.addEventListener('click', () => {
+    closeDeckCustomizeModal();
     playSE('pop', 0.8);
     openActionPoseInPhotoEditor(detailIdx, actKey);
+  });
+
+  camBtn?.addEventListener('click', () => {
+    closeDeckCustomizeModal();
+    playSE('pop', 0.8);
+    openLiveCameraModal(`act-deck:${actKey}`);
   });
 
   fileEl?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    const target = deck[detailIdx];
-    if (!file || !target) return;
-
-    const label = ACTION_POSE_LABELS[actKey] || actKey;
-    showShareToast(`「${label}」ポーズをAI切り抜き中…`);
-    try {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const fr = new FileReader();
-        fr.onload = () => resolve(fr.result);
-        fr.onerror = reject;
-        fr.readAsDataURL(file);
-      });
-      const img = await new Promise((resolve, reject) => {
-        const im = new Image();
-        im.onload = () => resolve(im);
-        im.onerror = reject;
-        im.src = dataUrl;
-      });
-      const res = await autoCutoutHuman(file);
-      const check = validateCutoutHasSubject(res.cutCanvas, res.engine);
-      if (!check.ok) {
-        showShareToast(check.message || '人物・被写体を検出できませんでした。別の写真でお試しください！');
-        return;
-      }
-      const sticker = await buildActionPoseSticker(res.cutCanvas, currentEditorBorderOpts());
-      if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
-      if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
-      if (!target.actionDataUrls) target.actionDataUrls = {};
-      if (!target.actionImgs) target.actionImgs = {};
-      target.actionDataUrls[actKey] = sticker.dataUrl;
-      target.actionImgs[actKey] = sticker.img;
-      await saveDeck(deck);
-      renderFullDeckScreen();
-      showShareToast(`「${target.title}」の【${label}】技ポーズを登録しました！`);
-    } catch (err) {
-      console.warn('[ActionPoseUpload]', err);
-      showShareToast('技ポーズの切り抜きに失敗しました。別の写真でお試しください。');
-    }
+    if (!file) return;
+    closeDeckCustomizeModal();
+    await applyDeckActionPoseFile(actKey, file);
   });
 
   clearBtn?.addEventListener('click', async () => {
@@ -4416,7 +4727,8 @@ ACTION_POSE_KEYS.forEach((actKey) => {
     if (target.actionImgs) delete target.actionImgs[actKey];
     await saveDeck(deck);
     renderFullDeckScreen();
-    showShareToast(`【${ACTION_POSE_LABELS[actKey]}】技ポーズを解除（骨格自動変形に戻しました）`);
+    clearBtn.disabled = true;
+    showShareToast(`【${ACTION_POSE_LABELS[actKey]}】技ポーズを解除（自動変形に戻しました）`);
   });
 });
 document.getElementById('btn-detail-delete').addEventListener('click', async () => {
@@ -4720,18 +5032,26 @@ async function closePhotoEditorStudio(applyChanges = true) {
   transformBaseCutCanvas = null;
   transformBaseOrigCanvas = null;
 
-  // 変顔の詳細編集モードから戻る場合（作成画面・デッキ画面の両対応！）
+  // 変顔／デッキ全身の詳細編集モードから戻る場合（作成画面・デッキ画面・手動切抜の全対応！）
   if (hurtFaceEditContext) {
     const hCtx = hurtFaceEditContext;
     hurtFaceEditContext = null;
 
-    if (hCtx.mode === 'cutout') {
+    if (hCtx.mode === 'cutout' || hCtx.mode === 'cutout-manual') {
       if (applyChanges) {
         const hasFaceCensor = faceCensorState.mode && faceCensorState.mode !== 'none';
         const finalSrc = hasFaceCensor
           ? bakeFaceCensorToNewCanvas(cutoutCanvas, faceCensorState)
           : cutoutCanvas;
-        if (hCtx.isFaceOnly) {
+        if (hCtx.mode === 'cutout-manual') {
+          const outFace = packManualEditedCanvasToHeadPart(finalSrc, 256);
+          if (hurtFaceOnlySource) { hurtFaceOnlySource.width = 0; hurtFaceOnlySource.height = 0; }
+          if (hurtFaceOrigSource) { hurtFaceOrigSource.width = 0; hurtFaceOrigSource.height = 0; }
+          hurtFaceOnlySource = outFace;
+          hurtFaceOrigSource = originalPhotoCanvas ? cloneCanvasToWork(originalPhotoCanvas) : null;
+          hurtCutoutSource = null;
+          syncHurtFaceUI('手動編集済', outFace.toDataURL('image/png'));
+        } else if (hCtx.isFaceOnly) {
           const outFace = document.createElement('canvas');
           outFace.width = 256;
           outFace.height = 256;
@@ -4739,7 +5059,7 @@ async function closePhotoEditorStudio(applyChanges = true) {
           octx.imageSmoothingEnabled = true;
           octx.imageSmoothingQuality = 'high';
           octx.drawImage(finalSrc, 0, 0, 256, 256);
-          outFace._cropHalfRatio = hurtFaceOnlySource?._cropHalfRatio || 1.80;
+          outFace._cropHalfRatio = hurtFaceOnlySource?._cropHalfRatio || HEAD_CROP_HALF_RATIO;
           outFace._hasFullHead = true;
           if (hurtFaceOnlySource) { hurtFaceOnlySource.width = 0; hurtFaceOnlySource.height = 0; }
           hurtFaceOnlySource = outFace;
@@ -4754,7 +5074,7 @@ async function closePhotoEditorStudio(applyChanges = true) {
           finalSrc.width = 0; finalSrc.height = 0;
         }
         playSE('confirm', 0.8);
-        showShareToast('変顔の詳細編集を反映しました！');
+        showShareToast('変顔の編集を反映しました！');
       }
       // 退避していたキャラ本体一式を完全に復元！
       const bk = hCtx.bodyBackup;
@@ -4772,6 +5092,100 @@ async function closePhotoEditorStudio(applyChanges = true) {
       refreshLiveBorderAndStats();
       showScreen('screen-cutout');
       requestAnimationFrame(() => fitPoseGachaOneLine());
+      return;
+    }
+
+    if (hCtx.mode === 'deck-manual') {
+      if (applyChanges) {
+        const target = deck[hCtx.fighterIdx];
+        if (target) {
+          const hasFaceCensor = faceCensorState.mode && faceCensorState.mode !== 'none';
+          const finalSrc = hasFaceCensor
+            ? bakeFaceCensorToNewCanvas(cutoutCanvas, faceCensorState)
+            : cutoutCanvas;
+          const headPart = packManualEditedCanvasToHeadPart(finalSrc, 256);
+          if (finalSrc !== cutoutCanvas) { finalSrc.width = 0; finalSrc.height = 0; }
+          const bodySrc = getFighterCleanDrawable(target) || getFighterDrawable(target, false);
+          if (bodySrc) {
+            const bodyWork = cloneCanvasToWork(bodySrc);
+            const bodyFaceDet = await detectFaceRegionSmart(bodyWork, bodyWork);
+            const composed = composeBodyWithHurtFace(bodyWork, headPart, bodyFaceDet);
+            bodyWork.width = 0; bodyWork.height = 0;
+            headPart.width = 0; headPart.height = 0;
+            let finalHurtCanvas = composed;
+            if (target.censorMeta && target.censorMeta.mode && target.censorMeta.mode !== 'none') {
+              finalHurtCanvas = bakeFaceCensorToNewCanvas(composed, {
+                ...target.censorMeta,
+                x: bodyFaceDet.x,
+                y: bodyFaceDet.y,
+                r: bodyFaceDet.r
+              });
+              composed.width = 0; composed.height = 0;
+            }
+            const tempBuilt = buildStickerAndStats(finalHurtCanvas, {
+              borderOpts: target.borderOpts || DEFAULT_BORDER_OPTS,
+              censorMeta: target.censorMeta || null
+            });
+            finalHurtCanvas.width = 0; finalHurtCanvas.height = 0;
+            target.hurtDataUrl = tempBuilt.dataUrl;
+            target.hurtImg = tempBuilt.img;
+            target.hurtCanvas = tempBuilt.canvas;
+            target.cleanHurtDataUrl = tempBuilt.cleanDataUrl;
+            target.cleanHurtImg = tempBuilt.cleanImg;
+            target.cleanHurtCanvas = tempBuilt.cleanCanvas;
+            showingHurtPreview = true;
+            await saveDeck(deck);
+            if (p2p.isOnline() && hCtx.fighterIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+            playSE('confirm', 0.85);
+            showShareToast(`「${target.title}」の手動編集変顔を合成して保存しました！`);
+          }
+        }
+      }
+      renderFullDeckScreen();
+      showScreen('screen-deck');
+      return;
+    }
+
+    if (hCtx.mode === 'deck-body') {
+      if (applyChanges) {
+        const target = deck[hCtx.fighterIdx];
+        if (target) {
+          const hasFaceCensor = faceCensorState.mode && faceCensorState.mode !== 'none';
+          const finalSrc = hasFaceCensor
+            ? bakeFaceCensorToNewCanvas(cutoutCanvas, faceCensorState)
+            : cutoutCanvas;
+          let detectedFace = null;
+          try { detectedFace = await detectFaceRegionSmart(finalSrc, finalSrc); } catch (_) {}
+          const built = buildStickerAndStats(finalSrc, {
+            id: target.id,
+            customTitle: target.title,
+            allowShare: target.allowShare !== false,
+            borderOpts: target.borderOpts || DEFAULT_BORDER_OPTS,
+            quips: target.quips,
+            faceBox: detectedFace || target.faceBox || null,
+            censorMeta: hasFaceCensor ? { ...faceCensorState } : (target.censorMeta || null)
+          });
+          if (finalSrc !== cutoutCanvas) { finalSrc.width = 0; finalSrc.height = 0; }
+          target.dataUrl = built.dataUrl;
+          target.img = built.img;
+          target.canvas = built.canvas;
+          target.cleanDataUrl = built.cleanDataUrl;
+          target.cleanImg = built.cleanImg;
+          target.cleanCanvas = built.cleanCanvas;
+          target.stats = built.stats;
+          target.hull = built.hull;
+          target.poseReason = built.poseReason;
+          target.faceBox = built.faceBox;
+          if (hasFaceCensor) target.censorMeta = { ...faceCensorState };
+          showingHurtPreview = false;
+          await saveDeck(deck);
+          if (p2p.isOnline() && hCtx.fighterIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+          playSE('confirm', 0.85);
+          showShareToast(`「${target.title}」の全身詳細編集を保存しました！`);
+        }
+      }
+      renderFullDeckScreen();
+      showScreen('screen-deck');
       return;
     }
 
@@ -5319,7 +5733,20 @@ async function processSelectedPhoto(file) {
   }
 }
 
-document.getElementById('camera-input').addEventListener('change', (e) => processSelectedPhoto(e.target.files?.[0]));
+document.getElementById('camera-input').addEventListener('change', (e) => {
+  const inputEl = e.target;
+  const file = inputEl.files?.[0];
+  const purpose = inputEl.dataset.purpose || 'body';
+  inputEl.dataset.purpose = 'body';
+  if (!file) return;
+  if (purpose === 'body-deck') {
+    applyDeckBodyPhotoFile(file);
+  } else if (purpose.startsWith('act-deck:')) {
+    applyDeckActionPoseFile(purpose.split(':')[1], file);
+  } else {
+    processSelectedPhoto(file);
+  }
+});
 
 // =========================================================
 // 🎲 ムチャぶりお題ポーズガチャ（必ず1行に収まる爆笑バカお題 全36種！）
@@ -6022,27 +6449,20 @@ async function applyCutoutHurtFaceFile(file) {
   }
 }
 
-document.getElementById('hurt-photo-input').addEventListener('change', async (e) => {
+document.getElementById('hurt-photo-input').addEventListener('change', (e) => {
   const inputEl = e.target;
   const file = inputEl.files?.[0];
+  inputEl.value = '';
   if (!file) return;
-  try {
-    await applyCutoutHurtFaceFile(file);
-  } finally {
-    inputEl.value = '';
-  }
+  openHurtChoiceModal(file, 'cutout');
 });
-document.getElementById('hurt-camera-input')?.addEventListener('change', async (e) => {
+document.getElementById('hurt-camera-input')?.addEventListener('change', (e) => {
   const inputEl = e.target;
   const file = inputEl.files?.[0];
-  if (!file) return;
   const purpose = inputEl.dataset.purpose || 'hurt-cutout';
-  try {
-    if (purpose === 'hurt-deck') await applyDeckHurtFaceFile(file);
-    else await applyCutoutHurtFaceFile(file);
-  } finally {
-    inputEl.value = '';
-  }
+  inputEl.value = '';
+  if (!file) return;
+  openHurtChoiceModal(file, purpose === 'hurt-deck' ? 'deck' : 'cutout');
 });
 document.getElementById('btn-edit-hurt-face-cutout')?.addEventListener('click', () => {
   playSE('pop', 0.8);

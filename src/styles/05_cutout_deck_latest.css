@@ -1218,3 +1218,303 @@ img.is-loading-preview {
     padding-bottom: 98px !important;
   }
 }
+
+
+/* =========================================================================
+   v17.5 変顔2択モーダル・作成画面1画面縦並び・デッキ刷新＆カスタマイズモーダル
+   ========================================================================= */
+#deck-customize-modal { z-index: 95; }
+#deck-rename-modal { z-index: 98; }
+#hurt-choice-modal { z-index: 102; }
+#selfie-timer-modal { z-index: 104; }
+
+/* デッキ：キャラ名見出し＋名前＋「名前を変更」1行ヘッダー */
+.fighter-name-header-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding-right: 40px;
+  flex-wrap: nowrap;
+}
+.fighter-name-lbl {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #4f3d7a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.fighter-name-header-row .title-chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fighter-rename-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+}
+
+/* デッキ：「キャラをカスタマイズ」ボタン＋「変顔を見る」切替行 */
+.detail-customize-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  align-items: stretch;
+}
+.detail-customize-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  font-size: 0.84rem;
+}
+.detail-hurt-toggle-btn {
+  width: 100%;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 0.76rem;
+}
+
+/* デッキ：タイプ表示を「タイプ：○○」＋「？」ヘルプの1行スッキリ表示へ */
+.detail-sp-type-card.detail-type-simple-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-top: 8px;
+}
+.detail-type-badge-txt {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #1c103b;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.detail-type-badge-txt b {
+  display: inline-block;
+  background: var(--sp-accent, #ff2a5f);
+  color: #ffffff;
+  font-family: 'Lilita One', sans-serif;
+  letter-spacing: 0.04em;
+  padding: 2px 12px;
+  border-radius: 999px;
+  border: 2px solid #1c103b;
+  font-size: 0.84rem;
+}
+.detail-type-help-btn {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 0.86rem !important;
+}
+
+/* デッキ：格ゲー技ポーズ閲覧専用6枠グリッド（ボタン廃止で超スッキリ） */
+.deck-action-poses-grid.deck-action-poses-readonly {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.deck-action-poses-readonly .deck-act-slot {
+  padding: 6px;
+  gap: 5px;
+}
+.deck-action-poses-readonly .deck-act-preview-box {
+  height: 68px;
+}
+.detail-delete-full-btn {
+  width: 100%;
+  min-height: 38px;
+}
+
+/* キャラ作成画面：1画面縦並び・全身／変顔セクション整理 */
+.cutout-photo-section {
+  display: grid;
+  gap: 8px;
+}
+.cutout-hurt-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 変顔2択モーダル（自動で切り取る vs 自分で編集する） */
+.hurt-choice-card {
+  width: min(94vw, 440px);
+}
+.hurt-choice-preview-wrap {
+  width: 100%;
+  max-height: 260px;
+  border: 3px solid #1c103b;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #f2f8ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hurt-choice-preview-img {
+  width: 100%;
+  max-height: 256px;
+  object-fit: contain;
+  display: block;
+}
+.hurt-choice-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hurt-choice-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 0.88rem;
+}
+
+/* デッキ：名前変更モーダル */
+.deck-rename-card {
+  width: min(92vw, 420px);
+}
+.deck-rename-modal-body {
+  display: grid;
+  gap: 12px;
+}
+.deck-rename-modal-input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 3px solid #1c103b;
+  border-radius: 14px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #1c103b;
+  background: #ffffff;
+}
+.deck-rename-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+  align-items: center;
+}
+.deck-rename-confirm-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* デッキ：「キャラをカスタマイズ」統合モーダル */
+.deck-customize-card {
+  width: min(95vw, 560px);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.deck-cust-section {
+  background: #f5fbff;
+  border: 2.5px solid #1c103b;
+  border-radius: 16px;
+  padding: 11px 12px;
+  display: grid;
+  gap: 8px;
+}
+.deck-cust-sec-title {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #1c103b;
+  border-left: 5px solid #e0115f;
+  padding-left: 8px;
+  line-height: 1.25;
+}
+.deck-cust-btn-row {
+  display: grid;
+  gap: 7px;
+}
+.deck-cust-btn-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.deck-cust-btn-row .mini-pill {
+  width: 100%;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  padding: 6px 6px;
+}
+.deck-cust-poses-list {
+  display: grid;
+  gap: 7px;
+}
+.deck-cust-pose-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 2px solid rgba(28, 16, 59, 0.22);
+  border-radius: 12px;
+  padding: 6px 8px;
+}
+.deck-cust-pose-row .deck-act-badge {
+  text-align: center;
+  white-space: nowrap;
+  font-size: 0.70rem;
+  padding: 3px 4px;
+}
+.deck-cust-pose-btns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.deck-cust-pose-btns .mini-pill {
+  width: 100%;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  padding: 4px 2px;
+}
+
+@media (max-width: 680px) {
+  .fighter-name-header-row {
+    gap: 5px;
+    padding-right: 36px;
+  }
+  .fighter-name-lbl {
+    font-size: 0.68rem;
+  }
+  .fighter-rename-btn {
+    padding: 4px 8px;
+    font-size: 0.68rem;
+  }
+  .detail-customize-btn {
+    font-size: 0.76rem;
+    padding: 6px 8px;
+  }
+  .detail-hurt-toggle-btn {
+    font-size: 0.72rem;
+    padding: 5px 6px;
+  }
+  .deck-cust-pose-row {
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 6px;
+    padding: 5px 6px;
+  }
+  .deck-cust-pose-btns .mini-pill {
+    font-size: clamp(0.58rem, 2.5vw, 0.68rem);
+    padding: 4px 2px;
+  }
+  .deck-cust-btn-row .mini-pill {
+    font-size: clamp(0.66rem, 2.8vw, 0.76rem);
+    padding: 6px 3px;
+  }
+}

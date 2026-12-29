@@ -680,21 +680,20 @@
           <div id="full-deck-grid" class="full-deck-grid"></div>
         </div>
 
-        <!-- 右：選択中キャラの高画質詳細・白フチ変更・名前変更・削除 -->
+        <!-- 右：選択中キャラの高画質詳細・カスタマイズ・吹き出し・削除 -->
         <div class="card-panel has-ctx-help">
-          <button type="button" class="ctx-help-btn" data-help-topic="deck_detail" title="変顔写真の効果・パラメータの見方を見る" aria-label="キャラ詳細のヘルプ">?</button>
+          <button type="button" class="ctx-help-btn" data-help-topic="deck_detail" title="キャラ詳細・カスタマイズの見方を見る" aria-label="キャラ詳細のヘルプ">?</button>
           <div class="fighter-header">
-            <div class="fighter-header-title-row">
+            <div class="fighter-name-header-row">
+              <span class="fighter-name-lbl">キャラ名</span>
               <span id="detail-fighter-title" class="title-chip">手足バタバタ風車</span>
+              <button id="btn-open-rename-modal" class="mini-pill fighter-rename-btn" type="button">名前を変更</button>
             </div>
-            <div class="detail-hurt-actions detail-hurt-actions-4">
-              <button id="btn-toggle-hurt-preview" class="mini-pill" type="button">変顔を見る</button>
-              <button id="btn-hurt-edit-deck" class="mini-pill" type="button" title="登録済みの変顔を詳細編集スタジオで細かく仕上げる">変顔編集</button>
-              <button id="btn-hurt-cam-deck" class="mini-pill" type="button" title="カメラで変顔を撮影して顔だけ自動抽出">変顔を撮影</button>
-              <label class="mini-pill deck-hurt-upload-btn" style="cursor:pointer;" title="変顔写真から顔だけを自動抽出して登録">
-                <input type="file" id="deck-hurt-face-input" accept="image/*" hidden />
-                <span>変顔写真</span>
-              </label>
+            <div class="detail-customize-bar">
+              <button id="btn-open-deck-customize" class="img-btn btn-orange detail-customize-btn" type="button">
+                <span>キャラをカスタマイズ</span>
+              </button>
+              <button id="btn-toggle-hurt-preview" class="mini-pill detail-hurt-toggle-btn" type="button">変顔を見る</button>
             </div>
           </div>
           <div class="detail-stage">
@@ -709,102 +708,57 @@
             <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="d-bar-speed"></i></div><b id="d-val-speed">60</b></div>
             <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="d-bar-spin"></i></div><b id="d-val-spin">60</b></div>
           </div>
-          <div id="detail-sp-type-card" class="detail-sp-type-card"></div>
+          <div id="detail-sp-type-card" class="detail-sp-type-card detail-type-simple-row">
+            <span class="detail-type-badge-txt">タイプ：<b id="detail-type-name">ROLL</b></span>
+            <button type="button" class="ctx-help-btn modal-inline-help-btn detail-type-help-btn" data-help-topic="params" title="4タイプ能力値と特徴のガイドを見る" aria-label="タイプガイドのヘルプ">?</button>
+          </div>
 
-          <!-- GAME 03 ぼこすかタイマンバトル用：カスタム技ポーズ登録（任意・未登録技は1枚写真から骨格自動変形） -->
+          <!-- GAME 03 ぼこすかタイマンバトル用：登録済み技ポーズ一覧（閲覧専用・編集は「キャラをカスタマイズ」から） -->
           <div id="deck-action-poses-box" class="deck-action-poses-box">
             <div class="deck-action-poses-head">
               <strong>格ゲー技ポーズ（GAME 03）</strong>
             </div>
-            <div class="deck-action-poses-grid">
+            <div class="deck-action-poses-grid deck-action-poses-readonly">
               <div class="deck-act-slot" data-act="punch">
                 <span class="deck-act-badge is-punch">弱攻撃</span>
                 <div class="deck-act-preview-box">
                   <img id="deck-act-thumb-punch" class="deck-act-thumb hidden" alt="弱攻撃ポーズ" draggable="false" />
-                  <span id="deck-act-empty-punch" class="deck-act-empty">骨格自動変形</span>
-                </div>
-                <div class="deck-act-btns">
-                  <label class="mini-pill deck-act-upload-btn">
-                    <input type="file" id="deck-act-file-punch" accept="image/*" hidden />
-                    <span>写真登録</span>
-                  </label>
-                  <button id="btn-deck-act-edit-punch" class="mini-pill deck-act-edit-btn" type="button">編集</button>
-                  <button id="btn-deck-act-clear-punch" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                  <span id="deck-act-empty-punch" class="deck-act-empty">自動変形</span>
                 </div>
               </div>
               <div class="deck-act-slot" data-act="kick">
                 <span class="deck-act-badge is-kick">強攻撃</span>
                 <div class="deck-act-preview-box">
                   <img id="deck-act-thumb-kick" class="deck-act-thumb hidden" alt="強攻撃ポーズ" draggable="false" />
-                  <span id="deck-act-empty-kick" class="deck-act-empty">骨格自動変形</span>
-                </div>
-                <div class="deck-act-btns">
-                  <label class="mini-pill deck-act-upload-btn">
-                    <input type="file" id="deck-act-file-kick" accept="image/*" hidden />
-                    <span>写真登録</span>
-                  </label>
-                  <button id="btn-deck-act-edit-kick" class="mini-pill deck-act-edit-btn" type="button">編集</button>
-                  <button id="btn-deck-act-clear-kick" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                  <span id="deck-act-empty-kick" class="deck-act-empty">自動変形</span>
                 </div>
               </div>
               <div class="deck-act-slot" data-act="guard">
                 <span class="deck-act-badge is-guard">ガード</span>
                 <div class="deck-act-preview-box">
                   <img id="deck-act-thumb-guard" class="deck-act-thumb hidden" alt="ガードポーズ" draggable="false" />
-                  <span id="deck-act-empty-guard" class="deck-act-empty">骨格自動変形</span>
-                </div>
-                <div class="deck-act-btns">
-                  <label class="mini-pill deck-act-upload-btn">
-                    <input type="file" id="deck-act-file-guard" accept="image/*" hidden />
-                    <span>写真登録</span>
-                  </label>
-                  <button id="btn-deck-act-edit-guard" class="mini-pill deck-act-edit-btn" type="button">編集</button>
-                  <button id="btn-deck-act-clear-guard" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                  <span id="deck-act-empty-guard" class="deck-act-empty">自動変形</span>
                 </div>
               </div>
               <div class="deck-act-slot" data-act="upper">
                 <span class="deck-act-badge is-upper">弱タメ</span>
                 <div class="deck-act-preview-box">
                   <img id="deck-act-thumb-upper" class="deck-act-thumb hidden" alt="弱タメ（跳びアッパー）ポーズ" draggable="false" />
-                  <span id="deck-act-empty-upper" class="deck-act-empty">骨格自動変形</span>
-                </div>
-                <div class="deck-act-btns">
-                  <label class="mini-pill deck-act-upload-btn">
-                    <input type="file" id="deck-act-file-upper" accept="image/*" hidden />
-                    <span>写真登録</span>
-                  </label>
-                  <button id="btn-deck-act-edit-upper" class="mini-pill deck-act-edit-btn" type="button">編集</button>
-                  <button id="btn-deck-act-clear-upper" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                  <span id="deck-act-empty-upper" class="deck-act-empty">自動変形</span>
                 </div>
               </div>
               <div class="deck-act-slot" data-act="throw">
                 <span class="deck-act-badge is-throw">強タメ</span>
                 <div class="deck-act-preview-box">
                   <img id="deck-act-thumb-throw" class="deck-act-thumb hidden" alt="強タメ（投げ）ポーズ" draggable="false" />
-                  <span id="deck-act-empty-throw" class="deck-act-empty">骨格自動変形</span>
-                </div>
-                <div class="deck-act-btns">
-                  <label class="mini-pill deck-act-upload-btn">
-                    <input type="file" id="deck-act-file-throw" accept="image/*" hidden />
-                    <span>写真登録</span>
-                  </label>
-                  <button id="btn-deck-act-edit-throw" class="mini-pill deck-act-edit-btn" type="button">編集</button>
-                  <button id="btn-deck-act-clear-throw" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                  <span id="deck-act-empty-throw" class="deck-act-empty">自動変形</span>
                 </div>
               </div>
               <div class="deck-act-slot" data-act="sp">
                 <span class="deck-act-badge is-sp">SP必殺</span>
                 <div class="deck-act-preview-box">
                   <img id="deck-act-thumb-sp" class="deck-act-thumb hidden" alt="SP必殺技ポーズ" draggable="false" />
-                  <span id="deck-act-empty-sp" class="deck-act-empty">骨格自動変形</span>
-                </div>
-                <div class="deck-act-btns">
-                  <label class="mini-pill deck-act-upload-btn">
-                    <input type="file" id="deck-act-file-sp" accept="image/*" hidden />
-                    <span>写真登録</span>
-                  </label>
-                  <button id="btn-deck-act-edit-sp" class="mini-pill deck-act-edit-btn" type="button">編集</button>
-                  <button id="btn-deck-act-clear-sp" class="mini-pill danger-pill deck-act-clear-btn" type="button" disabled>解除</button>
+                  <span id="deck-act-empty-sp" class="deck-act-empty">自動変形</span>
                 </div>
               </div>
             </div>
@@ -833,14 +787,7 @@
           </div>
 
           <div class="detail-actions-box">
-            <div class="detail-rename-row">
-              <input type="text" id="detail-rename-input" maxlength="12" placeholder="キャラ名を変更（最大12文字）" />
-              <button id="btn-detail-rename" class="mini-pill">名前保存</button>
-            </div>
-            <div class="detail-action-grid">
-              <button id="btn-detail-reedit" class="mini-pill">キャラを再編集</button>
-              <button id="btn-detail-delete" class="mini-pill danger-pill">キャラ削除</button>
-            </div>
+            <button id="btn-detail-delete" class="mini-pill danger-pill detail-delete-full-btn">キャラ削除</button>
           </div>
         </div>
       </div>
@@ -985,42 +932,56 @@
           </div>
         </div>
 
-        <!-- 右：撮影・写真読込・ムチャぶりお題・仕上げ保存（スマホは2タブで超スッキリ！） -->
-        <div class="cutout-tools-col has-ctx-help" data-active-tab="capture">
+        <!-- 右：全身撮影・変顔撮影・お題・名前・保存（タブ廃止・1画面縦並びで完結！） -->
+        <div class="cutout-tools-col has-ctx-help">
           <div class="ctx-panel-head cutout-ctx-head">
             <span class="ctx-panel-head-title">写真取り込み ＆ 登録</span>
           </div>
           <button type="button" class="ctx-help-btn cutout-ctx-help" data-help-topic="cutout" title="切り抜き・顔モザイク・変顔のヘルプを見る" aria-label="キャラ作成のヘルプ">?</button>
 
-          <div id="cutout-mobile-tabs" class="cutout-mobile-tabs cutout-mobile-tabs-2" role="tablist" aria-label="キャラ作成タブ切替">
-            <button type="button" class="cutout-mtab active" data-ctab="capture">
-              <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><path d="M9 4l1.5 2H14l1.5-2H19a3 3 0 013 3v11a3 3 0 01-3 3H5a3 3 0 01-3-3V7a3 3 0 013-3h4z"/><circle cx="12" cy="12.5" r="3.8"/></svg>
-              <small>撮影・お題</small>
-            </button>
-            <button type="button" class="cutout-mtab" data-ctab="save">
-              <svg viewBox="0 0 24 24" class="mtab-svg" aria-hidden="true"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-              <small>名前・保存</small>
-            </button>
-          </div>
-
-          <div id="cutout-error-banner" class="cutout-error-banner hidden" role="alert" data-cutout-tab="capture">
+          <div id="cutout-error-banner" class="cutout-error-banner hidden" role="alert">
             <strong>写真を取り込めませんでした</strong>
             <span id="cutout-error-msg">明るい場所で全身が写った写真をもう一度取り込んでください。</span>
           </div>
 
-          <div class="capture-btn-grid capture-btn-grid-2" data-cutout-tab="capture">
-            <label class="img-btn btn-orange file-label">
+          <!-- ① 全身ポーズ取り込み（必須） -->
+          <div class="tool-box cutout-photo-section">
+            <div class="tool-box-title">① 全身ポーズ（必須）</div>
+            <div class="capture-btn-grid capture-btn-grid-2">
+              <button id="btn-body-cam-cutout" type="button" class="img-btn btn-orange">
+                <span>全身を撮影</span>
+              </button>
+              <label class="img-btn btn-blue file-label">
+                <input type="file" id="photo-input" accept="image/*" hidden />
+                <span>写真ファイルを選択</span>
+              </label>
               <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
-              <span>カメラ起動</span>
-            </label>
-            <label class="img-btn btn-blue file-label">
-              <input type="file" id="photo-input" accept="image/*" hidden />
-              <span>写真ファイル選択</span>
-            </label>
+            </div>
+          </div>
+
+          <!-- ② 変顔取り込み（任意・顔のみ） -->
+          <div class="tool-box cutout-photo-section">
+            <div class="tool-box-title">② 変顔（任意・顔のみ）</div>
+            <div class="capture-btn-grid capture-btn-grid-2">
+              <button id="btn-hurt-cam-cutout" type="button" class="img-btn btn-orange">
+                <span>変顔を撮影</span>
+              </button>
+              <label class="img-btn btn-blue file-label">
+                <input type="file" id="hurt-photo-input" accept="image/*" hidden />
+                <span>写真ファイルを選択</span>
+              </label>
+              <input type="file" id="hurt-camera-input" accept="image/*" capture="user" hidden />
+            </div>
+            <div class="hurt-face-status-group cutout-hurt-status-row">
+              <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
+              <span id="hurt-photo-badge" class="hurt-badge">未登録（自動）</span>
+              <button id="btn-edit-hurt-face-cutout" type="button" class="mini-pill hurt-edit-btn hidden" title="変顔を詳細編集スタジオで拡大修正する">詳細編集</button>
+              <button id="btn-clear-hurt-face" type="button" class="mini-pill hurt-clear-btn hidden" aria-label="変顔を解除">×</button>
+            </div>
           </div>
 
           <!-- ムチャぶりお題ポーズガチャ -->
-          <div class="tool-box pose-gacha-box" data-cutout-tab="capture">
+          <div class="tool-box pose-gacha-box">
             <div class="pose-gacha-head">
               <span class="tool-box-title" style="border:none;padding:0;">ムチャぶりお題ガチャ</span>
               <button id="btn-spin-pose-gacha" class="mini-pill">お題を回す</button>
@@ -1031,24 +992,9 @@
             </div>
           </div>
 
-          <!-- 変顔（顔だけカメラ撮影 or 写真選択）＆名前＆登録 -->
-          <div class="tool-box" data-cutout-tab="save">
-            <div class="hurt-and-name">
-              <div class="hurt-action-btns">
-                <button id="btn-hurt-cam-cutout" type="button" class="mini-pill hurt-cam-pill">変顔を撮影</button>
-                <label class="mini-pill hurt-upload-pill" style="cursor:pointer;">
-                  <input type="file" id="hurt-photo-input" accept="image/*" hidden />
-                  <span>変顔写真</span>
-                </label>
-                <input type="file" id="hurt-camera-input" accept="image/*" capture="user" hidden />
-              </div>
-              <div class="hurt-face-status-group">
-                <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
-                <span id="hurt-photo-badge" class="hurt-badge">未登録（自動）</span>
-                <button id="btn-edit-hurt-face-cutout" type="button" class="mini-pill hurt-edit-btn hidden" title="変顔を詳細編集スタジオで拡大修正する">詳細編集</button>
-                <button id="btn-clear-hurt-face" type="button" class="mini-pill hurt-clear-btn hidden" aria-label="変顔を解除">×</button>
-              </div>
-            </div>
+          <!-- ③ キャラ名・同意・保存 -->
+          <div class="tool-box">
+            <div class="tool-box-title">③ キャラ名 ＆ 保存</div>
             <input type="text" id="fighter-custom-name" maxlength="12" placeholder="キャラ名（空欄ならポーズから自動命名）" />
             <label class="consent-line">
               <input type="checkbox" id="chk-allow-share" checked />
@@ -1060,7 +1006,7 @@
             </label>
           </div>
 
-          <div class="cutout-save-actions" data-cutout-tab="save">
+          <div class="cutout-save-actions">
             <button id="btn-save-fighter" class="img-btn btn-green btn-large">
               <span id="btn-save-fighter-label">デッキに保存！</span>
             </button>
@@ -1864,6 +1810,141 @@
           <button id="btn-start-3sec-shutter" type="button" class="img-btn btn-orange selfie-shutter-btn">
             <span>3秒タイマー撮影</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 変顔撮影・選択後の2択モーダル（自動で切り取る vs 自分で編集する） -->
+    <div id="hurt-choice-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hurt-choice-title">
+      <div class="share-modal-card hurt-choice-card">
+        <div class="share-modal-head">
+          <strong id="hurt-choice-title">変顔の仕上げ方を選ぼう！</strong>
+          <button id="btn-close-hurt-choice" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <div class="hurt-choice-preview-wrap">
+          <img id="hurt-choice-preview-img" class="hurt-choice-preview-img" alt="変顔プレビュー" draggable="false" />
+        </div>
+        <div class="hurt-choice-btns">
+          <button id="btn-hurt-choice-auto" type="button" class="img-btn btn-orange hurt-choice-btn">
+            <span>自動で切り取る</span>
+          </button>
+          <button id="btn-hurt-choice-manual" type="button" class="img-btn btn-blue hurt-choice-btn">
+            <span>自分で編集する</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- マイキャラデッキ：キャラ名変更ポップアップ (#deck-rename-modal) -->
+    <div id="deck-rename-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-rename-modal-title">
+      <div class="share-modal-card deck-rename-card">
+        <div class="share-modal-head">
+          <strong id="deck-rename-modal-title">キャラ名を変更</strong>
+          <button id="btn-close-rename-modal" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <div class="deck-rename-modal-body">
+          <input type="text" id="detail-rename-input" class="deck-rename-modal-input" maxlength="12" placeholder="新しいキャラ名（最大12文字）" />
+          <div class="deck-rename-modal-actions">
+            <button id="btn-cancel-rename-modal" type="button" class="mini-pill">キャンセル</button>
+            <button id="btn-detail-rename" type="button" class="img-btn btn-green deck-rename-confirm-btn"><span>決定</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- マイキャラデッキ：「キャラをカスタマイズ」統合モーダル (#deck-customize-modal) -->
+    <div id="deck-customize-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-customize-modal-title">
+      <div class="share-modal-card deck-customize-card">
+        <div class="share-modal-head">
+          <strong id="deck-customize-modal-title">キャラをカスタマイズ</strong>
+          <button id="btn-close-deck-customize" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+
+        <!-- ① 全身を編集 -->
+        <div class="deck-cust-section">
+          <div class="deck-cust-sec-title">全身を編集</div>
+          <div class="deck-cust-btn-row deck-cust-btn-row-3">
+            <button id="btn-cust-body-edit" type="button" class="mini-pill">詳細編集</button>
+            <button id="btn-cust-body-recam" type="button" class="mini-pill">再撮影</button>
+            <label class="mini-pill" style="cursor:pointer;">
+              <input type="file" id="deck-body-photo-input" accept="image/*" hidden />
+              <span>写真を選択</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ② 変顔を編集 -->
+        <div class="deck-cust-section">
+          <div class="deck-cust-sec-title">変顔を編集</div>
+          <div class="deck-cust-btn-row deck-cust-btn-row-3">
+            <button id="btn-hurt-edit-deck" type="button" class="mini-pill">詳細編集</button>
+            <button id="btn-hurt-cam-deck" type="button" class="mini-pill">再撮影</button>
+            <label class="mini-pill" style="cursor:pointer;">
+              <input type="file" id="deck-hurt-face-input" accept="image/*" hidden />
+              <span>写真を選択</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ③ 技ポーズを編集（GAME 03 格ゲー6技） -->
+        <div class="deck-cust-section">
+          <div class="deck-cust-sec-title">技ポーズを編集（GAME 03）</div>
+          <div class="deck-cust-poses-list">
+            <div class="deck-cust-pose-row" data-act="punch">
+              <span class="deck-act-badge is-punch">弱攻撃</span>
+              <div class="deck-cust-pose-btns">
+                <button id="btn-deck-act-edit-punch" type="button" class="mini-pill">詳細編集</button>
+                <button id="btn-deck-act-cam-punch" type="button" class="mini-pill">再撮影</button>
+                <label class="mini-pill" style="cursor:pointer;"><input type="file" id="deck-act-file-punch" accept="image/*" hidden /><span>写真</span></label>
+                <button id="btn-deck-act-clear-punch" type="button" class="mini-pill danger-pill" disabled>解除</button>
+              </div>
+            </div>
+            <div class="deck-cust-pose-row" data-act="kick">
+              <span class="deck-act-badge is-kick">強攻撃</span>
+              <div class="deck-cust-pose-btns">
+                <button id="btn-deck-act-edit-kick" type="button" class="mini-pill">詳細編集</button>
+                <button id="btn-deck-act-cam-kick" type="button" class="mini-pill">再撮影</button>
+                <label class="mini-pill" style="cursor:pointer;"><input type="file" id="deck-act-file-kick" accept="image/*" hidden /><span>写真</span></label>
+                <button id="btn-deck-act-clear-kick" type="button" class="mini-pill danger-pill" disabled>解除</button>
+              </div>
+            </div>
+            <div class="deck-cust-pose-row" data-act="guard">
+              <span class="deck-act-badge is-guard">ガード</span>
+              <div class="deck-cust-pose-btns">
+                <button id="btn-deck-act-edit-guard" type="button" class="mini-pill">詳細編集</button>
+                <button id="btn-deck-act-cam-guard" type="button" class="mini-pill">再撮影</button>
+                <label class="mini-pill" style="cursor:pointer;"><input type="file" id="deck-act-file-guard" accept="image/*" hidden /><span>写真</span></label>
+                <button id="btn-deck-act-clear-guard" type="button" class="mini-pill danger-pill" disabled>解除</button>
+              </div>
+            </div>
+            <div class="deck-cust-pose-row" data-act="upper">
+              <span class="deck-act-badge is-upper">弱タメ</span>
+              <div class="deck-cust-pose-btns">
+                <button id="btn-deck-act-edit-upper" type="button" class="mini-pill">詳細編集</button>
+                <button id="btn-deck-act-cam-upper" type="button" class="mini-pill">再撮影</button>
+                <label class="mini-pill" style="cursor:pointer;"><input type="file" id="deck-act-file-upper" accept="image/*" hidden /><span>写真</span></label>
+                <button id="btn-deck-act-clear-upper" type="button" class="mini-pill danger-pill" disabled>解除</button>
+              </div>
+            </div>
+            <div class="deck-cust-pose-row" data-act="throw">
+              <span class="deck-act-badge is-throw">強タメ</span>
+              <div class="deck-cust-pose-btns">
+                <button id="btn-deck-act-edit-throw" type="button" class="mini-pill">詳細編集</button>
+                <button id="btn-deck-act-cam-throw" type="button" class="mini-pill">再撮影</button>
+                <label class="mini-pill" style="cursor:pointer;"><input type="file" id="deck-act-file-throw" accept="image/*" hidden /><span>写真</span></label>
+                <button id="btn-deck-act-clear-throw" type="button" class="mini-pill danger-pill" disabled>解除</button>
+              </div>
+            </div>
+            <div class="deck-cust-pose-row" data-act="sp">
+              <span class="deck-act-badge is-sp">SP必殺</span>
+              <div class="deck-cust-pose-btns">
+                <button id="btn-deck-act-edit-sp" type="button" class="mini-pill">詳細編集</button>
+                <button id="btn-deck-act-cam-sp" type="button" class="mini-pill">再撮影</button>
+                <label class="mini-pill" style="cursor:pointer;"><input type="file" id="deck-act-file-sp" accept="image/*" hidden /><span>写真</span></label>
+                <button id="btn-deck-act-clear-sp" type="button" class="mini-pill danger-pill" disabled>解除</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
