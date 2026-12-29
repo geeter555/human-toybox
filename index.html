@@ -905,34 +905,8 @@
         </div>
       </header>
 
-      <div id="cutout-work-layout" class="cutout-work-layout no-photo-yet">
-        <!-- 左：仕上がりプレビュー ＋ 詳細編集 ＋ ポーズ診断（新規作成で写真未読込時は非表示！） -->
-        <div id="cutout-stage-col" class="cutout-stage-col hidden">
-          <div id="cutout-preview-box" class="cutout-preview-wrap" title="タップして詳細編集スタジオを開く">
-            <canvas id="cutout-preview-canvas" width="512" height="512"></canvas>
-          </div>
-
-          <button id="btn-open-photo-editor" type="button" class="img-btn btn-orange cutout-open-studio-btn">
-            <span>詳細編集</span>
-          </button>
-
-          <!-- 標準バランスのリアルタイムポーズ骨格診断プレビュー -->
-          <div class="live-stat-card">
-            <div class="live-stat-head">
-              <span id="live-pose-title" class="title-chip">手足バタバタ風車</span>
-              <span id="live-sp-badge" class="live-sp-badge">必殺：大回転スイング</span>
-            </div>
-            <div id="live-pose-reason" class="live-reason-txt">ポーズのシルエット比率から標準バランスで自動計算中</div>
-            <div class="stats-grid compact-stats">
-              <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="c-bar-power"></i></div><b id="c-val-power">60</b></div>
-              <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="c-bar-weight"></i></div><b id="c-val-weight">60</b></div>
-              <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="c-bar-speed"></i></div><b id="c-val-speed">60</b></div>
-              <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="c-bar-spin"></i></div><b id="c-val-spin">60</b></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 右：全身撮影・変顔撮影・お題・名前・保存（タブ廃止・1画面縦並びで完結！） -->
+      <div id="cutout-work-layout" class="cutout-work-layout cutout-linear-flow no-photo-yet">
+        <!-- 上から順番に1本道で完結する新規キャラ作成フロー -->
         <div class="cutout-tools-col has-ctx-help">
           <div class="ctx-panel-head cutout-ctx-head">
             <span class="ctx-panel-head-title">写真取り込み ＆ 登録</span>
@@ -944,8 +918,8 @@
             <span id="cutout-error-msg">明るい場所で全身が写った写真をもう一度取り込んでください。</span>
           </div>
 
-          <!-- ① 全身ポーズ取り込み（必須） -->
-          <div class="tool-box cutout-photo-section">
+          <!-- ① 全身ポーズ取り込み（必須）＋ 登録後に枠内へプレビュー・詳細編集・キャラ情報をそのまま展開 -->
+          <div id="cutout-body-section" class="tool-box cutout-photo-section">
             <div class="tool-box-title">① 全身ポーズ（必須）</div>
             <div class="capture-btn-grid capture-btn-grid-2">
               <button id="btn-body-cam-cutout" type="button" class="img-btn btn-orange">
@@ -957,10 +931,36 @@
               </label>
               <input type="file" id="camera-input" accept="image/*" capture="environment" hidden />
             </div>
+
+            <!-- 全身ポーズ登録後にこの枠が広がって即座に表示されるプレビュー＆キャラ情報 -->
+            <div id="cutout-stage-col" class="cutout-stage-col cutout-inline-stage hidden">
+              <div id="cutout-preview-box" class="cutout-preview-wrap" title="タップして詳細編集スタジオを開く">
+                <canvas id="cutout-preview-canvas" width="512" height="512"></canvas>
+              </div>
+
+              <button id="btn-open-photo-editor" type="button" class="img-btn btn-orange cutout-open-studio-btn">
+                <span>詳細編集</span>
+              </button>
+
+              <!-- 標準バランスのリアルタイムポーズ骨格診断プレビュー -->
+              <div class="live-stat-card">
+                <div class="live-stat-head">
+                  <span id="live-pose-title" class="title-chip">手足バタバタ風車</span>
+                  <span id="live-sp-badge" class="live-sp-badge">必殺：大回転スイング</span>
+                </div>
+                <div id="live-pose-reason" class="live-reason-txt">ポーズのシルエット比率から標準バランスで自動計算中</div>
+                <div class="stats-grid compact-stats">
+                  <div class="stat-row stat-row-num"><span>POWER</span><div class="bar"><i id="c-bar-power"></i></div><b id="c-val-power">60</b></div>
+                  <div class="stat-row stat-row-num"><span>WEIGHT</span><div class="bar"><i id="c-bar-weight"></i></div><b id="c-val-weight">60</b></div>
+                  <div class="stat-row stat-row-num"><span>SPEED</span><div class="bar"><i id="c-bar-speed"></i></div><b id="c-val-speed">60</b></div>
+                  <div class="stat-row stat-row-num"><span>ROLL</span><div class="bar"><i id="c-bar-spin"></i></div><b id="c-val-spin">60</b></div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- ② 変顔取り込み（任意・顔のみ） -->
-          <div class="tool-box cutout-photo-section">
+          <!-- ② 変顔取り込み（任意・顔のみ）＋ 登録後に全身と同じ作りで枠内展開 -->
+          <div id="cutout-hurt-section" class="tool-box cutout-photo-section">
             <div class="tool-box-title">② 変顔（任意・顔のみ）</div>
             <div class="capture-btn-grid capture-btn-grid-2">
               <button id="btn-hurt-cam-cutout" type="button" class="img-btn btn-orange">
@@ -972,11 +972,25 @@
               </label>
               <input type="file" id="hurt-camera-input" accept="image/*" capture="user" hidden />
             </div>
-            <div class="hurt-face-status-group cutout-hurt-status-row">
-              <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
+
+            <div id="cutout-hurt-empty-row" class="hurt-face-status-group cutout-hurt-status-row">
               <span id="hurt-photo-badge" class="hurt-badge">未登録（自動）</span>
-              <button id="btn-edit-hurt-face-cutout" type="button" class="mini-pill hurt-edit-btn hidden" title="変顔を詳細編集スタジオで拡大修正する">詳細編集</button>
-              <button id="btn-clear-hurt-face" type="button" class="mini-pill hurt-clear-btn hidden" aria-label="変顔を解除">×</button>
+            </div>
+
+            <!-- 変顔登録後にこの枠が広がって全身と同じスタイルで表示されるプレビュー＆詳細編集 -->
+            <div id="cutout-hurt-stage-col" class="cutout-inline-stage cutout-hurt-inline-stage hidden">
+              <div id="cutout-hurt-preview-box" class="cutout-preview-wrap cutout-hurt-preview-wrap" title="タップして変顔詳細編集スタジオを開く">
+                <img id="hurt-face-thumb" class="cutout-hurt-preview-img hidden" alt="登録変顔(顔のみ)" draggable="false" />
+              </div>
+
+              <button id="btn-edit-hurt-face-cutout" type="button" class="img-btn btn-orange cutout-open-studio-btn hidden" title="変顔を詳細編集スタジオで拡大修正する">
+                <span>詳細編集</span>
+              </button>
+
+              <div class="cutout-hurt-meta-row">
+                <span id="hurt-photo-badge-active" class="hurt-badge is-active">顔抽出OK!</span>
+                <button id="btn-clear-hurt-face" type="button" class="mini-pill danger-pill hurt-clear-btn hidden" aria-label="変顔を解除">変顔を解除</button>
+              </div>
             </div>
           </div>
 

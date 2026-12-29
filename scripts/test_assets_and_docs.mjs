@@ -306,10 +306,17 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes("openLiveCameraModal('hurt-deck')") &&
     mainJs.includes('openHurtChoiceModal') &&
     mainJs.includes('openDeckCustomizeModal');
+  const cutoutCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', '05_cutout_deck_latest.css'), 'utf8');
+  const hasInlineFlowAndNoWrap =
+    indexHtml.includes('id="cutout-body-section"') &&
+    indexHtml.includes('id="cutout-hurt-section"') &&
+    indexHtml.includes('id="cutout-hurt-stage-col"') &&
+    /id="cutout-body-section"[\s\S]*?id="cutout-stage-col"[\s\S]*?id="cutout-hurt-section"/.test(indexHtml) &&
+    /#screen-cutout \.capture-btn-grid-2 \.img-btn[\s\S]*?white-space:\s*nowrap/.test(cutoutCss);
   check(
-    'v17.1〜v17.5 二重重なり防止・変顔2択・作成1画面縦並び・デッキカスタマイズモーダル＆名前変更完備',
-    hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns,
-    `noNormGuard=${hasNoNormGuard}, portraitFace=${hasPortraitFaceGuard}, hurtCamBtns=${hasHurtCamBtns}`
+    'v17.1〜v17.6 二重重なり防止・変顔2択・作成枠内1本道展開＆改行防止・デッキカスタマイズ＆名前変更完備',
+    hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns && hasInlineFlowAndNoWrap,
+    `noNormGuard=${hasNoNormGuard}, portraitFace=${hasPortraitFaceGuard}, hurtCamBtns=${hasHurtCamBtns}, inlineFlowNoWrap=${hasInlineFlowAndNoWrap}`
   );
 }
 

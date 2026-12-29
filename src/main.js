@@ -5304,16 +5304,24 @@ let hurtFaceOnlySource = null;
 let hurtFaceOrigSource = null;
 function syncHurtFaceUI(labelText = null, faceThumbUrl = null) {
   const badge = document.getElementById('hurt-photo-badge');
+  const badgeActive = document.getElementById('hurt-photo-badge-active');
+  const emptyRow = document.getElementById('cutout-hurt-empty-row');
+  const stageCol = document.getElementById('cutout-hurt-stage-col');
   const thumb = document.getElementById('hurt-face-thumb');
   const editBtn = document.getElementById('btn-edit-hurt-face-cutout');
   const clearBtn = document.getElementById('btn-clear-hurt-face');
   const hasHurt = Boolean(hurtFaceOnlySource || hurtCutoutSource);
-  if (badge && labelText !== null) badge.textContent = labelText;
+  if (labelText !== null) {
+    if (badge) badge.textContent = labelText;
+    if (badgeActive) badgeActive.textContent = labelText;
+  }
+  if (emptyRow) emptyRow.classList.toggle('hidden', hasHurt);
+  if (stageCol) stageCol.classList.toggle('hidden', !hasHurt);
   if (thumb) {
     if (faceThumbUrl) {
       thumb.src = faceThumbUrl;
       thumb.classList.remove('hidden');
-    } else {
+    } else if (!hasHurt) {
       thumb.removeAttribute('src');
       thumb.classList.add('hidden');
     }
@@ -6468,6 +6476,11 @@ document.getElementById('btn-edit-hurt-face-cutout')?.addEventListener('click', 
   playSE('pop', 0.8);
   openCutoutHurtFaceInPhotoEditor();
 });
+document.getElementById('cutout-hurt-preview-box')?.addEventListener('click', () => {
+  if (!hurtFaceOnlySource && !hurtCutoutSource) return;
+  playSE('pop', 0.8);
+  openCutoutHurtFaceInPhotoEditor();
+});
 document.getElementById('btn-clear-hurt-face')?.addEventListener('click', () => {
   if (hurtFaceOnlySource) { hurtFaceOnlySource.width = 0; hurtFaceOnlySource.height = 0; }
   if (hurtFaceOrigSource) { hurtFaceOrigSource.width = 0; hurtFaceOrigSource.height = 0; }
@@ -6481,7 +6494,7 @@ document.getElementById('btn-clear-hurt-face')?.addEventListener('click', () => 
 
 async function saveCutoutFighterToDeck(forceAsNew = false) {
   if (!editingFighterId && !hasCutoutPhoto) {
-    showShareToast('先に「カメラ起動」または「写真ファイル選択」から写真を取り込んでください！');
+    showShareToast('先に「全身を撮影」または「写真ファイルを選択」から写真を取り込んでください！');
     setCutoutMobileTab('capture');
     return;
   }

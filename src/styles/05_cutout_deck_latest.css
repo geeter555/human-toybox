@@ -1518,3 +1518,116 @@ img.is-loading-preview {
     padding: 6px 3px;
   }
 }
+
+/* =========================================================================
+   v17.6 キャラ作成画面：上から順番の1本道枠内展開フロー＆ボタン文字改行永久防止
+   ========================================================================= */
+#screen-cutout .cutout-work-layout.cutout-linear-flow {
+  grid-template-columns: minmax(0, 680px);
+  justify-content: center;
+  width: 100%;
+}
+#screen-cutout .capture-btn-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#screen-cutout .capture-btn-grid-2 .img-btn,
+#screen-cutout .capture-btn-grid-2 .file-label {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap !important;
+  font-size: clamp(0.68rem, 3.05vw, 0.90rem);
+  line-height: 1.15;
+  margin: 0;
+}
+#screen-cutout .capture-btn-grid-2 .img-btn > span,
+#screen-cutout .capture-btn-grid-2 .file-label > span {
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* ① 全身ポーズ枠内 ＆ ② 変顔枠内の展開エリア（完全同一の見た目＆ボタン配置） */
+#screen-cutout .cutout-inline-stage {
+  position: static;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 2px dashed rgba(28, 16, 59, 0.2);
+  background: transparent;
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0;
+  box-shadow: none;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+}
+#screen-cutout .cutout-inline-stage .cutout-preview-wrap {
+  width: min(100%, 230px);
+  aspect-ratio: 1 / 1;
+  border: 3.5px solid #1c103b;
+  border-radius: 18px;
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e7efff 25%, transparent 25%),
+    linear-gradient(-45deg, #e7efff 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e7efff 75%),
+    linear-gradient(-45deg, transparent 75%, #e7efff 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+#screen-cutout .cutout-hurt-preview-img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  display: block;
+}
+#screen-cutout .cutout-inline-stage .cutout-open-studio-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+#screen-cutout .cutout-inline-stage .live-stat-card {
+  width: 100%;
+}
+#screen-cutout .cutout-hurt-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+#screen-cutout .cutout-hurt-meta-row .hurt-clear-btn {
+  white-space: nowrap;
+  padding: 5px 12px;
+  font-size: 0.74rem;
+}
+@media (max-width: 860px) {
+  #screen-cutout .cutout-inline-stage {
+    padding: 12px 0 2px;
+    border: none;
+    border-top: 2px dashed rgba(28, 16, 59, 0.2);
+    border-radius: 0;
+    background: transparent;
+  }
+  #screen-cutout .cutout-inline-stage .cutout-preview-wrap {
+    width: min(100%, 210px);
+  }
+}
