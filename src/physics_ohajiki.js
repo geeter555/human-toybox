@@ -3601,6 +3601,7 @@ export class OhajikiGame {
       Math.round(dx / 1.5),
       Math.round(dy / 1.5),
       Math.round(clampedDist / 1.5),
+      Math.round(actor.damage || 0),
       useSp ? 1 : 0,
       this.turnMode,
       wallSig,
@@ -3639,31 +3640,38 @@ export class OhajikiGame {
         });
         wb.theta = w.theta;
         wb.simWallHp = w.hp;
+        wb.realRef = w;
         statics.push(wb);
       });
     }
     if (!useSp) {
       this.cornerPosts.forEach((cp) => {
-        statics.push(Matter.Bodies.circle(cp.position.x, cp.position.y, 14, {
+        const cb = Matter.Bodies.circle(cp.position.x, cp.position.y, 14, {
           isStatic: true,
           restitution: cp.restitution,
           friction: cp.friction,
           label: 'sim_post'
-        }));
+        });
+        cb.realRef = cp;
+        statics.push(cb);
       });
       this.bumpers.forEach((b) => {
-        statics.push(Matter.Bodies.circle(b.position.x, b.position.y, 31, {
+        const bb = Matter.Bodies.circle(b.position.x, b.position.y, 31, {
           isStatic: true,
           restitution: b.restitution,
           label: 'sim_bumper'
-        }));
+        });
+        bb.realRef = b;
+        statics.push(bb);
       });
       this.miniPillars.forEach((p) => {
-        statics.push(Matter.Bodies.circle(p.position.x, p.position.y, 17, {
+        const pb = Matter.Bodies.circle(p.position.x, p.position.y, 17, {
           isStatic: true,
           restitution: p.restitution,
           label: 'sim_pillar'
-        }));
+        });
+        pb.realRef = p;
+        statics.push(pb);
       });
     }
 
@@ -3684,10 +3692,16 @@ export class OhajikiGame {
     let hitLabel = '';
     let isBankBounce = false;
     let bankHitsOpp = false;
+    let bankCountOnOpp = 0;
     let simBankCount = 0;
     let lastSimBankStep = -99;
     let lastSimBankOther = null;
     let pendingSimBankBoost = null;
+    let pendingSimSafeVel = null;
+    let pendingSimRemovals = [];
+    const highlightTargets = []; // 反射対象（壁・バンパー・ミニ柱・角ポール）のハイライト＆壁破壊予測
+    const bankBouncePoints = [];
+    const bankSegments = [];
     let speedBounceCount = 0;
     let speedHitOpp = false;
     let lastSimWallHitStep = -99;
@@ -3697,6 +3711,7 @@ export class OhajikiGame {
     const speedSegments = [[{ x: simMe.position.x, y: simMe.position.y }]];
     const speedBouncePoints = [];
     let speedOppHitPoint = null;
+    const actorDmg = actor.damage || 0;
 
     Matter.Events.on(simEngine, 'collisionStart', (ev) => {
       for (const pair of ev.pairs) {
@@ -3721,11 +3736,29 @@ export class OhajikiGame {
               speedBouncePoints.push(bp);
               speedSegments[speedSegments.length - 1].push(bp);
               speedSegments.push([bp]);
+              if (other.realRef) {
+                highlightTargets.push({
+                  kind: 'wall',
+                  ref: other.realRef,
+                  bounceIdx: speedBounceCount,
+                  hitPoint: bp,
+                  outcome: 'bounce_safe'
+                });
+              }
               // 実機と100%完全同一の鏡面反射＆超音速ブースト計算（ホーミング無し）！
               const nv = this.computeMirageBounceVel(simMe.velocity.x, simMe.velocity.y, other.theta, speedBounceCount);
               Matter.Body.setVelocity(simMe, nv);
               pendingSimSpeedVel = nv;
             } else {
+              if (other.realRef) {
+                highlightTargets.push({
+                  kind: 'wall',
+                  ref: other.realRef,
+                  bounceIdx: 3,
+                  hitPoint: { x: simMe.position.x, y: simMe.position.y },
+                  outcome: 'wall_break'
+                });
+              }
               // 3回目の壁到達でガイドをスッキリ終了（2回反射まで明確に表示）
               speedHitOpp = true;
             }
@@ -3734,14 +3767,15 @@ export class OhajikiGame {
           continue;
         }
 
-        // 通常ショット：実機と100%同一の glanceSpin（バンパー・ミニ柱オフセンター回転）＆軽めピンボール再加速を完全同期！
+        // 通常ショット：実機と100%同一の glanceSpin・壁HP消費／破壊判定・軽めピンボール再加速を完全同期！
         if (!useSp) {
           if (other.label === 'sim_opp') {
             if (!firstHit) {
               firstHit = true;
               hitLabel = 'sim_opp';
-            } else if (isBankBounce) {
+            } else if (isBankBounce && !bankHitsOpp) {
               bankHitsOpp = true;
+              bankCountOnOpp = Math.max(1, Math.min(2, simBankCount || bankBouncePoints.length || 1));
             }
             break;
           }
@@ -3756,21 +3790,75 @@ export class OhajikiGame {
             }
           }
           const isBankSurface = other.label === 'sim_wall' || other.label === 'sim_bumper' || other.label === 'sim_pillar' || other.label === 'sim_post';
-          if (isBankSurface) {
+          if (isBankSurface && !bankHitsOpp) {
             const curS = Matter.Body.getSpeed(simMe);
             const minS = this.stageTheme === 'stone' ? 3.8 : 5.2;
             const stepGap = other === lastSimBankOther ? 8 : 3;
-            if (simBankCount < 2 && curS >= minS && currentStep - lastSimBankStep >= stepGap && !bankHitsOpp) {
+            const isNewBounce = currentStep - lastSimBankStep >= stepGap;
+
+            // 壁の場合は実機 damageWall() と100%同一の威力判定で「割れる／ヒビ／無傷」を算出！
+            let wallOutcome = 'bounce_gimmick';
+            let wallBrokeNow = false;
+            let wallWasHeavySave = false;
+            if (other.label === 'sim_wall' && isNewBounce && (other.simWallHp ?? 2) > 0) {
+              const prevHp = other.simWallHp ?? 2;
+              const isLightNoDmg = this.chaosMode !== 'one_hit' && curS < 5.5 && actorDmg < 65;
+              const heavyBreak = this.chaosMode === 'one_hit' || (actorDmg >= 90 && curS >= 14.0);
+              const dmgDealt = isLightNoDmg ? 0 : (heavyBreak ? 2 : 1);
+              const nextHp = Math.max(0, prevHp - dmgDealt);
+              other.simWallHp = nextHp;
+              if (nextHp <= 0) {
+                wallOutcome = 'wall_break';
+                wallBrokeNow = true;
+                other.isSensor = true;
+                pendingSimRemovals.push(other);
+                if (heavyBreak && this.turnMode === 'turn') {
+                  // 実機 damageWall() の isUntouchedSelfShooter セーフバウンドと一致させる！
+                  wallWasHeavySave = true;
+                  const outX = Math.cos(other.theta);
+                  const outY = Math.sin(other.theta);
+                  pendingSimSafeVel = { x: -outX * 4.2, y: -outY * 4.2 };
+                }
+              } else if (dmgDealt >= 1) {
+                wallOutcome = 'wall_crack';
+              } else {
+                wallOutcome = 'bounce_safe';
+              }
+            }
+
+            if (isNewBounce && highlightTargets.length < 2 && other.realRef) {
+              const kindMap = { sim_wall: 'wall', sim_bumper: 'bumper', sim_pillar: 'pillar', sim_post: 'post' };
+              const bp = { x: simMe.position.x, y: simMe.position.y, bounceIdx: highlightTargets.length + 1, outcome: wallOutcome };
+              highlightTargets.push({
+                kind: kindMap[other.label] || 'wall',
+                ref: other.realRef,
+                bounceIdx: highlightTargets.length + 1,
+                hitPoint: bp,
+                outcome: wallOutcome
+              });
+              bankBouncePoints.push(bp);
+              if (bankSegments.length > 0) {
+                bankSegments[bankSegments.length - 1].push(bp);
+              }
+              bankSegments.push([bp]);
+            }
+
+            if (simBankCount < 2 && curS >= minS && isNewBounce) {
               simBankCount++;
               lastSimBankStep = currentStep;
               lastSimBankOther = other;
-              const srcKind = other.label === 'sim_wall'
-                ? ((other.simWallHp ?? 2) >= 2 ? 'wall_intact' : 'wall_cracked')
-                : (other.label === 'sim_bumper' ? 'bumper' : (other.label === 'sim_pillar' ? 'mini_pillar' : 'corner_post'));
-              const mult = this.getBankBoostMult(srcKind, simBankCount);
-              if (mult > 1.001) {
-                pendingSimBankBoost = { mult, maxCap: 26.5 };
+              if (!wallWasHeavySave) {
+                const srcKind = other.label === 'sim_wall'
+                  ? (wallBrokeNow ? 'wall_cracked' : 'wall_intact')
+                  : (other.label === 'sim_bumper' ? 'bumper' : (other.label === 'sim_pillar' ? 'mini_pillar' : 'corner_post'));
+                const mult = this.getBankBoostMult(srcKind, simBankCount);
+                if (mult > 1.001) {
+                  pendingSimBankBoost = { mult, maxCap: 26.5 };
+                }
               }
+            } else if (isNewBounce) {
+              lastSimBankStep = currentStep;
+              lastSimBankOther = other;
             }
           }
         }
@@ -3792,9 +3880,11 @@ export class OhajikiGame {
     let preDist = 0;
     let postDist = 0;
     let wentRingOut = false;
-    const maxPreDist = isSpeedSp ? 1150 : (340 + (clampedDist / MAX_PULL_DIST) * 160);
-    const maxPostDist = isSpeedSp ? 1150 : 215;
-    const totalSteps = isSpeedSp ? 120 : 48;
+    let ringOutPoint = null;
+    let exitHoleWall = null;
+    const maxPreDist = isSpeedSp ? 1150 : (360 + (clampedDist / MAX_PULL_DIST) * 260);
+    const maxPostDist = isSpeedSp ? 1150 : 340;
+    const totalSteps = isSpeedSp ? 120 : 66;
     const initVelSpd = Math.hypot(vel.x, vel.y);
     const baseSimSubDiv = Math.max(2, Math.min(10, Math.ceil(initVelSpd / 10)));
 
@@ -3807,6 +3897,14 @@ export class OhajikiGame {
       const simSubDt = FIXED_DT / simSubDiv;
       for (let sub = 0; sub < simSubDiv; sub++) {
         Matter.Engine.update(simEngine, simSubDt);
+        if (pendingSimRemovals.length > 0) {
+          const rms = pendingSimRemovals.splice(0);
+          rms.forEach((rm) => { try { Matter.Composite.remove(simEngine.world, rm); } catch (_) {} });
+        }
+        if (pendingSimSafeVel) {
+          Matter.Body.setVelocity(simMe, pendingSimSafeVel);
+          pendingSimSafeVel = null;
+        }
         if (pendingSimSpeedVel) {
           Matter.Body.setVelocity(simMe, pendingSimSpeedVel);
           pendingSimSpeedVel = null;
@@ -3838,8 +3936,28 @@ export class OhajikiGame {
       const nx = simMe.position.x;
       const ny = simMe.position.y;
       const outDist = Math.hypot(nx - CENTER, ny - ARENA_Y);
-      if (outDist > this.currentRingOutRadius - 12) {
+      if (!wentRingOut && outDist > this.currentRingOutRadius - 10) {
         wentRingOut = true;
+        const exitAng = Math.atan2(ny - ARENA_Y, nx - CENTER);
+        ringOutPoint = {
+          x: CENTER + Math.cos(exitAng) * WALL_RADIUS,
+          y: ARENA_Y + Math.sin(exitAng) * WALL_RADIUS,
+          angle: exitAng
+        };
+        // 通過した穴（最も角度の近い崩壊済み壁スロット）を特定！
+        let bestHole = null;
+        let bestAngDiff = Infinity;
+        for (const w of this.walls) {
+          if (w.hp > 0) continue;
+          const diff = Math.abs(Math.atan2(Math.sin(exitAng - w.theta), Math.cos(exitAng - w.theta)));
+          if (diff < bestAngDiff) {
+            bestAngDiff = diff;
+            bestHole = w;
+          }
+        }
+        if (bestHole && bestAngDiff < 0.65) {
+          exitHoleWall = bestHole;
+        }
       }
       const segD = Math.hypot(nx - prevX, ny - prevY);
 
@@ -3855,7 +3973,7 @@ export class OhajikiGame {
       if (!firstHit) {
         prePoints.push({ x: nx, y: ny });
         preDist += segD;
-        if (preDist >= maxPreDist || segD < 0.25) break;
+        if (wentRingOut || preDist >= maxPreDist || segD < 0.25) break;
       } else {
         if (!hitPoint) {
           hitPoint = { x: prevX, y: prevY };
@@ -3863,8 +3981,38 @@ export class OhajikiGame {
           postPoints.push(hitPoint);
         }
         postPoints.push({ x: nx, y: ny });
+        if (bankSegments.length > 0) {
+          bankSegments[bankSegments.length - 1].push({ x: nx, y: ny });
+        }
         postDist += segD;
-        if (bankHitsOpp || postDist >= maxPostDist || postPoints.length >= 22 || segD < 0.25) break;
+        const postCap = isBankBounce ? maxPostDist : 220;
+        const postMaxPts = isBankBounce ? 36 : 24;
+        if (bankHitsOpp || wentRingOut || postDist >= postCap || postPoints.length >= postMaxPts || segD < 0.25) break;
+      }
+    }
+
+    // 必殺(POWER/WEIGHT/ROLL)で敵を素通りして壊れていない壁へ直撃する場合の壁破壊ハイライトも補完！
+    if (useSp && !isSpeedSp && !wentRingOut && prePoints.length >= 2) {
+      const lastP = prePoints[prePoints.length - 1];
+      const dLast = Math.hypot(lastP.x - CENTER, lastP.y - ARENA_Y);
+      if (dLast >= WALL_RADIUS - 42) {
+        const angL = Math.atan2(lastP.y - ARENA_Y, lastP.x - CENTER);
+        let nearW = null;
+        let nearD = Infinity;
+        for (const w of this.walls) {
+          if (w.hp <= 0) continue;
+          const diff = Math.abs(Math.atan2(Math.sin(angL - w.theta), Math.cos(angL - w.theta)));
+          if (diff < nearD) { nearD = diff; nearW = w; }
+        }
+        if (nearW && nearD < 0.42) {
+          highlightTargets.push({
+            kind: 'wall',
+            ref: nearW,
+            bounceIdx: 1,
+            hitPoint: { x: CENTER + Math.cos(angL) * WALL_RADIUS, y: ARENA_Y + Math.sin(angL) * WALL_RADIUS },
+            outcome: 'wall_break'
+          });
+        }
       }
     }
 
@@ -3876,7 +4024,13 @@ export class OhajikiGame {
       hitLabel,
       isBankBounce,
       bankHitsOpp,
+      bankCountOnOpp,
+      highlightTargets,
+      bankBouncePoints,
+      bankSegments,
       wentRingOut,
+      ringOutPoint,
+      exitHoleWall,
       endPos: { x: simMe.position.x, y: simMe.position.y },
       isSpeedSp,
       speedSegments: isSpeedSp ? speedSegments : null,
@@ -6828,6 +6982,185 @@ export class OhajikiGame {
   }
 
   /**
+   * v15.8 反射対象ハイライト（壁・星バンパー・ミニ柱・角ポール）＋ 壁破壊＆穴落下危険ガイド描画
+   */
+  drawAimTargetHighlights(ctx, traj, now) {
+    if (!traj) return;
+    const appSt = getAppSettings();
+    const pulse = appSt.reduceFlash ? 0.5 : (0.5 + 0.5 * Math.sin(now * 0.014));
+    const placedBadges = [];
+    const drawSmartPill = (rawX, rawY, text, bgCol, textCol, borderCol = '#ffffff', minW = 104) => {
+      ctx.save();
+      ctx.font = '900 15px "M PLUS Rounded 1c", sans-serif';
+      const w = Math.max(minW, Math.min(172, ctx.measureText(text).width + 26));
+      const h = 30;
+      let bx = Math.max(100, Math.min(STAGE_SIZE - 100, rawX));
+      let by = Math.max(138, Math.min(STAGE_SIZE - 56, rawY));
+      // 既存バッジと絶対被らないよう縦方向へ自動退避（要素干渉ゼロ！）
+      for (const prev of placedBadges) {
+        if (Math.abs(bx - prev.x) < (w + prev.w) * 0.5 + 10 && Math.abs(by - prev.y) < 34) {
+          by = by < ARENA_Y ? (prev.y + 36) : (prev.y - 36);
+          by = Math.max(138, Math.min(STAGE_SIZE - 56, by));
+        }
+      }
+      placedBadges.push({ x: bx, y: by, w, h });
+      ctx.shadowColor = 'rgba(16, 8, 40, 0.50)';
+      ctx.shadowBlur = 9;
+      ctx.fillStyle = bgCol;
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.roundRect(bx - w / 2, by - h / 2, w, h, h / 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = textCol;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx, by + 0.5, w - 14);
+      ctx.restore();
+    };
+
+    // 1. 反射対象（壁・星バンパー・ミニ柱・角ポール）の鮮やかな輪郭ハイライト！
+    const targets = Array.isArray(traj.highlightTargets) ? traj.highlightTargets : [];
+    for (const ht of targets) {
+      if (!ht || !ht.ref) continue;
+      if (ht.kind === 'wall') {
+        const w = ht.ref;
+        const isBreak = ht.outcome === 'wall_break';
+        const glowCol = isBreak ? '#ff3b1f' : (ht.bounceIdx >= 2 ? '#ff5e9c' : '#ffe047');
+        const fillAlpha = isBreak ? (0.28 + pulse * 0.22) : (0.24 + pulse * 0.18);
+        const segLen = (w.segLen || 230) + 14;
+        const segThick = (w.segThick || 28) + 14;
+
+        ctx.save();
+        ctx.translate(w.position.x, w.position.y);
+        ctx.rotate(w.angle);
+        if (!appSt.reduceFlash) {
+          ctx.shadowColor = glowCol;
+          ctx.shadowBlur = 16 + pulse * 10;
+        }
+        ctx.fillStyle = isBreak
+          ? `rgba(255, 59, 31, ${fillAlpha.toFixed(2)})`
+          : (ht.bounceIdx >= 2
+            ? `rgba(255, 94, 156, ${fillAlpha.toFixed(2)})`
+            : `rgba(255, 224, 71, ${fillAlpha.toFixed(2)})`);
+        ctx.strokeStyle = glowCol;
+        ctx.lineWidth = isBreak ? (5.6 + pulse * 1.6) : (5.4 + pulse * 1.4);
+        ctx.beginPath();
+        ctx.roundRect(-segLen / 2, -segThick / 2, segLen, segThick, segThick / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 内側白ハイライトライン（くっきり視認！）
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-(segLen - 8) / 2, -(segThick - 8) / 2, segLen - 8, segThick - 8, (segThick - 8) / 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 壁破壊予告ピル（壁から土俵中心方向へ74px寄せて壁本体と完全非重複！）
+        if (isBreak) {
+          const inX = Math.cos(w.theta);
+          const inY = Math.sin(w.theta);
+          const px = w.position.x - inX * 74;
+          const py = w.position.y - inY * 74;
+          drawSmartPill(px, py, '💥 壁破壊!', '#ea580c', '#fffbeb', '#ffffff', 112);
+        }
+      } else {
+        // 星バンパー / ミニ柱 / 角ポール の円形ターゲットロック・ハイライト！
+        const obj = ht.ref;
+        const baseR = ht.kind === 'bumper' ? 31 : (ht.kind === 'pillar' ? 17 : 14);
+        const ringR = baseR + 7 + pulse * 4;
+        const col = ht.bounceIdx >= 2 ? '#ff5e9c' : '#ffe047';
+
+        ctx.save();
+        ctx.translate(obj.position.x, obj.position.y);
+        if (!appSt.reduceFlash) {
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 12 + pulse * 8;
+        }
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR + 3, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 4方向ロックオン目盛り（どのバンパー／柱／角ポールに当たるか一目で判明！）
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.2;
+        const tick0 = ringR + 2;
+        const tick1 = ringR + 9;
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2 + Math.PI / 4;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * tick0, Math.sin(a) * tick0);
+          ctx.lineTo(Math.cos(a) * tick1, Math.sin(a) * tick1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2. 壁を越えて穴から場外落下する危険ルート予告！（⚠ 落下キケン!）
+    if (traj.wentRingOut && traj.ringOutPoint) {
+      const rp = traj.ringOutPoint;
+      const holeAng = traj.exitHoleWall ? traj.exitHoleWall.theta : rp.angle;
+      const halfArc = 0.28;
+
+      ctx.save();
+      if (!appSt.reduceFlash) {
+        ctx.shadowColor = '#ff1e42';
+        ctx.shadowBlur = 16 + pulse * 10;
+      }
+      ctx.strokeStyle = `rgba(255, 30, 66, ${(0.72 + pulse * 0.28).toFixed(2)})`;
+      ctx.lineWidth = 10 + pulse * 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(CENTER, ARENA_Y, WALL_RADIUS + 4, holeAng - halfArc, holeAng + halfArc);
+      ctx.stroke();
+
+      // 外向きの赤警告シェブロン（>>> 落ちる方向を直感表示！）
+      ctx.shadowBlur = 0;
+      ctx.translate(rp.x, rp.y);
+      ctx.rotate(rp.angle);
+      const slide = appSt.reduceFlash ? 0 : ((now * 0.03) % 14);
+      ctx.strokeStyle = '#ff1e42';
+      ctx.lineWidth = 4.2;
+      for (let c = 0; c < 2; c++) {
+        const ox = 8 + c * 13 + slide * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(ox - 7, -11);
+        ctx.lineTo(ox + 4, 0);
+        ctx.lineTo(ox - 7, 11);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const warnX = rp.x - Math.cos(rp.angle) * 82;
+      const warnY = rp.y - Math.sin(rp.angle) * 82;
+      drawSmartPill(warnX, warnY, '⚠ 落下キケン!', '#e11d48', '#fffbeb', '#ffe047', 128);
+    }
+
+    // 3. BANK HIT! / DOUBLE BANK! 予告ピル（反射後に敵に当たる時のみ表示！）
+    if (traj.isBankBounce && traj.bankHitsOpp && traj.hitPoint) {
+      const lbl = (traj.bankCountOnOpp || 1) >= 2 ? '★★ DOUBLE BANK!' : '★ BANK HIT!';
+      const bx = traj.hitPoint.x;
+      const by = traj.hitPoint.y - 36;
+      drawSmartPill(bx, by, lbl, '#e11d48', '#ffe047', '#ffffff', (traj.bankCountOnOpp || 1) >= 2 ? 158 : 122);
+    }
+  }
+
+  /**
    * どこでも引っ張りスリングUI（広域微調整対応・立体光沢モダンガイド＋中心戻しキャンセル）
    */
   drawClampedSlingshotUI(ctx, now) {
@@ -7020,18 +7353,22 @@ export class OhajikiGame {
 
     // 1. Matter.js実物理シャドウシミュレーションによる完全一致・反射予測ガイド線！（3段階パワー色分け）
     const traj = this.simulateShotTrajectory(me, rawDx, rawDy, clampedDist, isSp);
+    // 反射対象ハイライト（壁・星バンパー・ミニ柱・角ポール）＆壁破壊／穴落下警告をガイド直下へ描画！
+    this.drawAimTargetHighlights(ctx, traj, now);
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.setLineDash([9, 9]);
     ctx.lineDashOffset = -(now * 0.045) % 18;
-    ctx.strokeStyle = isSp
-      ? 'rgba(255, 0, 85, 0.85)'
-      : ratio >= 0.94
-        ? 'rgba(255, 36, 66, 0.78)'
-        : ratio >= 0.45
-          ? 'rgba(230, 120, 0, 0.74)'
-          : 'rgba(0, 136, 224, 0.74)';
+    ctx.strokeStyle = traj.wentRingOut && !traj.bounced
+      ? 'rgba(255, 30, 66, 0.90)'
+      : isSp
+        ? 'rgba(255, 0, 85, 0.85)'
+        : ratio >= 0.94
+          ? 'rgba(255, 36, 66, 0.78)'
+          : ratio >= 0.45
+            ? 'rgba(230, 120, 0, 0.74)'
+            : 'rgba(0, 136, 224, 0.74)';
     ctx.lineWidth = ratio >= 0.94 ? 5.0 : 4.4;
     if (traj.isSpeedSp && Array.isArray(traj.speedSegments)) {
       const segColors = ['rgba(0, 195, 255, 0.90)', 'rgba(0, 240, 255, 0.96)', 'rgba(255, 71, 214, 0.95)'];
@@ -7091,65 +7428,69 @@ export class OhajikiGame {
 
       if (traj.bounced && traj.hitPoint && traj.postPoints.length >= 2) {
         const isBankGold = Boolean(traj.isBankBounce && !isSp);
-        if (isBankGold) {
-          // v15.7 BANK狙いガイド：反射後軌道を鮮やかなゴールド二重ラインで強調！
-          ctx.save();
-          ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
-          ctx.lineWidth = 8.5;
-          ctx.beginPath();
-          ctx.moveTo(traj.postPoints[0].x, traj.postPoints[0].y);
-          for (let i = 1; i < traj.postPoints.length; i++) {
-            ctx.lineTo(traj.postPoints[i].x, traj.postPoints[i].y);
+        const segs = (isBankGold && Array.isArray(traj.bankSegments) && traj.bankSegments.length > 0)
+          ? traj.bankSegments
+          : [traj.postPoints];
+        segs.forEach((pts, sIdx) => {
+          if (!pts || pts.length < 2) return;
+          const isDangerTail = Boolean(traj.wentRingOut && sIdx === segs.length - 1);
+          if (isDangerTail) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 30, 66, 0.92)';
+            ctx.lineWidth = 5.4;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.stroke();
+            ctx.restore();
+          } else if (isBankGold) {
+            // v15.7/v15.8 BANK狙いガイド：1バウンド＝ゴールド、2バウンド＝虹ピンクゴールド二重ライン！
+            ctx.save();
+            ctx.strokeStyle = sIdx >= 1 ? 'rgba(255, 94, 156, 0.58)' : 'rgba(245, 158, 11, 0.55)';
+            ctx.lineWidth = 8.5;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.stroke();
+            ctx.strokeStyle = sIdx >= 1 ? '#ff70a6' : (traj.bankHitsOpp ? '#ffe047' : '#fbbf24');
+            ctx.lineWidth = 4.6;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.strokeStyle = '#ff2a5f';
+            ctx.lineWidth = 4.2;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.stroke();
           }
-          ctx.stroke();
-          ctx.strokeStyle = traj.bankHitsOpp ? '#ffe047' : '#fbbf24';
-          ctx.lineWidth = 4.6;
-          ctx.beginPath();
-          ctx.moveTo(traj.postPoints[0].x, traj.postPoints[0].y);
-          for (let i = 1; i < traj.postPoints.length; i++) {
-            ctx.lineTo(traj.postPoints[i].x, traj.postPoints[i].y);
-          }
-          ctx.stroke();
-          ctx.restore();
-        } else {
-          ctx.strokeStyle = '#ff2a5f';
-          ctx.lineWidth = 4.2;
-          ctx.beginPath();
-          ctx.moveTo(traj.postPoints[0].x, traj.postPoints[0].y);
-          for (let i = 1; i < traj.postPoints.length; i++) {
-            ctx.lineTo(traj.postPoints[i].x, traj.postPoints[i].y);
-          }
-          ctx.stroke();
-        }
+        });
         ctx.setLineDash([]);
 
-        ctx.fillStyle = isBankGold ? '#ffe047' : '#ffe047';
-        ctx.strokeStyle = '#1c103b';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(traj.hitPoint.x, traj.hitPoint.y, isBankGold ? 9.0 : 7.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // 反射後に敵へ当たるBANK軌道なら「★ BANK!」予告ピルを反射点そばに表示！
-        if (isBankGold && traj.bankHitsOpp) {
-          const bx = Math.max(88, Math.min(STAGE_SIZE - 88, traj.hitPoint.x));
-          const by = Math.max(46, traj.hitPoint.y - 26);
-          ctx.save();
-          ctx.fillStyle = '#e11d48';
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.6;
+        // 反射点マーカー（1バウンド目＝金、2バウンド目＝ピンク金、壁破壊時は赤枠！）
+        const ptsToMark = (Array.isArray(traj.bankBouncePoints) && traj.bankBouncePoints.length > 0)
+          ? traj.bankBouncePoints
+          : [{ x: traj.hitPoint.x, y: traj.hitPoint.y, bounceIdx: 1, outcome: 'bounce_safe' }];
+        ptsToMark.forEach((bp) => {
+          const isBrk = bp.outcome === 'wall_break';
+          ctx.fillStyle = isBrk ? '#ff4d00' : (bp.bounceIdx >= 2 ? '#ff5e9c' : '#ffe047');
+          ctx.strokeStyle = '#1c103b';
+          ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.roundRect(bx - 52, by - 13, 104, 26, 13);
+          ctx.arc(bp.x, bp.y, isBankGold ? 9.5 : 7.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.font = '900 12.5px "Lilita One", "M PLUS Rounded 1c", sans-serif';
-          ctx.fillStyle = '#ffe047';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('★ BANK HIT!', bx, by + 0.5);
-          ctx.restore();
-        }
+          if (isBankGold && ptsToMark.length >= 2) {
+            ctx.font = '900 10.5px "M PLUS Rounded 1c", sans-serif';
+            ctx.fillStyle = '#1c103b';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(bp.bounceIdx), bp.x, bp.y + 0.5);
+          }
+        });
       }
     }
     ctx.restore();

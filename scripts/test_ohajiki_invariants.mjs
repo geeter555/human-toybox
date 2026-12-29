@@ -1662,6 +1662,108 @@ test('v15.7 軽めピンボール再加速×BANK HIT!報酬＆ガイド完全同
   gDef.destroy();
 });
 
+// --- TEST 37 (v15.8): 反射対象ハイライト（壁・バンパー・ミニ柱・角ポール）＆壁破壊／穴落下予測の完全整合 ---
+test('v15.8 反射対象ハイライト＆壁破壊・穴落下・2バウンド予測が実機物理と100%整合する', () => {
+  virtualNowMs += 2600;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  const rightWall = g.walls[0]; // theta = 0 (右側壁)
+  assert(rightWall && rightWall.hp === 2, '右壁が初期HP2でない');
+
+  // 1) 無傷壁(HP2)への強ショット → wall_crack / 弱ショット → bounce_safe（いずれも壁破壊も落下も起きない）
+  Matter.Body.setPosition(g.p1, { x: CENTER + 200, y: ARENA_Y });
+  Matter.Body.setPosition(g.p2, { x: CENTER - 260, y: ARENA_Y });
+  const tStrong = g.simulateShotTrajectory(g.p1, 120, 0, 118, false, true);
+  assert(tStrong.highlightTargets?.length >= 1, '無傷壁へのショットで highlightTargets が空');
+  assert(tStrong.highlightTargets[0].kind === 'wall' && tStrong.highlightTargets[0].ref === rightWall, '反射対象が右壁と一致しない');
+  assert(tStrong.highlightTargets[0].outcome === 'wall_crack', `無傷壁への強ショット判定が不正 (${tStrong.highlightTargets[0].outcome})`);
+  assert(!tStrong.wentRingOut, '無傷壁反射なのに落下予測になっている');
+
+  // 弱ショットで壁に軽く届く位置(x = CENTER + 345) → bounce_safe（壁に傷なし）
+  Matter.Body.setPosition(g.p1, { x: CENTER + 345, y: ARENA_Y });
+  const tGentle = g.simulateShotTrajectory(g.p1, 120, 0, 26, false, true);
+  assert(tGentle.highlightTargets?.[0]?.outcome === 'bounce_safe', `無傷壁への弱ショット判定が不正 (${tGentle.highlightTargets?.[0]?.outcome})`);
+  Matter.Body.setPosition(g.p1, { x: CENTER + 200, y: ARENA_Y });
+
+  // 2) ダメージ100%の強ショットで無傷壁(HP2)一撃破壊 → outcome='wall_break' かつ安全セーフバウンド(wentRingOut=false)
+  g.p1.damage = 100;
+  const tHeavy = g.simulateShotTrajectory(g.p1, 120, 0, 118, false, true);
+  assert(tHeavy.highlightTargets?.[0]?.outcome === 'wall_break', `高ダメ強ショットの壁破壊予測が出ていない (${tHeavy.highlightTargets?.[0]?.outcome})`);
+  assert(!tHeavy.wentRingOut, '未接触セーフバウンドが働くはずの高ダメ壁破壊で誤って落下予測になった');
+  g.p1.damage = 0;
+
+  // 3) ヒビ壁(HP1)への強ショット → outcome='wall_break' かつ実機での落下有無と予測が一致
+  rightWall.hp = 1;
+  const tCrack = g.simulateShotTrajectory(g.p1, 120, 0, 118, false, true);
+  assert(tCrack.highlightTargets?.[0]?.outcome === 'wall_break', `ヒビ壁(HP1)へのショットで wall_break にならない (${tCrack.highlightTargets?.[0]?.outcome})`);
+  // 実機でも同じヒビ壁へフルパワー発射し、落下有無がシミュ予測(wentRingOut)と一致することを確認！
+  const gCrackReal = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  gCrackReal.walls[0].hp = 1;
+  Matter.Body.setPosition(gCrackReal.p1, { x: CENTER + 200, y: ARENA_Y });
+  Matter.Body.setPosition(gCrackReal.p2, { x: CENTER - 260, y: ARENA_Y });
+  gCrackReal.turn = 'p1';
+  gCrackReal.fireFighter(gCrackReal.p1, 120, 0, 118);
+  let realCrackRingOut = false;
+  for (let f = 0; f < 55; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(gCrackReal, virtualNowMs);
+    if (Math.hypot(gCrackReal.p1.position.x - CENTER, gCrackReal.p1.position.y - ARENA_Y) > gCrackReal.currentRingOutRadius - 10) {
+      realCrackRingOut = true;
+      break;
+    }
+  }
+  assert(tCrack.wentRingOut === realCrackRingOut, `ヒビ壁強ショットの落下予測が実機と不一致 (sim=${tCrack.wentRingOut}, real=${realCrackRingOut})`);
+  gCrackReal.destroy();
+
+  // 4) すでに崩壊済みの穴(HP0)へ真っ直ぐショット → wentRingOut=true & exitHoleWall === rightWall
+  rightWall.hp = 0;
+  rightWall._removed = true;
+  Matter.Composite.remove(g.engine.world, rightWall);
+  const tHole = g.simulateShotTrajectory(g.p1, 120, 0, 118, false, true);
+  assert(tHole.wentRingOut === true, '開いた穴へのショットで wentRingOut が true にならない');
+  assert(tHole.ringOutPoint && Math.hypot(tHole.ringOutPoint.x - CENTER, tHole.ringOutPoint.y - ARENA_Y) > 350, 'ringOutPoint 座標が不正');
+  assert(tHole.exitHoleWall === rightWall, '通過穴(exitHoleWall)が右壁スロットと一致しない');
+
+  // 5) 2バウンド予測（壁→隣接壁）：左上壁を浅くかすめて上壁へ2連続反射（十角形コーナーバンク）
+  Matter.Body.setPosition(g.p1, { x: CENTER - 310, y: ARENA_Y - 149 });
+  const t2b = g.simulateShotTrajectory(g.p1, 55, -200, 120, false, true);
+  assert(t2b.highlightTargets.length >= 2 && t2b.bankSegments.length >= 2, `コーナー狙いで2バウンド予測が生成されない (targets=${t2b.highlightTargets.length}, segs=${t2b.bankSegments.length})`);
+
+  // 6) 星バンパー・ミニ柱・角ポールの各ハイライト検知
+  virtualNowMs += 2600;
+  const gGim = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: false });
+  Matter.Body.setPosition(gGim.p2, { x: CENTER - 300, y: ARENA_Y + 220 });
+
+  if (gGim.bumpers.length > 0) {
+    const b = gGim.bumpers[0];
+    Matter.Body.setPosition(gGim.p1, { x: b.position.x - 120, y: b.position.y });
+    const tb = gGim.simulateShotTrajectory(gGim.p1, 120, 0, 96, false, true);
+    assert(tb.highlightTargets?.[0]?.kind === 'bumper' && tb.highlightTargets[0].ref === b, `星バンパーハイライト未検知 (${tb.highlightTargets?.[0]?.kind})`);
+  }
+  if (gGim.miniPillars.length > 0) {
+    const p = gGim.miniPillars[0];
+    Matter.Body.setPosition(gGim.p1, { x: p.position.x - 110, y: p.position.y });
+    const tp = gGim.simulateShotTrajectory(gGim.p1, 110, 0, 96, false, true);
+    assert(tp.highlightTargets?.[0]?.kind === 'pillar' && tp.highlightTargets[0].ref === p, `ミニ柱ハイライト未検知 (${tp.highlightTargets?.[0]?.kind})`);
+  }
+  if (gGim.cornerPosts.length > 0) {
+    const cp = gGim.cornerPosts[0];
+    const inAng = Math.atan2(ARENA_Y - cp.position.y, CENTER - cp.position.x);
+    Matter.Body.setPosition(gGim.p1, { x: cp.position.x + Math.cos(inAng) * 115, y: cp.position.y + Math.sin(inAng) * 115 });
+    const tcp = gGim.simulateShotTrajectory(gGim.p1, -Math.cos(inAng) * 115, -Math.sin(inAng) * 115, 96, false, true);
+    assert(tcp.highlightTargets?.[0]?.kind === 'post' && tcp.highlightTargets[0].ref === cp, `角ポールハイライト未検知 (${tcp.highlightTargets?.[0]?.kind})`);
+  }
+
+  // 7) 描画スモーク検証（4パターン描画で例外ゼロ）
+  const mockCtx = gGim.ctx;
+  gGim.drawAimTargetHighlights(mockCtx, tStrong, virtualNowMs);
+  gGim.drawAimTargetHighlights(mockCtx, tCrack, virtualNowMs);
+  gGim.drawAimTargetHighlights(mockCtx, tHole, virtualNowMs);
+  gGim.drawAimTargetHighlights(mockCtx, t2b, virtualNowMs);
+
+  g.destroy();
+  gGim.destroy();
+});
+
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
 if (failed > 0) {
   process.exit(1);
