@@ -489,7 +489,9 @@ export class OhajikiGame {
   createBody(x, y, fighter, label, scaleMult = 1.0, isClone = false, isFatRound = false) {
     const r = 45 * scaleMult;
     const drawSize = 108 * scaleMult;
-    const baseDrag = 0.024 - ((fighter.stats.speed || 60) / 100) * 0.010;
+    // 通常/石床で高SPEED型が低摩擦すぎて被弾・自爆滑りするペナルティを防止（氷床は本来の滑走感を維持）
+    const rawDrag = 0.024 - ((fighter.stats.speed || 60) / 100) * 0.010;
+    const baseDrag = this.stageTheme === 'ice' ? rawDrag : Math.max(0.0172, rawDrag);
     const airDrag = baseDrag * this.getStageDragMult();
     const isRaidAlly = label === 'raid_ally';
     const miniDensityMult = (this.sizeMode === 'mini' && !isClone && !isFatRound) ? 0.84 : 1.0;
@@ -633,7 +635,8 @@ export class OhajikiGame {
   refreshBodyPhysicsForHappening(body) {
     if (!body) return;
     const isFat = (body.bigTurns || 0) > 0;
-    const baseDrag = 0.024 - ((body.fighter.stats.speed || 60) / 100) * 0.010;
+    const rawDrag = 0.024 - ((body.fighter.stats.speed || 60) / 100) * 0.010;
+    const baseDrag = this.stageTheme === 'ice' ? rawDrag : Math.max(0.0172, rawDrag);
     body.frictionAir = baseDrag * this.getStageDragMult() * (isFat ? 1.18 : 1.0);
     // 太り中は跳ね返り（反発）を大幅に弱くし、石の床では重く鈍いバウンドにする
     body.restitution = this.getStageRestitution(isFat, Boolean(body.isClone));
@@ -1690,16 +1693,22 @@ export class OhajikiGame {
           // 高速回転アタック判定（ポーズの端が引っ掛かって大回転ヒットした時の追加ボーナス＆演出！）
           const preHitDamage = defender.damage || 0;
           const isHighSpinCrush = !isSpHit && Math.abs(attacker.angularVelocity || 0) >= 0.24;
+          const isAtkSpeedType = getFighterSpProfile(attacker.fighter).id === 'speed';
+          // SPEED特化キャラ限定の運動エネルギー還元：他タイプ(POWER/WEIGHT/ROLL/バランス型)は完全不変のまま、SPEED型の高速突進力をダメージ＆吹っ飛びへ還元！
+          const atkSpd = (attacker.fighter.stats.speed || 60) * atkScaleMult;
+          const effectiveAtkPow = isAtkSpeedType
+            ? Math.max(atkPow, atkPow * 0.62 + atkSpd * 0.52)
+            : atkPow;
           // SPEED必殺は見た目スピードを1.8倍化しているため、威力設計は現行バランスを保つよう1/1.8換算で計算！
           const speedCalcSpd = (isSpHit && spType === 'speed') ? (impactSpd / 1.8) : impactSpd;
           // 程よいテンポで白熱する基礎%（通常1撃18〜26%前後）＋多段ヒット減衰（2撃目55%・3撃目以降32%）
-          const baseDmg = Math.round(8 + (atkPow / 100) * 8.0 + Math.min(8.5, speedCalcSpd * 0.26) + (isHighSpinCrush ? 3.5 : 0));
+          const baseDmg = Math.round(8 + (effectiveAtkPow / 100) * 8.0 + Math.min(8.5, speedCalcSpd * 0.26) + (isHighSpinCrush ? 3.5 : 0));
           const speedBounces = (isSpHit && spType === 'speed') ? (attacker.spMirageBounceCount || 0) : 0;
           const speedVelDmgBonus = (isSpHit && spType === 'speed') ? Math.round(Math.max(0, speedCalcSpd - 22) * 0.18) : 0;
           let spBonusDmg = 22;
           if (spType === 'power') spBonusDmg = 28;
           // SPEEDは最大2壁反射でPOWER(+28%)に迫る+27%上限（ハイリスクに見合うリターン）
-          else if (spType === 'speed') spBonusDmg = Math.min(27, 18 + speedVelDmgBonus + speedBounces * 4);
+          else if (spType === 'speed') spBonusDmg = Math.min(27, 22 + speedVelDmgBonus + speedBounces * 3);
           const hasArmor = (defender.armorTurns || 0) > 0;
           const armorMult = hasArmor ? 0.35 : 1.0;
           const multiHitDmgScale = isSpHit ? 1.0 : (this.comboHits <= 1 ? 1.0 : (this.comboHits === 2 ? 0.55 : 0.32));
@@ -1721,14 +1730,14 @@ export class OhajikiGame {
             isSpHit ? 15 : Math.min(11, 4 + impactSpd * 0.35)
           );
 
-          // SPゲージ蓄積（早すぎず遅すぎない、1〜2ラウンドで気持ちよく必殺が回る黄金テンポ！）
+          // SPゲージ蓄積（早すぎず遅すぎない、1〜2ラウンドで気持ちよく必殺が回る黄金テンポ！SPEED型は機動力ヒットで+3ボーナス）
           if (!defender.spActiveShot) this.addSpGauge(defender, Math.max(2, Math.round(dmgGain * 0.54)));
-          if (!attacker.spActiveShot) this.addSpGauge(attacker, Math.max(2, Math.round(6 * multiHitDmgScale)));
+          if (!attacker.spActiveShot) this.addSpGauge(attacker, Math.max(2, Math.round((6 + (isAtkSpeedType ? 3 : 0)) * multiHitDmgScale)));
 
           const nx = defender.position.x - attacker.position.x;
           const ny = defender.position.y - attacker.position.y;
           const nLen = Math.max(1, Math.hypot(nx, ny));
-          const powerWeightRatio = atkPow / Math.max(32, defWgt);
+          const powerWeightRatio = effectiveAtkPow / Math.max(32, defWgt);
           const suddenBoost = this.roundTurnCount > SUDDEN_DEATH_TURNS
             ? 1 + Math.min(0.45, (this.roundTurnCount - SUDDEN_DEATH_TURNS) * 0.05)
             : 1.0;
@@ -1737,9 +1746,9 @@ export class OhajikiGame {
             if (spType === 'power') {
               spKnockMult = 2.55;
             } else if (spType === 'speed') {
-              // SPEED必殺：速度が乗るほど強化され、最大2反射でPOWER(2.55x)に肉薄する2.50x上限！
+              // SPEED必殺：速度が乗るほど強化され、1〜2反射でPOWER(2.55x)に肉薄する2.50x上限！（ベース2.10→2.24へ微アッパー）
               const speedVelKnockScale = 1 + Math.min(0.22, Math.max(0, speedCalcSpd - 22) * 0.0065);
-              spKnockMult = Math.min(2.50, 2.10 * speedVelKnockScale);
+              spKnockMult = Math.min(2.50, 2.24 * speedVelKnockScale);
             } else {
               spKnockMult = 2.22;
             }
@@ -2919,7 +2928,8 @@ export class OhajikiGame {
       ? (this.stageSpec?.spShotSpeedMult ?? 1.0)
       : (this.stageSpec?.shotSpeedMult ?? 1.0);
     const sizeShotMult = this.sizeMode === 'mini' ? 1.10 : 1.0;
-    const mult = (0.31 + ((st.speed || 60) / 100) * 0.13 + ((st.power || 60) / 100) * 0.075) * turboBoost * spBoost * stageShotMult * sizeShotMult;
+    const speedExtraBoost = (!useSp && (st.speed || 60) > 72) ? ((st.speed - 72) / 100) * 0.07 : 0;
+    const mult = (0.31 + ((st.speed || 60) / 100) * 0.13 + speedExtraBoost + ((st.power || 60) / 100) * 0.075) * turboBoost * spBoost * stageShotMult * sizeShotMult;
     const effectivePull = this.computeEffectivePull(clampedDist);
     const vel = { x: Math.cos(ang) * effectivePull * mult, y: Math.sin(ang) * effectivePull * mult };
     // 発射時はガイドラインと100%完全一致させるため無回転で直進し、衝突時の物理トルクで回転させる
