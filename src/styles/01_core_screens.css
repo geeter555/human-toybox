@@ -1207,16 +1207,19 @@ body.in-title-mode #app {
   box-sizing: border-box;
 }
 .prep-fighter-graph .stat-row-num {
-  grid-template-columns: 48px minmax(0, 1fr) 28px !important;
-  gap: 5px !important;
-  font-size: 0.70rem !important;
+  grid-template-columns: 52px minmax(0, 1fr) 26px;
+  gap: 5px;
+  font-size: 0.70rem;
+}
+.prep-fighter-graph .stat-row-num span {
+  white-space: nowrap;
 }
 .prep-fighter-graph .bar {
-  height: 12px !important;
+  height: 12px;
   min-width: 0;
 }
 .prep-fighter-graph .stat-row-num b {
-  font-size: 0.79rem !important;
+  font-size: 0.79rem;
 }
 @media (max-width: 540px) {
   .mp-matchup-stage {

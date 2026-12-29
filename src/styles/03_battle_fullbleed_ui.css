@@ -1957,6 +1957,7 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
   flex-shrink: 0;
 }
 .ctx-help-btn.modal-inline-help-btn {
@@ -2219,6 +2220,10 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn .stamp-svg-badge
   max-width: 100%;
   box-sizing: border-box;
 }
+.settings-modal-card > .share-modal-head {
+  max-width: none;
+  width: auto;
+}
 .settings-uname-row {
   min-width: 0;
   max-width: 100%;
@@ -2241,6 +2246,13 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn .stamp-svg-badge
   .settings-modal-card {
     width: min(96vw, 480px);
     padding: 13px 12px 16px;
+  }
+  .settings-modal-card > .share-modal-head {
+    top: -13px;
+    margin: -13px -12px 2px;
+    padding: 12px 12px 10px;
+    max-width: none;
+    width: auto;
   }
   .settings-group {
     padding: 10px 10px;
