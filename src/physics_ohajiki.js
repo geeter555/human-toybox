@@ -1163,7 +1163,9 @@ export class OhajikiGame {
     const totalCount = Math.max(0, Number(this.gimmickConfig?.total) || 8);
     const safeSpots = avoidPoints || [
       { x: CENTER, y: P1_SPAWN_Y, r: 108 },
-      { x: CENTER, y: P2_SPAWN_Y, r: 108 }
+      { x: CENTER, y: P2_SPAWN_Y, r: 108 },
+      { x: CENTER, y: P1_SPAWN_Y - 78, r: 58 },
+      { x: CENTER, y: P2_SPAWN_Y - 78, r: 58 }
     ];
     const placed = [];
 

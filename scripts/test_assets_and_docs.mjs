@@ -399,6 +399,29 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 14 (v17.10 P2パック): ガイド遅延チャンク分離・トースト極狭幅・おはじき初期罠ラベル除外・かくれんぼ初期分散
+{
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+  const coreCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', '01_core_screens.css'), 'utf8');
+  const ohajikiJs = fs.readFileSync(path.join(ROOT, 'src', 'physics_ohajiki.js'), 'utf8');
+  const findcloneJs = fs.readFileSync(path.join(ROOT, 'src', 'game_findclone.js'), 'utf8');
+
+  const lazyGuide =
+    !mainJs.includes("import { GUIDE_CATEGORIES } from './guide_data.js'") &&
+    mainJs.includes("import('./guide_data.js')") &&
+    viteCfg.includes("'guide-bundle'");
+  const toastWidthOk = /\.share-toast\s*\{[^}]*max-width:\s*min\(92vw,\s*420px\)/s.test(coreCss);
+  const ohajikiLabelKeepOut = ohajikiJs.includes('P1_SPAWN_Y - 78') && ohajikiJs.includes('P2_SPAWN_Y - 78');
+  const findcloneDispersed = findcloneJs.includes('pickDispersedCoord');
+
+  check(
+    'v17.10 ガイド動的チャンク分離・トースト極狭幅最適化・おはじきラベル罠除外・かくれんぼ初期分散完備',
+    lazyGuide && toastWidthOk && ohajikiLabelKeepOut && findcloneDispersed,
+    `lazyGuide=${lazyGuide}, toast=${toastWidthOk}, ohajikiKeepOut=${ohajikiLabelKeepOut}, fcDispersed=${findcloneDispersed}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

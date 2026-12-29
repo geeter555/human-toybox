@@ -1529,7 +1529,7 @@ img.is-loading-preview {
     padding: 5px 6px;
   }
   .deck-cust-pose-btns .mini-pill {
-    font-size: clamp(0.58rem, 2.5vw, 0.68rem);
+    font-size: clamp(0.56rem, 2.35vw, 0.68rem);
     padding: 4px 2px;
   }
   .deck-cust-btn-row .mini-pill {

@@ -1072,7 +1072,8 @@ body.in-title-mode #app {
   position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
   z-index: 120; background: #1c103b; color: #ffe047;
   border: 3px solid #ffe047; border-radius: 999px;
-  padding: 9px 22px; font-size: 0.85rem;
+  padding: 9px 20px; font-size: 0.85rem; line-height: 1.4;
+  width: max-content; max-width: min(92vw, 420px); text-align: center;
   box-shadow: 0 8px 24px rgba(0,0,0,0.35); pointer-events: none;
 }
 

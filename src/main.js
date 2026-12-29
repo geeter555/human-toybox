@@ -17,8 +17,6 @@ import {
   resetAppSettings
 } from './audio.js';
 import { battleShaderFX } from './fx_shader.js';
-import { GUIDE_CATEGORIES } from './guide_data.js';
-import { renderControlCalloutSvg } from './guide_ctrl_diagrams.js';
 import {
   WORK_SIZE,
   HEAD_CROP_HALF_RATIO,
@@ -2247,7 +2245,7 @@ function renderGuideTopicBodyHtml(topic, accent = '#0284c7', includeKicker = tru
     )).join('')}</div>`;
     html += devTabs.map(([k]) => {
       const rows = topic.controls[k] || [];
-      const diagramSvg = topic.ctrlGame ? `<div class="guide-v16-callout-box">${renderControlCalloutSvg(topic.ctrlGame, k)}</div>` : '';
+      const diagramSvg = topic.ctrlGame ? `<div class="guide-v16-callout-box">${renderControlCalloutSvgSafe(topic.ctrlGame, k)}</div>` : '';
       const tableRows = rows.map(([keyLbl, actLbl]) => (
         `<div class="guide-v16-ctrl-pair"><span class="guide-v16-ctrl-key">${escGuideHtml(keyLbl)}</span><span class="guide-v16-ctrl-act">${escGuideHtml(actLbl)}</span></div>`
       )).join('');
@@ -2276,6 +2274,39 @@ function renderGuideTopicBodyHtml(topic, accent = '#0284c7', includeKicker = tru
   return html;
 }
 
+let guideCategoriesCache = null;
+let renderControlCalloutSvgCache = null;
+let guideBundlePromise = null;
+
+function getGuideCategories() {
+  return guideCategoriesCache || [];
+}
+
+function renderControlCalloutSvgSafe(gameKey, devKey) {
+  return typeof renderControlCalloutSvgCache === 'function'
+    ? renderControlCalloutSvgCache(gameKey, devKey)
+    : '';
+}
+
+async function ensureGuideBundleLoaded() {
+  if (guideCategoriesCache && renderControlCalloutSvgCache) return true;
+  if (!guideBundlePromise) {
+    guideBundlePromise = Promise.all([
+      import('./guide_data.js'),
+      import('./guide_ctrl_diagrams.js')
+    ]).then(([dataMod, diagMod]) => {
+      guideCategoriesCache = dataMod.GUIDE_CATEGORIES || [];
+      renderControlCalloutSvgCache = diagMod.renderControlCalloutSvg || (() => '');
+      return true;
+    }).catch((err) => {
+      guideBundlePromise = null;
+      console.warn('[GuideBundle]', err);
+      return false;
+    });
+  }
+  return guideBundlePromise;
+}
+
 function renderGuideV16() {
   const indexEl = document.getElementById('guide-v16-index');
   const detailEl = document.getElementById('guide-v16-detail');
@@ -2283,9 +2314,10 @@ function renderGuideV16() {
   const headingEl = document.getElementById('guide-modal-heading');
   const scrollEl = document.getElementById('guide-v16-scroll');
   if (!indexEl || !detailEl) return;
+  const categories = getGuideCategories();
 
   if (guideActiveCatId && guideActiveTopicId) {
-    const cat = GUIDE_CATEGORIES.find((c) => c.id === guideActiveCatId);
+    const cat = categories.find((c) => c.id === guideActiveCatId);
     const topic = cat?.topics?.find((t) => t.id === guideActiveTopicId);
     if (cat && topic) {
       indexEl.classList.add('hidden');
@@ -2306,7 +2338,7 @@ function renderGuideV16() {
   backBtn?.classList.add('hidden');
   if (headingEl) headingEl.textContent = '遊び方ガイド・ヘルプ';
 
-  indexEl.innerHTML = GUIDE_CATEGORIES.map((cat) => {
+  indexEl.innerHTML = categories.map((cat) => {
     const isOpen = guideOpenCatId === cat.id;
     const topics = cat.topics || [];
     const subHtml = isOpen
@@ -2324,12 +2356,13 @@ function renderGuideV16() {
   }).join('');
 }
 
-function openGuideModal(initialCatId = null, initialTopicId = null) {
+async function openGuideModal(initialCatId = null, initialTopicId = null) {
   ensureBGM();
   const modal = document.getElementById('guide-modal');
   guideOpenCatId = typeof initialCatId === 'string' ? initialCatId : null;
   guideActiveCatId = (typeof initialCatId === 'string' && typeof initialTopicId === 'string') ? initialCatId : null;
   guideActiveTopicId = (typeof initialCatId === 'string' && typeof initialTopicId === 'string') ? initialTopicId : null;
+  await ensureGuideBundleLoaded();
   renderGuideV16();
   modal.classList.remove('hidden');
   resetModalScroll(modal);
@@ -2504,7 +2537,7 @@ const GAME_KEY_TO_GUIDE_CAT = {
 };
 
 function findGuideTopic(catId, topicId) {
-  const cat = GUIDE_CATEGORIES.find((c) => c.id === catId);
+  const cat = getGuideCategories().find((c) => c.id === catId);
   const topic = cat?.topics?.find((t) => t.id === topicId);
   return { cat, topic };
 }
@@ -2613,7 +2646,7 @@ function buildContextHelpTopic(topicKey) {
         <div class="guide-v16-cards">
           <div class="guide-v16-card tone-emerald"><strong>◎ OKな写真</strong><p>自分・許可済みの友達・自分のVTuber立ち絵／3Dアバターの全身写真！</p></div>
           <div class="guide-v16-card tone-pink"><strong>✕ NGな写真</strong><p>芸能人・アニメ画像・無断撮影・名札や過度な露出のある写真は禁止です。</p></div>
-          <div class="guide-v16-card tone-amber"><strong>作成済キャラの再編集＆お題ガチャ</strong><p>画面上部の登録済みキャラをタップすれば何度でも再編集OK。ポーズに迷ったらお題ガチャを回そう！</p></div>
+          <div class="guide-v16-card tone-amber"><strong>作成済キャラの再編集＆お題ガチャ</strong><p>登録済みキャラの修正はマイキャラデッキ一覧の「キャラをカスタマイズ」からいつでもOK。ポーズに迷ったらお題ガチャを回そう！</p></div>
           <div class="guide-v16-card tone-purple"><strong>変顔（顔だけ登録・任意）</strong><p>写真を選ぶとAIが顔部分だけを自動切り抜きし、被弾やKO時だけ元のポーズのまま顔が変顔に変わります。</p></div>
         </div>
       </div>`
@@ -2700,7 +2733,7 @@ function buildPrepGameHelpContent() {
   const info = GAME_INFO[effectiveGame] || GAME_INFO.ohajiki;
   const catId = GAME_KEY_TO_GUIDE_CAT[effectiveGame] || 'game01';
   activeCtxGuideCatId = catId;
-  const cat = GUIDE_CATEGORIES.find((c) => c.id === catId);
+  const cat = getGuideCategories().find((c) => c.id === catId);
   const topics = cat?.topics || [];
 
   // タブ並び：操作方法を先頭にして最速アクセス！（バトル中も準備画面も1タップで図解へ）
@@ -2760,11 +2793,12 @@ function buildPrepGameHelpContent() {
   };
 }
 
-function openContextHelp(topicKey) {
+async function openContextHelp(topicKey) {
   const modal = document.getElementById('context-help-modal');
   const titleEl = document.getElementById('ctx-help-title');
   const bodyEl = document.getElementById('ctx-help-body');
   if (!modal || !titleEl || !bodyEl) return;
+  await ensureGuideBundleLoaded();
   const data = buildContextHelpTopic(topicKey);
   titleEl.textContent = data.title;
   bodyEl.innerHTML = data.html;

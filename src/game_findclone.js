@@ -425,20 +425,45 @@ export class FindCloneGame {
       const padY = 52;
       const ySpan = Math.max(40, (maxY - minY) - padY * 2);
       const startOffset = Math.floor(this.rng() * fakeTypes.length);
+      const pickDispersedCoord = (padX, targetMinDist) => {
+        const xSpan = Math.max(120, ww - padX * 2);
+        let bestX = padX + this.rng() * xSpan;
+        let bestY = minY + padY + this.rng() * ySpan;
+        if (bandList.length === 0) return { x: bestX, y: bestY };
+        let bestMinD = -1;
+        const maxAttempts = 10;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          const cx = attempt === 0 ? bestX : (padX + this.rng() * xSpan);
+          const cy = attempt === 0 ? bestY : (minY + padY + this.rng() * ySpan);
+          let minD = Infinity;
+          for (let k = 0; k < bandList.length; k++) {
+            const d = Math.hypot(cx - bandList[k].x, cy - bandList[k].y);
+            if (d < minD) minD = d;
+          }
+          if (minD > bestMinD) {
+            bestMinD = minD;
+            bestX = cx;
+            bestY = cy;
+          }
+          if (minD >= targetMinDist) break;
+        }
+        return { x: bestX, y: bestY };
+      };
       for (let i = 0; i < count; i++) {
         const fType = fakeTypes[(startOffset + i) % fakeTypes.length];
         const v = makeVel(spdBase + this.roundNum * 0.42);
         const assignedFighter = (fType === 'other_char' && hasDistinctOthers)
           ? otherPool[(otherCursor++) % otherPool.length]
           : this.targetFighter;
+        const pt = pickDispersedCoord(84, 64);
         bandList.push({
           id: `${ownerKey}_fake_${i}`,
           lane: ownerKey,
           isReal: false,
           fakeType: fType,
           fighter: assignedFighter,
-          x: 84 + this.rng() * Math.max(120, ww - 168),
-          y: minY + padY + this.rng() * ySpan,
+          x: pt.x,
+          y: pt.y,
           minY: minY + padY,
           maxY: maxY - padY,
           vx: v.vx,
@@ -448,14 +473,15 @@ export class FindCloneGame {
         });
       }
       const rv = makeVel(spdBase + 0.2 + this.roundNum * 0.42);
+      const realPt = pickDispersedCoord(118, 74);
       const realEnt = {
         id: `${ownerKey}_real_target`,
         lane: ownerKey,
         isReal: true,
         fakeType: 'none',
         fighter: this.targetFighter,
-        x: 118 + this.rng() * Math.max(120, ww - 236),
-        y: minY + padY + this.rng() * ySpan,
+        x: realPt.x,
+        y: realPt.y,
         minY: minY + padY,
         maxY: maxY - padY,
         vx: rv.vx,
