@@ -110,8 +110,8 @@ body.in-battle-mode #app {
   box-shadow: 0 4px 0 #1c103b, inset 0 2px 0 #fffde7;
 }
 .danger-pill {
-  background: linear-gradient(180deg, #ffe8ef 0%, #ffb8cd 100%) !important;
-  color: #9e0b37 !important;
+  background: linear-gradient(180deg, #ffe8ef 0%, #ffb8cd 100%);
+  color: #9e0b37;
 }
 
 /* メインアクションボタン（背景に絶対埋もれない太黒フチ＋白外枠リング＋高彩度グラデーション） */
@@ -168,7 +168,7 @@ body.in-battle-mode #app {
 
 /* ================= ① タイトル画面（枠なしフルブリード爽やか背景 ＋ 豪華ロゴ装飾） ================= */
 body.in-title-mode {
-  background-color: #8be0ff !important;
+  background-color: #8be0ff;
   background-image:
     radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 249, 218, 0.42) 44%, rgba(139, 224, 255, 0.12) 78%),
     repeating-linear-gradient(
@@ -178,7 +178,7 @@ body.in-title-mode {
       rgba(255, 255, 255, 0) 18px,
       rgba(255, 255, 255, 0) 36px
     ),
-    linear-gradient(180deg, #74d4ff 0%, #fff7d4 58%, #ffd7ea 100%) !important;
+    linear-gradient(180deg, #74d4ff 0%, #fff7d4 58%, #ffd7ea 100%);
   background-attachment: fixed;
 }
 body.in-title-mode #app {
@@ -489,7 +489,7 @@ body.in-title-mode #app {
 }
 .mp-game-title {
   margin: 0; font-size: clamp(1.45rem, 3.5vw, 2.15rem); color: #ffe047;
-  font-family: 'RocknRoll One', 'M PLUS Rounded 1c', sans-serif !important;
+  font-family: 'RocknRoll One', 'M PLUS Rounded 1c', sans-serif;
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 1.2;
@@ -527,10 +527,10 @@ body.in-title-mode #app {
   .stock-rule-btns { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 }
 .stock-opt-btn {
-  border-radius: 14px !important;
-  padding: 7px 4px !important;
+  border-radius: 14px;
+  padding: 7px 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 0.86rem !important;
+  font-size: 0.86rem;
 }
 .stock-opt-btn small {
   font-size: 0.61rem; font-weight: normal; opacity: 0.9; white-space: nowrap;
@@ -837,8 +837,8 @@ body.in-title-mode #app {
   display: flex; align-items: center; gap: 6px;
 }
 .battle-nav-btn {
-  padding: 5px 10px !important;
-  font-size: 0.72rem !important;
+  padding: 5px 10px;
+  font-size: 0.72rem;
   white-space: nowrap;
 }
 
@@ -994,8 +994,8 @@ body.in-title-mode #app {
 /* ================= ワンボタン友達招待 ＆ OGPプレビューモーダル ================= */
 .top-right-pills { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .invite-pill {
-  background: linear-gradient(180deg, #fff166 0%, #ff9900 100%) !important;
-  color: #1c103b !important;
+  background: linear-gradient(180deg, #fff166 0%, #ff9900 100%);
+  color: #1c103b;
 }
 .multi-action-btns { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .active-room-share-card {
@@ -1017,7 +1017,7 @@ body.in-title-mode #app {
   display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
 }
 @media (max-width: 560px) {
-  .quick-share-grid, .share-primary-actions { grid-template-columns: 1fr !important; }
+  .quick-share-grid, .share-primary-actions { grid-template-columns: 1fr; }
 }
 .quick-url-copy-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .quick-url-copy-row input[type="text"] {
@@ -1030,7 +1030,7 @@ body.in-title-mode #app {
   position: fixed; inset: 0; z-index: 90;
   background: rgba(24, 16, 52, 0.68); backdrop-filter: blur(4px);
   display: flex; align-items: center; justify-content: center; padding: 14px;
-  touch-action: auto !important;
+  touch-action: auto;
 }
 .share-modal-card {
   width: min(94vw, 470px);
@@ -1079,7 +1079,7 @@ body.in-title-mode #app {
 /* ================= v2.7 歯車設定モーダル・大型司会ワンコ吹き出し・準備画面4能力グラフ ================= */
 .settings-gear-btn {
   display: inline-flex; align-items: center; gap: 5px;
-  background: linear-gradient(180deg, #ffffff 0%, #e4efff 100%) !important;
+  background: linear-gradient(180deg, #ffffff 0%, #e4efff 100%);
 }
 .gear-svg {
   width: 17px; height: 17px; fill: #1c103b; flex-shrink: 0;
@@ -1151,10 +1151,10 @@ body.in-title-mode #app {
   margin-top: 4px;
 }
 .density-opt-btn, .modal-density-opt, .win-opt-btn, .modal-win-opt {
-  border-radius: 14px !important;
+  border-radius: 14px;
   padding: 6px 4px !important;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 0.74rem !important;
+  font-size: 0.74rem;
   line-height: 1.2;
   min-width: 0;
   width: 100%;
@@ -1179,14 +1179,14 @@ body.in-title-mode #app {
   min-width: 0;
 }
 .mini-total-chip {
-  font-size: 0.66rem !important;
-  padding: 2px 6px !important;
+  font-size: 0.66rem;
+  padding: 2px 6px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .matchup-name-chip {
   font-size: 0.84rem !important;
-  margin: 0 0 3px !important;
+  margin: 0 0 3px;
   color: #1c103b;
   display: block;
   width: 100%;
@@ -1198,7 +1198,7 @@ body.in-title-mode #app {
 .prep-fighter-graph {
   width: 100%;
   max-width: 224px;
-  margin: 2px auto 0 !important;
+  margin: 2px auto 0;
   gap: 5px !important;
   background: rgba(255, 255, 255, 0.90);
   border: 2.5px solid #1c103b;
@@ -1230,7 +1230,7 @@ body.in-title-mode #app {
 
 /* 設定モーダル UI */
 .settings-modal-card {
-  width: min(95vw, 500px) !important;
+  width: min(95vw, 500px);
   max-height: 92dvh;
   overflow-y: auto;
 }
@@ -1244,13 +1244,13 @@ body.in-title-mode #app {
   border-bottom: 2px solid rgba(28, 16, 59, 0.12);
 }
 #ragdoll-layout-editor-modal {
-  z-index: 105 !important;
+  z-index: 105;
 }
 #context-help-modal {
-  z-index: 108 !important;
+  z-index: 108;
 }
 #quit-match-confirm-modal {
-  z-index: 112 !important;
+  z-index: 112;
 }
 .settings-title-with-gear {
   display: inline-flex; align-items: center; gap: 7px;
@@ -1322,7 +1322,7 @@ body.in-title-mode #app {
   z-index: 1;
 }
 .credits-group {
-  background: #fffdf2 !important;
+  background: #fffdf2;
 }
 .credits-list {
   margin: 0;
@@ -1400,10 +1400,10 @@ body.in-title-mode #app {
 .bridge-wind-opt,
 .bridge-time-opt,
 .gp-course-btn {
-  border-radius: 14px !important;
-  padding: 7px 6px !important;
+  border-radius: 14px;
+  padding: 7px 6px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 0.76rem !important;
+  font-size: 0.76rem;
   line-height: 1.2;
   min-width: 0;
   width: 100%;
@@ -1533,8 +1533,8 @@ body.in-title-mode #app {
 
 /* ================= v3.1 タイトル画面「ゲーム概要＆遊び方ガイド」ボタン・モーダル ================= */
 .guide-top-pill {
-  background: linear-gradient(180deg, #b8ffda 0%, #2ee69c 100%) !important;
-  color: #1c103b !important;
+  background: linear-gradient(180deg, #b8ffda 0%, #2ee69c 100%);
+  color: #1c103b;
 }
 .title-sub-btn-row {
   display: flex;
@@ -1553,11 +1553,11 @@ body.in-title-mode #app {
 }
 
 .guide-modal-card {
-  width: min(95vw, 760px) !important;
+  width: min(95vw, 760px);
   max-height: 90dvh;
   overflow-y: auto;
-  padding: 18px 20px 22px !important;
-  gap: 12px !important;
+  padding: 18px 20px 22px;
+  gap: 12px;
 }
 .guide-modal-head {
   position: sticky;
@@ -1735,13 +1735,13 @@ body.in-title-mode #app {
 }
 .guide-cta-sub {
   flex: 1 1 210px;
-  min-height: 54px !important;
-  font-size: 0.86rem !important;
+  min-height: 54px;
+  font-size: 0.86rem;
 }
 .guide-cta-main {
   flex: 1.3 1 240px;
-  min-height: 58px !important;
-  font-size: 0.98rem !important;
+  min-height: 58px;
+  font-size: 0.98rem;
 }
 
 /* ================= v3.2 開幕ラウンド開始カットイン視認性強化 ================= */
@@ -1785,9 +1785,9 @@ body.in-title-mode #app {
 
 /* ================= v3.3 バカゲー強化：お題ポーズガチャ ＆ 謎アワード表彰プレート ================= */
 .pose-gacha-box {
-  background: linear-gradient(180deg, #fff5f8 0%, #fff0c2 100%) !important;
-  border: 3.5px solid #1c103b !important;
-  box-shadow: 0 5px 0 #e0115f !important;
+  background: linear-gradient(180deg, #fff5f8 0%, #fff0c2 100%);
+  border: 3.5px solid #1c103b;
+  box-shadow: 0 5px 0 #e0115f;
 }
 .pose-gacha-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -1822,10 +1822,10 @@ body.in-title-mode #app {
   box-shadow: 0 6px 0 #1c103b;
 }
 .happening-opt-btn {
-  border-radius: 14px !important;
-  padding: 8px 8px !important;
+  border-radius: 14px;
+  padding: 8px 8px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 0.82rem !important;
+  font-size: 0.82rem;
 }
 .happening-opt-btn small {
   font-size: 0.63rem; font-weight: normal; opacity: 0.92;
@@ -1833,8 +1833,8 @@ body.in-title-mode #app {
 
 /* ================= v3.4 プロレス一言吹き出し設定 ＆ ワンタップ縛り・カオスモード ================= */
 .chaos-highlight-label {
-  background: linear-gradient(90deg, #b80038 0%, #ff5400 100%) !important;
-  color: #ffe047 !important;
+  background: linear-gradient(90deg, #b80038 0%, #ff5400 100%);
+  color: #ffe047;
 }
 .chaos-mode-grid {
   display: grid;
@@ -1843,14 +1843,14 @@ body.in-title-mode #app {
   margin-top: 4px;
 }
 .chaos-opt-btn {
-  border-radius: 14px !important;
-  padding: 8px 4px !important;
+  border-radius: 14px;
+  padding: 8px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 0.74rem !important;
+  font-size: 0.74rem;
   line-height: 1.2;
   min-width: 0;
   width: 100%;
@@ -1911,8 +1911,8 @@ body.in-title-mode #app {
   color: #e0115f;
 }
 .streak-step-btn {
-  padding: 3px 9px !important;
-  font-size: 0.72rem !important;
+  padding: 3px 9px;
+  font-size: 0.72rem;
 }
 
 .prep-quip-chip {
@@ -1995,13 +1995,13 @@ body.in-title-mode #app {
 
 /* ================= v3.5 全5種目グリッド・2段階アコーディオン・触れる控え室・配信セーフモード・3秒タイマー撮影 ================= */
 .lobby-games-grid-6 {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 @media (max-width: 880px) {
-  .lobby-games-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .lobby-games-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 540px) {
-  .lobby-games-grid-6 { grid-template-columns: 1fr !important; }
+  .lobby-games-grid-6 { grid-template-columns: 1fr; }
 }
 
 .style-tier-tabs {
@@ -2011,13 +2011,13 @@ body.in-title-mode #app {
   margin-top: 4px;
 }
 .tier-tab-btn {
-  border-radius: 16px !important;
-  padding: 9px 10px !important;
+  border-radius: 16px;
+  padding: 9px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 0.85rem !important;
+  font-size: 0.85rem;
 }
 .tier-tab-btn small { font-size: 0.64rem; font-weight: normal; opacity: 0.92; }
 .chaos-drawer-panel {
@@ -2083,7 +2083,7 @@ body.in-title-mode #app {
 .capture-btn-grid-3 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .capture-btn-grid-3 > button:first-child { grid-column: 1 / -1; }
 
-.selfie-modal-card { width: min(94vw, 560px) !important; }
+.selfie-modal-card { width: min(94vw, 560px); }
 .selfie-sub-note { margin: 0; font-size: 0.76rem; color: #3d2d63; text-align: center; }
 .selfie-video-wrap {
   position: relative;
@@ -2107,7 +2107,7 @@ body.in-title-mode #app {
 }
 .selfie-shutter-flash { position: absolute; inset: 0; background: #ffffff; pointer-events: none; }
 .selfie-ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.selfie-shutter-btn { flex: 1; min-height: 52px !important; }
+.selfie-shutter-btn { flex: 1; min-height: 52px; }
 
 .stream-consent-banner {
   background: #fff9db; border: 2.5px solid #ff9f1c; border-radius: 13px;
@@ -2127,7 +2127,7 @@ body.in-title-mode #app {
   margin-top: 7px; padding: 6px 9px; background: #fff5f8; border: 2px dashed #e0115f;
   border-radius: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.safe-peek-thumb { width: 38px !important; height: 38px !important; border-radius: 8px !important; border: 2px solid #1c103b !important; }
+.safe-peek-thumb { width: 38px; height: 38px; border-radius: 8px; border: 2px solid #1c103b; }
 
 .toybox-waiting-room {
   margin-top: 10px; background: linear-gradient(180deg, #eef9ff 0%, #fff8e7 100%);
@@ -2230,14 +2230,14 @@ body.in-title-mode #app {
 .card-number,
 .room-code-digits,
 .stat-row-num b {
-  font-family: var(--font-num) !important;
+  font-family: var(--font-num);
 }
 
 /* ② 他UI（ロビーカード・ボタン）と完全統一した高精細コミック角丸パネル質感（ガビガビ枠＆下部黒線撤去！） */
 .card-panel,
 .share-modal-card {
   border: 4px solid #1c103b !important;
-  border-image: none !important;
+  border-image: none;
   border-radius: 22px !important;
   background-color: #fffdf6 !important;
   background-image:
@@ -2245,7 +2245,7 @@ body.in-title-mode #app {
     radial-gradient(rgba(255, 166, 0, 0.08) 1.5px, transparent 1.5px) !important;
   background-size: 100% 100%, 14px 14px !important;
   box-shadow: inset 0 3px 0 #ffffff, 0 6px 0 #1c103b, 0 14px 26px rgba(28, 16, 59, 0.18) !important;
-  filter: none !important;
+  filter: none;
   position: relative;
 }
 
@@ -2259,7 +2259,7 @@ body.in-title-mode #app {
 }
 .lobby-game-card:hover {
   transform: translateY(-5px) scale(1.015) !important;
-  box-shadow: 0 13px 0 #1c103b, 0 20px 30px rgba(28, 16, 59, 0.34) !important;
+  box-shadow: 0 13px 0 #1c103b, 0 20px 30px rgba(28, 16, 59, 0.34);
 }
 .lobby-game-card .card-body strong {
   font-family: var(--font-pop);
@@ -2325,13 +2325,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 /* ③ VTuber切り抜き ＆ 顔だけモザイクUIスタイル */
 .vtuber-ready-box {
-  background: linear-gradient(180deg, #f3f0ff 0%, #eef9ff 100%) !important;
-  border: 3px solid #1c103b !important;
+  background: linear-gradient(180deg, #f3f0ff 0%, #eef9ff 100%);
+  border: 3px solid #1c103b;
 }
 .ai-mode-btns-4 {
-  display: grid !important;
-  grid-template-columns: 1fr 1fr !important;
-  gap: 6px !important;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 .chroma-controls-row {
   margin-top: 8px;
@@ -2355,9 +2355,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .face-censor-box {
-  background: linear-gradient(180deg, #fffdf0 0%, #fff0f5 100%) !important;
-  border: 3px solid #1c103b !important;
-  box-shadow: 0 4px 0 #7209b7 !important;
+  background: linear-gradient(180deg, #fffdf0 0%, #fff0f5 100%);
+  border: 3px solid #1c103b;
+  box-shadow: 0 4px 0 #7209b7;
 }
 .face-censor-head {
   display: flex;
@@ -2410,11 +2410,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .selfie-cam-select {
   flex: 1 1 200px;
   max-width: 100%;
-  padding: 6px 10px !important;
-  font-size: 0.76rem !important;
+  padding: 6px 10px;
+  font-size: 0.76rem;
 }
 #selfie-live-video.no-mirror {
-  transform: none !important;
+  transform: none;
 }
 
 
@@ -2534,7 +2534,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 /* ================= カスタマイズ選択ポップアップ ＆ 対戦スタンプ編集画面 ================= */
 .customize-modal-card {
-  width: min(94vw, 520px) !important;
+  width: min(94vw, 520px);
 }
 .customize-modal-lead {
   margin: 0;

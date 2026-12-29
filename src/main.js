@@ -17,6 +17,7 @@ import {
   resetAppSettings
 } from './audio.js';
 import { battleShaderFX } from './fx_shader.js';
+import { GUIDE_CATEGORIES } from './guide_data.js';
 import {
   WORK_SIZE,
   DEFAULT_BORDER_OPTS,
@@ -1282,7 +1283,7 @@ function resetModalScroll(modalEl) {
   if (!modalEl) return;
   const resetNow = () => {
     modalEl.scrollTop = 0;
-    modalEl.querySelectorAll('.share-modal-card, .ctx-help-body, .help-accordion-list').forEach((el) => {
+    modalEl.querySelectorAll('.share-modal-card, .ctx-help-body, .help-accordion-list, .guide-v16-scroll').forEach((el) => {
       el.scrollTop = 0;
     });
   };
@@ -2047,10 +2048,112 @@ document.getElementById('btn-settings-reset').addEventListener('click', () => {
   showShareToast('音量・演出設定を初期値にリセットしました！');
 });
 
-function openGuideModal() {
+// v16.0 ロマサガRS風 3段階ドリルダウン「遊び方ガイド・ヘルプ」状態＆描画
+let guideOpenCatId = null;
+let guideActiveCatId = null;
+let guideActiveTopicId = null;
+let guideDeviceTab = (window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 820) ? 'touch' : 'mouse';
+
+function escGuideHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderGuideV16() {
+  const indexEl = document.getElementById('guide-v16-index');
+  const detailEl = document.getElementById('guide-v16-detail');
+  const backBtn = document.getElementById('btn-guide-back');
+  const headingEl = document.getElementById('guide-modal-heading');
+  const scrollEl = document.getElementById('guide-v16-scroll');
+  if (!indexEl || !detailEl) return;
+
+  if (guideActiveCatId && guideActiveTopicId) {
+    const cat = GUIDE_CATEGORIES.find((c) => c.id === guideActiveCatId);
+    const topic = cat?.topics?.find((t) => t.id === guideActiveTopicId);
+    if (cat && topic) {
+      indexEl.classList.add('hidden');
+      detailEl.classList.remove('hidden');
+      backBtn?.classList.remove('hidden');
+      if (headingEl) headingEl.textContent = cat.title;
+
+      let html = `<div class="guide-v16-topic-kicker" style="--g-acc:${escGuideHtml(cat.accent || '#0284c7')}">■ ${escGuideHtml(topic.title)}</div>`;
+      if (topic.headline) {
+        html += `<h3 class="guide-v16-pop-headline">${escGuideHtml(topic.headline)}</h3>`;
+      }
+      if (topic.image) {
+        html += `<div class="guide-v16-figure"><img src="${escGuideHtml(topic.image)}" alt="${escGuideHtml(topic.imageAlt || topic.title)}" loading="eager" /></div>`;
+      }
+      if (Array.isArray(topic.numbered) && topic.numbered.length > 0) {
+        html += `<ol class="hud-guide-list guide-v16-numbered">${topic.numbered.map(([ttl, desc], idx) => (
+          `<li><span class="hud-num-pill">${idx + 1}</span><div><strong>${escGuideHtml(ttl)}</strong><p>${escGuideHtml(desc)}</p></div></li>`
+        )).join('')}</ol>`;
+      }
+      if (topic.controls) {
+        const devTabs = [
+          ['touch', '📱 スマホ'],
+          ['mouse', '🖱️ マウス'],
+          ['key', '⌨️ キーボード']
+        ];
+        const activeDev = topic.controls[guideDeviceTab] ? guideDeviceTab : 'touch';
+        html += `<div class="guide-v16-ctrl-wrap">`;
+        html += `<div class="guide-v16-dev-tabs" role="tablist">${devTabs.map(([k, lbl]) => (
+          `<button type="button" class="guide-v16-dev-btn${activeDev === k ? ' active' : ''}" data-gdev="${k}">${lbl}</button>`
+        )).join('')}</div>`;
+        html += devTabs.map(([k]) => {
+          const rows = topic.controls[k] || [];
+          return `<div class="guide-v16-dev-pane${activeDev === k ? '' : ' hidden'}" data-gdev-pane="${k}">${rows.map((r) => (
+            `<div class="guide-v16-ctrl-row"><span class="guide-v16-ctrl-badge">${escGuideHtml(r.badge)}</span><div><strong>${escGuideHtml(r.title)}</strong><p>${escGuideHtml(r.desc)}</p></div></div>`
+          )).join('')}</div>`;
+        }).join('');
+        html += `</div>`;
+      }
+      if (Array.isArray(topic.cards) && topic.cards.length > 0) {
+        html += `<div class="guide-v16-cards">${topic.cards.map((c) => (
+          `<div class="guide-v16-card tone-${escGuideHtml(c.tone || 'slate')}"><strong>${escGuideHtml(c.title)}</strong><p>${escGuideHtml(c.text)}</p></div>`
+        )).join('')}</div>`;
+      }
+      detailEl.innerHTML = html;
+      if (scrollEl) scrollEl.scrollTop = 0;
+      return;
+    }
+  }
+
+  // 階層1・2：大カテゴリ一覧＋プルダウン小項目
+  guideActiveCatId = null;
+  guideActiveTopicId = null;
+  detailEl.classList.add('hidden');
+  indexEl.classList.remove('hidden');
+  backBtn?.classList.add('hidden');
+  if (headingEl) headingEl.textContent = '遊び方ガイド・ヘルプ';
+
+  indexEl.innerHTML = GUIDE_CATEGORIES.map((cat) => {
+    const isOpen = guideOpenCatId === cat.id;
+    const topics = cat.topics || [];
+    const subHtml = isOpen
+      ? `<div class="guide-v16-sublist">${topics.map((t) => (
+          `<button type="button" class="guide-v16-subbtn" data-guide-cat="${escGuideHtml(cat.id)}" data-guide-topic="${escGuideHtml(t.id)}"><span>${escGuideHtml(t.title)}</span><i>›</i></button>`
+        )).join('')}</div>`
+      : '';
+    return `<div class="guide-v16-cat-group${isOpen ? ' is-open' : ''}" style="--g-acc:${escGuideHtml(cat.accent || '#0ea5e9')}">
+      <button type="button" class="guide-v16-catbtn${isOpen ? ' is-open' : ''}" data-guide-toggle="${escGuideHtml(cat.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+        <span class="guide-v16-caret">${isOpen ? '▼' : '▶'}</span>
+        <span class="guide-v16-cat-title">${escGuideHtml(cat.title)}</span>
+        <span class="guide-v16-cat-count">${topics.length}項目</span>
+      </button>${subHtml}
+    </div>`;
+  }).join('');
+}
+
+function openGuideModal(initialCatId = null, initialTopicId = null) {
   ensureBGM();
   const modal = document.getElementById('guide-modal');
-  closeAllAccordions(modal);
+  guideOpenCatId = typeof initialCatId === 'string' ? initialCatId : null;
+  guideActiveCatId = (typeof initialCatId === 'string' && typeof initialTopicId === 'string') ? initialCatId : null;
+  guideActiveTopicId = (typeof initialCatId === 'string' && typeof initialTopicId === 'string') ? initialTopicId : null;
+  renderGuideV16();
   modal.classList.remove('hidden');
   resetModalScroll(modal);
   syncBattlePauseState();
@@ -2058,7 +2161,9 @@ function openGuideModal() {
 
 function closeGuideModal() {
   const modal = document.getElementById('guide-modal');
-  closeAllAccordions(modal);
+  guideActiveCatId = null;
+  guideActiveTopicId = null;
+  guideOpenCatId = null;
   resetModalScroll(modal);
   modal.classList.add('hidden');
   syncBattlePauseState();
@@ -2087,11 +2192,51 @@ document.getElementById('what-is-game-modal')?.addEventListener('click', (e) => 
   if (e.target.id === 'what-is-game-modal') closeWhatIsGameModal();
 });
 
-document.getElementById('btn-title-guide')?.addEventListener('click', openGuideModal);
-document.getElementById('btn-lobby-guide')?.addEventListener('click', openGuideModal);
+document.getElementById('btn-title-guide')?.addEventListener('click', () => openGuideModal());
+document.getElementById('btn-lobby-guide')?.addEventListener('click', () => openGuideModal());
 document.getElementById('btn-close-guide-modal').addEventListener('click', closeGuideModal);
+document.getElementById('btn-guide-footer-close')?.addEventListener('click', closeGuideModal);
+document.getElementById('btn-guide-back')?.addEventListener('click', () => {
+  guideActiveTopicId = null;
+  guideActiveCatId = null;
+  renderGuideV16();
+  playSE('cursor', 0.55);
+});
 document.getElementById('guide-modal').addEventListener('click', (e) => {
-  if (e.target.id === 'guide-modal') closeGuideModal();
+  if (e.target.id === 'guide-modal') {
+    closeGuideModal();
+    return;
+  }
+  const toggleBtn = e.target.closest?.('[data-guide-toggle]');
+  if (toggleBtn) {
+    const cid = toggleBtn.dataset.guideToggle;
+    guideOpenCatId = (guideOpenCatId === cid) ? null : cid;
+    renderGuideV16();
+    playSE('cursor', 0.55);
+    return;
+  }
+  const topicBtn = e.target.closest?.('[data-guide-topic]');
+  if (topicBtn) {
+    guideOpenCatId = topicBtn.dataset.guideCat;
+    guideActiveCatId = topicBtn.dataset.guideCat;
+    guideActiveTopicId = topicBtn.dataset.guideTopic;
+    renderGuideV16();
+    playSE('cursor', 0.65);
+    return;
+  }
+  const devBtn = e.target.closest?.('[data-gdev]');
+  if (devBtn) {
+    const nextDev = devBtn.dataset.gdev || 'touch';
+    guideDeviceTab = nextDev;
+    const modal = document.getElementById('guide-modal');
+    modal?.querySelectorAll('.guide-v16-dev-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.gdev === nextDev);
+    });
+    modal?.querySelectorAll('.guide-v16-dev-pane').forEach((p) => {
+      p.classList.toggle('hidden', p.dataset.gdevPane !== nextDev);
+    });
+    playSE('cursor', 0.55);
+  }
 });
 
 let isTitleTransitionPlaying = false;
@@ -7211,40 +7356,6 @@ document.getElementById('btn-wh-hand-toggle')?.addEventListener('click', () => {
   try { localStorage.setItem(WH_HAND_STORAGE_KEY, next ? '1' : '0'); } catch (_) {}
   applyWallHoleHandPreference(next);
   playSE('cursor', 0.65);
-});
-
-// v15.0 操作方法ガイド（📱スマホ / 🖱️マウス / ⌨️キーボード タブ切替）
-function setCtrlGuideTab(tabKey) {
-  document.querySelectorAll('.ctrl-tab-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.ctrlTab === tabKey);
-  });
-  document.querySelectorAll('.ctrl-guide-pane').forEach((p) => {
-    p.classList.toggle('hidden', p.dataset.ctrlPane !== tabKey);
-  });
-}
-document.querySelectorAll('.ctrl-tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    setCtrlGuideTab(btn.dataset.ctrlTab || 'touch');
-    playSE('cursor', 0.55);
-  });
-});
-// 初期タブは端末に合わせて自動最適化（タッチ端末=スマホ / PC=マウス）
-setCtrlGuideTab((window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 820) ? 'touch' : 'mouse');
-
-// v15.10 バトル画面の見方（番号付き図解 5ゲームタブ切替）
-function setHudGuideTab(gameKey) {
-  document.querySelectorAll('.hud-guide-tab').forEach((b) => {
-    b.classList.toggle('active', b.dataset.hudTab === gameKey);
-  });
-  document.querySelectorAll('.hud-guide-pane').forEach((p) => {
-    p.classList.toggle('hidden', p.dataset.hudPane !== gameKey);
-  });
-}
-document.querySelectorAll('.hud-guide-tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    setHudGuideTab(btn.dataset.hudTab || 'ohajiki');
-    playSE('cursor', 0.55);
-  });
 });
 
 window.addEventListener('keydown', (e) => {

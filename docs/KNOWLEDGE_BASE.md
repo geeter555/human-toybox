@@ -81,7 +81,7 @@
 
 - **自動回帰テスト**: **103 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 10）
 - **基盤・ビルド最適化（解決済）**:
-  - `viewport-fit=cover` 済 / `lottie_light.js` 切替済 / `vite.config.js` `manualChunks` ゲーム別分割済（`index.js` **251.8 kB** / `game-ohajiki` 279.6 kB / `game-ragdoll` 127.4 kB / `game-bridge` 66.2 kB / `game-wallhole` 68.2 kB / `cutout-core` 51.5 kB・循環チャンク警告0）/ `@imgly` 非同梱済 / PNG7枚高品質256色透過量子化（`-3.72 MB`）＆承認済み旧アセット14本削除＆**BGM MP3 7曲の112kbps LAMEジョイントステレオ最適化（`17.58 MB → 7.59 MB / -9.99 MB / -56.8%`）** により **`dist` 63.56 MB → 26.78 MB（累計 -57.9%！）** / `src/style.css`（10,722行）を宣言順序・詳細度100%維持のまま `src/styles/01..05_*.css` の5モジュールへ分割済 / `sw.js` Network-First＋ビルド時自動採番済 / `pixi_stage.js` `webglcontextlost`/`restored` 完備
+  - `viewport-fit=cover` 済 / `lottie_light.js` 切替済 / `vite.config.js` `manualChunks` ゲーム別分割済（`index.js` **251.8 kB** / `game-ohajiki` 279.6 kB / `game-ragdoll` 127.4 kB / `game-bridge` 66.2 kB / `game-wallhole` 68.2 kB / `cutout-core` 51.5 kB・循環チャンク警告0）/ `@imgly` 非同梱済 / PNG7枚高品質256色透過量子化（`-3.72 MB`）＆承認済み旧アセット14本削除＆**BGM MP3 7曲の112kbps LAMEジョイントステレオ最適化（`17.58 MB → 7.59 MB / -9.99 MB / -56.8%`）** により **`dist` 63.56 MB → 26.78 MB（累計 -57.9%！）** / `src/style.css`（10,722行）を宣言順序・詳細度100%維持のまま `src/styles/01..05_*.css` の5モジュールへ分割＆**CSS内 `!important` 競合解析整理（`1,344件 → 322件`・`-1,022件 / 76.0%削減`・状態ユーティリティと正当な詳細度上書きのみ残存）** 済 / `sw.js` Network-First＋ビルド時自動採番済 / `pixi_stage.js` `webglcontextlost`/`restored` 完備
 - **GAME 01 おはじきスマッシュ（到達点）**:
   - PixiJS v8 刷新済 / 引っ張り微調整カーブ済 / 複数アイテム同時出現＆必殺通過中取得済 / ステージ別フィニッシュズーム判定（0/1バウンド詐欺ズーム0件）済 / ROLL必殺射程520px制限＆サドンデス20ターン＋残5警告済 / ゴツゴツ石床＆氷床刷新済 / `Space` SP発動済 / `index.html` 徹底ガイドの「12ショット」誤記→「20ショット」＆SPEED貫通閾値整合済（`nightly/2026-12-29`）/ **`SPEED` タイプ微アッパー完了**（通常/石床 `baseDrag` 下限 `0.0172`・`SPEED`限定運動エネルギー還元・SP蓄積+3・SP威力底上げ21→22＆ノックバック2.10→2.24、決定論90試合×4タイプ総当たりで `POWER 57.8% / SPEED 51.1% / WEIGHT 48.9% / ROLL 42.2%` の三すくみ黄金バランス達成＆33不変テスト全PASS）
 - **GAME 02 ぐらぐらタワーバトル（到達点）**:
@@ -105,8 +105,8 @@
 
 1. **ストア公開・本格オンライン対戦（全5ゲーム完成後に着手・ユーザー方針確定）**:
    - 全5ゲームの PixiJS v8 刷新＆昼バラエティビジュアル統一が完了！ユーザーと方針整理のうえ、Capacitor 7（`android/`・`ios/` 生成・`@capacitor/app`・`Info.plist`）や Cloudflare Workers + Durable Objects オンライン対戦、遊び方ガイド総仕上げ、カオスモード復活等の次フェーズへ進む。
-2. **CSS技術負債の段階整理（任意・継続）**:
-   - `src/styles/01..05_*.css` への5モジュール分割は完了。今後は `!important`（1,312箇所）の段階削減をリファクタ時に実施。
+2. **CSS技術負債の段階整理（完了・継続保守）**:
+   - `src/styles/01..05_*.css` の5モジュール分割および `!important` 大幅整理（`1,344 → 322件`・-76.0%）を完了。今後は新規CSS追加時に不要な `!important` を増やさない運用を徹底する。
 
 ---
 
@@ -129,3 +129,4 @@
 - **2026-12-29（v15.11：3段ハイブリッドAI顔検出 `FaceDetector`＋`PoseLandmarker`＋`FaceLandmarker` 478点3Dメッシュ実装・本番反映）**: `src/cutout.js` の `detectFaceRegionSmart` を3段ローカルAIパイプラインへ刷新（①`FaceDetector` 頭部クローズアップ＋ワイド左右分割＋`±18°`回転 → ②難ポーズ・横顔・極小顔・低確信時に `PoseLandmarker` 全身骨格の鼻・両目・両耳ランドマークで救済 → ③`FaceLandmarker` 478点顔メッシュで厳密な顔輪郭・瞳の高さ `eyeOffsetY`・顔の傾き角 `angleDeg` を抽出）。これにより黒目線・サングラスの目元＆傾き自動フィット、変顔切り出し時の自動水平補正＆ボディ傾き合わせた回転合成、GAME 05 変装小物の傾き追従を実現。実機Chromeベンチマークで全4プリセット＋22°傾きテスト全5件が478点 `ai-face-mesh` 検出に成功（誤差 **0.6〜1.5%**・22°傾き検出 **25.5°**・2件目以降 **136〜188ms**）。全103回帰テスト＆本番反映完了。
 - **2026-12-29（v15.12：全6種ゲームカード文字なしリッチ刷新＆新OGPサムネイル反映・本番配信バイト一致確認）**: 最新WebGL実機ステージ・ギミック・プリセットキャラを100%忠実再現した文字なしリッチ版カード6枚（`card_ohajiki/bridge/ragdoll/wallhole/findclone/gp.jpg` `640×360`・H-1グランプリはコロシアム被り回避の表彰カーニバルステージ）と、新5種目アート＋公式ロゴ（リボンとピル26px非重複配置）の新 `public/ogp.jpg`（`1200×630`・`?v=29`）を反映。全103回帰テスト・`verify:deploy`・全7差し替え静的アセットの本番URL `Content-Length` 完全一致まで検証完了。
 - **2026-12-29（v15.13：OGP背景案3サンシャイン放射へ刷新＆GAME 05 正式名称「ぞろぞろニセモノかくれんぼ」統一・本番反映）**: ストライプ廃止のOGP案3（サンシャイン・ゴールド放射、`?v=30`）へ更新し、GAME 05 タイトルを他4種目（おはじき／ぐらぐら／ぼこすか／ドキドキ）と擬音リズムを揃えた **「ぞろぞろニセモノかくれんぼ」** へ全HTML・JS・ガイド・AGENTS・台帳で一括統一。全103回帰テスト・`verify:deploy`・OGP実URLバイト一致まで検証完了。
+- **2026-12-29（v16.0：ロマサガRS風3段階「遊び方ガイド」全面刷新＆新規リッチ解説図4種＋CSS内`!important` 76%削減・本番反映）**: ①`#guide-modal` を番号なし・簡潔統一の全12大カテゴリ（`はじめに`／`能力値とタイプ`／`GAME 01〜05`各番号付き／`PARTY GP H-1グランプリ`／`キャラ作成・カスタマイズ`／`設定`／`安心機能`／`FAQ`）→ プルダウン小項目一覧 → 1トピック集中リッチ図解詳細（下部固定 `◀ 戻る`＋`閉じる`）の3段階ドリルダウンへ全面刷新（`src/guide_data.js` 新設・各ゲームの操作方法は各大カテゴリ内へ収容）。②PC（`>=820px`・幅980px 2カラム広々表示）とスマホ（`<820px`・1カラム縦リスト・390px全12項目1行収容・320px狭幅はみ出し0px）を個別最適化。③新規リッチ解説図4種（`diag_params_4types.jpg` / `diag_ohajiki_bank.jpg` / `diag_ragdoll_triangle.jpg` / `diag_face_ai_flow.jpg`）を実写・実機WebGL素材で生成し高解像度目視QA合格。④`src/styles/01..05_*.css` 内の不要な `!important` を競合解析により **1,344件 → 322件（-1,022件 / -76.0%）** へ安全整理し、旧 `.share-modal-card` の `!important` パディング干渉も解消。全103回帰テスト・実ブラウザ高解像度QA・`verify:deploy` 完了。

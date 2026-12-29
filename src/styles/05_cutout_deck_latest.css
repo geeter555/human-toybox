@@ -89,7 +89,7 @@
    v7.14: キャラ作成再編集バー ＋ 専用フル画面 切抜・顔隠しスタジオ ＋ ポーズお題1行最適化
    ========================================================= */
 .cutout-reedit-bar {
-  padding: 10px 14px !important;
+  padding: 10px 14px;
   margin-bottom: 12px;
   display: grid;
   gap: 8px;
@@ -192,7 +192,7 @@
 .cutout-open-studio-btn {
   width: min(100%, 340px);
   min-height: 48px;
-  font-size: 0.9rem !important;
+  font-size: 0.9rem;
 }
 .live-sp-badge {
   display: inline-flex;
@@ -213,16 +213,16 @@
 }
 .cutout-save-copy-btn {
   justify-self: center;
-  padding: 6px 16px !important;
+  padding: 6px 16px;
 }
 
 /* ポーズお題：PC・スマホともに必ず1行に綺麗に収まる */
 .pose-gacha-result {
-  white-space: nowrap !important;
-  overflow: hidden !important;
+  white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
-  padding: 10px 10px !important;
-  line-height: 1.25 !important;
+  padding: 10px 10px;
+  line-height: 1.25;
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -231,7 +231,7 @@
 
 /* キャラ作成スマホタブ（2タブ構成） */
 .cutout-mobile-tabs-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* =========================================================
@@ -250,9 +250,9 @@
   gap: 6px;
 }
 .photo-editor-done-btn {
-  padding: 7px 16px !important;
-  min-height: 38px !important;
-  font-size: 0.86rem !important;
+  padding: 7px 16px;
+  min-height: 38px;
+  font-size: 0.86rem;
 }
 .photo-editor-layout {
   display: grid;
@@ -306,8 +306,8 @@
 }
 .zoom-step-btn {
   min-width: 34px;
-  padding: 4px 8px !important;
-  font-size: 0.92rem !important;
+  padding: 4px 8px;
+  font-size: 0.92rem;
   font-weight: 900;
 }
 .zoom-pct-btn {
@@ -316,14 +316,14 @@
   font-variant-numeric: tabular-nums;
 }
 .photo-editor-bg-bar {
-  width: auto !important;
+  width: auto;
   flex: 0 0 auto;
-  flex-wrap: nowrap !important;
-  justify-content: flex-end !important;
-  border: none !important;
-  background: transparent !important;
-  padding: 0 !important;
-  gap: 5px !important;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  border: none;
+  background: transparent;
+  padding: 0;
+  gap: 5px;
 }
 .photo-editor-tools-col {
   position: relative;
@@ -338,8 +338,8 @@
   box-shadow: 0 7px 0 rgba(28, 16, 59, 0.18);
 }
 .editor-ctx-help {
-  top: 10px !important;
-  right: 10px !important;
+  top: 10px;
+  right: 10px;
 }
 .photo-editor-tabs {
   display: grid;
@@ -376,7 +376,7 @@
 
 @media (max-width: 860px) {
   .cutout-reedit-bar {
-    padding: 8px 10px !important;
+    padding: 8px 10px;
     margin-bottom: 8px;
   }
   #screen-cutout .cutout-stage-col {
@@ -395,7 +395,7 @@
   .cutout-open-studio-btn {
     width: 100%;
     min-height: 44px;
-    font-size: 0.84rem !important;
+    font-size: 0.84rem;
   }
   .photo-editor-top-bar {
     gap: 6px;
@@ -408,9 +408,9 @@
     gap: 10px;
   }
   .photo-editor-canvas-wrap {
-    width: min(94vw, 52dvh, 420px) !important;
-    border-width: 4px !important;
-    border-radius: 18px !important;
+    width: min(94vw, 52dvh, 420px);
+    border-width: 4px;
+    border-radius: 18px;
   }
   .photo-editor-zoom-bar {
     width: min(94vw, 420px);
@@ -442,11 +442,11 @@
 
 /* v7.15: 写真未読込時は「写真取り込み＆登録」を中央1カラムでスッキリ表示 + 操作ヒント */
 .cutout-work-layout.no-photo-yet {
-  grid-template-columns: minmax(0, 620px) !important;
+  grid-template-columns: minmax(0, 620px);
   justify-content: center;
 }
 .capture-btn-grid-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .photo-editor-nav-hint {
   display: flex;
@@ -508,7 +508,7 @@
   overflow: hidden;
 }
 #screen-deck .full-deck-grid {
-  display: flex !important;
+  display: flex;
   flex-wrap: nowrap;
   align-items: stretch;
   gap: 8px;
@@ -708,9 +708,9 @@
   flex: 0 0 auto;
 }
 #screen-cutout .hurt-clear-btn {
-  min-height: 30px !important;
-  padding: 2px 9px !important;
-  font-size: 0.72rem !important;
+  min-height: 30px;
+  padding: 2px 9px;
+  font-size: 0.72rem;
 }
 
 @media (max-width: 680px) {
@@ -1120,55 +1120,55 @@ img.is-loading-preview {
 
 @media (min-width: 1024px) and (max-height: 920px) {
   #screen-lobby {
-    padding-top: 10px !important;
-    padding-bottom: 10px !important;
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
   #screen-lobby .lobby-top-bar {
-    margin-bottom: 8px !important;
+    margin-bottom: 8px;
   }
   #screen-lobby .lobby-quick-actions {
-    margin: 0 auto 10px !important;
-    padding: 8px 14px !important;
-    gap: 12px !important;
+    margin: 0 auto 10px;
+    padding: 8px 14px;
+    gap: 12px;
   }
   #screen-lobby .lobby-quick-actions .dock-btn {
-    padding-top: 8px !important;
-    padding-bottom: 8px !important;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
   #screen-lobby .playmode-switcher-wrap {
-    margin-bottom: 10px !important;
+    margin-bottom: 10px;
   }
   #screen-lobby .playmode-tab {
-    padding-top: 8px !important;
-    padding-bottom: 8px !important;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
   #screen-lobby .lobby-games-grid {
-    gap: 11px !important;
-    margin-bottom: 6px !important;
+    gap: 11px;
+    margin-bottom: 6px;
   }
   #screen-lobby .lobby-game-card {
-    padding: 9px !important;
-    gap: 6px !important;
-    border-radius: 20px !important;
+    padding: 9px;
+    gap: 6px;
+    border-radius: 20px;
   }
   #screen-lobby .card-thumb-wrap img {
-    height: 124px !important;
-    border-radius: 14px !important;
+    height: 124px;
+    border-radius: 14px;
   }
   #screen-lobby .card-body {
-    gap: 2px !important;
-    padding: 0 4px 2px !important;
+    gap: 2px;
+    padding: 0 4px 2px;
   }
   #screen-lobby .card-body strong {
-    font-size: 1.02rem !important;
-    line-height: 1.25 !important;
+    font-size: 1.02rem;
+    line-height: 1.25;
   }
   #screen-lobby .card-body small {
-    font-size: 0.72rem !important;
-    line-height: 1.3 !important;
+    font-size: 0.72rem;
+    line-height: 1.3;
   }
   #screen-lobby .card-meta-pills {
-    margin-top: 4px !important;
+    margin-top: 4px;
   }
 }
 
