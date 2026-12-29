@@ -199,7 +199,14 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
 {
   const cutoutSrc = fs.readFileSync(path.join(ROOT, 'src', 'cutout.js'), 'utf8');
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
-  const cssSrc = fs.readFileSync(path.join(ROOT, 'src', 'style.css'), 'utf8');
+  const stylesDir = path.join(ROOT, 'src', 'styles');
+  const cssFiles = [path.join(ROOT, 'src', 'style.css')];
+  if (fs.existsSync(stylesDir)) {
+    for (const f of fs.readdirSync(stylesDir).filter((n) => n.endsWith('.css')).sort()) {
+      cssFiles.push(path.join(stylesDir, f));
+    }
+  }
+  const cssSrc = cssFiles.map((p) => fs.readFileSync(p, 'utf8')).join('\n');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
   const hasLoadImageFromFile = /async function loadImageFromFile\s*\(/.test(cutoutSrc);

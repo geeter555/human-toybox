@@ -77,7 +77,7 @@
 
 - **自動回帰テスト**: **96 PASS / 0 FAIL**（`ohajiki`: 33 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 8 / `assets+docs`: 9）
 - **基盤・ビルド最適化（解決済）**:
-  - `viewport-fit=cover` 済 / `lottie_light.js` 切替済 / `vite.config.js` `manualChunks` ゲーム別分割済（`index.js` **251.8 kB** / `game-ohajiki` 279.6 kB / `game-ragdoll` 127.4 kB / `game-bridge` 66.2 kB / `game-wallhole` 68.2 kB / `cutout-core` 51.5 kB・循環チャンク警告0）/ `@imgly` 非同梱済 / PNG7枚高品質256色透過量子化（`-3.72 MB / -86.8%`・肉眼無劣化目視確認済）＆承認済み旧アセット14本削除で **`dist` 63.56 MB → 36.77 MB（-42.1%・ビルド13.92s！）** / `sw.js` Network-First＋ビルド時自動採番済 / `pixi_stage.js` `webglcontextlost`/`restored` 完備
+  - `viewport-fit=cover` 済 / `lottie_light.js` 切替済 / `vite.config.js` `manualChunks` ゲーム別分割済（`index.js` **251.8 kB** / `game-ohajiki` 279.6 kB / `game-ragdoll` 127.4 kB / `game-bridge` 66.2 kB / `game-wallhole` 68.2 kB / `cutout-core` 51.5 kB・循環チャンク警告0）/ `@imgly` 非同梱済 / PNG7枚高品質256色透過量子化（`-3.72 MB`）＆承認済み旧アセット14本削除＆**BGM MP3 7曲の112kbps LAMEジョイントステレオ最適化（`17.58 MB → 7.59 MB / -9.99 MB / -56.8%`）** により **`dist` 63.56 MB → 26.78 MB（累計 -57.9%！）** / `src/style.css`（10,722行）を宣言順序・詳細度100%維持のまま `src/styles/01..05_*.css` の5モジュールへ分割済 / `sw.js` Network-First＋ビルド時自動採番済 / `pixi_stage.js` `webglcontextlost`/`restored` 完備
 - **GAME 01 おはじきスマッシュ（到達点）**:
   - PixiJS v8 刷新済 / 引っ張り微調整カーブ済 / 複数アイテム同時出現＆必殺通過中取得済 / ステージ別フィニッシュズーム判定（0/1バウンド詐欺ズーム0件）済 / ROLL必殺射程520px制限＆サドンデス20ターン＋残5警告済 / ゴツゴツ石床＆氷床刷新済 / `Space` SP発動済 / `index.html` 徹底ガイドの「12ショット」誤記→「20ショット」＆SPEED貫通閾値整合済（`nightly/2026-12-29`）
 - **GAME 02 ぐらぐらタワーバトル（到達点）**:
@@ -99,16 +99,15 @@
 
 > 夜間定時作業では「毎回同じ既解決項目を調べる」のではなく、以下の未開拓領域・進化テーマを日替わり／優先順に深掘りし、消化したものはセクション3へ移動させること。
 
-1. **容量・パフォーマンス最適化（残課題）**:
-   - **BGM MP3 7曲（計 17.6 MB、`dist` 全体の 48%！）** のビットレート最適化／Opus併用（※`ffmpeg` 導入可否の判断待ち）
-   - `src/style.css`（10,700行超 / `!important` 1,312箇所）の段階整理
-2. **バランス定量検証の高度化（残課題）**:
-   - おはじきスマッシュの「`collisionStart` 経由SP加算＋反射角度＆穴狙いスマートAI」による4タイプ勝率計測（通常ショットのみでは `WEIGHT 60.4% / ROLL 54.2% / SPEED 47.9% / POWER 37.5%` であることを確認済）
-3. **GAME 05（増殖！ニセモノキャラさがし）のビジュアル刷新・PixiJS化準備**:
-   - GAME 01〜04 とのビジュアル統一ギャップ整理・具体改善案
-4. **ストア公開・本格オンライン対戦準備**:
-   - Capacitor 7 の `android/`・`ios/` プロジェクト生成・`@capacitor/app`（`appStateChange` / Android戻るボタン）・`Info.plist` 文言確認
-   - 将来のリアルタイムオンライン対戦（Cloudflare Workers + Durable Objects WebSocket Hibernation＋SQLite永続化）＆Supabase Postgres ランキング設計の具体化
+1. **おはじきスマッシュ 4タイプ微バランス検討（計測完了・方針待ち）**:
+   - ★3勝先取・SP込みスマートAI（各60フルマッチ・SP 0.97〜1.10回/試合）の実測結果：`WEIGHT 65.0% / POWER 48.3% / ROLL 46.7% / SPEED 40.0%`（特に `WEIGHT vs SPEED = 14-6`）。SPEEDのアッパー要否をユーザー判断待ち。
+2. **GAME 05（増殖！ニセモノキャラさがし）のビジュアル刷新・PixiJS v8 化**:
+   - GAME 01〜04 とのビジュアル統一ギャップ解消（まずビジュアル案提示→合意後実装）
+3. **ストア公開・本格オンライン対戦（大型中長期プロジェクト）**:
+   - Capacitor 7 の `android/`・`ios/` プロジェクト生成・`@capacitor/app`（`appStateChange` / Android戻るボタン）・`Info.plist` 文言整備
+   - 本格リアルタイムオンライン対戦（Cloudflare Workers + Durable Objects WebSocket Hibernation＋SQLite永続化）＆Supabase Postgres ランキング設計の具体化
+4. **CSS技術負債の段階整理（任意・継続）**:
+   - `src/styles/01..05_*.css` への5モジュール分割は完了。今後は `!important`（1,312箇所）の段階削減をリファクタ時に実施。
 
 ---
 
@@ -119,3 +118,4 @@
 - **2026-12-29（夜間2回目 `nightly/2026-12-29`）**: 重複調査を省いてv14.9〜v15.0新機能・実画面・耐久シミュレーションを深掘り。**P0** `extractHurtFaceFromFile` の未定義 `loadImageFromFile` 100%クラッシュ＋顔モザイク焼き込み済みキャラの「後から変顔変更」時 `censorMeta` 未保持リスク、**P1** GAME 04 PC右クリック回転時の誤爆ジャンプ・PC/横画面の `.wh-btn-hand` 詳細度負け誤表示・狭幅320px/横画面844px頭上名前ラベル重なり・`GAME_INFO.wallhole` 旧30°表記5箇所・`index.html` サドンデス旧「12ショット」表記をすべて発見・修正・目視検証＆回帰テスト+2件（94 PASS / 0 FAIL）。GAME 04 3コース×500ウェーブ耐久違反0件、GAME 02 高層15体カメラ安定（`badCam=0`）、GAME 03 `WEIGHT` 勝率改善（決着52.9%）とSP未発動膠着時の `ROLL` 依存度を確認。また、`dist` は前日 63.56 MB → **40.95 MB**（-35.6%）へ劇的軽量化済みであり、次の主戦場が BGM 17.6 MB と `style.css` 10,675行であることを特定。
 - **2026-12-29（承認後一気通貫・本番反映）**: ユーザー承認を受け `nightly/2026-12-29` を `main` 統合＋未使用旧アセット14本（562.8 KB・全検索0参照確認済）を安全削除＋狭幅 `320px` 開始遷移バナー1行＆縦積み整理＋GAME 02/04/05 準備画面の `タイプ：` バッジ整理＋GAME 03 技写真 `/3` → `/6` 誤記修正＋GAME 04 着地直前120msジャンプ先行入力バッファ＋`pixi_stage.js` コメント整合を実施（**95 PASS / 0 FAIL**）。SP込み通常テンポ再計測で `POWER 54.8% / ROLL 53.1% / WEIGHT 50.0% / SPEED 42.7%` の黄金バランスを確認（BGM再エンコードは `ffmpeg` 未導入のため保留）。
 - **2026-12-29（追加即対応パック・本番反映）**: PNG 7枚（ロゴ・トンネル前後・HUD 3枚・512アイコン）を透過維持256色量子化（`4,289.6 KB → 566.8 KB`、**-3.72 MB / -86.8%**・全枚高解像度目視比較OK）、`vite.config.js` ゲーム別チャンク分割（`index.js` `842 → 251.8 kB`・循環警告0・ビルド `13.92s`・**`dist` 36.77 MB**）、変顔合成エッジケース回帰テスト追加（**96 PASS / 0 FAIL**）、GAME 04 CPU 3段階定量確認（`7.0 / 12.2 / 20.0 walls`）、おはじき通常ショット穴狙いAI確認、デッキ12体横スクロール(`320px`/`1280px`)目視合格、操作方法ガイド3タブ `320px` 1行タブ化を実施＆本番検証。
+- **2026-12-29（BGM軽量化・CSS5分割・おはじきSP込みAI計測）**: `Gyan.FFmpeg 9.1` 導入し BGM MP3 7曲を 112kbps LAME ジョイントステレオ 44.1kHz（メタデータ除去）へ再エンコード（`17.58 MB → 7.59 MB / -9.99 MB / -56.8%`、全7曲デコード＆長さ一致OK、**`dist` 総容量 26.78 MB** 達成）。`src/style.css`（10,722行）を `src/styles/01..05_*.css` の5モジュールへ宣言順序＆詳細度100%維持で分割（`test_assets_and_docs.mjs` も分割CSS全走査へ対応）。おはじき★3勝先取・SP込みスマートAI 4タイプ総当たり（各60フルマッチ）を計測し、`WEIGHT 65.0% / POWER 48.3% / ROLL 46.7% / SPEED 40.0%`（SP平均 `0.97〜1.10回/試合`）を把握。

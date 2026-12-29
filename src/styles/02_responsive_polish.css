@@ -1,0 +1,2129 @@
+/* =========================================================================
+   PC・タブレット・スマホ全画面レスポンシブ完全対応（v3.8 総合レイアウト最適化）
+   ========================================================================= */
+
+/* iOS/Android での背景ズレ防止 ＆ 共通はみ出し防止 */
+img, canvas, svg, video {
+  max-width: 100%;
+}
+input, select, button {
+  max-width: 100%;
+}
+
+/* ---------- タブレット以下（〜860px） ---------- */
+@media (max-width: 860px) {
+  html, body {
+    background-attachment: scroll;
+  }
+  #app {
+    padding: 10px 12px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  .card-panel,
+  .share-modal-card {
+    border-width: 3.5px !important;
+    border-radius: 20px !important;
+    padding: 15px 15px 18px !important;
+  }
+  .cutout-work-layout,
+  .mp-prep-layout,
+  .deck-manager-layout {
+    gap: 14px;
+  }
+}
+
+/* ---------- スマホ標準（〜640px） ---------- */
+@media (max-width: 640px) {
+  #app {
+    padding: 8px 8px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  body.in-battle-mode #app {
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 5px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* パネル枠をスマホ向けにスリム化してコンテンツ実幅を大幅確保 */
+  .card-panel,
+  .share-modal-card {
+    border-width: 3px !important;
+    border-radius: 18px !important;
+    padding: 13px 12px 16px !important;
+    box-shadow: inset 0 2px 0 #ffffff, 0 5px 0 #1c103b, 0 10px 18px rgba(28, 16, 59, 0.16) !important;
+  }
+
+  /* 共通ボタン・ピル・ヘッダーのスマホ最適化 */
+  .top-bar {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .top-right-pills {
+    gap: 5px;
+    justify-content: flex-end;
+  }
+  .lobby-heading {
+    width: 100%;
+    text-align: center;
+    order: 3;
+    font-size: clamp(0.92rem, 4.2vw, 1.15rem);
+    -webkit-text-stroke: 4px #1c103b;
+    line-height: 1.3;
+  }
+  .brand-badge {
+    font-size: 0.72rem;
+    padding: 4px 11px;
+  }
+  .img-btn {
+    border-width: 3px;
+    outline-width: 2px;
+    padding: 9px 14px 11px;
+    min-height: 44px;
+    font-size: 0.82rem;
+    gap: 6px;
+    box-shadow: 0 4px 0 #1c103b, 0 7px 14px rgba(28, 16, 59, 0.26), inset 0 3px 0 rgba(255, 255, 255, 0.45);
+  }
+  .img-btn span {
+    -webkit-text-stroke: 3.5px #1c103b;
+    text-shadow: 0 2px 0 #1c103b;
+  }
+  .btn-large {
+    min-height: 54px;
+    font-size: 0.96rem;
+  }
+  .mini-pill,
+  .shape-btn,
+  .angle-btn,
+  .slot-tab,
+  .bg-swatch,
+  .share-type-tab {
+    border-width: 2.5px;
+    outline-width: 1.5px;
+    padding: 5px 9px;
+    font-size: 0.7rem;
+    box-shadow: 0 3px 0 #1c103b, inset 0 1.5px 0 #ffffff;
+  }
+
+  /* ===== ① タイトル画面（スマホ1画面フィット＆中央ズレ解消） ===== */
+  .title-stage {
+    min-height: 100dvh;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    border: none;
+    outline: none;
+    border-radius: 0;
+  }
+  .title-center-hero {
+    padding: 4px 0;
+  }
+  .title-catch {
+    padding: 5px 14px;
+    font-size: clamp(0.7rem, 3.2vw, 0.88rem);
+    border-width: 2.5px;
+    outline-width: 2px;
+    margin-bottom: 6px;
+    box-shadow: 0 3px 0 #1c103b, 0 6px 12px rgba(28, 16, 59, 0.14);
+  }
+  .title-hero-lockup {
+    width: 100%;
+    padding: 4px 0 6px;
+    margin-bottom: 8px;
+  }
+  .title-sunburst {
+    width: min(350px, 90vw);
+    height: min(350px, 90vw);
+  }
+  .title-halo-ring {
+    width: min(310px, 84vw);
+    height: min(200px, 27dvh);
+  }
+  .title-sparkle {
+    font-size: 1.25rem;
+    -webkit-text-stroke: 2px #1c103b;
+  }
+  .title-logo-stage {
+    width: min(100%, 420px, calc(35dvh * 1.474926));
+  }
+  .title-cta-stack {
+    gap: 9px;
+  }
+  .title-start-btn {
+    min-height: 58px;
+    font-size: 1.12rem;
+  }
+  .title-sub-btn-row {
+    gap: 8px;
+  }
+  .title-sub-half-btn {
+    flex: 1 1 100%;
+    min-height: 45px;
+    font-size: 0.78rem;
+    padding: 8px 12px 10px;
+  }
+  .title-note {
+    margin-top: 10px;
+    font-size: 0.68rem;
+    padding: 3px 12px;
+  }
+
+  /* ===== ② ロビー画面（2段スッキリヘッダー＋横型コンパクトカード） ===== */
+  .lobby-top-bar {
+    align-items: center;
+  }
+  .lobby-top-bar #btn-back-title {
+    order: 1;
+    padding: 7px 12px 9px;
+    min-height: 38px;
+    font-size: 0.74rem;
+  }
+  .lobby-top-bar .top-right-pills {
+    order: 2;
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .lobby-mc-showcase {
+    order: 3;
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 9px;
+    margin-top: 2px;
+  }
+  .lobby-mc-avatar-wrap {
+    width: 56px;
+    height: 56px;
+    border-width: 3px;
+    outline-width: 2px;
+    box-shadow: 0 4px 0 #1c103b;
+  }
+  .lobby-mc-big {
+    width: 50px;
+    height: 50px;
+  }
+  .lobby-mc-speech-bubble {
+    border-width: 3px;
+    border-radius: 16px;
+    padding: 8px 11px;
+    font-size: 0.78rem;
+    box-shadow: 0 4px 0 #ff9f1c;
+  }
+  .lobby-mc-speech-bubble::before {
+    left: -10px;
+    border-width: 7px 10px 7px 0;
+  }
+  .lobby-mc-speech-bubble::after {
+    left: -6px;
+    border-width: 5px 7px 5px 0;
+  }
+
+  .username-quick-bar {
+    padding: 7px 10px;
+    gap: 6px;
+    border-width: 3px;
+    border-radius: 16px;
+    margin-bottom: 10px;
+  }
+  .uname-badge {
+    font-size: 0.67rem;
+    padding: 3px 9px;
+    border-width: 2px;
+  }
+  .uname-input {
+    flex: 1;
+    min-width: 96px;
+    width: auto;
+    font-size: 0.82rem;
+    padding: 5px 8px;
+    border-width: 2.5px;
+  }
+  .uname-hint {
+    flex: 1 0 100%;
+    font-size: 0.65rem;
+    line-height: 1.3;
+  }
+
+  .playmode-switcher-wrap {
+    margin-bottom: 12px;
+  }
+  .playmode-tabs {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px;
+  }
+  .playmode-tab {
+    flex-direction: column;
+    text-align: center;
+    gap: 4px;
+    padding: 9px 6px;
+    border-radius: 16px;
+    border-width: 3px;
+    outline-width: 2px;
+    box-shadow: 0 4px 0 #1c103b;
+  }
+  .tab-svg {
+    width: 24px;
+    height: 24px;
+  }
+  .tab-txt strong {
+    font-size: 0.85rem;
+  }
+  .tab-txt small {
+    font-size: 0.62rem;
+    line-height: 1.25;
+  }
+
+  .multi-subbar {
+    margin-top: 8px;
+    padding: 9px 10px;
+    gap: 8px;
+    border-width: 3px;
+    border-radius: 16px;
+    font-size: 0.74rem;
+  }
+  .multi-action-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .multi-action-btns .img-btn {
+    width: 100%;
+    min-height: 42px;
+    font-size: 0.78rem;
+  }
+
+  /* スマホのゲーム一覧は横型コンパクトカードにして全6種目を見やすく配置 */
+  .lobby-games-grid,
+  .lobby-games-grid-6 {
+    grid-template-columns: 1fr !important;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .lobby-game-card {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 18px;
+    border-width: 3.5px !important;
+    outline-width: 2px !important;
+    box-shadow: 0 5px 0 #1c103b, 0 8px 16px rgba(28, 16, 59, 0.2) !important;
+  }
+  .lobby-game-card:hover {
+    transform: none !important;
+  }
+  .card-thumb-wrap img {
+    height: 82px;
+    border-radius: 12px;
+    border-width: 2.5px;
+  }
+  .card-number {
+    top: 5px;
+    left: 5px;
+    padding: 2px 7px;
+    font-size: 0.64rem;
+    border-width: 2px;
+    box-shadow: 0 2px 0 #1c103b;
+  }
+  .card-body {
+    padding: 0 2px;
+    gap: 3px;
+  }
+  .lobby-game-card .card-body strong {
+    font-size: 0.88rem;
+    line-height: 1.25;
+  }
+  .card-body small {
+    font-size: 0.67rem;
+    line-height: 1.35;
+  }
+
+  .lobby-bottom-dock {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px;
+    padding: 10px;
+    border-width: 3.5px;
+    border-radius: 20px;
+    box-shadow: 0 5px 0 #1c103b;
+  }
+  .dock-btn {
+    min-height: 48px;
+    font-size: 0.76rem;
+    padding: 8px 6px 10px;
+    gap: 5px;
+  }
+  .dock-btn .btn-svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+  }
+
+  /* ===== ③ ゲーム準備画面（はみ出し・改行崩れ完全解消） ===== */
+  #screen-game-prep .top-bar #prep-playmode-badge {
+    order: 3;
+    flex: 1 0 100%;
+    text-align: center;
+  }
+  .mp-prep-banner {
+    flex-direction: column;
+    gap: 4px;
+    margin: 2px 0 10px;
+  }
+  .mp-num-pill {
+    font-size: 0.76rem;
+    padding: 2px 11px;
+  }
+  .mp-game-title {
+    font-size: clamp(1.22rem, 5.4vw, 1.65rem);
+    -webkit-text-stroke: 3.5px #1c103b;
+    text-align: center;
+  }
+  .mp-preview-frame img {
+    height: 130px;
+    border-radius: 14px;
+    border-width: 3px;
+    margin-bottom: 8px;
+  }
+  .mp-desc {
+    font-size: 0.77rem;
+  }
+  .style-tier-tabs {
+    gap: 6px;
+  }
+  .tier-tab-btn {
+    padding: 7px 6px !important;
+    font-size: 0.74rem !important;
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .tier-tab-btn small {
+    font-size: 0.58rem;
+  }
+  .chaos-mode-grid {
+    gap: 5px;
+  }
+  .chaos-opt-btn {
+    padding: 7px 3px !important;
+    font-size: 0.68rem !important;
+    white-space: normal;
+  }
+  .chaos-opt-btn small {
+    font-size: 0.53rem;
+    white-space: normal;
+    line-height: 1.18;
+  }
+  .rule-accordion-summary {
+    flex-wrap: wrap;
+    padding: 7px 9px;
+    gap: 5px;
+    font-size: 0.73rem;
+  }
+  .rule-summary-chip {
+    flex: 1 0 100%;
+    order: 3;
+    text-align: left;
+    font-size: 0.63rem;
+  }
+  .rule-accordion-body {
+    padding: 8px 8px 10px;
+  }
+  .turnmode-opt-btn,
+  .happening-opt-btn,
+  .stage-opt-btn,
+  .bigmode-opt-btn,
+  .bridge-stage-opt,
+  .bridge-pool-opt,
+  .bridge-size-opt,
+  .bridge-wind-opt,
+  .bridge-time-opt,
+  .gp-course-btn {
+    padding: 6px 3px !important;
+    font-size: 0.67rem !important;
+    white-space: normal !important;
+  }
+  .turnmode-opt-btn small,
+  .happening-opt-btn small,
+  .stage-opt-btn small,
+  .bigmode-opt-btn small,
+  .bridge-stage-opt small,
+  .bridge-pool-opt small,
+  .bridge-size-opt small,
+  .bridge-wind-opt small,
+  .bridge-time-opt small,
+  .gp-course-btn small {
+    font-size: 0.53rem;
+    white-space: normal;
+    line-height: 1.18;
+  }
+  .stock-rule-btns {
+    gap: 4px;
+  }
+  .win-opt-btn {
+    padding: 6px 2px !important;
+    font-size: 0.72rem !important;
+  }
+  .win-opt-btn small {
+    font-size: 0.52rem;
+  }
+  .density-rule-btns {
+    gap: 4px;
+  }
+  .density-opt-btn {
+    padding: 6px 3px !important;
+    font-size: 0.68rem !important;
+    white-space: normal !important;
+  }
+  .density-opt-btn small {
+    font-size: 0.54rem;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .ctrl-item-illustrated {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .ctrl-illus-box {
+    width: 58px;
+    height: 44px;
+  }
+  .ctrl-desc-txt {
+    font-size: 0.72rem;
+  }
+
+  .slot-tabs {
+    gap: 6px;
+  }
+  .mp-matchup-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .matchup-fighter {
+    border-width: 3px;
+    border-radius: 16px;
+    padding: 7px 8px 8px;
+    gap: 2px;
+  }
+  .matchup-fighter canvas,
+  .matchup-fighter img {
+    width: 98px;
+    height: 98px;
+  }
+  .prep-fighter-graph {
+    max-width: 100%;
+  }
+  .vs-medallion {
+    width: 34px;
+    height: 34px;
+    font-size: 0.94rem;
+    margin: -2px auto;
+  }
+  .prep-deck-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .deck-pick-item {
+    flex: 0 0 auto;
+    width: 64px;
+  }
+  .deck-pick-item canvas,
+  .deck-pick-item img {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* ===== ④ デッキ一覧 ＆ スタンプ編集 ===== */
+  .full-deck-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 7px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .full-deck-card {
+    border-width: 3px;
+    border-radius: 14px;
+    padding: 6px 4px;
+  }
+  .full-deck-card canvas,
+  .full-deck-card img {
+    width: 60px;
+    height: 60px;
+  }
+  .detail-stage {
+    height: 184px;
+    border-width: 3px;
+    border-radius: 16px;
+  }
+  #detail-fighter-canvas,
+  #detail-fighter-img {
+    width: 166px;
+    height: 166px;
+  }
+  .detail-edit-row #detail-rename-input {
+    flex: 1 0 100%;
+  }
+  .detail-edit-row .mini-pill {
+    flex: 1;
+    text-align: center;
+  }
+  .stamp-slot-fields {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  /* ===== ⑤ AI切り抜きスタジオ ===== */
+  #screen-cutout #cutout-status {
+    width: 100%;
+    text-align: center;
+  }
+  .cutout-canvas-wrap {
+    border-width: 4px;
+    border-radius: 20px;
+  }
+  .bg-checker-bar {
+    width: 100%;
+    justify-content: center;
+    border-radius: 16px;
+    padding: 6px 8px;
+    gap: 5px;
+    font-size: 0.7rem;
+  }
+  .live-stat-card {
+    border-width: 3px;
+    border-radius: 16px;
+    padding: 9px 11px;
+  }
+  .photo-okng-guide {
+    gap: 6px;
+  }
+  .okng-col {
+    padding: 6px 8px;
+    font-size: 0.67rem;
+  }
+  .capture-btn-grid-3 {
+    gap: 7px;
+  }
+  .capture-btn-grid-3 .img-btn {
+    min-height: 44px;
+    font-size: 0.74rem;
+    padding: 8px 8px 10px;
+  }
+  .tool-box {
+    border-width: 3px;
+    border-radius: 16px;
+    padding: 9px 10px;
+    font-size: 0.74rem;
+  }
+  .ai-mode-btns-4 .mini-pill {
+    padding: 6px 5px;
+    font-size: 0.67rem;
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .chroma-controls-row {
+    font-size: 0.69rem;
+  }
+  .chroma-controls-row #chroma-color-mode {
+    width: 100%;
+  }
+  .slider-inline {
+    gap: 6px;
+    font-size: 0.73rem;
+  }
+  .slider-inline span {
+    white-space: nowrap;
+  }
+
+  /* ===== ⑥ オンライン4桁ルーム画面 ===== */
+  #screen-online .brand-badge {
+    width: 100%;
+    text-align: center;
+  }
+  .online-single-wrap h3 {
+    font-size: 0.92rem;
+    line-height: 1.4;
+    margin: 4px 0 8px;
+  }
+  .join-row {
+    flex-direction: column;
+  }
+  .join-row #btn-join-room {
+    width: 100%;
+  }
+  .room-code-digits {
+    font-size: 1.6rem;
+    padding: 2px 12px;
+  }
+  .toybox-stage {
+    gap: 6px;
+    min-height: 104px;
+  }
+  .toybox-actor {
+    padding: 8px 4px 6px;
+    min-width: 0;
+  }
+  .toybox-actor img {
+    width: 62px;
+    height: 62px;
+  }
+  .toybox-actor b {
+    font-size: 0.67rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .remote-fighter-box {
+    flex-direction: column;
+    text-align: center;
+  }
+  .remote-fighter-box .remote-meta > div {
+    justify-content: center;
+  }
+
+  /* ===== ⑦ バトル画面（正方形比率維持＋全5種目の下部操作バー1行フィット） ===== */
+  .arena-wrap {
+    justify-content: flex-start;
+    padding-top: 6px;
+    gap: 10px;
+  }
+  .battle-top-bar {
+    width: 100%;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  .battle-right-tools {
+    gap: 4px;
+  }
+  .battle-nav-btn {
+    padding: 4px 7px !important;
+    font-size: 0.66rem !important;
+  }
+  .mc-live-bar {
+    gap: 5px;
+  }
+  .mc-avatar-ring {
+    width: 36px;
+    height: 36px;
+    border-width: 2.5px;
+  }
+  .mc-live-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .mc-live-bubble {
+    padding: 4px 8px;
+    border-width: 2.5px;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    box-shadow: 0 2.5px 0 #1c103b;
+  }
+  .mc-live-bubble::before {
+    left: -7px;
+    border-width: 5px 7px 5px 0;
+  }
+  #battle-canvas {
+    border-radius: 18px;
+    border-width: 3.5px;
+    outline-width: 3px;
+  }
+  .ko-overlay {
+    border-radius: 18px;
+    gap: 5px;
+    padding: 8px;
+  }
+  .ko-title,
+  .ko-overlay.win-bg .ko-title {
+    font-size: clamp(1.7rem, 8.2vw, 2.7rem);
+    -webkit-text-stroke: 7px #ffffff;
+  }
+  .ko-sub {
+    font-size: 0.72rem;
+    padding: 3px 10px;
+  }
+  .ko-winner-stage {
+    gap: 10px;
+    margin: 4px 0 2px;
+  }
+  .ko-winner-avatar-wrap,
+  .ko-trophy-slot {
+    width: 66px;
+    height: 66px;
+  }
+  .lottie-crown-on-head {
+    width: 42px;
+    height: 42px;
+  }
+  .lottie-trophy-pop {
+    width: 152px;
+  }
+  .ko-funny-award {
+    font-size: 0.66rem;
+    padding: 4px 11px;
+    border-width: 2.5px;
+  }
+  .ko-btn-row {
+    gap: 5px;
+    width: 100%;
+  }
+  .ko-btn-row .img-btn {
+    min-height: 36px;
+    padding: 5px 10px 7px;
+    font-size: 0.71rem;
+    border-width: 2.5px;
+    outline-width: 1.5px;
+  }
+  .ready-cutin-card {
+    padding: 8px 20px 10px;
+    border-width: 4px;
+    border-radius: 22px;
+  }
+
+  /* おはじき下部ドック */
+  .ohajiki-action-dock {
+    width: min(98vw, 730px);
+    padding: 4px 6px;
+    gap: 5px;
+    border-width: 3px;
+    box-shadow: 0 3px 0 #1c103b;
+  }
+  .sp-smash-btn {
+    min-width: 112px;
+    height: 34px;
+    font-size: 0.69rem;
+    padding: 0 8px;
+    border-width: 2.5px;
+  }
+  .emote-stamp-row {
+    gap: 4px;
+  }
+  .emote-stamp-btn span {
+    display: none;
+  }
+  .emote-stamp-btn {
+    padding: 4px 7px !important;
+    font-size: 0.88rem !important;
+    min-width: 34px;
+    justify-content: center;
+  }
+
+  /* GAME 2・3・4 下部操作バー：スマホで絶対に見切れない横1行コンパクト配置 */
+  .sub-controls {
+    width: min(98vw, 730px);
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .sub-controls .ctrl-hint {
+    display: none;
+  }
+  .sub-controls .img-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 4px 8px;
+    font-size: 0.68rem;
+    border-width: 2.5px;
+    outline-width: 1.5px;
+    border-radius: 14px;
+    box-shadow: 0 3px 0 #1c103b;
+  }
+  .sub-controls .img-btn span {
+    -webkit-text-stroke: 2.8px #1c103b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sub-controls .mini-pill {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 6px 7px;
+    font-size: 0.68rem;
+    border-radius: 12px;
+  }
+
+  /* ===== ⑧ モーダル共通（ガイド・シェア・設定・3秒撮影・カスタマイズ） ===== */
+  .share-modal-backdrop {
+    padding: 8px;
+  }
+  .share-modal-head {
+    font-size: 0.86rem;
+  }
+  .guide-modal-head {
+    top: -11px;
+  }
+  .guide-step-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 8px;
+    padding: 7px 9px;
+  }
+  .guide-step-num {
+    font-size: 0.74rem;
+    padding: 4px 2px;
+  }
+  #share-qr-canvas {
+    width: 152px;
+    height: 152px;
+  }
+  .share-primary-actions .img-btn {
+    min-height: 42px;
+    font-size: 0.78rem;
+  }
+  .vol-slider-row {
+    grid-template-columns: 74px 1fr 40px;
+    gap: 6px;
+    font-size: 0.72rem;
+  }
+  .settings-inline-toggle {
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.74rem;
+  }
+  .settings-footer-btns .settings-done-btn {
+    min-height: 46px !important;
+    font-size: 0.84rem !important;
+  }
+}
+
+/* ---------- 超小型スマホ（〜400px：iPhone SE / 小型Android向け微調整） ---------- */
+@media (max-width: 400px) {
+  .title-catch {
+    font-size: 0.68rem;
+    padding: 4px 10px;
+  }
+  .lobby-game-card {
+    grid-template-columns: 98px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .card-thumb-wrap img {
+    height: 74px;
+  }
+  .lobby-bottom-dock .dock-btn {
+    font-size: 0.7rem;
+    padding: 7px 4px 9px;
+  }
+  #btn-battle-fullscreen {
+    display: none;
+  }
+  .sp-smash-btn {
+    min-width: 100px;
+    font-size: 0.65rem;
+  }
+  .sub-controls .img-btn {
+    font-size: 0.62rem;
+    padding: 5px 2px 7px;
+  }
+}
+
+
+/* =========================================================================
+   v3.9 優先度S＆A 総合アップグレード
+   - フォント視認性向上＆黒フチ引き算
+   - ロビー自己ベストバッジ / 準備画面スマホ固定スタートCTA
+   - スマホ版AI切り抜き「上部固定キャンバス＋下部5タブ親指ツールバー」
+   - KO 顔ズーム白黒ストップモーション（チーン…完）
+   - 爆笑4コマハイライトモーダル＆NEW RECORDバッジ
+   ========================================================================= */
+
+/* 1. ボタン・UIフォントの可読性アップ（小画面でも文字が潰れない高コントラスト設計） */
+.img-btn {
+  font-family: var(--font-ui-body), sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.img-btn span {
+  -webkit-text-stroke: 2px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 #1c103b, 0 3px 6px rgba(28, 16, 59, 0.35);
+}
+.mini-pill,
+.shape-btn,
+.angle-btn,
+.slot-tab,
+.bg-swatch,
+.share-type-tab {
+  font-family: var(--font-ui-body), sans-serif;
+  font-weight: 800;
+}
+
+/* 2. ロビーゲームカードの自己ベストバッジ（サムネ内配置で高さブレゼロ） */
+.card-record-pill {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  background: rgba(28, 16, 59, 0.9);
+  color: #ffe047;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-family: var(--font-ui-body);
+  font-weight: 800;
+  font-size: 0.66rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .card-record-pill {
+    bottom: 4px;
+    right: 4px;
+    padding: 1px 6px;
+    font-size: 0.56rem;
+    border-width: 1.5px;
+  }
+}
+
+/* 3. 準備画面：操作ガイド折りたたみ ＆ スマホ下部固定スタートバー */
+.prep-guide-fold {
+  margin-top: 8px;
+}
+.prep-guide-fold-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #eef8ff;
+  border: 2.5px solid #1c103b;
+  border-radius: 12px;
+  padding: 7px 11px;
+  font-family: var(--font-ui-body);
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: #1c103b;
+  margin-bottom: 8px;
+}
+.prep-guide-fold-summary::-webkit-details-marker {
+  display: none;
+}
+.prep-guide-fold-summary::after {
+  content: '▼';
+  font-size: 0.72rem;
+  transition: transform 0.2s;
+}
+.prep-guide-fold[open] .prep-guide-fold-summary::after {
+  transform: rotate(180deg);
+}
+
+.prep-mobile-sticky-cta {
+  display: none;
+}
+@media (max-width: 860px) {
+  #screen-game-prep.active {
+    padding-bottom: 80px;
+  }
+  #screen-game-prep.active .prep-mobile-sticky-cta {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 249, 230, 0.96) 28%, rgba(255, 249, 230, 0.99) 100%);
+    justify-content: center;
+    pointer-events: none;
+  }
+  .prep-sticky-start-btn {
+    pointer-events: auto;
+    width: min(520px, 100%);
+    min-height: 52px !important;
+    font-size: 0.98rem !important;
+    box-shadow: 0 5px 0 #1c103b, 0 10px 24px rgba(28, 16, 59, 0.35) !important;
+  }
+}
+
+/* 4. スマホ版 AI切り抜きスタジオ：上部固定キャンバス ＋ 下部5タブ親指ツールバー */
+.cutout-mobile-tabs {
+  display: none;
+}
+@media (max-width: 860px) {
+  #screen-cutout .cutout-stage-col {
+    position: sticky;
+    top: 4px;
+    z-index: 20;
+    background: rgba(242, 250, 255, 0.95);
+    backdrop-filter: blur(6px);
+    border: 3px solid #1c103b;
+    border-radius: 18px;
+    padding: 6px 8px;
+    gap: 5px;
+    box-shadow: 0 6px 14px rgba(28, 16, 59, 0.16);
+  }
+  #screen-cutout .cutout-canvas-wrap {
+    width: min(100%, 28dvh, 215px);
+    border-width: 3.5px;
+    border-radius: 16px;
+  }
+  #screen-cutout .bg-checker-bar {
+    padding: 4px 6px;
+    gap: 4px;
+    border-width: 2px;
+    font-size: 0.65rem;
+  }
+  #screen-cutout .live-stat-card {
+    padding: 6px 9px;
+    gap: 3px;
+    border-width: 2.5px;
+    box-shadow: none;
+  }
+  #screen-cutout .live-reason-txt {
+    display: none;
+  }
+  #screen-cutout .live-stat-card .stats-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 10px;
+    font-size: 0.68rem;
+  }
+  #screen-cutout .live-stat-card .stat-row-num {
+    grid-template-columns: 48px 1fr 28px !important;
+    gap: 4px !important;
+  }
+  #screen-cutout .live-stat-card .bar {
+    height: 9px;
+  }
+
+  .cutout-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.95);
+    border: 3px solid #1c103b;
+    border-radius: 16px;
+    padding: 5px;
+    box-shadow: 0 4px 0 #1c103b;
+  }
+  .cutout-mtab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 6px 2px;
+    border: 2.5px solid #1c103b;
+    border-radius: 11px;
+    background: #eef8ff;
+    color: #1c103b;
+    font-family: var(--font-ui-body);
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #1c103b;
+    transition: transform 0.08s ease, background 0.12s ease;
+  }
+  .cutout-mtab span {
+    font-size: 1.05rem;
+    line-height: 1.1;
+  }
+  .cutout-mtab small {
+    font-size: 0.63rem;
+    line-height: 1.1;
+  }
+  .cutout-mtab.active {
+    background: linear-gradient(180deg, #fff36b 0%, #ff9d00 100%);
+    outline: 2.5px solid #ff2a6d;
+    transform: translateY(-1px);
+  }
+
+  /* 選択中タブのパネルのみ表示（PCではdisplay:blockのまま全表示！） */
+  .cutout-tools-col[data-active-tab="capture"] [data-cutout-tab]:not([data-cutout-tab="capture"]),
+  .cutout-tools-col[data-active-tab="cut"]     [data-cutout-tab]:not([data-cutout-tab="cut"]),
+  .cutout-tools-col[data-active-tab="face"]    [data-cutout-tab]:not([data-cutout-tab="face"]),
+  .cutout-tools-col[data-active-tab="border"]  [data-cutout-tab]:not([data-cutout-tab="border"]),
+  .cutout-tools-col[data-active-tab="save"]    [data-cutout-tab]:not([data-cutout-tab="save"]) {
+    display: none !important;
+  }
+}
+
+/* 5. KO 顔ズーム白黒ストップモーション（チーン…「完」） */
+.ko-freeze-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: 24px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #3a3a3a 0%, #0d0d0d 85%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.ko-freeze-lines {
+  position: absolute;
+  inset: -45%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.24) 0deg 3deg,
+    rgba(0, 0, 0, 0) 3deg 11deg
+  );
+  animation: titleSunSpin 6s linear infinite;
+}
+.ko-freeze-photo-wrap {
+  position: relative;
+  z-index: 1;
+  width: 78%;
+  height: 78%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ko-freeze-loser-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center 22%;
+  filter: grayscale(100%) contrast(148%) brightness(1.06) drop-shadow(0 0 18px rgba(255, 255, 255, 0.55));
+}
+.ko-freeze-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  transform: translateX(-50%);
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.88);
+  color: #ffffff;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  padding: 5px 18px;
+  font-family: var(--font-ui-body);
+  font-weight: 900;
+  font-size: clamp(0.85rem, 3.2vw, 1.25rem);
+  white-space: nowrap;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-freeze-stamp {
+  position: absolute;
+  right: 7%;
+  bottom: 12%;
+  z-index: 3;
+  width: clamp(64px, 16vw, 108px);
+  height: clamp(64px, 16vw, 108px);
+  border-radius: 50%;
+  background: #ffffff;
+  color: #111111;
+  border: 6px solid #e0115f;
+  outline: 3px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-impact);
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+}
+
+/* 6. リザルト画面：NEW RECORD バッジ ＆ 5ボタン快適配置 */
+.ko-new-record {
+  background: linear-gradient(90deg, #ffe047 0%, #ff9f1c 50%, #ff2a6d 100%);
+  color: #ffffff;
+  border: 3.5px solid #1c103b;
+  outline: 2.5px solid #ffffff;
+  border-radius: 999px;
+  padding: 4px 16px;
+  font-family: var(--font-ui-body);
+  font-weight: 900;
+  font-size: clamp(0.72rem, 2.5vw, 0.96rem);
+  text-shadow: 0 2px 0 #1c103b;
+  box-shadow: 0 5px 0 #1c103b, 0 0 18px rgba(255, 224, 71, 0.85);
+  animation: pulseBtn 1.1s ease-in-out infinite;
+  max-width: 94%;
+  text-align: center;
+}
+.ko-btn-row {
+  max-width: 96%;
+  gap: 8px;
+}
+.ko-btn-row .img-btn {
+  min-height: 44px;
+  padding: 8px 14px 10px;
+  font-size: 0.84rem;
+}
+@media (max-width: 640px) {
+  .ko-freeze-stage {
+    border-radius: 18px;
+  }
+  .ko-btn-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    width: 96%;
+  }
+  .ko-btn-row .img-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 5px 6px 6px;
+    font-size: 0.69rem;
+  }
+  .ko-btn-row .img-btn span {
+    -webkit-text-stroke: 1.5px #1c103b;
+    white-space: nowrap;
+  }
+  .ko-btn-row #btn-rematch:not(.hidden),
+  .ko-btn-row #btn-next-gp:not(.hidden) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 7. 爆笑4コマハイライトモーダル */
+.fourkoma-modal-card {
+  width: min(94vw, 540px) !important;
+}
+.fourkoma-preview-wrap {
+  background: #1c103b;
+  border-radius: 16px;
+  padding: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.fourkoma-preview-img {
+  width: 100%;
+  max-height: 62dvh;
+  object-fit: contain;
+  border-radius: 12px;
+  display: block;
+}
+.fourkoma-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 480px) {
+  .fourkoma-action-row {
+    gap: 7px;
+  }
+  .fourkoma-action-row .img-btn {
+    min-height: 44px;
+    font-size: 0.78rem;
+    padding: 8px 8px 10px;
+  }
+}
+
+
+/* =========================================================================
+   v4.0 全体洗練・司会犬撤去＋熱血実況ポップ・ロビー中央化・SP/スタンプ2段分離・ヘルプ刷新
+   ========================================================================= */
+
+/* ロビー：プレイヤー名バーをコンパクト中央揃え */
+.username-quick-bar {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 12px;
+  justify-content: center;
+  padding: 7px 14px;
+  gap: 8px;
+}
+.uname-input {
+  width: 132px;
+  text-align: center;
+}
+
+/* バトル上部バー：司会犬撤去後のすっきり中央ステータス */
+.battle-center-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.battle-turn-pill {
+  background: rgba(255, 255, 255, 0.94);
+  color: #1c103b;
+  border: 2.5px solid #1c103b;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-family: var(--font-ui-body);
+  font-weight: 800;
+  font-size: clamp(0.7rem, 2vw, 0.84rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  box-shadow: 0 3px 0 #1c103b;
+}
+
+/* 盛り上がり時だけ盤面上部に飛び出す「暑苦しい熱血実況ポップ吹き出し」 */
+.hot-commentary-pop {
+  position: absolute;
+  top: 102px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  max-width: 92%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #ff2442 0%, #ff6a00 60%, #ffb703 100%);
+  color: #ffffff;
+  border: 4px solid #1c103b;
+  outline: 2.5px solid #ffe047;
+  border-radius: 16px;
+  padding: 7px 16px;
+  box-shadow: 0 6px 0 #1c103b, 0 10px 22px rgba(255, 36, 66, 0.42);
+  pointer-events: none;
+}
+.hot-commentary-tag {
+  background: #1c103b;
+  color: #ffe047;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-family: var(--font-impact);
+  font-size: clamp(0.62rem, 1.8vw, 0.74rem);
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.hot-commentary-text {
+  font-family: var(--font-impact), var(--font-ui-body), sans-serif;
+  font-size: clamp(0.72rem, 2.3vw, 0.96rem);
+  line-height: 1.25;
+  text-shadow: 0 2px 0 #1c103b;
+  white-space: normal;
+  text-align: center;
+}
+
+/* おはじき下部：必殺SPボタン枠（上段）とスタンプ枠（下段）を明確に2段分離（余白を広げて押しやすく！） */
+.canvas-stage-box.has-ohajiki-stack {
+  width: min(94vw, calc(100dvh - 220px), 650px);
+  height: min(94vw, calc(100dvh - 220px), 650px);
+}
+.ohajiki-controls-stack {
+  width: min(96vw, 690px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.ohajiki-sp-dock {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.ohajiki-sp-dock .sp-smash-btn {
+  width: min(100%, 420px);
+  height: 44px;
+  font-size: 0.88rem;
+  font-family: var(--font-ui-body);
+  font-weight: 900;
+  border-width: 3.5px;
+  box-shadow: 0 4px 0 #1c103b;
+}
+.ohajiki-sp-dock .sp-smash-btn.is-ready {
+  outline: 3px solid #ffe047;
+  box-shadow: 0 4px 0 #1c103b, 0 0 18px rgba(255, 190, 0, 0.85);
+}
+.ohajiki-stamp-dock {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.92);
+  border: 3px solid #1c103b;
+  border-radius: 999px;
+  padding: 4px 8px;
+  box-shadow: 0 4px 0 #1c103b;
+}
+.ohajiki-stamp-dock .emote-stamp-row {
+  width: 100%;
+  justify-content: space-evenly;
+  gap: 6px;
+}
+.ohajiki-stamp-dock .emote-stamp-btn {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .canvas-stage-box.has-ohajiki-stack {
+    width: min(96vw, calc(100dvh - 160px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(96vw, calc(100dvh - 160px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+  .hot-commentary-pop {
+    top: 52px;
+    padding: 4px 10px 5px 8px;
+    border-width: 3px;
+    gap: 5px;
+  }
+  .ohajiki-controls-stack {
+    width: min(97vw, 690px);
+    gap: 5px;
+  }
+  .ohajiki-sp-dock .sp-smash-btn {
+    width: 100%;
+    height: 38px;
+    font-size: 0.78rem;
+  }
+  .ohajiki-stamp-dock {
+    padding: 3px 6px;
+    border-width: 2.5px;
+    box-shadow: 0 3px 0 #1c103b;
+  }
+  .ohajiki-stamp-dock .emote-stamp-btn span {
+    display: inline;
+    font-size: 0.66rem;
+  }
+  .ohajiki-stamp-dock .emote-stamp-btn {
+    padding: 4px 4px !important;
+    font-size: 0.74rem !important;
+    min-width: 0;
+  }
+  .username-quick-bar {
+    width: min(100%, 340px);
+  }
+}
+
+/* スマホ5タブ切り抜きバーのSVGアイコン */
+.mtab-svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: #1c103b;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+
+/* プルダウン式 総合ヘルプ＆遊び方ガイド（#guide-modal） */
+.help-accordion-list {
+  display: grid;
+  gap: 8px;
+}
+.help-accordion {
+  background: #ffffff;
+  border: 3px solid #1c103b;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 0 rgba(28, 16, 59, 0.14);
+}
+.help-accordion-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #f4fbff 0%, #e1f3ff 100%);
+  color: #1c103b;
+  font-family: var(--font-ui-body);
+  font-weight: 900;
+  font-size: clamp(0.8rem, 2.2vw, 0.92rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.help-accordion-summary::-webkit-details-marker {
+  display: none;
+}
+.help-accordion-summary::after {
+  content: '▼';
+  font-size: 0.72rem;
+  color: #0969a8;
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+.help-accordion[open] .help-accordion-summary {
+  background: linear-gradient(180deg, #fff9d6 0%, #ffe699 100%);
+  border-bottom: 2.5px dashed rgba(28, 16, 59, 0.18);
+}
+.help-accordion[open] .help-accordion-summary::after {
+  transform: rotate(180deg);
+}
+.help-accordion-body {
+  padding: 11px 13px 13px;
+  font-family: var(--font-ui-body);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: #1c103b;
+}
+.help-lead {
+  margin: 0 0 10px;
+}
+.help-param-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .help-param-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.help-param-card {
+  background: #f8fbff;
+  border: 2.5px solid #1c103b;
+  border-radius: 13px;
+  padding: 9px 10px;
+  display: grid;
+  gap: 4px;
+}
+.help-param-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+}
+.help-param-card p {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #2f234f;
+}
+.param-pill {
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  color: #ffffff;
+  border: 2px solid #1c103b;
+  border-radius: 999px;
+  padding: 2px 9px;
+  letter-spacing: 0.04em;
+}
+.pp-weight { background: #6c2bd9; }
+.pp-power  { background: #e0115f; }
+.pp-speed  { background: #0077ff; }
+.pp-spin   { background: #ff7b00; }
+
+.help-bullet-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+/* =========================================================================
+   v4.1 全体UI「バカゲー全開おもちゃ箱コミック」刷新
+   - 4書体統一（見出し＆ボタン: Reggae One / KO・演出: Luckiest Guy × Potta One / 実況: RocknRoll One / 説明文: M PLUS Rounded 1c）
+   - game-icons.net SVG統一アイコン（.gi-icon）
+   - 斜めコミック立体ボタン（.img-btn）
+   - おはじき黒黄トラ柄SPボタン（.sp-hazard-frame）
+   - 網点＆ハードシャドウのコミック調パネル質感
+   ========================================================================= */
+
+html, body {
+  font-family: var(--font-ui-body);
+}
+
+/* 1. game-icons.net 統一ベクターアイコン（CSSマスクで任意色＋コミック影） */
+.gi-icon {
+  display: inline-block;
+  width: 1.18em;
+  height: 1.18em;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--gi);
+  mask-image: var(--gi);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+.gi-icon.gi-gold {
+  width: 1.24em;
+  height: 1.24em;
+  background-color: #ffe047;
+  filter: drop-shadow(0 2px 0 #1c103b);
+}
+.gi-icon.gi-dark {
+  width: 1.12em;
+  height: 1.12em;
+  background-color: #1c103b;
+}
+.gi-icon.gi-tab {
+  width: 26px;
+  height: 26px;
+  background-color: #1c103b;
+}
+.playmode-tab.active .gi-icon.gi-tab {
+  background-color: #ffe047;
+  filter: drop-shadow(0 2px 0 #1c103b);
+}
+.gi-icon.gi-sp {
+  position: relative;
+  z-index: 2;
+  width: 21px;
+  height: 21px;
+  background-color: #1c103b;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.sp-smash-btn.is-ready .gi-icon.gi-sp,
+.sp-smash-btn.is-armed .gi-icon.gi-sp {
+  background-color: #ffe047;
+  filter: drop-shadow(0 2px 0 #1c103b);
+  transform: scale(1.14);
+}
+.mini-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* 2. 斜めコミック立体ボタン（全画面の .img-btn をバカゲーおもちゃ箱テイストへ統一！） */
+.img-btn {
+  font-family: var(--font-btn) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  border: 4px solid #1c103b !important;
+  border-radius: 16px !important;
+  transform: skewX(-4deg);
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.42), 0 6px 0 #1c103b !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease, filter 0.12s ease;
+  gap: 8px;
+}
+.img-btn:hover:not(:disabled) {
+  transform: skewX(-4deg) translateY(-2px);
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.48), 0 8px 0 #1c103b !important;
+  filter: brightness(1.04);
+}
+.img-btn:active:not(:disabled) {
+  transform: skewX(-4deg) translateY(3px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 3px 0 #1c103b !important;
+}
+.img-btn span {
+  -webkit-text-stroke: 3px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2.5px 0 #1c103b;
+}
+
+/* タイトル・ロビーの大型ボタンに少し強調のコミック感 */
+.title-start-btn {
+  border-width: 5px !important;
+  box-shadow: inset 0 6px 0 rgba(255, 255, 255, 0.46), 0 8px 0 #1c103b !important;
+}
+.title-catch {
+  background: linear-gradient(135deg, #fffdf0 0%, #ffe97d 100%) !important;
+  color: #1c103b !important;
+  border: 3.5px solid #1c103b !important;
+  transform: rotate(-1.2deg);
+  box-shadow: 4px 4px 0 #1c103b !important;
+}
+
+/* 3. コミック網点＆ハードシャドウのバカゲー調カード／ロビー／モーダル質感 */
+.lobby-game-card {
+  border: 4px solid #1c103b !important;
+  border-radius: 18px !important;
+  background-color: #fffdf5 !important;
+  background-image: radial-gradient(rgba(255, 166, 0, 0.14) 1.5px, transparent 1.5px);
+  background-size: 12px 12px;
+  box-shadow: 0 6px 0 #1c103b !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.lobby-game-card:hover {
+  transform: translateY(-3px) rotate(-0.5deg);
+  box-shadow: 0 9px 0 #1c103b !important;
+}
+.lobby-game-card.gp-special {
+  background-color: #fff6cc !important;
+  border-color: #ff2442 !important;
+  box-shadow: 0 6px 0 #ff2442 !important;
+}
+.card-number {
+  transform: skewX(-8deg);
+  border: 2.5px solid #1c103b !important;
+  box-shadow: 2px 2px 0 #1c103b;
+}
+
+.mp-prep-banner {
+  background: linear-gradient(135deg, #fff4c2 0%, #ffe047 100%) !important;
+  border: 4px solid #1c103b !important;
+  box-shadow: 0 5px 0 #1c103b !important;
+  border-radius: 18px !important;
+  padding: 10px 18px !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+.mp-game-title {
+  color: #1c103b !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 2px 2px 0 #ffffff !important;
+}
+.mp-num-pill {
+  transform: skewX(-8deg);
+  border: 2.5px solid #1c103b !important;
+  box-shadow: 2px 2px 0 #1c103b;
+}
+/* 共通2段ゲームタイトル（設定モーダル・ヘルプ・ガイド一覧で統一） */
+.game-title-2row {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.game-num-mini-pill {
+  display: inline-block;
+  background: #e0115f;
+  color: #ffffff;
+  border: 2px solid #1c103b;
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-family: 'Lilita One', sans-serif;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  transform: skewX(-6deg);
+}
+.ctx-help-game-name {
+  display: block;
+  font-size: 1.04rem;
+  font-weight: 900;
+  color: #1c103b;
+  margin: 3px 0 4px;
+  line-height: 1.25;
+}
+
+.playmode-tab {
+  border: 3.5px solid #1c103b !important;
+  box-shadow: 0 4px 0 #1c103b !important;
+  border-radius: 16px !important;
+}
+.playmode-tab.active {
+  background: linear-gradient(135deg, #ff2442 0%, #ff6a00 100%) !important;
+  color: #ffffff !important;
+}
+.playmode-tab.active strong,
+.playmode-tab.active small {
+  color: #ffffff !important;
+  text-shadow: 0 1.5px 0 #1c103b;
+}
+
+.username-quick-bar {
+  background: #fffdf0 !important;
+  border: 3.5px solid #1c103b !important;
+  box-shadow: 0 4px 0 #1c103b !important;
+  border-radius: 16px !important;
+}
+.uname-badge {
+  font-family: var(--font-heading) !important;
+}
+
+/* 4. 実況吹き出し（RocknRoll One＋ギザ感コミック熱血枠） */
+.hot-commentary-pop {
+  background: linear-gradient(135deg, #ff1744 0%, #ff6a00 58%, #ffc400 100%) !important;
+  border: 4px solid #1c103b !important;
+  outline: 3px solid #ffe047 !important;
+  transform: translateX(-50%) skewX(-4deg);
+  border-radius: 14px !important;
+  box-shadow: 0 6px 0 #1c103b, 0 10px 24px rgba(255, 23, 68, 0.45) !important;
+}
+.hot-commentary-text {
+  font-family: var(--font-commentary) !important;
+  letter-spacing: 0.03em;
+  -webkit-text-stroke: 3.2px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2.5px 0 #1c103b;
+}
+
+/* 5. リザルト決着画面（大きく見やすいタイトル＋十分な余白＋コンパクト文字幅ボタン＋『もう1回』強調！） */
+.ko-overlay {
+  gap: 18px !important;
+  padding: 20px 16px !important;
+}
+.ko-title,
+.ko-overlay.win-bg .ko-title,
+.ko-overlay.lose-bg .ko-title {
+  font-family: var(--font-impact) !important;
+  font-size: clamp(2.9rem, 7.6vw, 4.6rem) !important;
+  line-height: 1.08 !important;
+  margin: 0 0 18px !important;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 8px #1c103b;
+  text-shadow: 0 7px 0 #1c103b;
+}
+.ko-funny-award {
+  display: none !important;
+}
+.ko-new-record {
+  font-family: var(--font-heading) !important;
+  transform: skewX(-6deg);
+  border: 3px solid #1c103b !important;
+  box-shadow: 0 4px 0 #1c103b;
+  margin-bottom: 4px;
+}
+.ko-btn-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+  column-gap: 12px !important;
+  row-gap: 10px !important;
+  width: min(94%, 560px) !important;
+  max-width: 94% !important;
+  margin-top: 10px !important;
+}
+.ko-btn-row .img-btn {
+  width: auto !important;
+  flex: 0 1 auto !important;
+  min-width: 118px !important;
+  min-height: 44px !important;
+  padding: 8px 18px 9px !important;
+  font-size: 0.88rem !important;
+  margin: 0 !important;
+}
+.ko-btn-row #btn-rematch:not(.hidden),
+.ko-btn-row #btn-next-gp:not(.hidden) {
+  min-height: 48px !important;
+  padding: 10px 26px 11px !important;
+  font-size: 1.0rem !important;
+  margin: 0 !important;
+}
+
+/* 6. おはじきスマッシュ：参考画像再現！文字幅フィット中央配置・黒黄トラ柄アーケード台座＋立体3D光沢プラスチックSPECIALボタン */
+.sp-hazard-frame {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 5px 12px 6px;
+  border-radius: 16px;
+  border: 4px solid #1c103b;
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffd726 0px,
+    #ffd726 12px,
+    #1c103b 12px,
+    #1c103b 24px
+  );
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 5px 0 #1c103b;
+  transition: box-shadow 0.18s ease, transform 0.1s ease;
+}
+.sp-metal-bezel {
+  background: linear-gradient(180deg, #f1f5f9 0%, #94a3b8 52%, #cbd5e1 100%);
+  border: 3px solid #1c103b;
+  border-radius: 13px;
+  padding: 3px 4px 6px;
+  box-shadow: inset 0 2px 0 #ffffff, 0 2px 0 rgba(28, 16, 59, 0.55);
+}
+.sp-hazard-frame:has(.sp-smash-btn.is-ready),
+.sp-hazard-frame:has(.sp-smash-btn.is-armed) {
+  box-shadow: 0 5px 0 #1c103b, 0 0 26px rgba(255, 208, 0, 0.95);
+  animation: spHazardPulse 0.85s ease-in-out infinite;
+}
+@keyframes spHazardPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+.ohajiki-sp-dock .sp-smash-btn {
+  position: relative;
+  width: auto !important;
+  min-width: 184px;
+  height: 38px !important;
+  border: 3.5px solid #1c103b !important;
+  border-radius: 11px !important;
+  outline: none !important;
+  background: linear-gradient(180deg, #3a2f5e 0%, #241b42 100%) !important;
+  box-shadow:
+    inset 0 5px 0 rgba(255, 255, 255, 0.28),
+    0 5px 0 #150e2b !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 22px;
+  animation: none !important;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.ohajiki-sp-dock .sp-smash-btn::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 4px;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.05) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+.ohajiki-sp-dock .sp-smash-btn .sp-gauge-fill {
+  background: linear-gradient(180deg, #fff176 0%, #ffd034 38%, #ff6b8b 78%, #ff2a78 100%) !important;
+  box-shadow: inset 0 -4px 0 rgba(200, 10, 80, 0.35);
+}
+.ohajiki-sp-dock .sp-smash-btn .sp-btn-label {
+  position: relative;
+  z-index: 3;
+  font-family: var(--font-btn) !important;
+  font-weight: 400;
+  font-size: 0.94rem;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  -webkit-text-stroke: 3.5px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 2.5px 0 #1c103b;
+}
+.ohajiki-sp-dock .sp-smash-btn .gi-icon.gi-sp {
+  z-index: 3;
+  background-color: #ffe047;
+  filter: drop-shadow(0 2px 0 #1c103b);
+}
+.ohajiki-sp-dock .sp-smash-btn.is-ready {
+  background: linear-gradient(180deg, #fff176 0%, #ffd034 38%, #ff6b8b 78%, #ff2a78 100%) !important;
+  box-shadow:
+    inset 0 6px 0 rgba(255, 255, 255, 0.65),
+    0 6px 0 #c90c52,
+    0 8px 0 #1c103b !important;
+}
+.ohajiki-sp-dock .sp-smash-btn.is-ready:active,
+.ohajiki-sp-dock .sp-smash-btn.is-armed:active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.45),
+    0 2px 0 #c90c52,
+    0 3px 0 #1c103b !important;
+}
+.ohajiki-sp-dock .sp-smash-btn.is-armed {
+  background: linear-gradient(180deg, #ffe047 0%, #ff477e 52%, #e0084c 100%) !important;
+  box-shadow:
+    inset 0 5px 0 rgba(255, 255, 255, 0.65),
+    0 6px 0 #9e0036,
+    0 8px 0 #1c103b !important;
+}
+.ohajiki-sp-dock .sp-smash-btn.is-ready .sp-btn-label,
+.ohajiki-sp-dock .sp-smash-btn.is-armed .sp-btn-label {
+  font-family: var(--font-impact) !important;
+  font-size: 1.08rem;
+  color: #fff8a6 !important;
+  -webkit-text-stroke: 4.2px #1c103b;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #1c103b;
+}
+
+/* 下段スタンプ枠：必殺ボタンから離し、正方形ボタン同士の間隔もゆったり確保！ */
+.ohajiki-stamp-dock {
+  width: fit-content !important;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #fffdf2 !important;
+  border: 3.5px solid #1c103b !important;
+  border-radius: 18px !important;
+  padding: 8px 14px !important;
+  box-shadow: 0 4px 0 #1c103b !important;
+  transform: none !important;
+}
+.ohajiki-stamp-dock .emote-stamp-row {
+  width: auto !important;
+  justify-content: center;
+  gap: 16px !important;
+}
+.ohajiki-stamp-dock .emote-stamp-btn {
+  flex: 0 0 58px !important;
+  width: 58px !important;
+  height: 58px !important;
+  padding: 4px 2px !important;
+  border-radius: 14px !important;
+  border: 3px solid #1c103b !important;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.8), 0 3px 0 #1c103b !important;
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  font-family: var(--font-btn) !important;
+  font-weight: 400 !important;
+  font-size: 1.32rem !important;
+  line-height: 1 !important;
+}
+.ohajiki-stamp-dock .emote-stamp-btn > span:not(.stamp-svg-badge) {
+  display: block !important;
+  font-size: 0.64rem !important;
+  line-height: 1.05 !important;
+  white-space: nowrap;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .ko-title,
+  .ko-overlay.win-bg .ko-title,
+  .ko-overlay.lose-bg .ko-title {
+    font-size: clamp(2.35rem, 11vw, 3.2rem) !important;
+    margin-bottom: 14px !important;
+    -webkit-text-stroke: 6px #1c103b;
+  }
+  .ko-btn-row {
+    column-gap: 10px !important;
+    row-gap: 10px !important;
+    margin-top: 8px !important;
+  }
+  .ko-btn-row .img-btn {
+    padding: 7px 12px 8px !important;
+    font-size: 0.74rem !important;
+    min-height: 36px !important;
+  }
+  .ko-btn-row #btn-rematch:not(.hidden),
+  .ko-btn-row #btn-next-gp:not(.hidden) {
+    padding: 9px 24px 10px !important;
+    font-size: 0.92rem !important;
+    min-height: 44px !important;
+    margin: 0 18% 2px !important;
+  }
+  .ohajiki-controls-stack {
+    gap: 12px;
+  }
+  .img-btn {
+    transform: skewX(-2.5deg);
+    border-width: 3.5px !important;
+    box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.38), 0 4px 0 #1c103b !important;
+  }
+  .img-btn:hover:not(:disabled) {
+    transform: skewX(-2.5deg) translateY(-1px);
+  }
+  .img-btn:active:not(:disabled) {
+    transform: skewX(-2.5deg) translateY(2px);
+  }
+  .sp-hazard-frame {
+    width: fit-content;
+    max-width: 96vw;
+    padding: 4px 10px 5px;
+    border-width: 3px;
+    border-radius: 13px;
+    box-shadow: 0 4px 0 #1c103b;
+  }
+  .sp-metal-bezel {
+    padding: 3px 4px 5px;
+    border-width: 2.5px;
+    border-radius: 11px;
+  }
+  .ohajiki-sp-dock .sp-smash-btn {
+    min-width: 156px;
+    height: 34px !important;
+    border-width: 2.5px !important;
+    padding: 0 16px;
+    gap: 6px;
+  }
+  .ohajiki-sp-dock .sp-smash-btn .sp-btn-label {
+    font-size: 0.78rem;
+  }
+  .ohajiki-sp-dock .sp-smash-btn.is-ready .sp-btn-label,
+  .ohajiki-sp-dock .sp-smash-btn.is-armed .sp-btn-label {
+    font-size: 0.88rem;
+  }
+  .gi-icon.gi-sp {
+    width: 16px;
+    height: 16px;
+  }
+  .ohajiki-stamp-dock {
+    padding: 7px 12px !important;
+    border-width: 2.5px !important;
+    border-radius: 15px !important;
+  }
+  .ohajiki-stamp-dock .emote-stamp-row {
+    gap: 14px !important;
+  }
+  .ohajiki-stamp-dock .emote-stamp-btn {
+    flex: 0 0 54px !important;
+    width: 54px !important;
+    height: 54px !important;
+    border-radius: 12px !important;
+    font-size: 1.24rem !important;
+  }
+  .ohajiki-stamp-dock .emote-stamp-btn span {
+    font-size: 0.6rem !important;
+    max-width: 48px;
+  }
+  .canvas-stage-box.has-ohajiki-stack {
+    width: min(98vw, calc(100dvh - 210px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(98vw, calc(100dvh - 210px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+}
+
