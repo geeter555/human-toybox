@@ -1535,9 +1535,9 @@ body.findclone-battle-active .ready-cutin {
   box-shadow: 0 2px 0 #4a149e, 0 3px 8px rgba(130, 50, 230, 0.26);
 }
 body.wallhole-battle-active .tower-stamp-fab-wrap {
-  left: auto;
-  right: 12px;
-  bottom: 78px;
+  left: 14px;
+  right: auto;
+  bottom: 132px;
   transform: none;
 }
 body.wallhole-battle-active .battle-stamp-dock {
@@ -1620,8 +1620,9 @@ body.findclone-battle-active .battle-stamp-dock {
     font-size: 1.08rem;
   }
   body.wallhole-battle-active .tower-stamp-fab-wrap {
-    right: 8px;
-    bottom: 68px;
+    left: 8px;
+    right: auto;
+    bottom: 128px;
   }
 }
 

@@ -832,8 +832,8 @@ function updateTowerStampFabLayout({ visible, leftPx = 8, bottomPx = 96 } = {}) 
     setTowerStampTrayOpen(false);
     return;
   }
-  wrap.style.left = `${leftPx}px`;
-  wrap.style.bottom = `${bottomPx}px`;
+  wrap.style.left = leftPx === null ? '' : `${leftPx}px`;
+  wrap.style.bottom = bottomPx === null ? '' : `${bottomPx}px`;
   wrap.classList.remove('hidden');
 }
 
@@ -7901,7 +7901,12 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   document.getElementById('ragdoll-controls').classList.toggle('hidden', stageMode !== 'ragdoll');
   document.getElementById('wallhole-controls').classList.toggle('hidden', stageMode !== 'wallhole');
   document.getElementById('battle-stamp-dock')?.classList.toggle('hidden', !showSharedStamps);
-  updateTowerStampFabLayout({ visible: stageMode === 'ragdoll' || stageMode === 'wallhole', leftPx: 0, bottomPx: 8 });
+  if (stageMode === 'wallhole') {
+    // しょうがいパニックはタワーバトルと同じ画面左横の透過スタンプ位置へ配置（CSS制御のためインライン座標はクリア）
+    updateTowerStampFabLayout({ visible: true, leftPx: null, bottomPx: null });
+  } else {
+    updateTowerStampFabLayout({ visible: stageMode === 'ragdoll', leftPx: 0, bottomPx: 8 });
+  }
 
   currentTurnGuidance = GAME_INFO[stageMode]?.title || 'HUMAN TOYBOX';
   setMcDogSpeech(currentTurnGuidance, false);

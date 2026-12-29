@@ -332,8 +332,8 @@ export class FindCloneGame {
     if (Math.abs(oldW - newW) < 2 && Math.abs(oldH - newH) < 2) return;
     const rx = newW / oldW;
     const ry = newH / oldH;
-    const padY = 52;
-    const padX = 68;
+    const padY = 62;
+    const padX = 74;
     for (const c of this.crowd) {
       if (!c) continue;
       if (this.isLocal2P) {
@@ -374,8 +374,9 @@ export class FindCloneGame {
     const otherPool = this.roster.filter((f) => f && f.id !== this.targetFighter?.id);
     const hasDistinctOthers = otherPool.length > 0;
 
-    const baseCount = this.crowdMode === 'chaos' ? 28 : 18;
-    const decoyCount = Math.min(44, baseCount + this.roundNum * 5);
+    // スマホでも1体1体がクッキリ大きく見やすい群衆数（通常：1R目14体〜最大26体）
+    const baseCount = this.crowdMode === 'chaos' ? 16 : 10;
+    const decoyCount = Math.min(25, baseCount + this.roundNum * 3);
 
     // 採用案1・3（白黒/金※紫廃止）・5・6で83%を構成し、旧ポーズ変形（上下逆・つぶれ）は17%の控えめアクセントに調整！
     const fakeTypes = hasDistinctOthers
@@ -422,7 +423,7 @@ export class FindCloneGame {
     let otherCursor = Math.floor(this.rng() * Math.max(1, otherPool.length));
     const buildBandCrowd = (ownerKey, minY, maxY, count) => {
       const bandList = [];
-      const padY = 52;
+      const padY = 62;
       const ySpan = Math.max(40, (maxY - minY) - padY * 2);
       const startOffset = Math.floor(this.rng() * fakeTypes.length);
       const pickDispersedCoord = (padX, targetMinDist) => {
@@ -455,7 +456,7 @@ export class FindCloneGame {
         const assignedFighter = (fType === 'other_char' && hasDistinctOthers)
           ? otherPool[(otherCursor++) % otherPool.length]
           : this.targetFighter;
-        const pt = pickDispersedCoord(84, 64);
+        const pt = pickDispersedCoord(88, 86);
         bandList.push({
           id: `${ownerKey}_fake_${i}`,
           lane: ownerKey,
@@ -473,7 +474,7 @@ export class FindCloneGame {
         });
       }
       const rv = makeVel(spdBase + 0.2 + this.roundNum * 0.42);
-      const realPt = pickDispersedCoord(118, 74);
+      const realPt = pickDispersedCoord(118, 96);
       const realEnt = {
         id: `${ownerKey}_real_target`,
         lane: ownerKey,
@@ -497,7 +498,7 @@ export class FindCloneGame {
     const wh = this.worldH || WORLD_H_MIN;
     if (this.isLocal2P) {
       // ローカル2P対戦：上半分＝1Pエリア／下半分＝2Pエリアの公平な同時早押し対決！
-      const halfCount = Math.max(10, Math.round(decoyCount * 0.55));
+      const halfCount = Math.max(7, Math.round(decoyCount * 0.55));
       const top = buildBandCrowd('p1', 24, wh / 2 - 16, halfCount);
       const bot = buildBandCrowd('p2', wh / 2 + 16, wh - 24, halfCount);
       this.crowd = [...top.bandList, ...bot.bandList];
@@ -716,7 +717,7 @@ export class FindCloneGame {
         if (now < ownerFreeze) continue;
 
         const targetEnt = (this.isLocal2P && tapOwner === 'p2') ? this.realEntityP2 : this.realEntity;
-        if (targetEnt && Math.hypot(px - targetEnt.x, py - targetEnt.y) <= (this.isLocal2P ? 50 : 58)) {
+        if (targetEnt && Math.hypot(px - targetEnt.x, py - targetEnt.y) <= (this.isLocal2P ? 62 : 74)) {
           this.claimRealTarget(tapOwner);
           return;
         }
@@ -724,7 +725,7 @@ export class FindCloneGame {
         const hitFake = this.crowd.find((c) => {
           if (c.isReal) return false;
           if (this.isLocal2P && c.lane !== tapOwner) return false;
-          return Math.hypot(px - c.x, py - c.y) <= (this.isLocal2P ? 40 : 46);
+          return Math.hypot(px - c.x, py - c.y) <= (this.isLocal2P ? 50 : 60);
         });
         if (hitFake) {
           this.wrongAttempts++;
@@ -816,10 +817,10 @@ export class FindCloneGame {
         this.crowd.forEach((c) => {
           c.x += c.vx * dtScale;
           c.y += c.vy * dtScale;
-          const minY = c.minY ?? 68;
-          const maxY = c.maxY ?? (wh - 68);
-          if (c.x < 68 || c.x > ww - 68) {
-            c.x = Math.max(68, Math.min(ww - 68, c.x));
+          const minY = c.minY ?? 74;
+          const maxY = c.maxY ?? (wh - 74);
+          if (c.x < 74 || c.x > ww - 74) {
+            c.x = Math.max(74, Math.min(ww - 74, c.x));
             c.vx *= -1;
           }
           if (c.y < minY || c.y > maxY) {
@@ -827,9 +828,9 @@ export class FindCloneGame {
             c.vy *= -1;
           }
         });
-        // 全キャラ均等のソフト分散反発（最大45体でも団子・完全隠れを防ぎつつ本物だけ浮くバレもゼロ！）
+        // 全キャラ均等のソフト分散反発（大きくなったキャラ同士でも団子・完全隠れを防ぎつつ本物だけ浮くバレもゼロ！）
         const n = this.crowd.length;
-        const sepDist = this.isLocal2P ? 40 : 46;
+        const sepDist = this.isLocal2P ? 54 : 66;
         for (let i = 0; i < n; i++) {
           const a = this.crowd[i];
           for (let j = i + 1; j < n; j++) {
@@ -843,10 +844,10 @@ export class FindCloneGame {
               const push = (sepDist - d) * 0.055 * dtScale;
               const nx = (dx / d) * push;
               const ny = (dy / d) * push;
-              a.x = Math.max(68, Math.min(ww - 68, a.x - nx));
-              a.y = Math.max(a.minY ?? 68, Math.min(a.maxY ?? (wh - 68), a.y - ny));
-              b.x = Math.max(68, Math.min(ww - 68, b.x + nx));
-              b.y = Math.max(b.minY ?? 68, Math.min(b.maxY ?? (wh - 68), b.y + ny));
+              a.x = Math.max(74, Math.min(ww - 74, a.x - nx));
+              a.y = Math.max(a.minY ?? 74, Math.min(a.maxY ?? (wh - 74), a.y - ny));
+              b.x = Math.max(74, Math.min(ww - 74, b.x + nx));
+              b.y = Math.max(b.minY ?? 74, Math.min(b.maxY ?? (wh - 74), b.y + ny));
             }
           }
         }
@@ -1879,7 +1880,8 @@ export class FindCloneGame {
       const targetDrawable = getFighterDrawable(this.targetFighter, false);
       const tintedMono = this.getTintedSprite(targetDrawable, 'mono');
       const tintedGold = this.getTintedSprite(targetDrawable, 'gold');
-      const baseSz = this.isLocal2P ? 74 : 90;
+      // スマホでも表情や変装がクッキリ判別できる大サイズ（旧 74 / 90 → 96 / 124）
+      const baseSz = this.isLocal2P ? 96 : 124;
 
       // Y座標ソートで奥→手前へ自然に重なり（発見キャラは最前面！）
       const drawOrder = [...this.crowd].sort((a, b) => {
