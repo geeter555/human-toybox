@@ -104,6 +104,8 @@ let mpSegmenter = null;
 let mpMulticlassSegmenter = null;
 let modnetCache = null;
 let mpFaceDetector = null;
+let mpPoseLandmarker = null;
+let mpFaceLandmarker = null;
 
 export function loadSavedStylePrefs() {
   return { ...DEFAULT_BORDER_OPTS };
@@ -174,6 +176,56 @@ export async function getFaceDetectorAI() {
     }
   }
   throw new Error('FaceDetector unavailable');
+}
+
+export async function getPoseLandmarkerAI() {
+  if (mpPoseLandmarker) return mpPoseLandmarker;
+  const [{ PoseLandmarker }, vision] = await Promise.all([loadVisionTasks(), getVisionFileset()]);
+  if (!PoseLandmarker) throw new Error('PoseLandmarker export unavailable');
+  const modelUrl =
+    'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
+  for (const delegate of ['GPU', 'CPU']) {
+    try {
+      mpPoseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: modelUrl, delegate },
+        runningMode: 'IMAGE',
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.30,
+        minPosePresenceConfidence: 0.30
+      });
+      return mpPoseLandmarker;
+    } catch (err) {
+      console.warn(`[PoseLandmarker] ${delegate} init failed:`, err);
+      mpPoseLandmarker = null;
+    }
+  }
+  throw new Error('PoseLandmarker unavailable');
+}
+
+export async function getFaceLandmarkerAI() {
+  if (mpFaceLandmarker) return mpFaceLandmarker;
+  const [{ FaceLandmarker }, vision] = await Promise.all([loadVisionTasks(), getVisionFileset()]);
+  if (!FaceLandmarker) throw new Error('FaceLandmarker export unavailable');
+  const modelUrl =
+    'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  for (const delegate of ['GPU', 'CPU']) {
+    try {
+      mpFaceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: modelUrl, delegate },
+        runningMode: 'IMAGE',
+        numFaces: 1,
+        minFaceDetectionConfidence: 0.30,
+        minFacePresenceConfidence: 0.30,
+        outputFaceBlendshapes: false,
+        outputFacialTransformationMatrixes: false
+      });
+      return mpFaceLandmarker;
+    } catch (err) {
+      console.warn(`[FaceLandmarker] ${delegate} init failed:`, err);
+      mpFaceLandmarker = null;
+    }
+  }
+  throw new Error('FaceLandmarker unavailable');
 }
 
 export async function loadPhotoToHighResCanvas(file) {
@@ -496,10 +548,17 @@ function compositeOnNeutralBg(sourceCanvas, outW, outH, sx = 0, sy = 0, sw = sou
   return cv;
 }
 
+/**
+ * 3段ハイブリッドAI顔検出（v15.11）：
+ *   Stage 1: MediaPipe FaceDetector（頭部クローズアップ＋左右分割＋±18°回転）
+ *   Stage 2: MediaPipe PoseLandmarker（全身骨格の鼻・両目・両耳ランドマーク → 横顔・極小顔・逆立ち・横蹴り完全救済！）
+ *   Stage 3: MediaPipe FaceLandmarker（478点3D顔メッシュ精査 → 厳密な顔輪郭・目の高さ・傾き角度 angleDeg を抽出！）
+ *   Fallback: オフライン時は肌色＆首・肩支持スコアリングのシルエット推定へ安全フォールバック
+ */
 export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
   const srcForAI = originalCanvas || cutoutCanvas;
   const silSource = cutoutCanvas || originalCanvas;
-  if (!srcForAI) return { x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.24), r: 78, detectedBy: 'default' };
+  if (!srcForAI) return { x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.24), r: 78, angleDeg: 0, detectedBy: 'default' };
 
   const silEst = silSource ? estimateHeadFromSilhouette(silSource) : null;
   const box = silSource ? findOpaqueBBox(silSource, 256) : null;
@@ -510,6 +569,17 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
   const bw = hasBox ? (box.maxX - box.minX) * toWork : WORK_SIZE;
   const bh = hasBox ? (box.maxY - box.minY) * toWork : WORK_SIZE;
 
+  const isOnPerson = (wx, wy) => {
+    if (!cutoutCanvas) return true;
+    const cutCtx = cutoutCanvas.getContext('2d');
+    const sx = Math.max(0, Math.min(cutoutCanvas.width - 1, Math.round((wx / WORK_SIZE) * cutoutCanvas.width)));
+    const sy = Math.max(0, Math.min(cutoutCanvas.height - 1, Math.round((wy / WORK_SIZE) * cutoutCanvas.height)));
+    return cutCtx.getImageData(sx, sy, 1, 1).data[3] > 30;
+  };
+
+  let coarse = null;
+
+  // --- Stage 1: MediaPipe FaceDetector（高速・正面〜斜め顔） ---
   try {
     const detector = await getFaceDetectorAI();
     const candidates = [];
@@ -560,26 +630,21 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
       }
     };
 
-    // Pass 1A（本命！頭部推定クラスター中心の2.5倍クローズアップクロップ）：
-    // 横蹴り(POWER)・バンザイ・傾きポーズでも顔が画面端へ寄らず中央で大きく検出される！
     if (silEst && hasBox) {
       const tightSide = Math.max(250, Math.min(540, bh * 0.45));
       runCropPass(silEst.x, silEst.y + tightSide * 0.08, tightSide, 1.22, 0);
     }
 
-    // Pass 1B（ワイドポーズ保険）：横幅が大きいポーズ（横蹴り・大の字・飛び込み等）は左上・右上も重複クロップ！
     if (hasBox && bw / Math.max(1, bh) > 0.60) {
       const tileSide = Math.max(280, Math.min(560, bh * 0.50));
       const upperY = by + tileSide * 0.36;
       runCropPass(bx + bw * 0.28, upperY, tileSide, 1.15, 0);
       runCropPass(bx + bw * 0.72, upperY, tileSide, 1.15, 0);
     } else if (hasBox) {
-      // 通常ポーズの上半身クロップ
       const upperSide = Math.max(260, Math.min(WORK_SIZE, Math.max(bh * 0.56, bw * 0.64) + 70));
       runCropPass(bx + bw * 0.5, by + upperSide * 0.38, upperSide, 1.12, 0);
     }
 
-    // Pass 2（アップ写真・全体フォールバック）: ニュートラル背景合成した全体画像でも検出
     const fullCv = compositeOnNeutralBg(srcForAI, 512, 512, 0, 0, srcForAI.width, srcForAI.height, 0);
     try {
       const resFull = detector.detect(fullCv);
@@ -588,26 +653,17 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
       fullCv.width = 0; fullCv.height = 0;
     }
 
-    // Pass 3（首かしげ・斜め飛び込みポーズ救済）：0件のときだけ ±18° 回転して再探索！
     if (candidates.length === 0 && silEst && hasBox) {
       const rotSide = Math.max(280, Math.min(560, bh * 0.48));
       runCropPass(silEst.x, silEst.y + rotSide * 0.06, rotSide, 1.05, -18);
       runCropPass(silEst.x, silEst.y + rotSide * 0.06, rotSide, 1.05, 18);
     }
 
-    // cutoutCanvas上で不透明（人物本体上）かつ上半身ゾーンに乗る候補を最優先し、手足・背景の誤検出を除外！
     if (candidates.length > 0) {
-      const cutCtx = cutoutCanvas ? cutoutCanvas.getContext('2d') : null;
       let best = null;
       let bestRank = -1;
       for (const c of candidates) {
-        let onPerson = 1.0;
-        if (cutCtx) {
-          const sx = Math.max(0, Math.min(cutoutCanvas.width - 1, Math.round((c.x / WORK_SIZE) * cutoutCanvas.width)));
-          const sy = Math.max(0, Math.min(cutoutCanvas.height - 1, Math.round((c.y / WORK_SIZE) * cutoutCanvas.height)));
-          const a = cutCtx.getImageData(sx, sy, 1, 1).data[3];
-          onPerson = a > 30 ? 1.55 : 0.30;
-        }
+        const onPerson = isOnPerson(c.x, c.y) ? 1.55 : 0.30;
         const upperBonus = hasBox && c.y <= by + bh * 0.62 ? 1.25 : 0.72;
         const rank = c.score * onPerson * upperBonus;
         if (rank > bestRank) {
@@ -616,13 +672,170 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
         }
       }
       if (best) {
-        return { x: best.x, y: best.y, r: best.r, detectedBy: 'ai-face' };
+        coarse = { x: best.x, y: best.y, r: best.r, score: best.score, angleDeg: 0, detectedBy: 'ai-face' };
       }
     }
   } catch (err) {
-    console.warn('[FaceDetector] detect failed, falling back to silhouette:', err);
+    console.warn('[FaceDetector] detect failed:', err);
   }
-  return silEst || estimateHeadFromSilhouette(silSource);
+
+  // --- Stage 2: MediaPipe PoseLandmarker（全身骨格AI：横顔・極小顔・逆立ち・横蹴り救済！） ---
+  const needPose =
+    !coarse ||
+    coarse.score < 0.58 ||
+    (silEst && Math.hypot(coarse.x - silEst.x, coarse.y - silEst.y) > Math.max(120, coarse.r * 2.2));
+  if (needPose) {
+    try {
+      const poseAI = await getPoseLandmarkerAI();
+      const poseCv = compositeOnNeutralBg(srcForAI, 512, 512, 0, 0, srcForAI.width, srcForAI.height, 0);
+      try {
+        const poseRes = poseAI.detect(poseCv);
+        const lm = poseRes?.landmarks?.[0];
+        if (Array.isArray(lm) && lm.length >= 13) {
+          // 頭部ランドマーク：0=鼻, 2=左目, 5=右目, 7=左耳, 8=右耳, 9/10=口角
+          const headIdxs = [0, 2, 5, 7, 8, 9, 10];
+          const pts = headIdxs
+            .map((idx) => lm[idx])
+            .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.visibility ?? 1) >= 0.25);
+          if (pts.length >= 3) {
+            const nose = lm[0];
+            const lEye = lm[2];
+            const rEye = lm[5];
+            const lEar = lm[7];
+            const rEar = lm[8];
+            const lSh = lm[11];
+            const rSh = lm[12];
+            const avgX = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+            const avgY = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+            // 鼻＋両目＋両耳の重心からわずかに上（額を含めた頭顔中心）へ補正
+            const px = Math.round(((nose ? nose.x * 0.45 + avgX * 0.55 : avgX)) * WORK_SIZE);
+            const py = Math.round(((nose ? nose.y * 0.45 + avgY * 0.55 : avgY)) * WORK_SIZE);
+
+            // 顔半径：両耳幅・両目幅・肩幅から自然に算出
+            const earDist = (lEar && rEar) ? Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y) * WORK_SIZE : 0;
+            const eyeDist = (lEye && rEye) ? Math.hypot(lEye.x - rEye.x, lEye.y - rEye.y) * WORK_SIZE : 0;
+            const shDist = (lSh && rSh) ? Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y) * WORK_SIZE : 0;
+            const estR = Math.round(Math.max(46, Math.min(185, Math.max(earDist * 0.68, eyeDist * 1.35, shDist * 0.34, 62))));
+
+            let poseAngleDeg = 0;
+            if (lEye && rEye && Math.hypot(lEye.x - rEye.x, lEye.y - rEye.y) > 0.008) {
+              // 画像座標上で左目(画面右側)・右目(画面左側)の傾きからロール角を算出
+              const dx = (lEye.x - rEye.x);
+              const dy = (lEye.y - rEye.y);
+              const rawDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+              poseAngleDeg = Math.max(-42, Math.min(42, Math.round(rawDeg * 10) / 10));
+            }
+
+            if (px >= 10 && px <= WORK_SIZE - 10 && py >= 10 && py <= WORK_SIZE - 10) {
+              if (!coarse || isOnPerson(px, py)) {
+                coarse = {
+                  x: px,
+                  y: py,
+                  r: estR,
+                  score: 0.86,
+                  angleDeg: poseAngleDeg,
+                  detectedBy: 'ai-pose'
+                };
+              }
+            }
+          }
+        }
+      } finally {
+        poseCv.width = 0; poseCv.height = 0;
+      }
+    } catch (err) {
+      console.warn('[PoseLandmarker] detect failed:', err);
+    }
+  }
+
+  // --- Stage 3: MediaPipe FaceLandmarker（478点顔メッシュ精査：厳密な輪郭・目線・傾き角 angleDeg！） ---
+  const refineAnchor = coarse || silEst;
+  if (refineAnchor) {
+    try {
+      const faceMeshAI = await getFaceLandmarkerAI();
+      const side = Math.max(180, Math.min(WORK_SIZE, Math.round((refineAnchor.r || 78) * 3.4)));
+      const cropX = Math.max(0, Math.min(WORK_SIZE - side, Math.round(refineAnchor.x - side * 0.5)));
+      const cropY = Math.max(0, Math.min(WORK_SIZE - side, Math.round(refineAnchor.y - side * 0.48)));
+      const sx = (cropX / WORK_SIZE) * srcForAI.width;
+      const sy = (cropY / WORK_SIZE) * srcForAI.height;
+      const sw = (side / WORK_SIZE) * srcForAI.width;
+      const sh = (side / WORK_SIZE) * srcForAI.height;
+      const meshCv = compositeOnNeutralBg(srcForAI, 320, 320, sx, sy, sw, sh, 0);
+      try {
+        const meshRes = faceMeshAI.detect(meshCv);
+        const flm = meshRes?.faceLandmarks?.[0];
+        if (Array.isArray(flm) && flm.length >= 468) {
+          let minX = 1, maxX = 0, minY = 1, maxY = 0;
+          for (let i = 0; i < 468; i++) {
+            const p = flm[i];
+            if (!p) continue;
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
+          if (maxX > minX + 0.06 && maxY > minY + 0.06) {
+            const fx = Math.round(cropX + ((minX + maxX) * 0.5) * side);
+            const fy = Math.round(cropY + ((minY + maxY) * 0.5) * side);
+            const fw = (maxX - minX) * side;
+            const fh = (maxY - minY) * side;
+            const fr = Math.round(Math.max(42, Math.min(210, Math.max(fw, fh) * 0.54)));
+
+            // 両目外端 (#33 = 画面左側の目尻, #263 = 画面右側の目尻) から厳密な目の高さ＆頭傾き角度を算出！
+            const eyeL = flm[33];
+            const eyeR = flm[263];
+            let angleDeg = refineAnchor.angleDeg || 0;
+            let eyeOffsetY = -0.10;
+            let eyeSpan = fr * 1.05;
+            if (eyeL && eyeR) {
+              const exL = cropX + eyeL.x * side;
+              const eyL = cropY + eyeL.y * side;
+              const exR = cropX + eyeR.x * side;
+              const eyR = cropY + eyeR.y * side;
+              const edx = exR - exL;
+              const edy = eyR - eyL;
+              if (Math.hypot(edx, edy) > 8) {
+                const rawDeg = (Math.atan2(edy, edx) * 180) / Math.PI;
+                angleDeg = Math.max(-42, Math.min(42, Math.round(rawDeg * 10) / 10));
+                eyeSpan = Math.round(Math.hypot(edx, edy));
+              }
+              const eyeCenterY = (eyL + eyR) * 0.5;
+              eyeOffsetY = Math.max(-0.36, Math.min(0.18, Math.round(((eyeCenterY - fy) / Math.max(1, fr)) * 100) / 100));
+            }
+            if (fx >= 8 && fx <= WORK_SIZE - 8 && fy >= 8 && fy <= WORK_SIZE - 8) {
+              return {
+                x: fx,
+                y: fy,
+                r: fr,
+                angleDeg,
+                eyeOffsetY,
+                eyeSpan,
+                landmarkCount: flm.length,
+                detectedBy: 'ai-face-mesh'
+              };
+            }
+          }
+        }
+      } finally {
+        meshCv.width = 0; meshCv.height = 0;
+      }
+    } catch (err) {
+      console.warn('[FaceLandmarker] refine failed:', err);
+    }
+  }
+
+  if (coarse) {
+    return {
+      x: coarse.x,
+      y: coarse.y,
+      r: coarse.r,
+      angleDeg: coarse.angleDeg || 0,
+      eyeOffsetY: -0.10,
+      detectedBy: coarse.detectedBy
+    };
+  }
+  const fb = silEst || estimateHeadFromSilhouette(silSource);
+  return { ...fb, angleDeg: 0, eyeOffsetY: -0.10 };
 }
 
 /**
@@ -716,6 +929,10 @@ export function drawFaceCensorEffect(targetCtx, sourceCutCanvas, censor) {
   targetCtx.save();
   targetCtx.translate(cx, cy);
   targetCtx.rotate(angleRad);
+  // FaceLandmarker(478点)の目の高さオフセットがあれば、黒目線・サングラスを瞳中心へジャストフィット！
+  const eyeDy = (typeof censor.eyeOffsetY === 'number' && Number.isFinite(censor.eyeOffsetY))
+    ? ((censor.eyeOffsetY + 0.08) * r)
+    : 0;
 
   if (censor.mode === 'bar') {
     // テレビの密着取材風「極太黒目線バー」
@@ -725,7 +942,7 @@ export function drawFaceCensorEffect(targetCtx, sourceCutCanvas, censor) {
     targetCtx.strokeStyle = '#ffffff';
     targetCtx.lineWidth = Math.max(3, r * 0.055);
     targetCtx.beginPath();
-    targetCtx.roundRect(-bw / 2, -bh / 2, bw, bh, bh * 0.22);
+    targetCtx.roundRect(-bw / 2, eyeDy - bh / 2, bw, bh, bh * 0.22);
     targetCtx.fill();
     targetCtx.stroke();
   } else if (censor.mode === 'sunglasses') {
@@ -737,21 +954,21 @@ export function drawFaceCensorEffect(targetCtx, sourceCutCanvas, censor) {
     targetCtx.lineWidth = Math.max(3, r * 0.06);
     // Bridge
     targetCtx.beginPath();
-    targetCtx.roundRect(-r * 1.15, -gh * 0.48, r * 2.30, gh * 0.22, 6);
+    targetCtx.roundRect(-r * 1.15, eyeDy - gh * 0.48, r * 2.30, gh * 0.22, 6);
     targetCtx.fill();
     // Left & Right lenses
     for (const sx of [-r * 0.56, r * 0.56]) {
       targetCtx.beginPath();
-      targetCtx.roundRect(sx - gw * 0.46, -gh * 0.45, gw * 0.92, gh, gh * 0.28);
+      targetCtx.roundRect(sx - gw * 0.46, eyeDy - gh * 0.45, gw * 0.92, gh, gh * 0.28);
       targetCtx.fill();
       targetCtx.stroke();
       // Glossy diagonal shine
       targetCtx.fillStyle = 'rgba(255,255,255,0.38)';
       targetCtx.beginPath();
-      targetCtx.moveTo(sx - gw * 0.28, -gh * 0.34);
-      targetCtx.lineTo(sx - gw * 0.06, -gh * 0.34);
-      targetCtx.lineTo(sx - gw * 0.24, gh * 0.34);
-      targetCtx.lineTo(sx - gw * 0.38, gh * 0.34);
+      targetCtx.moveTo(sx - gw * 0.28, eyeDy - gh * 0.34);
+      targetCtx.lineTo(sx - gw * 0.06, eyeDy - gh * 0.34);
+      targetCtx.lineTo(sx - gw * 0.24, eyeDy + gh * 0.34);
+      targetCtx.lineTo(sx - gw * 0.38, eyeDy + gh * 0.34);
       targetCtx.closePath();
       targetCtx.fill();
       targetCtx.fillStyle = '#110e1c';
@@ -854,7 +1071,19 @@ export function extractFaceOvalCanvas(source, faceRegion = null, outSize = 256) 
   const sx = cx - cropHalf;
   const sy = cy - cropHalf;
   const sSide = cropHalf * 2;
-  ctx.drawImage(source, sx, sy, sSide, sSide, 0, 0, outSize, outSize);
+  // 顔の傾き(angleDeg)が検出されていれば、切り出し時に自動で水平補正して自然な正面変顔パーツを生成！
+  const srcAngleDeg = (faceRegion && typeof faceRegion.angleDeg === 'number' && Number.isFinite(faceRegion.angleDeg))
+    ? Math.max(-35, Math.min(35, faceRegion.angleDeg))
+    : 0;
+  if (Math.abs(srcAngleDeg) > 1.5) {
+    ctx.save();
+    ctx.translate(outSize * 0.5, outSize * 0.5);
+    ctx.rotate((-srcAngleDeg * Math.PI) / 180);
+    ctx.drawImage(source, sx, sy, sSide, sSide, -outSize * 0.5, -outSize * 0.5, outSize, outSize);
+    ctx.restore();
+  } else {
+    ctx.drawImage(source, sx, sy, sSide, sSide, 0, 0, outSize, outSize);
+  }
 
   // 滑らかな縦長楕円フェザーマスク（内側74%はくっきり100%、外周74%〜98%で自然になじませる）
   const maskCv = document.createElement('canvas');
@@ -907,15 +1136,16 @@ export async function extractHurtFaceFromFile(file, outSize = 256) {
   let detectedBy = 'center-fallback';
   try {
     const det = await detectFaceRegionSmart(work, null);
-    if (det && det.detectedBy === 'ai-face') {
+    if (det && typeof det.detectedBy === 'string' && det.detectedBy.startsWith('ai-')) {
       // work座標 → 元画像座標へ逆変換（高解像度のまま切り出す！）
       faceRegion = {
         x: (det.x - ox) / scale,
         y: (det.y - oy) / scale,
         r: det.r / scale,
+        angleDeg: det.angleDeg || 0,
         normalized: false
       };
-      detectedBy = 'ai-face';
+      detectedBy = det.detectedBy;
     }
   } catch (_) {
     // フォールバック：中央の顔相当領域を使用
@@ -970,9 +1200,16 @@ export function composeBodyWithHurtFace(bodyCanvas, hurtFaceCanvas, bodyFaceRegi
 
   // 元の顔領域を過不足なく覆うサイズ（extractFaceOvalCanvas の cropHalf=1.15r に対応）
   const drawSize = Math.max(24, fr * 2.32);
+  const bodyAngleDeg = (bodyFaceRegion && typeof bodyFaceRegion.angleDeg === 'number' && Number.isFinite(bodyFaceRegion.angleDeg))
+    ? Math.max(-35, Math.min(35, bodyFaceRegion.angleDeg))
+    : 0;
   ctx.save();
-  // 元の全身シルエットの不透明領域内に自然に収めつつ、顔パーツを鮮明に重ねる
-  ctx.drawImage(hurtFaceCanvas, fx - drawSize * 0.5, fy - drawSize * 0.5, drawSize, drawSize);
+  // ボディ側の顔の傾きに合わせて変顔パーツも自然に回転フィット！
+  ctx.translate(fx, fy);
+  if (Math.abs(bodyAngleDeg) > 1.5) {
+    ctx.rotate((bodyAngleDeg * Math.PI) / 180);
+  }
+  ctx.drawImage(hurtFaceCanvas, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
   ctx.restore();
   return out;
 }
@@ -1910,12 +2147,19 @@ export function normalizeFaceBoxForSticker(rawFace, normTransform = null, cleanC
     }
   }
   if (nx === null || ny === null) return null;
-  return {
+  const outBox = {
     x: Math.round(Math.max(0.05, Math.min(0.95, nx)) * 1000) / 1000,
     y: Math.round(Math.max(0.05, Math.min(0.85, ny)) * 1000) / 1000,
     r: Math.round(Math.max(0.045, Math.min(0.20, nr || 0.075)) * 1000) / 1000,
     normalized: true
   };
+  if (rawFace && typeof rawFace.angleDeg === 'number' && Number.isFinite(rawFace.angleDeg)) {
+    outBox.angleDeg = Math.round(Math.max(-35, Math.min(35, rawFace.angleDeg)) * 10) / 10;
+  }
+  if (rawFace && typeof rawFace.eyeOffsetY === 'number' && Number.isFinite(rawFace.eyeOffsetY)) {
+    outBox.eyeOffsetY = Math.round(Math.max(-0.36, Math.min(0.18, rawFace.eyeOffsetY)) * 100) / 100;
+  }
+  return outBox;
 }
 
 export function buildStickerAndStats(sourceCanvas, opts = {}) {

@@ -245,6 +245,9 @@ export class FindCloneGame {
     }
     ctx.save();
     ctx.translate(fx, fy);
+    if (fb && typeof fb.angleDeg === 'number' && Math.abs(fb.angleDeg) > 1.5) {
+      ctx.rotate((Math.max(-35, Math.min(35, fb.angleDeg)) * Math.PI) / 180);
+    }
 
     if (fakeType === 'disguise_party') {
       // パーティ三角帽（頭頂に自然な顔幅サイズで乗せる）

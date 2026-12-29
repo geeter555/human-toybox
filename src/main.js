@@ -4767,14 +4767,19 @@ async function runAutoFaceDetectOnCurrentImage(showToast = false) {
     faceCensorState.x = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(det.x)));
     faceCensorState.y = Math.max(30, Math.min(WORK_SIZE - 30, Math.round(det.y)));
     faceCensorState.r = Math.max(36, Math.min(240, Math.round(det.r)));
+    faceCensorState.angleDeg = Math.max(-35, Math.min(35, Math.round(det.angleDeg || 0)));
+    faceCensorState.eyeOffsetY = typeof det.eyeOffsetY === 'number' ? det.eyeOffsetY : -0.10;
     faceCensorState.autoDetected = true;
     syncFaceCensorUI();
     if (showToast) {
-      showShareToast(
-        det.detectedBy === 'ai-face'
-          ? '🎯 AIが顔の位置を自動検出しました！（ドラッグで微調整もOK）'
-          : '🎯 頭部位置を自動推定しました！黄色枠をドラッグして微調整できます'
-      );
+      const msg = det.detectedBy === 'ai-face-mesh'
+        ? '🎯 478点AI顔メッシュが目元・傾きまで自動検出しました！（ドラッグ微調整OK）'
+        : (det.detectedBy === 'ai-pose'
+          ? '🎯 全身骨格AIが顔の位置・傾きを自動検出しました！（ドラッグ微調整OK）'
+          : (det.detectedBy === 'ai-face'
+            ? '🎯 AIが顔の位置を自動検出しました！（ドラッグで微調整もOK）'
+            : '🎯 頭部位置を自動推定しました！黄色枠をドラッグして微調整できます'));
+      showShareToast(msg);
     }
   } finally {
     if (detectBtn && mySeq === faceDetectSeq) {
