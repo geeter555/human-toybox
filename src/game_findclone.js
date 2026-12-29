@@ -49,6 +49,22 @@ export class FindCloneGame {
     this.targetWins = Math.max(2, Math.min(5, Number(opts.findcloneTargetWins) || 3));
     this.crowdMode = opts.findcloneCrowd === 'chaos' ? 'chaos' : 'normal';
 
+    // タワーバトルと統一したロスター選出プール（おまかせ全キャラ or 1〜5体自由ピック）
+    const rawPool = Array.isArray(opts.rosterPool) && opts.rosterPool.length > 0
+      ? opts.rosterPool.filter(Boolean)
+      : [p1Fighter, p2Fighter].filter(Boolean);
+    const seenIds = new Set();
+    this.roster = [];
+    for (const f of rawPool) {
+      const fid = f?.id || `f_${this.roster.length}`;
+      if (seenIds.has(fid)) continue;
+      seenIds.add(fid);
+      this.roster.push(f);
+    }
+    if (this.roster.length === 0 && p1Fighter) this.roster.push(p1Fighter);
+    this.targetBag = [];
+    this.lastTargetId = null;
+
     this.worldW = WORLD_W_BASE;
     this.worldH = WORLD_H_MIN;
 
@@ -70,8 +86,8 @@ export class FindCloneGame {
     this.verbFlash = null;
     this.foundFx = null;
     this.foundEntity = null;
-    this.tintedTargetCanvas = null;
-    this.tintedTargetSource = null;
+    this.scorePopFx = null; // { winnerKey, starIndex, born, dur }
+    this.tintedSpriteCache = new Map();
 
     // PixiJS v8 GPU 描画ホスト＋HUD専用オーバーレイキャンバス
     this.overlayCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -96,7 +112,7 @@ export class FindCloneGame {
     this.crowd = [];
     this.particles = [];
     this.emoteBubbles = [];
-    this.targetFighter = this.p1Fighter;
+    this.targetFighter = this.roster[0] || this.p1Fighter;
     this.roundWinnerText = '';
     this.cpuSpotTimer = null;
     this.pendingTimers = [];
@@ -106,10 +122,33 @@ export class FindCloneGame {
     this.pausedAt = 0;
     this.timers = new PausableTimers();
 
-    // 初回レイアウトから縦幅を確定したうえでラウンド構築
+    // 初回レイアウトから縦横幅を確定したうえでラウンド構築
     this.computeViewLayout();
     this.setupRound();
     this.bindInput();
+  }
+
+  /**
+   * タワーバトル式シャッフルバッグ選出：ロスター全員が偏りなくランダムにお題へ選ばれる（連続同一回避）
+   */
+  pickNextTargetFighter() {
+    if (this.roster.length === 0) return this.p1Fighter;
+    if (this.roster.length === 1) return this.roster[0];
+    if (this.targetBag.length === 0) {
+      const fresh = this.roster.slice();
+      for (let i = fresh.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+      }
+      // 先頭が直前ラウンドと同一なら末尾と入れ替えて連続被りを防止
+      if (this.lastTargetId && fresh.length >= 2 && fresh[0]?.id === this.lastTargetId) {
+        [fresh[0], fresh[fresh.length - 1]] = [fresh[fresh.length - 1], fresh[0]];
+      }
+      this.targetBag = fresh;
+    }
+    const chosen = this.targetBag.shift() || this.roster[0];
+    this.lastTargetId = chosen?.id || null;
+    return chosen;
   }
 
   isRoundIntroActive(now = performance.now()) {
@@ -137,10 +176,15 @@ export class FindCloneGame {
     return (src.width || 0) > 0 && (src.height || 0) > 0;
   }
 
-  buildPurpleTintedSprite(src) {
+  /**
+   * 案③ 色違いバリエーション3系統（purple / mono / gold）を iOS Safari 完全対応ピクセル処理でキャッシュ生成
+   */
+  getTintedSprite(src, variant) {
     if (!this.isDrawableReady(src)) return null;
-    if (this.tintedTargetSource === src && this.tintedTargetCanvas) {
-      return this.tintedTargetCanvas;
+    const key = `${this.targetFighter?.id || 't'}_${variant}`;
+    const cached = this.tintedSpriteCache.get(key);
+    if (cached && cached.src === src && cached.canvas) {
+      return cached.canvas;
     }
     try {
       const sz = 128;
@@ -149,27 +193,140 @@ export class FindCloneGame {
       cv.height = sz;
       const c = cv.getContext('2d');
       c.drawImage(src, 0, 0, sz, sz);
-      // iOS Safari / 旧WebView でも100%動作するピクセル色相シフト（紫〜シアン反転で本物と明確に差別化！）
       const imgData = c.getImageData(0, 0, sz, sz);
       const d = imgData.data;
       for (let i = 0; i < d.length; i += 4) {
         if (d[i + 3] < 10) continue;
         const r = d[i], g = d[i + 1], b = d[i + 2];
-        d[i] = Math.min(255, Math.round(b * 0.72 + r * 0.45 + 48));
-        d[i + 1] = Math.max(0, Math.round(g * 0.42 + b * 0.25));
-        d[i + 2] = Math.min(255, Math.round(r * 0.65 + g * 0.45 + 88));
+        if (variant === 'mono') {
+          // 昭和モノクロ写真（ややコントラスト強調で鮮明！）
+          const lum = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+          const ctr = Math.max(0, Math.min(255, Math.round((lum - 128) * 1.18 + 128)));
+          d[i] = ctr;
+          d[i + 1] = ctr;
+          d[i + 2] = Math.min(255, ctr + 6);
+        } else if (variant === 'gold') {
+          // ゴールデン銅像（温かな金属ゴールド）
+          const lum = r * 0.299 + g * 0.587 + b * 0.114;
+          d[i] = Math.min(255, Math.round(lum * 1.16 + 44));
+          d[i + 1] = Math.min(255, Math.round(lum * 0.90 + 18));
+          d[i + 2] = Math.max(0, Math.round(lum * 0.26));
+        } else {
+          // 紫〜マゼンタ反転（紫ニンジャ）
+          d[i] = Math.min(255, Math.round(b * 0.72 + r * 0.45 + 48));
+          d[i + 1] = Math.max(0, Math.round(g * 0.42 + b * 0.25));
+          d[i + 2] = Math.min(255, Math.round(r * 0.65 + g * 0.45 + 88));
+        }
       }
       c.putImageData(imgData, 0, 0);
-      if (this.tintedTargetCanvas) {
-        this.tintedTargetCanvas.width = 0;
-        this.tintedTargetCanvas.height = 0;
+      if (cached?.canvas) {
+        cached.canvas.width = 0;
+        cached.canvas.height = 0;
       }
-      this.tintedTargetCanvas = cv;
-      this.tintedTargetSource = src;
+      this.tintedSpriteCache.set(key, { src, canvas: cv });
       return cv;
     } catch (_) {
       return null;
     }
+  }
+
+  /**
+   * 案① バラエティ変装オーバーレイ（パーティ帽＋サングラス＋ヒゲ ／ ピエロ鼻＋星サングラス）
+   * 顔座標(faceBox)があれば厳密フィット、無ければ上部中央へ自動配置するため全写真100%対応！
+   */
+  drawDisguiseAccessories(ctx, fighter, sz, fakeType) {
+    let fx = 0;
+    let fy = -sz * 0.27;
+    let headR = sz * 0.13;
+    const fb = fighter?.faceBox;
+    if (fb && typeof fb.x === 'number' && typeof fb.y === 'number') {
+      if (fb.normalized) {
+        fx = (fb.x - 0.5) * sz;
+        fy = (fb.y - 0.5) * sz;
+        if (typeof fb.r === 'number' && fb.r > 0.03 && fb.r < 0.35) {
+          headR = Math.max(sz * 0.10, Math.min(sz * 0.18, fb.r * sz * 1.1));
+        }
+      }
+    }
+    ctx.save();
+    ctx.translate(fx, fy);
+
+    if (fakeType === 'disguise_party') {
+      // パーティ三角帽（頭の上）
+      ctx.fillStyle = '#ff477e';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -headR * 2.55);
+      ctx.lineTo(-headR * 0.92, -headR * 0.65);
+      ctx.lineTo(headR * 0.92, -headR * 0.65);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 帽子の水玉＆ポンポン
+      ctx.fillStyle = '#ffe047';
+      ctx.beginPath();
+      ctx.arc(0, -headR * 2.65, headR * 0.30, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -headR * 1.35, headR * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 黒サングラス（ゴールド縁）
+      ctx.fillStyle = '#111827';
+      ctx.strokeStyle = '#ffd23f';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-headR * 1.05, -headR * 0.30, headR * 0.92, headR * 0.56, 3);
+      ctx.roundRect(headR * 0.13, -headR * 0.30, headR * 0.92, headR * 0.56, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-headR * 0.13, -headR * 0.05);
+      ctx.lineTo(headR * 0.13, -headR * 0.05);
+      ctx.stroke();
+
+      // カイゼルひげ
+      ctx.fillStyle = '#432818';
+      ctx.beginPath();
+      ctx.ellipse(-headR * 0.38, headR * 0.56, headR * 0.45, headR * 0.21, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(headR * 0.38, headR * 0.56, headR * 0.45, headR * 0.21, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // disguise_shades: ネオン枠サングラス＋赤いピエロ鼻＋ひげ（腕上げポーズでも顔位置にフィット！）
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-headR * 1.12, -headR * 0.54, headR * 0.98, headR * 0.60, 4);
+      ctx.roundRect(headR * 0.14, -headR * 0.54, headR * 0.98, headR * 0.60, 4);
+      ctx.fill();
+      ctx.stroke();
+      // レンズ光沢
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-headR * 0.85, -headR * 0.40);
+      ctx.lineTo(-headR * 0.45, -headR * 0.08);
+      ctx.moveTo(headR * 0.40, -headR * 0.40);
+      ctx.lineTo(headR * 0.80, -headR * 0.08);
+      ctx.stroke();
+      // 真っ赤な丸いピエロ鼻
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, headR * 0.14, headR * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // ちょびヒゲ
+      ctx.fillStyle = '#29170b';
+      ctx.beginPath();
+      ctx.ellipse(-headR * 0.42, headR * 0.56, headR * 0.44, headR * 0.18, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(headR * 0.42, headR * 0.56, headR * 0.44, headR * 0.18, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   rescaleCrowdForWorldSize(oldW, oldH, newW, newH) {
@@ -209,18 +366,46 @@ export class FindCloneGame {
     this.roundRevealUntil = 0;
     this.foundFx = null;
     this.foundEntity = null;
+    this.scorePopFx = null;
     this.roundElapsedFrozenSec = 0;
     this.crowd = [];
     this.roundWinnerText = '';
-    this.targetFighter = (this.roundNum % 2 === 1) ? this.p1Fighter : this.p2Fighter;
-    const otherFighter = (this.roundNum % 2 === 1) ? this.p2Fighter : this.p1Fighter;
-    const hasDistinctOther = Boolean(otherFighter && otherFighter.id !== this.targetFighter?.id);
+
+    // タワーバトルと同じシャッフル選出でロスターからお題キャラをランダム決定！
+    this.targetFighter = this.pickNextTargetFighter();
+    const otherPool = this.roster.filter((f) => f && f.id !== this.targetFighter?.id);
+    const hasDistinctOthers = otherPool.length > 0;
 
     const baseCount = this.crowdMode === 'chaos' ? 28 : 18;
     const decoyCount = Math.min(44, baseCount + this.roundNum * 5);
-    const fakeTypes = hasDistinctOther
-      ? ['upside_down', 'mirror', 'squished', 'purple_ninja', 'other_char']
-      : ['upside_down', 'mirror', 'squished', 'purple_ninja'];
+
+    // 採用案1・3・5・6で83%を構成し、旧ポーズ変形（上下逆・つぶれ）は17%の控えめアクセントに調整！
+    const fakeTypes = hasDistinctOthers
+      ? [
+        'disguise_party', // 案1：パーティ帽＋サングラス＋ヒゲ
+        'other_char',     // 案5：ロスター全員オールスター乱入
+        'tint_mono',      // 案3：昭和モノクロ写真
+        'disguise_shades',// 案1：ネオンサングラス＋ピエロ鼻
+        'other_char',     // 案5
+        'ghost_fade',     // 案6：半透明おばけ
+        'tint_gold',      // 案3：ゴールデン銅像
+        'other_char',     // 案5
+        'upside_down',    // 旧ポーズ変形（控えめ1/12）
+        'spin_top',       // 案6：クルクル高速コマ回転
+        'tint_purple',    // 案3：紫ニンジャ
+        'squished'        // 旧ポーズ変形（控えめ1/12）
+      ]
+      : [
+        'disguise_party',
+        'tint_mono',
+        'disguise_shades',
+        'ghost_fade',
+        'tint_gold',
+        'upside_down',
+        'spin_top',
+        'tint_purple',
+        'squished'
+      ];
     const spdBase = this.crowdMode === 'chaos' ? 2.8 : 2.1;
 
     const makeVel = (maxSpd) => {
@@ -236,25 +421,31 @@ export class FindCloneGame {
     };
 
     const ww = this.worldW || WORLD_W_BASE;
+    let otherCursor = Math.floor(this.rng() * Math.max(1, otherPool.length));
     const buildBandCrowd = (ownerKey, minY, maxY, count) => {
       const bandList = [];
       const padY = 52;
       const ySpan = Math.max(40, (maxY - minY) - padY * 2);
+      const startOffset = Math.floor(this.rng() * fakeTypes.length);
       for (let i = 0; i < count; i++) {
-        const fType = fakeTypes[i % fakeTypes.length];
+        const fType = fakeTypes[(startOffset + i) % fakeTypes.length];
         const v = makeVel(spdBase + this.roundNum * 0.42);
+        const assignedFighter = (fType === 'other_char' && hasDistinctOthers)
+          ? otherPool[(otherCursor++) % otherPool.length]
+          : this.targetFighter;
         bandList.push({
           id: `${ownerKey}_fake_${i}`,
           lane: ownerKey,
           isReal: false,
           fakeType: fType,
-          fighter: fType === 'other_char' ? otherFighter : this.targetFighter,
+          fighter: assignedFighter,
           x: 84 + this.rng() * Math.max(120, ww - 168),
           y: minY + padY + this.rng() * ySpan,
           minY: minY + padY,
           maxY: maxY - padY,
           vx: v.vx,
           vy: v.vy,
+          spinDir: (i % 2 === 0) ? 1 : -1,
           phase: this.rng() * Math.PI * 2
         });
       }
@@ -271,6 +462,7 @@ export class FindCloneGame {
         maxY: maxY - padY,
         vx: rv.vx,
         vy: rv.vy,
+        spinDir: 1,
         phase: this.rng() * Math.PI * 2
       };
       bandList.push(realEnt);
@@ -294,9 +486,13 @@ export class FindCloneGame {
       this.realEntityP2 = null;
     }
 
-    // 色違いスプライトをラウンド開始時に1回だけプリレンダ（iOS対応＆爆速描画）
+    // 色違い3種（purple / mono / gold）をラウンド開始時に1回だけプリレンダ（iOS対応＆60fps維持）
     const tSrc = getFighterDrawable(this.targetFighter, false);
-    if (tSrc) this.buildPurpleTintedSprite(tSrc);
+    if (tSrc) {
+      this.getTintedSprite(tSrc, 'purple');
+      this.getTintedSprite(tSrc, 'mono');
+      this.getTintedSprite(tSrc, 'gold');
+    }
 
     // 2ラウンド目以降は即座に「次のお題はコレ!!」全面ポップ演出を直列起動（1R目はREADY/GO直後のunlockAfterGoで起動）
     if (!this.readyLocked) {
@@ -386,6 +582,9 @@ export class FindCloneGame {
 
     if (winnerKey === 'p1') this.p1Wins++;
     else this.p2Wins++;
+    const earnedStarIdx = (winnerKey === 'p1' ? this.p1Wins : this.p2Wins) - 1;
+    this.scorePopFx = { winnerKey, starIndex: Math.max(0, earnedStarIdx), born: now, dur: 1450 };
+
     this.commandLog.record('SPOT_REAL', winnerKey, { round: this.roundNum });
 
     const wName = winnerKey === 'p1' ? this.p1Name : this.p2Name;
@@ -401,7 +600,7 @@ export class FindCloneGame {
     playSE('confirm_big', 0.95);
     playComboChime(this.p1Wins + this.p2Wins, 0.46);
     if (spotEnt) {
-      this.foundFx = { x: spotEnt.x, y: spotEnt.y, born: now, dur: 1480, winnerKey };
+      this.foundFx = { x: spotEnt.x, y: spotEnt.y, born: now, dur: 1480, winnerKey, winnerName: wName };
       this.spawnFoundConfetti(spotEnt.x, spotEnt.y, 28);
       this.pixiHost?.triggerImpactFlash(now, 100, 1.14);
       battleShaderFX.triggerShockwave({
@@ -556,6 +755,7 @@ export class FindCloneGame {
     if (this.p2FreezeUntil > 0) this.p2FreezeUntil += delta;
     if (this.verbFlash?.born) this.verbFlash.born += delta;
     if (this.foundFx?.born) this.foundFx.born += delta;
+    if (this.scorePopFx?.born) this.scorePopFx.born += delta;
     for (const c of this.crowd) {
       if (c && c.poofAt > 0) c.poofAt += delta;
     }
@@ -892,7 +1092,7 @@ export class FindCloneGame {
   }
 
   /**
-   * 案AプレイヤーHUD（左右バッジカード）＋ 案B中央ゴールドTV「TARGET」モニター（HUMAN TOYBOX文字なし！）
+   * 案AプレイヤーHUD（★キラッと光る獲得演出＋「★ +1!!」ポップ付き）＋ 案B中央ゴールドTV「TARGET」モニター
    */
   drawArcadeHUD(ctx, view, now) {
     const { cssW, isCompact, isLandscapePhone, hudTopY, hudCardH, tvMonitorH } = view;
@@ -909,15 +1109,24 @@ export class FindCloneGame {
       : Math.max(sideOuterMargin, Math.floor(cssW / 2 - centerW / 2 - 22 - cardW));
     const rightX = cssW - leftX - cardW;
 
+    const scoreFx = (this.scorePopFx && now - this.scorePopFx.born < this.scorePopFx.dur)
+      ? this.scorePopFx
+      : null;
+
     // --- 案Aスタイル：明るく清潔な角丸カラープレイヤーカード ---
     const drawPlayerCard = (x, dispName, wins, isP1) => {
       const y = hudTopY + Math.round((tvMonitorH - hudCardH) * 0.35);
+      const isWinnerCard = Boolean(scoreFx && ((isP1 && scoreFx.winnerKey === 'p1') || (!isP1 && scoreFx.winnerKey === 'p2')));
+      const fxP = isWinnerCard ? Math.max(0, Math.min(1, (now - scoreFx.born) / scoreFx.dur)) : 0;
+
       ctx.save();
 
-      // 柔らかいドロップシャドウ（黒ベタ縁なし）
-      ctx.fillStyle = isP1 ? 'rgba(10, 74, 150, 0.28)' : 'rgba(155, 16, 70, 0.28)';
+      // 柔らかいドロップシャドウ（獲得時は温かなゴールド光彩をうっすら添える）
+      ctx.fillStyle = isWinnerCard
+        ? `rgba(255, 210, 56, ${(0.55 * (1 - fxP * 0.65)).toFixed(3)})`
+        : (isP1 ? 'rgba(10, 74, 150, 0.28)' : 'rgba(155, 16, 70, 0.28)');
       ctx.beginPath();
-      ctx.roundRect(x, y + 4, cardW, hudCardH, 18);
+      ctx.roundRect(x - (isWinnerCard ? 3 : 0), y + (isWinnerCard ? 0 : 4), cardW + (isWinnerCard ? 6 : 0), hudCardH + (isWinnerCard ? 6 : 0), 19);
       ctx.fill();
 
       // カード本体グラデーション
@@ -940,8 +1149,8 @@ export class FindCloneGame {
       ctx.roundRect(x + 4, y + 3, cardW - 8, hudCardH * 0.36, [14, 14, 8, 8]);
       ctx.fill();
 
-      // 清潔な太め白フレーム
-      ctx.strokeStyle = '#ffffff';
+      // 清潔な太め白フレーム（獲得直後はゴールド枠フラッシュ）
+      ctx.strokeStyle = (isWinnerCard && fxP < 0.55) ? '#ffe047' : '#ffffff';
       ctx.lineWidth = isCompact ? 2.6 : 3.2;
       ctx.beginPath();
       ctx.roundRect(x, y, cardW, hudCardH, 18);
@@ -1008,8 +1217,47 @@ export class FindCloneGame {
           ? textX + innerPad + starR + i * starGap
           : (textX + textW - innerPad) - starR - (this.targetWins - 1 - i) * starGap;
         const filled = i < wins;
+        const isJustEarned = isWinnerCard && i === scoreFx.starIndex;
+
         ctx.save();
         ctx.translate(sx, sy);
+
+        // 案B採用：獲得した☆がキラッと光るゴールド閃き＆拡大ポップ演出！
+        if (isJustEarned) {
+          const glowFade = Math.max(0, 1 - fxP);
+          const popScale = fxP < 0.25
+            ? (0.55 + EASINGS.easeOutBack(fxP / 0.25) * 1.20)
+            : (1.75 - Math.min(1, (fxP - 0.25) / 0.35) * 0.75);
+
+          // ソフトゴールド光輪
+          const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, starR * 3.4);
+          rg.addColorStop(0, `rgba(255, 250, 175, ${(0.95 * glowFade).toFixed(3)})`);
+          rg.addColorStop(0.55, `rgba(255, 206, 48, ${(0.55 * glowFade).toFixed(3)})`);
+          rg.addColorStop(1, 'rgba(255, 206, 48, 0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(0, 0, starR * 3.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 8方向キラッと光線（回転しながらシュッと広がる！）
+          ctx.save();
+          ctx.rotate(fxP * 1.2);
+          ctx.strokeStyle = `rgba(255, 252, 210, ${(0.95 * glowFade).toFixed(3)})`;
+          ctx.lineWidth = isCompact ? 1.8 : 2.3;
+          for (let rIdx = 0; rIdx < 8; rIdx++) {
+            const ang = (rIdx * Math.PI) / 4;
+            const len0 = starR * (0.9 + fxP * 0.6);
+            const len1 = starR * ((rIdx % 2 === 0 ? 2.8 : 1.9) + fxP * 1.4);
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * len0, Math.sin(ang) * len0);
+            ctx.lineTo(Math.cos(ang) * len1, Math.sin(ang) * len1);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          ctx.scale(popScale, popScale);
+        }
+
         ctx.beginPath();
         for (let k = 0; k < 10; k++) {
           const r = k % 2 === 0 ? starR : starR * 0.46;
@@ -1018,7 +1266,7 @@ export class FindCloneGame {
           else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
         }
         ctx.closePath();
-        ctx.fillStyle = filled ? '#ffe047' : 'rgba(255, 255, 255, 0.26)';
+        ctx.fillStyle = isJustEarned && fxP < 0.22 ? '#ffffff' : (filled ? '#ffe047' : 'rgba(255, 255, 255, 0.26)');
         ctx.fill();
         if (filled) {
           ctx.strokeStyle = '#c27803';
@@ -1027,6 +1275,36 @@ export class FindCloneGame {
         }
         ctx.restore();
       }
+
+      // 案B採用：勝者HUD直下の「★ +1!!」ポップバッジ（スター飛行なし・スッキリ直感加点表示！）
+      if (isWinnerCard) {
+        const badgeAlpha = fxP > 0.78 ? Math.max(0, (1 - fxP) / 0.22) : Math.min(1, fxP / 0.14);
+        const badgeScale = fxP < 0.22 ? (0.45 + EASINGS.easeOutBack(fxP / 0.22) * 0.58) : 1.0;
+        const floatY = (y + hudCardH + (isCompact ? 6 : 8)) - Math.min(6, fxP * 8);
+        const bw = isCompact ? 66 : 82;
+        const bh = isCompact ? 22 : 26;
+        const bx = x + cardW / 2;
+
+        ctx.save();
+        ctx.globalAlpha = badgeAlpha;
+        ctx.translate(bx, floatY);
+        ctx.scale(badgeScale, badgeScale);
+        ctx.fillStyle = isP1 ? '#0e7be0' : '#d82564';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = `900 ${isCompact ? 12 : 14.5}px "M PLUS Rounded 1c", sans-serif`;
+        ctx.fillStyle = '#ffe047';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★ +1!!', 0, 0.5);
+        ctx.restore();
+      }
+
       ctx.restore();
     };
 
@@ -1164,11 +1442,11 @@ export class FindCloneGame {
     const p = el / intro.dur;
     let sc = 1.0;
     let alpha = 1.0;
-    if (p < 0.20) {
-      sc = 0.48 + EASINGS.easeOutBack(p / 0.20) * 0.52;
-      alpha = Math.min(1, p / 0.12);
-    } else if (p > 0.80) {
-      const outP = (p - 0.80) / 0.20;
+    if (p < 0.14) {
+      sc = 0.48 + EASINGS.easeOutBack(p / 0.14) * 0.52;
+      alpha = Math.min(1, p / 0.08);
+    } else if (p > 0.88) {
+      const outP = (p - 0.88) / 0.12;
       sc = 1.0 + outP * 0.08;
       alpha = Math.max(0, 1 - outP);
     }
@@ -1295,7 +1573,7 @@ export class FindCloneGame {
   }
 
   /**
-   * 案Aスタイル：本物発見時の温かなゴールド同心オーラ＆「FOUND!」バースト文字
+   * 案Aスタイル：発見キャラ上部の「勝者プレイヤー名バッジ ＋ FOUND!」ポップ演出
    */
   drawFoundCallout(ctx, spotEnt, now) {
     if (!spotEnt) return;
@@ -1303,26 +1581,47 @@ export class FindCloneGame {
     const elapsed = fx ? Math.max(0, now - fx.born) : 250;
     const popT = Math.min(1, elapsed / 260);
     const scalePop = 0.55 + EASINGS.easeOutBack(popT) * 0.48;
-    const calloutY = Math.max(54, spotEnt.y - 68);
+    const ww = this.worldW || WORLD_W_BASE;
+    const calloutX = Math.max(96, Math.min(ww - 96, spotEnt.x));
+    const calloutY = Math.max(88, spotEnt.y - 68);
+    const isP1Win = (fx?.winnerKey || 'p1') === 'p1';
+    const winnerName = fx?.winnerName || (isP1Win ? this.p1Name : this.p2Name);
 
     ctx.save();
-    ctx.translate(spotEnt.x, calloutY);
+    ctx.translate(calloutX, calloutY);
     ctx.scale(scalePop, scalePop);
 
-    // 放射状の温かなアクセント線（案Aの「FOUND!」周囲のポップ線）
-    const tickAngles = [-2.45, -1.95, -1.57, -1.18, -0.68];
+    // 1. FOUND! の真上に勝者プレイヤー名バッジ（青1P / ピンクCPU・2P）
+    ctx.font = '900 16px "M PLUS Rounded 1c", sans-serif';
+    const nameW = Math.max(86, Math.min(168, ctx.measureText(winnerName).width + 26));
+    const nameH = 26;
+    const nameY = -36;
+    ctx.fillStyle = isP1Win ? '#0e82e8' : '#e02464';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-nameW / 2, nameY - nameH / 2, nameW, nameH, nameH / 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(winnerName, 0, nameY + 0.5, nameW - 14);
+
+    // 2. 放射状の温かなアクセント線（左右斜め）
+    const tickAngles = [-2.65, -2.25, -0.89, -0.49];
     ctx.strokeStyle = '#ff9f1c';
     ctx.lineWidth = 3.2;
     for (const a of tickAngles) {
-      const r0 = 26;
-      const r1 = 36 + Math.sin(elapsed * 0.014 + a) * 2.5;
+      const r0 = 56;
+      const r1 = 68 + Math.sin(elapsed * 0.014 + a) * 2.5;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 * 0.55 - 4);
-      ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1 * 0.55 - 4);
+      ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 * 0.45);
+      ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1 * 0.45);
       ctx.stroke();
     }
 
-    // ポップな「FOUND!」ロゴ（白縁＋温かなオレンジゴールド、黒ベタ縁なし）
+    // 3. ポップな「FOUND!」ロゴ（白縁＋温かなオレンジゴールド、黒ベタ縁なし）
     ctx.font = '900 30px "Lilita One", "M PLUS Rounded 1c", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1342,7 +1641,7 @@ export class FindCloneGame {
   }
 
   /**
-   * オーバーレイ層（HUD・お題全面ポップ・FOUND!文字・勝者リボン・お手つき残り秒数バナー・スタンプ）
+   * オーバーレイ層（HUD・お題全面ポップ・FOUND!＋勝者名・お手つき残り秒数バナー・スタンプ）
    */
   renderOverlayContent(ctx, view, now, camSample, isRevealing, activeSpotEnt) {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -1355,7 +1654,7 @@ export class FindCloneGame {
     const ww = view.worldW || WORLD_W_BASE;
     const wh = view.worldH || WORLD_H_MIN;
 
-    // ワールド座標系の前面テキスト＆リボン
+    // ワールド座標系の前面テキスト＆ピル
     ctx.save();
     if (camSample.active) {
       ctx.translate(view.cssW / 2 + camSample.x, view.cssH / 2 + camSample.y);
@@ -1365,12 +1664,12 @@ export class FindCloneGame {
     ctx.translate(view.originX, view.originY);
     ctx.scale(view.scale, view.scale);
 
-    // 案A「FOUND!」呼び出し（実況と被る下部文章リボンは廃止し、発見キャラとゴールドオーラを主役に！）
+    // 案A「勝者プレイヤー名 ＋ FOUND!」呼び出し（実況と被る文章リボンなし！）
     if (isRevealing && activeSpotEnt) {
       this.drawFoundCallout(ctx, activeSpotEnt, now);
     }
 
-    // お手つきフリーズピル（残り秒数カウントダウン＋進捗バー付き！）
+    // お手つきフリーズピル（厳密1.0秒カウントダウン＋進捗バー付き！）
     const drawFreezeBanner = (yPos, prefixText, untilMs) => {
       const remainMs = Math.max(0, untilMs - now);
       const remainSec = Math.max(0.1, remainMs / 1000).toFixed(1);
@@ -1447,7 +1746,7 @@ export class FindCloneGame {
 
     ctx.restore();
 
-    // 上部 案AプレイヤーHUD ＋ 案BゴールドTV TARGETモニター
+    // 上部 案AプレイヤーHUD（★キラッ＆「★+1!!」付き） ＋ 案BゴールドTV TARGETモニター
     this.drawArcadeHUD(ctx, view, now);
 
     // ラウンドごとの「次のお題はコレ!!」全面ポップ演出
@@ -1554,8 +1853,12 @@ export class FindCloneGame {
         ctx.restore();
       }
 
-      const tintedImg = this.buildPurpleTintedSprite(getFighterDrawable(this.targetFighter, false));
+      const targetDrawable = getFighterDrawable(this.targetFighter, false);
+      const tintedPurple = this.getTintedSprite(targetDrawable, 'purple');
+      const tintedMono = this.getTintedSprite(targetDrawable, 'mono');
+      const tintedGold = this.getTintedSprite(targetDrawable, 'gold');
       const baseSz = this.isLocal2P ? 74 : 90;
+
       // Y座標ソートで奥→手前へ自然に重なり（発見キャラは最前面！）
       const drawOrder = [...this.crowd].sort((a, b) => {
         if (isRevealing) {
@@ -1567,35 +1870,62 @@ export class FindCloneGame {
 
       drawOrder.forEach((c) => {
         const isFoundTarget = isRevealing && c === activeSpotEnt;
-        ctx.globalAlpha = (isRevealing && !isFoundTarget) ? 0.24 : 1.0;
-        const src = (c.fakeType === 'purple_ninja' && tintedImg)
-          ? tintedImg
-          : getFighterDrawable(c.fighter, false);
+        const isGhost = c.fakeType === 'ghost_fade';
+        const baseAlpha = (isRevealing && !isFoundTarget) ? 0.22 : (isGhost ? 0.44 : 1.0);
+        ctx.globalAlpha = baseAlpha;
+
+        let src = getFighterDrawable(c.fighter, false);
+        if (c.fakeType === 'tint_purple' && tintedPurple) src = tintedPurple;
+        else if (c.fakeType === 'tint_mono' && tintedMono) src = tintedMono;
+        else if (c.fakeType === 'tint_gold' && tintedGold) src = tintedGold;
         if (!this.isDrawableReady(src)) return;
 
-        // 足元のやわらかい接地影（スタジオ床にキャラがしっかり立って見える！）
+        // 足元のやわらかい接地影（おばけは薄水色オーラ、通常は接地影）
         ctx.save();
-        ctx.fillStyle = isFoundTarget ? 'rgba(217, 119, 6, 0.26)' : 'rgba(120, 82, 32, 0.17)';
-        ctx.beginPath();
-        ctx.ellipse(c.x, c.y + baseSz * 0.40, baseSz * (isFoundTarget ? 0.36 : 0.28), baseSz * 0.11, 0, 0, Math.PI * 2);
-        ctx.fill();
+        if (isGhost) {
+          const gHalo = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, baseSz * 0.48);
+          gHalo.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
+          gHalo.addColorStop(1, 'rgba(186, 230, 253, 0)');
+          ctx.fillStyle = gHalo;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, baseSz * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = isFoundTarget ? 'rgba(217, 119, 6, 0.26)' : 'rgba(120, 82, 32, 0.17)';
+          ctx.beginPath();
+          ctx.ellipse(c.x, c.y + baseSz * 0.40, baseSz * (isFoundTarget ? 0.36 : 0.28), baseSz * 0.11, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
 
         ctx.save();
-        const bob = appSt.reduceFlash ? 0 : Math.sin(now * 0.008 + c.phase) * 3.0;
+        const bobAmp = isGhost ? 5.5 : 3.0;
+        const bob = appSt.reduceFlash ? 0 : Math.sin(now * (isGhost ? 0.005 : 0.008) + c.phase) * bobAmp;
         const foundBounce = isFoundTarget && this.foundFx
           ? -Math.abs(Math.sin(((now - this.foundFx.born) / 360) * Math.PI)) * 12
           : 0;
         ctx.translate(c.x, c.y + bob + foundBounce);
-        if (c.fakeType === 'upside_down') ctx.rotate(Math.PI);
-        else if (c.fakeType === 'mirror') { ctx.scale(-1, 1); ctx.rotate(0.22); }
-        else if (c.fakeType === 'squished') ctx.scale(1.36, 0.62);
+
+        if (c.fakeType === 'upside_down') {
+          ctx.rotate(Math.PI);
+        } else if (c.fakeType === 'squished') {
+          ctx.scale(1.36, 0.62);
+        } else if (c.fakeType === 'spin_top') {
+          const rotSpd = appSt.reduceFlash ? 0.65 : (now * 0.0082 * (c.spinDir || 1) + c.phase);
+          ctx.rotate(rotSpd);
+        }
 
         const sz = isFoundTarget ? (baseSz + 24) : baseSz;
         ctx.drawImage(src, -sz / 2, -sz / 2, sz, sz);
 
-        if (c.fakeType === 'purple_ninja' && appSt.colorblindAssist) {
-          ctx.strokeStyle = '#7c3aed';
+        // 案① バラエティ変装小物（パーティ帽＋サングラス＋ヒゲ ／ ピエロ鼻＋サングラス）
+        if (c.fakeType === 'disguise_party' || c.fakeType === 'disguise_shades') {
+          this.drawDisguiseAccessories(ctx, c.fighter, sz, c.fakeType);
+        }
+
+        // 色覚サポートモード：色違い系に判別用破線リングを添える
+        if ((c.fakeType === 'tint_purple' || c.fakeType === 'tint_mono' || c.fakeType === 'tint_gold') && appSt.colorblindAssist) {
+          ctx.strokeStyle = c.fakeType === 'tint_gold' ? '#ca8a04' : (c.fakeType === 'tint_mono' ? '#475569' : '#7c3aed');
           ctx.lineWidth = 3;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
@@ -1714,10 +2044,14 @@ export class FindCloneGame {
       this.overlayCanvas = null;
       this.overlayCtx = null;
     }
-    if (this.tintedTargetCanvas) {
-      this.tintedTargetCanvas.width = 0;
-      this.tintedTargetCanvas.height = 0;
-      this.tintedTargetCanvas = null;
+    if (this.tintedSpriteCache) {
+      for (const entry of this.tintedSpriteCache.values()) {
+        if (entry?.canvas) {
+          entry.canvas.width = 0;
+          entry.canvas.height = 0;
+        }
+      }
+      this.tintedSpriteCache.clear();
     }
     this.canvas.width = 1080;
     this.canvas.height = 1080;

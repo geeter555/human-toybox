@@ -797,6 +797,68 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
 }
 
+// Test 10: v15.5 GAME 05 タワー式ロスターランダム選出＋案1/3/5/6群衆比率＋FOUND!勝者名＆HUD★+1演出
+{
+  const cv = makeStubCanvas(1280, 860);
+  const f1 = makeF('r1', 'ロール');
+  const f2 = makeF('r2', 'ウエイト');
+  const f3 = makeF('r3', 'パワー');
+  const f4 = makeF('r4', 'スピード');
+  const g = new FindCloneGame(
+    cv,
+    f1,
+    f2,
+    { onTurn() {}, onFinish() {} },
+    { p1Name: 'プレイヤー1', p2Name: 'CPU', rosterPool: [f1, f2, f3, f4], findcloneTargetWins: 3, matchSeed: 2026155 }
+  );
+  g.running = true;
+  g.unlockAfterGo();
+
+  // 1) シャッフルバッグ選出：4ラウンド回して4キャラ全員が重複偏りなく選ばれ、連続同一が出ないこと
+  const seenTargets = new Set([g.targetFighter.id]);
+  let noConsecutiveDup = true;
+  let prevId = g.targetFighter.id;
+  for (let r = 0; r < 3; r++) {
+    g.setupRound();
+    if (g.targetFighter.id === prevId) noConsecutiveDup = false;
+    prevId = g.targetFighter.id;
+    seenTargets.add(g.targetFighter.id);
+  }
+  const all4PickedFairly = seenTargets.size === 4 && noConsecutiveDup;
+
+  // 2) 新バリエーション（案1/3/5/6）が75%以上＆旧ポーズ変形が25%以下＆mirrorゼロ＆他キャラ複数乱入
+  const fakes = g.crowd.filter((c) => !c.isReal);
+  const typesSeen = new Set(fakes.map((c) => c.fakeType));
+  const otherCharIds = new Set(fakes.filter((c) => c.fakeType === 'other_char').map((c) => c.fighter?.id));
+  const oldPoseCount = fakes.filter((c) => c.fakeType === 'upside_down' || c.fakeType === 'squished').length;
+  const noMirror = !typesSeen.has('mirror');
+  const hasNewPlans = typesSeen.has('disguise_party') && typesSeen.has('disguise_shades') &&
+    typesSeen.has('tint_mono') && typesSeen.has('tint_gold') && typesSeen.has('tint_purple') &&
+    typesSeen.has('ghost_fade') && typesSeen.has('spin_top') && otherCharIds.size >= 2;
+  const ratioBalanced = (oldPoseCount / Math.max(1, fakes.length)) <= 0.25;
+
+  // 3) 発見演出：scorePopFx（HUD★キラッ＆★+1!!）＋foundFx.winnerName（FOUND!上プレイヤー名）＋ポーズシフト
+  virtualNowMs += 2600;
+  g.claimRealTarget('p1');
+  const scoreFxOk = Boolean(g.scorePopFx && g.scorePopFx.winnerKey === 'p1' && g.scorePopFx.starIndex === 0);
+  const foundNameOk = g.foundFx?.winnerName === 'プレイヤー1';
+  const sBorn = g.scorePopFx.born;
+  g.setPaused(true);
+  virtualNowMs += 300;
+  g.setPaused(false);
+  const scorePauseShift = g.scorePopFx.born >= sBorn + 280;
+
+  let renderOk = true;
+  try { g.render(virtualNowMs + 150); } catch (_) { renderOk = false; }
+  g.destroy();
+
+  check(
+    'v15.5 GAME 05 ロスターシャッフル出題＋案1/3/5/6新バリエーション(旧<=25%)＋FOUND!勝者名＆HUD★+1演出OK',
+    all4PickedFairly && noMirror && hasNewPlans && ratioBalanced && scoreFxOk && foundNameOk && scorePauseShift && renderOk,
+    `fair=${all4PickedFairly}(seen=${seenTargets.size}), noMirror=${noMirror}, newPlans=${hasNewPlans}(others=${otherCharIds.size}), oldRatio=${(oldPoseCount/Math.max(1,fakes.length)).toFixed(2)}, scoreFx=${scoreFxOk}, foundName=${foundNameOk}, shift=${scorePauseShift}, render=${renderOk}`
+  );
+}
+
 console.log(`\n結果: ${pass} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
