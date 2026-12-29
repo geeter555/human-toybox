@@ -262,6 +262,25 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 10 (K-19): 試合開始VS遷移バナー(.blt-vs-strip)が全幅で横並び維持され縦積み化しないこと
+{
+  const cssDir = path.join(ROOT, 'src', 'styles');
+  const cssFiles = fs.readdirSync(cssDir).filter((f) => f.endsWith('.css'));
+  let hasColumnOverride = false;
+  for (const fn of cssFiles) {
+    const raw = fs.readFileSync(path.join(cssDir, fn), 'utf8');
+    const blocks = raw.match(/\.blt-vs-strip\s*\{[^}]*\}/g) || [];
+    for (const b of blocks) {
+      if (/flex-direction\s*:\s*column/i.test(b)) hasColumnOverride = true;
+    }
+  }
+  check(
+    'K-19 試合開始VS遷移バナー(.blt-vs-strip)が狭幅含め全ゲーム・全解像度で横並び(row)を維持',
+    !hasColumnOverride,
+    hasColumnOverride ? '.blt-vs-strip に flex-direction: column が混入しています' : ''
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

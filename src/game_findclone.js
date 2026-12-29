@@ -21,8 +21,8 @@ function mulberry32(seed) {
 const WORLD_W = 720;
 const WORLD_H_MIN = 660;
 const WORLD_H_MAX = 1140;
-const ROUND_INTRO_DUR_MS = 1180;
-const FREEZE_DUR_MS = 1050;
+const ROUND_INTRO_DUR_MS = 2500;
+const FREEZE_DUR_MS = 1000;
 const CONFETTI_COLORS = ['#ff5c8a', '#ffd23f', '#2ec4b6', '#38bdf8', '#ff8c42', '#a78bfa'];
 
 export class FindCloneGame {
@@ -642,8 +642,8 @@ export class FindCloneGame {
     const hudSafeBottomPx = hudTopY + Math.max(hudCardH, tvMonitorH) + (isLandscapePhone ? 6 : 8);
 
     const sidePad = isCompact ? 8 : 18;
-    // 下部フローティングスタンプドックと被らない安全余白（横画面スマホは右端配置のため縦スペース全開放！）
-    const bottomPad = isLandscapePhone ? 8 : (isCompact ? 64 : 62);
+    // 下部フローティングスタンプドック（実測高さ約76〜84px）と絶対に被らない安全クリアランス確保！
+    const bottomPad = isLandscapePhone ? 12 : (isCompact ? 98 : 94);
     const availW = Math.max(260, cssW - sidePad * 2);
     const playH = Math.max(160, cssH - hudSafeBottomPx - bottomPad);
 
@@ -1318,40 +1318,9 @@ export class FindCloneGame {
     ctx.translate(view.originX, view.originY);
     ctx.scale(view.scale, view.scale);
 
-    // 案A「FOUND!」呼び出し＋勝者リボン（発見キャラと絶対に被らない反対側へ自動配置！）
+    // 案A「FOUND!」呼び出し（実況と被る下部文章リボンは廃止し、発見キャラとゴールドオーラを主役に！）
     if (isRevealing && activeSpotEnt) {
       this.drawFoundCallout(ctx, activeSpotEnt, now);
-
-      const bannerY = activeSpotEnt.y > wh * 0.5 ? wh * 0.22 : wh * 0.80;
-      ctx.save();
-      ctx.fillStyle = 'rgba(24, 92, 148, 0.22)';
-      ctx.beginPath();
-      ctx.roundRect(96, bannerY - 24, WORLD_W - 192, 54, 27);
-      ctx.fill();
-
-      const rbGrad = ctx.createLinearGradient(0, bannerY - 28, 0, bannerY + 26);
-      rbGrad.addColorStop(0, '#fff7b2');
-      rbGrad.addColorStop(1, '#ffd43b');
-      ctx.fillStyle = rbGrad;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.roundRect(96, bannerY - 28, WORLD_W - 192, 52, 26);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(98, bannerY - 26, WORLD_W - 196, 48, 24);
-      ctx.stroke();
-
-      ctx.font = '900 19.5px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillStyle = '#5c2d00';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(this.roundWinnerText, WORLD_W / 2, bannerY - 1, WORLD_W - 224);
-      ctx.restore();
     }
 
     // お手つきフリーズピル（残り秒数カウントダウン＋進捗バー付き！）

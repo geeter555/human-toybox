@@ -1121,8 +1121,8 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
 @media (max-width: 420px) {
   .blt-stage {
     gap: 10px;
-    padding: 10px;
-    max-width: 96vw;
+    padding: 8px 6px;
+    max-width: 98vw;
   }
   .blt-badge {
     padding: 10px 12px !important;
@@ -1134,26 +1134,36 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
     white-space: nowrap;
     line-height: 1.2;
   }
+  /* 全ゲーム・全スマホ幅（320px含む）で常に横並び「P1 VS P2」を維持し、サイズ縮小で綺麗に収容！ */
   .blt-vs-strip {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: nowrap;
     gap: 6px;
   }
   .blt-fighter-chip {
-    max-width: 88vw;
-    width: min(82vw, 250px);
-    padding: 5px 12px 5px 7px;
-    justify-content: center;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 44%;
+    border-width: 3px;
+    border-radius: 14px;
+    padding: 4px 7px 4px 5px;
+    gap: 5px;
+    box-shadow: 0 4px 0 #1c103b;
+    justify-content: flex-start;
   }
   .blt-fighter-chip img {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border-width: 2px;
   }
   .blt-fighter-chip span {
-    font-size: 0.9rem;
+    font-size: clamp(0.72rem, 3.2vw, 0.88rem);
     white-space: nowrap;
   }
   .blt-vs-pill {
-    font-size: 1.25rem;
+    font-size: clamp(1.05rem, 4.2vw, 1.32rem);
+    -webkit-text-stroke: 3.5px #1c103b;
     line-height: 1;
   }
 }

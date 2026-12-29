@@ -607,7 +607,7 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const clientY = v.originY + g2p.realEntityP2.y * v.scale;
   g2p.onDown({ clientX, clientY });
   const blockedDuringIntro = g2p.p2Wins === 0;
-  virtualNowMs += 1250;
+  virtualNowMs += 2600;
   g2p.render(virtualNowMs);
   g2p.onDown({ clientX, clientY });
   const p2Scored = blockedDuringIntro && g2p.p2Wins === 1 && g2p.p1Wins === 0;
@@ -735,10 +735,11 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
   g.running = true;
   g.unlockAfterGo();
-  const introStartedOnR1 = g.isRoundIntroActive(virtualNowMs) && g.roundIntro?.roundNum === 1;
+  const introStartedOnR1 = g.isRoundIntroActive(virtualNowMs) && g.roundIntro?.roundNum === 1 && g.roundIntro?.dur === 2500;
   g.render(virtualNowMs + 200);
-  // お題ポップ経過後（+1250ms）に本物・ニセモノ判定が有効になること
-  virtualNowMs += 1250;
+  // 2.5秒ポップの途中（+1500ms）ではまだロック中、終了後（+2600ms）に判定有効！
+  const stillActiveAt1500 = g.isRoundIntroActive(virtualNowMs + 1500);
+  virtualNowMs += 2600;
   g.render(virtualNowMs);
   const v = g.lastView;
 
@@ -748,14 +749,14 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.onDown({ button: 2, clientX: rx, clientY: ry });
   const noRightClickTrigger = g.p1Wins === 0 && !g.inRoundReveal;
 
-  // お手つきタップでフリーズ発動＆残り秒数描画で例外ゼロ
+  // お手つきタップで厳密1.0秒フリーズ発動＆残り秒数描画で例外ゼロ
   const fake = g.crowd.find((c) => !c.isReal);
   const fx = v.originX + fake.x * v.scale;
   const fy = v.originY + fake.y * v.scale;
   g.onDown({ button: 0, clientX: fx, clientY: fy });
-  const freezeActive = g.freezeUntil > virtualNowMs;
+  const freezeActive = Math.abs((g.freezeUntil - virtualNowMs) - 1000) <= 2;
   g.render(virtualNowMs + 200);
-  virtualNowMs += 1100; // フリーズ解除後
+  virtualNowMs += 1050; // 1.0秒フリーズ解除後
 
   // 左クリック本物発見で foundFx / foundEntity / コンフェッティが生成されること
   g.onDown({ button: 0, clientX: rx, clientY: ry });
@@ -788,9 +789,9 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.destroy();
 
   check(
-    'v15.1/v15.2 GAME 05 PixiJS v8 刷新＋お題ポップ(R1/R2)＋縦拡充＋フリーズ残り秒数＋4解像度描画OK',
-    introStartedOnR1 && introStartedOnR2 && noRightClickTrigger && freezeActive && foundTriggered && pauseShifted && verticalExpanded && multiResOk && hasCaptureMethod,
-    `r1Intro=${introStartedOnR1}, r2Intro=${introStartedOnR2}, noRC=${noRightClickTrigger}, freeze=${freezeActive}, found=${foundTriggered}, pauseShift=${pauseShifted}, vertH=${portraitWorldH}, multiRes=${multiResOk}`
+    'v15.1/v15.3 GAME 05 PixiJS v8 刷新＋お題ポップ2.5秒(R1/R2)＋縦拡充＋1秒フリーズ＋4解像度描画OK',
+    introStartedOnR1 && stillActiveAt1500 && introStartedOnR2 && noRightClickTrigger && freezeActive && foundTriggered && pauseShifted && verticalExpanded && multiResOk && hasCaptureMethod,
+    `r1Intro=${introStartedOnR1}, at1500=${stillActiveAt1500}, r2Intro=${introStartedOnR2}, noRC=${noRightClickTrigger}, freeze=${freezeActive}, found=${foundTriggered}, pauseShift=${pauseShifted}, vertH=${portraitWorldH}, multiRes=${multiResOk}`
   );
 }
 
