@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>HUMAN TOYBOX（ヒューマントイボックス）｜実写ポーズ切り抜きパーティ大乱闘！</title>
-  <meta name="description" content="スマホで撮った全身ポーズ写真の輪郭がそのまま物理当たり判定と能力値に！インストール不要・ワンタップ招待で友達と今すぐオンライン大乱闘！" />
+  <meta name="description" content="スマホで撮った全身ポーズ写真の輪郭がそのまま物理当たり判定と能力値に！AI 2秒自動切り抜き・顔隠し安心・登録不要で1人CPU対戦＆スマホ1台2P対戦できる全5種目の無料パーティゲーム！" />
   <meta name="theme-color" content="#ff9f1c" />
 
   <!-- Open Graph / LINE・Discord・Facebook リッチカード設定 -->
@@ -13,7 +13,7 @@
   <meta property="og:locale" content="ja_JP" />
   <meta property="og:url" content="https://human-toybox.pages.dev/" />
   <meta property="og:title" content="HUMAN TOYBOX｜実写ポーズ切り抜きパーティ大乱闘！" />
-  <meta property="og:description" content="お前の全力ポーズが最強の武器になる！写真を2秒でAI切り抜き＆物理演算で激突。リンクを開くだけで0秒オンライン対戦！" />
+  <meta property="og:description" content="お前の全力ポーズが最強の武器になる！写真を2秒でAI切り抜き＆物理演算で激突。アプリ不要・無料で1人CPU戦＆スマホ1台2P対戦できる全5種目パーティゲーム！" />
   <meta property="og:image" content="https://human-toybox.pages.dev/ogp.jpg?v=28" />
   <meta property="og:image:secure_url" content="https://human-toybox.pages.dev/ogp.jpg?v=28" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -24,7 +24,7 @@
   <!-- X (Twitter) 大型サマリーカード設定 -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="HUMAN TOYBOX｜実写ポーズ切り抜きパーティ大乱闘！" />
-  <meta name="twitter:description" content="スマホで撮った全身ポーズ写真がそのまま物理演算で激突！インストール不要・リンクを開くだけで今すぐ友達とオンライン対戦！" />
+  <meta name="twitter:description" content="スマホで撮った全身ポーズ写真がそのまま物理演算で激突！アプリ不要・無料で1人CPU戦＆スマホ1台2P対戦できる全5種目の爆笑パーティゲーム！" />
   <meta name="twitter:image" content="https://human-toybox.pages.dev/ogp.jpg?v=28" />
   <meta name="twitter:image:alt" content="HUMAN TOYBOX（ヒューマントイボックス） - 実写ポーズ切り抜きパーティ大乱闘" />
 
@@ -859,7 +859,8 @@
 
       <div class="player-profile-layout">
         <!-- 1. プレイヤー名設定 -->
-        <div class="card-panel player-profile-card">
+        <div class="card-panel player-profile-card has-ctx-help">
+          <button type="button" class="ctx-help-btn" data-help-topic="player_profile" title="プレイヤー設定の使い方を見る" aria-label="プレイヤー設定ヘルプ">?</button>
           <div class="player-sec-head">
             <span class="customize-link-badge badge-profile">NAME</span>
             <strong>プレイヤー名（最大6文字）</strong>
@@ -1274,7 +1275,8 @@
         <div class="brand-badge">マルチプレイ：ワンボタン招待 ＆ 4桁ルーム通信</div>
       </header>
 
-      <div class="online-single-wrap card-panel">
+      <div class="online-single-wrap card-panel has-ctx-help">
+        <button type="button" class="ctx-help-btn" data-help-topic="online" title="オンライン対戦ルームの使い方を見る" aria-label="オンライン対戦ヘルプ">?</button>
         <h3>離れた友達・視聴者とワンタップ招待でオンライン対戦！</h3>
 
         <div class="stream-consent-banner">
@@ -1727,13 +1729,101 @@
             </div>
           </details>
 
+          <!-- 2.5 対戦画面の見方（全5ゲーム番号付き図解・スト6公式マニュアル風） -->
+          <details class="help-accordion" open>
+            <summary class="help-accordion-summary">📺 バトル画面の見方（全5ゲーム番号付き解説）</summary>
+            <div class="help-accordion-body">
+              <div class="hud-guide-tabs" role="tablist" aria-label="バトル画面の見方ゲーム切替">
+                <button type="button" class="hud-guide-tab active" data-hud-tab="ohajiki">01 おはじき</button>
+                <button type="button" class="hud-guide-tab" data-hud-tab="bridge">02 タワー</button>
+                <button type="button" class="hud-guide-tab" data-hud-tab="ragdoll">03 タイマン</button>
+                <button type="button" class="hud-guide-tab" data-hud-tab="wallhole">04 しょうがい</button>
+                <button type="button" class="hud-guide-tab" data-hud-tab="findclone">05 ニセモノ</button>
+              </div>
+
+              <!-- GAME 01 -->
+              <div class="hud-guide-pane" data-hud-pane="ohajiki">
+                <div class="hud-guide-figure">
+                  <img src="/assets/guide/hud_ohajiki.jpg" alt="GAME 01 おはじきスマッシュ バトル画面表示" loading="lazy" />
+                </div>
+                <ol class="hud-guide-list">
+                  <li><span class="hud-num-pill">1</span><div><strong>プレイヤー情報＆勝利★／SPゲージ</strong><p>プレイヤー画像・名前・勝利★数と必殺SPゲージ％を表示。100%で右下SPボタンが発光！</p></div></li>
+                  <li><span class="hud-num-pill">2</span><div><strong>ラウンド表示</strong><p>現在のラウンド数を表示します。</p></div></li>
+                  <li><span class="hud-num-pill">3</span><div><strong>吹っ飛びダメージ％</strong><p>溜まるほど激突時に大きく吹っ飛び、場外KOを決めやすくなります（勝者は次Rへ50%引継ぎ）。</p></div></li>
+                  <li><span class="hud-num-pill">4</span><div><strong>反射対象ハイライト＆壁破壊／落下予測</strong><p>狙った先の壁・バンパー・柱・角ポールが発光！壁が割れる時はオレンジ赤＋「壁破壊!」、開いた穴から落ちる時は赤＋「落下キケン!」で警告します。</p></div></li>
+                  <li><span class="hud-num-pill">5</span><div><strong>引っ張りパワー＆2バウンド軌道ガイド</strong><p>画面どこでも引っ張って狙い、元位置へ戻すとキャンセル。壁やバンパー反射後はゴールド（2バウンド目はピンク）の軌道＆「BANK HIT!」予告を表示！</p></div></li>
+                  <li><span class="hud-num-pill">6</span><div><strong>ランダム罠ギミック＆クッション壁</strong><p>星バンパー・もち床・ルーレット・ハリセン・ミニ柱を活用。外周の壁はヒビ→破壊→5ターン後に自動修復されます。</p></div></li>
+                </ol>
+              </div>
+
+              <!-- GAME 02 -->
+              <div class="hud-guide-pane hidden" data-hud-pane="bridge">
+                <div class="hud-guide-figure">
+                  <img src="/assets/guide/hud_bridge.jpg" alt="GAME 02 ぐらぐらタワーバトル バトル画面表示" loading="lazy" />
+                </div>
+                <ol class="hud-guide-list">
+                  <li><span class="hud-num-pill">1</span><div><strong>プレイヤーHUD＆操作中表示</strong><p>「▶ 操作中」が淡く点滅している側が現在の手番です（コイントス完了後に先攻が決定）。</p></div></li>
+                  <li><span class="hud-num-pill">2</span><div><strong>積み上げ数・到達高さ＆持ち時間</strong><p>現在積まれている体数とタワーの高さ(m)、残り持ち時間タイマー（残り5秒で赤強調）を表示。</p></div></li>
+                  <li><span class="hud-num-pill">3</span><div><strong>落下キャラ・重心マーク＆着地ガイド</strong><p>体の中央の丸が物理重心、水色の点線が真下の着地目安です。</p></div></li>
+                  <li><span class="hud-num-pill">4</span><div><strong>全体図ミニマップ（タップ切替）</strong><p>タワーが高くなったらタップして「全体固定／通常」カメラを切り替えられます。</p></div></li>
+                  <li><span class="hud-num-pill">5</span><div><strong>高さ目盛り＆リアクションスタンプ</strong><p>左端に2m刻みの高さライン、左下にスタンプボタンを配置しています。</p></div></li>
+                  <li><span class="hud-num-pill">6</span><div><strong>投下＆15°左右回転ボタン</strong><p>横ドラッグで位置決め → ↺/↻で15°回転 →「キャラを投下！」で安全に落下させます。</p></div></li>
+                </ol>
+              </div>
+
+              <!-- GAME 03 -->
+              <div class="hud-guide-pane hidden" data-hud-pane="ragdoll">
+                <div class="hud-guide-figure">
+                  <img src="/assets/guide/hud_ragdoll.jpg" alt="GAME 03 ぼこすかタイマンバトル バトル画面表示" loading="lazy" />
+                </div>
+                <ol class="hud-guide-list">
+                  <li><span class="hud-num-pill">1</span><div><strong>プレイヤー情報・HP＆ガード・SPゲージ</strong><p>緑バーが残体力HP、下段バーがSPゲージ、キャラ枠下にタイプ（ROLL/WEIGHT/POWER/SPEED）を表示。HP25%以下でピンチRAGE発動！</p></div></li>
+                  <li><span class="hud-num-pill">2</span><div><strong>ラウンド数＆設定ボタン（⚙）</strong><p>中央にラウンド数と設定ボタンを集約。ボタンの位置・大きさ・透過度も設定から自由に調整できます。</p></div></li>
+                  <li><span class="hud-num-pill">3</span><div><strong>ガードボタン（長押し完全持続）</strong><p>押している間ずっとガード！弱攻撃を0ダメ完封、直前入力でジャスト反撃、空中打ち上げ時は即受身（TECH!）が発動します。</p></div></li>
+                  <li><span class="hud-num-pill">4</span><div><strong>SP必殺ボタン</strong><p>ゲージ100%で発光！タイプ別のド派手な必殺技がカットイン付きで炸裂します。</p></div></li>
+                  <li><span class="hud-num-pill">5</span><div><strong>弱ボタン（単押し3連／長押し離し跳びアッパー）</strong><p>最速発生の3連パンチ。長押し離しで地上投げを回避して打ち上げる跳びアッパーへ変化！</p></div></li>
+                  <li><span class="hud-num-pill">6</span><div><strong>強ボタン（単押しキック／長押し離し投げ）</strong><p>強キックは2発でガード破壊（2.5秒ピヨリ）。長押し離しはガードを崩す強投げが発動！</p></div></li>
+                </ol>
+              </div>
+
+              <!-- GAME 04 -->
+              <div class="hud-guide-pane hidden" data-hud-pane="wallhole">
+                <div class="hud-guide-figure">
+                  <img src="/assets/guide/hud_wallhole.jpg" alt="GAME 04 ドキドキしょうがいパニック バトル画面表示" loading="lazy" />
+                </div>
+                <ol class="hud-guide-list">
+                  <li><span class="hud-num-pill">1</span><div><strong>プレイヤーHUD＆残ライフ（♡）</strong><p>ミスでプールへ落ちると♡が減少。先に0になった方が敗北の無限耐久サバイバル！</p></div></li>
+                  <li><span class="hud-num-pill">2</span><div><strong>通過WALLカウンター</strong><p>何本目の障害物かを表示。5回成功するごとにスピードが段階アップします！</p></div></li>
+                  <li><span class="hud-num-pill">3</span><div><strong>トイブロック・トンネル＆迫る3D障害物</strong><p>ツイン実写シルエット壁・地上/天井四角穴・床貫通斜めゲート・2連ハードル・サメが奥から出現（後ろに罠がある壁は透けて見えます）。</p></div></li>
+                  <li><span class="hud-num-pill">4</span><div><strong>ランウェイ操作（横ドラッグ移動＋タップジャンプ）</strong><p>木製デッキ上で左右ドラッグして穴に位置合わせ、画面を軽くタップしてハードルやサメを飛び越えます！</p></div></li>
+                  <li><span class="hud-num-pill">5</span><div><strong>双方向45°回転ボタン</strong><p>↺左45°／右45°↻でシルエット穴や斜めゲートにピタッとフィット（スマホは左端「⇄」で利き手切替OK）。</p></div></li>
+                  <li><span class="hud-num-pill">6</span><div><strong>スタンプ＆設定ボタン</strong><p>右下の吹き出しボタンでリアクションスタンプ、右上から設定メニューを開けます。</p></div></li>
+                </ol>
+              </div>
+
+              <!-- GAME 05 -->
+              <div class="hud-guide-pane hidden" data-hud-pane="findclone">
+                <div class="hud-guide-figure">
+                  <img src="/assets/guide/hud_findclone.jpg" alt="GAME 05 増殖！ニセモノキャラさがし バトル画面表示" loading="lazy" />
+                </div>
+                <ol class="hud-guide-list">
+                  <li><span class="hud-num-pill">1</span><div><strong>プレイヤーHUD＆勝利★</strong><p>本物を先にタップすると「FOUND!」＋★がキラッと点灯！設定本数（2/3/5本）を先取で勝利。</p></div></li>
+                  <li><span class="hud-num-pill">2</span><div><strong>中央「TARGET」お題モニター＆経過時間</strong><p>各ラウンド開始時に2.5秒間「今回のお題はコレ!!」と全面表示されたあと、ここに常時表示されます。</p></div></li>
+                  <li><span class="hud-num-pill">3</span><div><strong>バラエティ豊かなニセモノ大群衆</strong><p>パーティ帽やサングラスの変装・白黒/金色違い・別キャラ乱入・半透明おばけ＆コマ回転・さかさま等に惑わされず本物1体だけをタップ！お手つきすると1秒フリーズします。</p></div></li>
+                  <li><span class="hud-num-pill">4</span><div><strong>リアクションスタンプドック</strong><p>見つけた瞬間やお手つき時にポップなスタンプを飛ばして盛り上がろう！</p></div></li>
+                </ol>
+              </div>
+            </div>
+          </details>
+
           <!-- 3. GAME 01 おはじきスマッシュ徹底ガイド -->
           <details class="help-accordion">
             <summary class="help-accordion-summary">3. GAME 01 おはじきスマッシュ徹底ガイド</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>先攻コイントス＆交互ターン（勝者%は半分引継ぎ）：</strong>開幕は自動3Dコイントスで先攻決定！2ラウンド目以降は直前に1点取られた側が0%復活＆先攻となり、<strong>勝った側は吹っ飛び%を半分（50%）だけ次ラウンドへ引き継ぎます</strong>。画面どこを引っ張っても狙え、元の位置へ戻すと発射キャンセルできます。</li>
-                <li><strong>4タイプ必殺SP＆黄金バランス：</strong>ゲージ100%で回数無制限・何度でも発動可能！必殺発動中はネバネバ床など全ギミックの影響を一切受けず弾き飛ばします。キャラの一番高い能力値に応じて<strong>POWER（メテオ粉砕：当たった敵も壁間ポール＆全ギミック・壁を粉砕・42%以上で貫通KO）／WEIGHT（横綱ヨロイ：次ターン吹っ飛び率35%アーマー）／SPEED（ミラージュ反射：全タイプ最速＆壁2回まで無傷鏡面反射・反射数に応じ44/38/34%以上で貫通KO＋2回反射ガイド表示）／ROLL（大回転スイング：1.2秒以上グルグル回して穴方向へぶん投げ）</strong>の4種に変化します。序盤の元気な相手は壁を割って崖際セーフ、削れた相手は壁ごとブチ抜きKO！</li>
+                <li><strong>先攻コイントス＆負けた側先攻（勝者%は半分引継ぎ）：</strong>開幕は自動3Dコイントスで先攻決定！2ラウンド目以降は<strong>通常KO・自爆・反動落ちを問わず、直前に落ちた（負けた）側が0%復活＆先攻</strong>となり、<strong>勝った側は吹っ飛び%を半分（50%）だけ次ラウンドへ引き継ぎます</strong>。画面どこを引っ張っても狙え、元の位置へ戻すと発射キャンセルできます。</li>
+                <li><strong>バンクショット再加速（BANK HIT!）＆反射ハイライト予測：</strong>敵に当たる前に壁・星バンパー・ミニ柱・角ポールへ反射すると（最大2回）、カキンッ！と軽めピンボール再加速！そのまま敵に直撃すると <strong>★ BANK HIT!!（威力+12%・吹っ飛び+10%・SP+4%）</strong>／2回反射で <strong>★★ DOUBLE BANK!!（威力+22%・吹っ飛び+18%・SP+8%）</strong> が炸裂します。狙い中は反射対象が発光し、壁が割れる時は<strong>「💥 壁破壊!」</strong>、開いた穴へ落ちる軌道は<strong>「⚠ 落下キケン!」</strong>で事前警告されます。</li>
+                <li><strong>4タイプ必殺SP＆黄金バランス：</strong>ゲージ100%で回数無制限・何度でも発動可能！必殺発動中はネバネバ床など全ギミックの影響を一切受けず弾き飛ばします。キャラの一番高い能力値に応じて<strong>POWER（メテオ粉砕：当たった敵も壁間ポール＆全ギミック・壁を粉砕・42%以上で貫通KO）／WEIGHT（横綱ヨロイ：次ターン吹っ飛び率35%アーマー）／SPEED（ミラージュ反射：全タイプ最速＆壁2回まで無傷鏡面反射・反射数に応じ44/38/34%以上で貫通KO＋2回反射ガイド表示）／ROLL（大回転スイング：1.2秒以上グルグル回して射程内の穴方向へぶん投げ）</strong>の4種に変化します。序盤の元気な相手は壁を割って崖際セーフ、削れた相手は壁ごとブチ抜きKO！</li>
                 <li><strong>全5種アイテム（アイコンで出現）：</strong>
                   <br>・<strong>どすこい太り：</strong>3ターンの間まるく太り、ぶつかった時の跳ね返りが大幅に減少！
                   <br>・<strong>スピード強化：</strong>次の発射スピードが爆速アップ！
@@ -1756,13 +1846,13 @@
             <summary class="help-accordion-summary">4. GAME 02〜05 ＆ H-1グランプリ攻略</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
-                <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！左右ドラッグで位置調整、15°刻みボタン（または画面タップ）で回転して「キャラを投下！」で積み上げます。全体の動きが完全に止まったらターン交代。<strong>右下の「全体図」タップで全体ズーム切替</strong>、左下の透過ボタンからスタンプ連打もOK！
+                <li><strong>GAME 02 ぐらぐらタワーバトル：</strong>実写シルエットの厚み・部位別質量をBox2Dで精密計算！選んだ1〜5体（または「ALLおまかせ」全キャラ）から<strong>完全ランダム（同じキャラが連続することもあり）</strong>で降ってきます。左右ドラッグで位置調整、15°刻みボタン（または画面タップ・右クリック・ホイール）で回転して「キャラを投下！」で積み上げます。<strong>右下の「全体図」タップで全体固定／通常カメラ切替</strong>、左下の透過ボタンからスタンプ連打もOK！
                   <br>・<strong>設定オプション：</strong>台座（標準台座：王道バランス幅／極細台座：スリル満点!／シーソー台座：グラグラ傾く!）・サイズ（ミニキャラ：超高層タワー!／通常サイズ：標準バランス／デカキャラ：すぐ大惨事!）・強風（無風：王道バランス戦／6体目〜強風：後半スリルUP／開幕から強風：最初から嵐!）・持ち時間（20秒：スタンダード／30秒：ゆったり／無制限：じっくり狙う）</li>
-                <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆2.4秒で一定速自然回復・割れると2.5秒ピヨリスタン）・全空中打ち上げ対応の受身ガード（TECH!）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。
+                <li><strong>GAME 03 ぼこすかタイマンバトル：</strong>スマホ横画面でド迫力のビッグキャラがぶつかる、HP制・穴なし地続きの本格リアルタイム3すくみ実写格ゲー！<strong>弱（3連パンチ／長押し離し跳びアッパー＆空中追撃）・強（2発剥がしキック／長押し離し投げ）・完全持続ガード（ジャスト反撃＆2.4秒で一定速自然回復・割れると2.5秒ピヨリスタン）・全空中打ち上げ対応の受身ガード（TECH!）</strong>の読み合いと、<strong>ピンチRAGE（HP25%以下でSP+35%）＆4タイプ別SP必殺技（全6枠の専用技ポーズ対応）</strong>で相手の体力を0にしてK.O.せよ！設定画面から透過丸ボタンの位置・大きさ・透過度も自由変更可能。
                   <br>・<strong>設定オプション：</strong>勝利条件（1本勝負：一撃決着!／2本先取：スタンダード／3本先取：長期大乱闘!）・ステージ（標準アリーナ：王道タイマン／ツルツル氷：超スリップ格闘!）</li>
-                <li><strong>GAME 04 ドキドキしょうがいパニック：</strong>奥のトイブロック・トンネルから迫る立体3Dカベの穴（ツイン実写シルエット・地上＆天井四角穴・床貫通斜めゲート）やハードル・サメを、左右ドラッグ・双方向45°回転・画面タップジャンプで突破！後ろに障害物が控える壁はうっすら透けて見え、ミックスは全種完全ランダム連続生成で毎回スリル満点！設定ライフ分のミスで水プールへドボンすると決着の無限耐久サバイバル（5回成功ごとに自動スピードアップ）。
+                <li><strong>GAME 04 ドキドキしょうがいパニック：</strong>奥のトイブロック・トンネルから迫る立体3Dカベの穴（ツイン実写シルエット・地上＆天井四角穴・床貫通斜めゲート）や2連ハードル・サメを、左右ドラッグ・双方向45°回転・画面タップジャンプで突破！後ろに障害物が控える壁はうっすら透けて見え、ミックスは全種完全ランダム連続生成で毎回スリル満点！設定ライフ分のミスで水プールへドボンすると決着の無限耐久サバイバル（5回成功ごとに自動スピードアップ）。
                   <br>・<strong>設定オプション：</strong>出題コース（ミックス：全種バランス出題／シルエット祭り：高密度でツイン実写シルエット連発!／ハードル＆サメ：3連ハードル＆サメ複合コンボの高密度ジャンプ特化!）・ライフ数（❤️1：1回ミス即決着!／❤️3：王道バランス／❤️5：後半の超高速域までじっくり挑戦!）</li>
-                <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>上部中央の<strong>「本物のお題」</strong>と同じ向き・形・色のキャラを大群衆から早押しタップ！お手つきすると約1秒フリーズ。
+                <li><strong>GAME 05 増殖！ニセモノキャラさがし：</strong>準備画面で選んだ1〜5体（または「ALLおまかせ」）から毎ラウンド重複なしシャッフルでお題が出題され、開始時に2.5秒間「今回／次のお題はコレ!!」と全面表示！変装小物（パーティ帽・サングラス・ヒゲ）・色違い（白黒／金）・別キャラ乱入・半透明おばけ＆コマ回転・さかさま＆つぶれ等の大群衆から、上部中央の<strong>「TARGET」と完全一致する本物1体</strong>を早押しタップ！お手つきすると約1秒フリーズ。
                   <br>・<strong>設定オプション：</strong>勝利条件（2本先取：サクッと／3本先取：スタンダード／5本先取：長期戦!）</li>
                 <li><strong>PARTY GP H-1グランプリ：</strong>多彩な種目を連戦して総合チャンピオンを決定！
                   <br>・<strong>連戦コース：</strong>厳選3種目ツアー（おはじき→タワー→ニセモノ探し）／全5種目フル制覇！（全5ゲーム通しで真の王者決定）</li>
@@ -1771,13 +1861,14 @@
             </div>
           </details>
 
-          <!-- 5. 写真切り抜き・変顔・配信パック・対戦スタンプ -->
+          <!-- 5. 写真切り抜き・変顔・プロフィール・配信パック・対戦スタンプ -->
           <details class="help-accordion">
-            <summary class="help-accordion-summary">5. キャラ作成・変顔・配信パック・スタンプ</summary>
+            <summary class="help-accordion-summary">5. キャラ作成・変顔・プロフィール・配信パック・スタンプ</summary>
             <div class="help-accordion-body">
               <ul class="help-bullet-list">
                 <li><strong>AI切り抜き＆自動薄フチ：</strong>全身写真を自動で切り抜き、ポーズの輪郭を活かす薄い白フチをシステム側で自動付与します。透過PNG（VTuber・イラスト素材）やGBクロマキー透過、詳細編集スタジオでの拡大ブラシ修正・サイズ回転にも対応！</li>
-                <li><strong>変顔（顔だけ登録）の効果：</strong>作成時またはデッキ詳細から「変顔写真（任意）」を選ぶと、AIが顔部分だけを自動切り抜きして元のポーズに合成します。各ゲームの激突・被弾・落下KO時に、体のポーズはそのまま<strong>顔だけ変顔へ変化</strong>します（未登録時も自動マンガ変顔が発動）。</li>
+                <li><strong>変顔（顔だけ登録）＆格ゲー6技ポーズ：</strong>変顔写真を登録するとAIが顔部分だけを自動切り抜きして元のポーズに合成し、激突・被弾・落下KO時に<strong>元のポーズのまま顔だけ変顔へ変化</strong>します。タイマンバトル用の専用技ポーズ（弱・強・ガード・弱タメ・強タメ・SP必殺の全6枠）も自由登録可能！</li>
+                <li><strong>プレイヤー名＆プロフィール画像設定：</strong>ロビー「カスタマイズ → プレイヤー設定」から名前（最大6文字）と丸型トリミング画像を登録すると、試合中の上部HUD・試合開始VS画面・先攻コイントス・勝敗カードに反映されます。</li>
                 <li><strong>配信パック保存・読込：</strong>マイキャラデッキ一覧の<strong>「配信パック保存」</strong>で登録キャラ一式を `.json` ファイルとして書き出し、別端末や友達の<strong>「パック読込」</strong>で丸ごと共有できます。</li>
                 <li><strong>対戦スタンプ編集：</strong>ロビーの「カスタマイズ → 対戦スタンプ編集」から4枠のアイコンとセリフ（最大8文字）を自由に変更できます。試合中はアイコンのみ表示され、押すと文章が吹き出しで飛び出します。</li>
                 <li><strong>顔モザイク焼き込み＆配信セーフモード：</strong>モザイク・黒目線・グラサン・お面は保存時にピクセルへ直接焼き込まれるため素顔データは残りません。配信セーフモードON時は対戦相手をシルエット保護します。</li>
@@ -2123,9 +2214,9 @@
         </div>
 
         <div class="whatis-hero-box">
-          <span class="whatis-hero-pill">アプリ不要・登録不要・無料ブラウザ対戦</span>
-          <h3>撮った写真の人物が、<br>そのままゲームで大暴れ!!</h3>
-          <p>自分や友達の全力ポーズ写真をパシャッと撮るだけ！<br class="pc-br">AIが2秒で自動切り抜きし、<strong>ポーズの形のまま物理演算で転がり・積み上がり・吹き飛ぶ</strong>爆笑パーティゲームです！</p>
+          <span class="whatis-hero-pill">アプリ不要・登録不要・無料 ／ 1人CPU＆スマホ1台2P対戦</span>
+          <h3>撮った写真の人物が、<br>そのまま5大ゲームで大暴れ!!</h3>
+          <p>自分や友達の全力ポーズ写真をパシャッと撮るだけ！<br class="pc-br">AIが2秒で自動切り抜きし、<strong>ポーズの形のまま物理演算で弾き飛び・積み上がり・格闘する</strong>爆笑パーティゲームです！</p>
         </div>
 
         <!-- 3ステップ図解（撮る → 切り抜き → そのまま対戦！） -->
@@ -2178,35 +2269,59 @@
           </div>
         </div>
 
-        <!-- 実際のゲームイメージギャラリー -->
+        <!-- 実際の全5ゲームイメージギャラリー -->
         <div class="whatis-gallery-block">
-          <div class="ctx-help-sec-label">こんなゲームで遊べます！</div>
+          <div class="ctx-help-sec-label">全5種目のバカゲーで遊べます！（＋連戦H-1グランプリ）</div>
           <div class="whatis-gallery-grid">
             <div class="whatis-game-mini">
-              <img src="/assets/cards/card_ohajiki.jpg" alt="おはじきスマッシュ" />
-              <strong>おはじきスマッシュ</strong>
-              <small>引っ張って相手を場外へ弾き飛ばせ！</small>
+              <img src="/assets/guide/hud_ohajiki.jpg" alt="おはじきスマッシュ" loading="lazy" />
+              <strong>01 おはじきスマッシュ</strong>
+              <small>引っ張り物理×壁破壊×BANK HIT!で場外へ弾き飛ばせ！</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/cards/card_bridge.jpg" alt="ぐらぐらタワーバトル" />
-              <strong>ぐらぐらタワーバトル</strong>
-              <small>手足を引っかけてキャラを積み上げろ！</small>
+              <img src="/assets/guide/hud_bridge.jpg" alt="ぐらぐらタワーバトル" loading="lazy" />
+              <strong>02 ぐらぐらタワーバトル</strong>
+              <small>15°回転＆ポーズ物理でキャラを高く積み上げろ！</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/cards/card_ragdoll.jpg" alt="ぼこすかタイマンバトル" />
-              <strong>ぼこすかタイマンバトル</strong>
-              <small>3すくみ＆タイプ別必殺技の実写格ゲー！</small>
+              <img src="/assets/guide/hud_ragdoll.jpg" alt="ぼこすかタイマンバトル" loading="lazy" />
+              <strong>03 ぼこすかタイマンバトル</strong>
+              <small>3すくみ＆専用6技ポーズが炸裂する本格実写格ゲー！</small>
+            </div>
+            <div class="whatis-game-mini">
+              <img src="/assets/guide/hud_wallhole.jpg" alt="ドキドキしょうがいパニック" loading="lazy" />
+              <strong>04 ドキドキしょうがいパニック</strong>
+              <small>45°回転＆タップジャンプで迫る立体カベとサメを突破！</small>
+            </div>
+            <div class="whatis-game-mini">
+              <img src="/assets/guide/hud_findclone.jpg" alt="増殖！ニセモノキャラさがし" loading="lazy" />
+              <strong>05 増殖！ニセモノキャラさがし</strong>
+              <small>変装＆色違いの大群衆から本物1体だけを早押し捕獲！</small>
             </div>
           </div>
+        </div>
+
+        <!-- バトル画面の見方ダイジェスト（番号付き実機図解） -->
+        <div class="whatis-hud-preview">
+          <div class="ctx-help-sec-label">バトル画面は直感操作でカンタン！（おはじきスマッシュ例）</div>
+          <div class="hud-guide-figure">
+            <img src="/assets/guide/hud_ohajiki.jpg" alt="おはじきスマッシュ画面の見方" loading="lazy" />
+          </div>
+          <ol class="hud-guide-list is-compact">
+            <li><span class="hud-num-pill">1</span><div><strong>勝利★＆SPゲージ</strong><p>100%でタイプ別必殺技が炸裂！</p></div></li>
+            <li><span class="hud-num-pill">3</span><div><strong>吹っ飛びダメージ％</strong><p>溜まるほど場外KOしやすい！</p></div></li>
+            <li><span class="hud-num-pill">4</span><div><strong>反射ハイライト＆危険予測</strong><p>壁破壊や穴落下を事前に警告！</p></div></li>
+            <li><span class="hud-num-pill">5</span><div><strong>引っ張り＆2バウンドガイド</strong><p>反射後の軌道まで見えて狙いやすい！</p></div></li>
+          </ol>
         </div>
 
         <!-- 安心・爆笑ポイント -->
         <div class="ctx-help-tip-box whatis-points-box">
           <strong>ここが面白い＆安心ポイント</strong>
           <ul class="ctx-help-tip-list">
-            <li><strong>ポーズ次第で強さが変わる！：</strong>大の字は回転力MAX、四股踏みは超ヘビー級など、撮った姿勢がそのまま戦法になります。</li>
-            <li><strong>サンプルキャラですぐ遊べる：</strong>写真を撮る前でも、初期キャラ4体ですぐCPU戦や2P対戦を楽しめます。</li>
-            <li><strong>顔隠しモザイク＆勝敗カード：</strong>顔出しNGでも安心の焼き込みモザイク、激突時の変顔切替、SSR仕様の勝敗カード保存も搭載！</li>
+            <li><strong>ポーズ次第で強さが変わる！：</strong>大の字は回転力MAX、四股踏みは超ヘビー級など、撮った姿勢がそのまま戦法・必殺技になります。</li>
+            <li><strong>写真なしでも即プレイOK：</strong>全6技ポーズ＆変顔登録済みの初期プリセット4体で、すぐCPU戦やスマホ1台2P対戦を楽しめます。</li>
+            <li><strong>顔隠しモザイク＆変顔・4コマ：</strong>顔出しNGでも安心の焼き込みモザイク、顔だけ変顔切替、勝敗カード＆爆笑4コマ保存も搭載！</li>
           </ul>
         </div>
       </div>

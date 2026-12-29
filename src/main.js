@@ -212,22 +212,33 @@ const GAME_INFO = {
     title: 'おはじきスマッシュ',
     voiceKey: 'prep_ohajiki',
     img: '/assets/cards/card_ohajiki.jpg',
-    rule: '制限時間なしの場外決着ラウンドバトル！外周クッション壁を割って穴を開け、相手を落として設定勝利数（★1〜5勝）を先取せよ！12手経過で全壁崩壊＆外周リングが縮まるサドンデスへ突入！',
+    rule: '制限時間なしの場外決着ラウンドバトル！外周クッション壁を割って穴を開け、相手を落として設定勝利数（★1〜5勝）を先取せよ！壁やバンパー反射でBANK HIT!発動、20ショット経過で全壁崩壊サドンデスへ突入！',
     ruleLines: [
       '外周のクッション壁を割って穴を開け、相手を場外へ弾き落とそう！',
-      '設定勝利数（★1〜5勝）を先に取った方が勝ち（時間無制限）。',
-      '12手経過で全壁が壊れ、土俵が縮むサドンデスに突入！'
+      '壁・バンパー・柱への反射でBANK HIT!（再加速＋威力＆SPボーナス）が炸裂！',
+      '20ショット（各自10手）経過で全壁崩壊＆リング縮小のサドンデスに突入！'
     ],
+    hudGuide: {
+      img: '/assets/guide/hud_ohajiki.jpg',
+      items: [
+        ['プレイヤー情報＆勝利★／SP', '勝利★数と必殺SPゲージ％。100%で右下SPボタン発光！'],
+        ['ラウンド表示', '現在のラウンド数を表示します。'],
+        ['吹っ飛びダメージ％', '溜まるほど大きく吹っ飛び、場外KOを決めやすくなります。'],
+        ['反射ハイライト＆危険予測', '反射先が発光！壁破壊時は「壁破壊!」、穴落下軌道は「落下キケン!」で警告！'],
+        ['引っ張り＆2バウンド軌道ガイド', '元位置へ戻すとキャンセル。反射後はゴールド／2バウンド目はピンク点線！'],
+        ['ランダム罠ギミック＆外周壁', '星バンパー・もち床・ルーレット・ハリセンを活用。壊れた壁は5ターン後修復。']
+      ]
+    },
     controls: [
       { key: '① 引っ張って発射', desc: '画面のどこをドラッグしても狙えます。<br>元の位置へ戻せばキャンセルOK！', svg: SVG_ILLUS.pullMax },
-      { key: '② 点線ガイド＆罠ギミック', desc: '点線ガイドで反射先を確認！<br>星バンパー・もち床・ルーレットマスを活用しよう。', svg: SVG_ILLUS.bounceItem },
+      { key: '② 反射ハイライト＆BANK HIT!', desc: '反射対象の壁・バンパー・柱が発光し、壁破壊や穴落下も事前警告！<br>反射直撃でBANK HIT!（2回反射でDOUBLE BANK!）ボーナス！', svg: SVG_ILLUS.bounceItem },
       { key: '③ 4タイプ必殺SPショット', desc: 'ゲージ100%で斜め帯カットイン発動！<br>最強能力値でメテオ・ヨロイ・反射・大回転投げに変化！', svg: SVG_ILLUS.spSmash },
       { key: '④ 壁破壊＆5ターン修復', desc: 'ヒビ割れた壁を壊すと場外穴が出現。<br>壊れた壁は5ターン後に自動修復されます。', svg: SVG_ILLUS.wallRepair }
     ],
     tips: [
-      '<strong>先攻ルール：</strong>開幕は自動コイントスで決定！2ラウンド目以降は、直前に1点取られた側が先攻になります。',
-      '<strong>アイテム活用：</strong>SP MAXアイテムで即必殺100%！どすこい太りは3ターン丸く太って跳ね返りが激減します。',
-      '<strong>ダメージ％：</strong>85%以上溜まった相手を割れた壁側へ弾くと、一気に場外KOが決まりやすい！'
+      '<strong>先攻ルール：</strong>開幕は自動コイントスで決定！2ラウンド目以降は通常KO・自爆を問わず、常に直前に落ちた（負けた）側が0%復活＆先攻になります。',
+      '<strong>バンクショット＆予測活用：</strong>壁・バンパーに反射させて当てるとBANK HIT!で威力＆SP大幅UP！オレンジ赤の「壁破壊!」や赤の「落下キケン!」を見て安全に狙おう！',
+      '<strong>ダメージ％：</strong>勝った側のダメージ％は次ラウンドへ50%半減で引継ぎ！高％の相手を割れた穴へ弾こう！'
     ],
     ruleOptions: [
       {
@@ -278,6 +289,17 @@ const GAME_INFO = {
       '全キャラの動きが完全に止まると次のプレイヤーへ交代します。',
       '先に1体でも下の落下エリアへ落とした方が負け！'
     ],
+    hudGuide: {
+      img: '/assets/guide/hud_bridge.jpg',
+      items: [
+        ['プレイヤーHUD＆操作中', '淡く点滅している側が現在の手番です（コイントス後に先攻確定）。'],
+        ['積み上げ数・高さ＆残り時間', '現在の体数・高さ(m)と持ち時間タイマー（残り5秒は赤警告）。'],
+        ['落下キャラ・重心＆着地線', '中央の丸が物理重心、水色点線が真下の着地ガイドです。'],
+        ['全体図ミニマップ', 'タップで「全体固定／通常」カメラをいつでも切替できます。'],
+        ['高さ目盛り＆スタンプ', '左端に2m刻みの高さ基準、左下にスタンプボタンを配置。'],
+        ['投下＆15°回転ボタン', '横ドラッグで位置決め→15°回転→「キャラを投下！」で落下！']
+      ]
+    },
     controls: [
       { key: '① ドラッグ移動＆15°回転', desc: '画面を横ドラッグで左右に位置合わせ！<br>画面タップ・下部ボタンで15°ずつ細かく回転。', svg: SVG_ILLUS.bridgeRotate },
       { key: '② 投下ボタンで安全落下', desc: '位置が決まったら「キャラを投下！▼」で落下。<br>持ち時間（残り5秒は赤強調）に注意しよう！', svg: SVG_ILLUS.bridgeDrop },
@@ -286,7 +308,7 @@ const GAME_INFO = {
     tips: [
       '<strong>ポーズの噛み合わせ：</strong>大の字や四股踏みの凹凸をパズルのように引っかけると安定感アップ！',
       '<strong>先攻コイントス：</strong>試合開始時は自動コイントスで先攻が決まります。',
-      '<strong>最大5体ピック＆おまかせ：</strong>選んだ1〜5体（または「おまかせ」で全キャラ）がランダム順で降ってくる！'
+      '<strong>最大5体ピック＆おまかせ：</strong>選んだ1〜5体（または「おまかせ」で全キャラ）から完全ランダム（同じキャラ連続あり）で降ってくる！'
     ],
     ruleOptions: [
       {
@@ -334,6 +356,17 @@ const GAME_INFO = {
       '体力0でK.O.決着！穴なし地続きステージ＆ド迫力ビッグキャラの本格HP制2D格ゲー！',
       '弱（3連パンチ／長押し離し跳びアッパー）・強（キック／長押し離し投げ）・完全持続ガード・SP＆ピンチRAGEの熱戦！'
     ],
+    hudGuide: {
+      img: '/assets/guide/hud_ragdoll.jpg',
+      items: [
+        ['プレイヤー情報・HP＆SP・タイプ', '緑＝残HP／下段バー＝SPゲージ。HP25%以下でピンチRAGE発動！'],
+        ['ラウンド数＆設定ボタン(⚙)', '中央にラウンド数と設定を集約。ボタン配置やサイズもここから変更OK。'],
+        ['ガードボタン（長押し持続）', '弱攻撃を0ダメ完封／直前ガードでジャスト反撃／空中打ち上げ時は受身TECH!'],
+        ['SP必殺ボタン', 'ゲージ100%で発光！タイプ別のド派手な必殺技が炸裂します。'],
+        ['弱ボタン（3連／長押しアッパー）', '最速の3連パンチ。長押し離しで地上投げをかわす跳びアッパー！'],
+        ['強ボタン（キック／長押し投げ）', 'キックは2発でガード破壊！長押し離しはガード貫通の強投げ！']
+      ]
+    },
     controls: [
       { key: '① 弱・強・ガード（アイコン操作＆長押し離し切替！）', desc: '🔴弱（単押し：3連パンチ／長押し離し：跳びアッパー）<br>🟠強（単押し：キック・2発でガード破壊！／長押し離し：ガード貫通投げ）<br>🔵ガード（長押し完全持続・パンチ系を0ダメ完封＆ジャストで反撃！ひび割れは2.4秒で一定速自然回復）<br>※長押しタメ中は無防備！PCは A(弱)/Q(跳びアッパー)/S(強)/E(投げ)/D(ガード)/Space(SP) で操作できます。', svg: SVG_ILLUS.ragKick },
       { key: '② 見切り発光・ピンチRAGE＆4タイプ別SP・配置カスタム', desc: '相手の構え中は勝てるボタンが金色に発光！HP25%以下でRAGEオーラ（SP獲得+35%）、満タンで「SP」ボタンが光りタイプ別必殺技が炸裂！<br>※設定画面の「配置編集」から透過丸ボタンの位置・大きさ・透過度を自由に変更できます。', svg: SVG_ILLUS.ragJump }
@@ -372,6 +405,17 @@ const GAME_INFO = {
       '奥から無限に迫る立体3Dカベの穴を、左右ドラッグ＆45°回転＆画面タップジャンプで抜け続けろ！',
       '引っかかると水プールへ豪快にドボン！先に設定ライフ（♡）を使い切った方が負けの耐久勝負！'
     ],
+    hudGuide: {
+      img: '/assets/guide/hud_wallhole.jpg',
+      items: [
+        ['プレイヤーHUD＆残ライフ(♡)', 'ミスでプールへ落ちると♡減少。先に0になった方が負け！'],
+        ['通過WALLカウンター', '何本目の障害物かを表示。5回成功ごとにスピードアップ！'],
+        ['トイブロック・トンネル＆3D障害物', '実写ツインシルエット・四角穴・斜めゲート・2連ハードル・サメが出現！'],
+        ['ランウェイ移動＆タップジャンプ', '横ドラッグで位置合わせ、軽くタップしてハードルやサメをジャンプ回避！'],
+        ['双方向45°回転ボタン', '↺/↻で45°刻みフィット（スマホは左端「⇄」で利き手切替OK）。'],
+        ['スタンプ＆設定ボタン', '右下でリアクションスタンプ、右上から設定メニューを開けます。']
+      ]
+    },
     controls: [
       { key: '① 左右ドラッグ＆画面タップジャンプ', desc: '画面を左右ドラッグ（PCはA/D・←→キー）で木製デッキ上を移動！<br>画面を軽くタップ（PCはW/↑/Spaceキー）でハードルやサメを飛び越えよう。', svg: SVG_ILLUS.wallHoleFit },
       { key: '② 双方向45°回転でフィット', desc: '↺左45°／右45°↻ボタン（PCはQ/E・Z/X・右クリック・ホイール）で45°刻みにピタッと回転！<br>実写シルエット壁や床貫通斜めゲートに華麗にフィットさせよう。', svg: SVG_ILLUS.bridgeRotate }
@@ -406,18 +450,28 @@ const GAME_INFO = {
     title: '増殖！ニセモノキャラさがし',
     voiceKey: 'prep_findclone',
     img: '/assets/cards/card_findclone.jpg',
-    rule: 'ウジャウジャ逃げ回る30体以上のニセモノ分身軍団（上下逆さま・左右鏡反転・ペシャンコ・色違い）の中から、上のお題と完全一致する「たった1体の本物」を早押しタップで捕まえろ！3本先取！',
+    rule: '変装小物・色違い（白黒/金）・別キャラ乱入・半透明おばけ＆コマ回転など多彩なニセモノ大群衆の中から、中央TARGETモニターのお題と完全一致する「たった1体の本物」を早押しタップで捕まえろ！設定本数（2/3/5本）先取で勝利！',
     ruleLines: [
-      '30体以上のニセモノ群衆から「たった1体の本物」を見つけ出せ！',
-      '相手より先にタップ捕獲すれば1ポイント、3本先取で勝利！'
+      '毎ラウンド2.5秒間「今回のお題はコレ!!」と全面表示された本物1体を大群衆から探そう！',
+      '変装小物・白黒/金・別キャラ乱入・おばけ＆コマ回転などのニセモノを押すと1秒お手つきフリーズ！',
+      '相手より先に本物をタップ捕獲すると★+1！設定本数（2/3/5本）先取で勝利！'
     ],
+    hudGuide: {
+      img: '/assets/guide/hud_findclone.jpg',
+      items: [
+        ['プレイヤーHUD＆勝利★', '本物を先に見つけると「FOUND!」＋★キラッと点灯！設定本数先取で勝利。'],
+        ['中央「TARGET」お題モニター', '探すべき本物のポーズ・色・向きと経過時間を常時表示します。'],
+        ['バラエティ豊かなニセモノ群衆', 'パーティ帽・サングラス・白黒/金・別キャラ・おばけ・逆さま等に騙されず本物だけをタップ！'],
+        ['リアクションスタンプドック', '発見やお手つきの瞬間にポップなスタンプを飛ばして盛り上がろう！']
+      ]
+    },
     controls: [
-      { key: '① 上のお題ポーズを確認', desc: '顔の向き・手足の左右・色・縦横比をまず一瞬でしっかり覚えよう！', svg: SVG_ILLUS.cloneTarget },
-      { key: '② 本物だけをタップ捕獲', desc: '見つけたら即タップ！<br>ニセモノを押すとお手つきフリーズするので注意！', svg: SVG_ILLUS.cloneTap }
+      { key: '① お題ポップ＆TARGET確認', desc: 'ラウンド開始時の全面お題ポップと上部「TARGET」で、ポーズ・色・顔を素早くチェック！', svg: SVG_ILLUS.cloneTarget },
+      { key: '② 本物だけをタップ捕獲', desc: '見つけたら即タップ！<br>変装や色違いなどのニセモノを押すと1秒フリーズするので注意！', svg: SVG_ILLUS.cloneTap }
     ],
     tips: [
-      '<strong>鏡反転に要注意：</strong>左右が反転しているニセモノが一番騙されやすい！左右どちらの手が上かで判別しよう。',
-      '<strong>非対称ポーズが有利：</strong>片手上げなど左右非対称のキャラを使うと一気に見分けやすくなります！'
+      '<strong>変装小物＆色違いを見抜け：</strong>パーティ帽・サングラス・ヒゲの変装や、白黒/金・おばけ半透過など細かい違いを瞬時に見極めよう！',
+      '<strong>出場ロスターを自由選出：</strong>タワーバトル同様に1〜5体ピックまたは「ALLおまかせ」で毎ラウンド重複なしシャッフル出題を楽しめます！'
     ],
     ruleOptions: [
       {
@@ -429,7 +483,7 @@ const GAME_INFO = {
         ]
       }
     ],
-    tip: '特に「左右が鏡反転しているニセモノ」はパッと見で騙されやすいぞ！片手を挙げた非対称ポーズほど見分けやすい！'
+    tip: '変装小物（パーティ帽・サングラス等）や白黒/金の色違いに惑わされず、中央TARGETと完全一致する1体だけを早押し捕獲しよう！'
   },
   grandprix: {
     num: 'PARTY GP',
@@ -2116,25 +2170,45 @@ document.getElementById('btn-back-title').addEventListener('click', () => {
 // =========================================================
 const CONTEXT_HELP_TOPICS = {
   bridge_pick: {
-    title: 'タワーバトルのキャラ選択とポーズ物理',
+    title: '出場メンバー選出（タワー／ニセモノさがし共通）',
     html: `
       <p class="ctx-help-lead">
-        ぐらぐらタワーバトルでは、ここで選んだキャラたちが<strong>ランダム順（袋シャッフル）</strong>で交互に降ってきます！
+        選んだ1〜5体（または「ALLおまかせ」全キャラ）が出場メンバーになります！<br>
+        <strong>タワーバトル</strong>では完全ランダム（同じキャラ連続あり）で降下し、<strong>ニセモノさがし</strong>では毎ラウンド重複なしシャッフルでお題が出題されます。
       </p>
       <div class="ctx-param-stack">
         <div class="ctx-param-item">
           <span class="param-pill pp-power">5体ピック</span>
-          <div><strong>好きなキャラを1〜5体えらぶ</strong><br>撮ったばかりのキャラや友達メンバーだけを選んでタワー戦！1体だけ選べば同じポーズだけで積み上げる遊び方もできます。</div>
+          <div><strong>好きなキャラを1〜5体えらぶ</strong><br>撮ったばかりのキャラや友達メンバーだけを選んで対戦！1体だけ選べば同じポーズだけの縛りプレイもできます。</div>
         </div>
         <div class="ctx-param-item">
           <span class="param-pill pp-speed">おまかせ</span>
-          <div><strong>デッキ全員からランダム出現</strong><br>「おまかせ（ALL）」を選ぶと、マイキャラデッキに登録されている全キャラが偏りなくランダム順で登場します。</div>
+          <div><strong>デッキ全員からランダム出現</strong><br>「ALLおまかせ」を選ぶと、マイキャラデッキに登録されている全キャラが試合に登場します。</div>
         </div>
         <div class="ctx-param-item">
-          <span class="param-pill pp-weight">物理重心</span>
-          <div><strong>シルエットと厚みがそのままリアル重心に！</strong><br>能力値ではなく写真の形そのものが勝負！太い胴体・お尻は重く、細い手足は軽く引っ掛かりやすいリアル物理で積み上がります。</div>
+          <span class="param-pill pp-weight">物理＆見極め</span>
+          <div><strong>ポーズの形がそのまま面白さに直結！</strong><br>タワーでは実写シルエットの重心物理、ニセモノさがしでは変装や別キャラ乱入のワチャワチャ感を楽しめます。</div>
         </div>
       </div>
+    `
+  },
+  player_profile: {
+    title: 'プレイヤー名＆プロフィール画像設定',
+    html: `
+      <ul class="ctx-help-list">
+        <li><strong>反映される場所：</strong><br>設定したプレイヤー名（最大6文字）と丸型プロフィール画像は、各ゲームの上部HUD・試合開始VS画面・先攻コイントス・勝敗カードに自動反映されます。</li>
+        <li><strong>丸型トリミング：</strong><br>写真を選ぶとドラッグ移動＆拡大スライダーで顔の位置をぴったり丸く切り取れます。未登録時は各試合の使用キャラが表示されます。</li>
+        <li><strong>安心のローカル保存：</strong><br>設定した画像はブラウザ内のみに保存され、外部サーバーへ送信されません。</li>
+      </ul>
+    `
+  },
+  online: {
+    title: 'オンライン対戦ルームについて',
+    html: `
+      <ul class="ctx-help-list">
+        <li><strong>現在パワーアップ準備中：</strong><br>より安定したリアルタイム同期オンライン対戦へ刷新準備中です。公開まではシングルCPU対戦・同じ端末での2P対戦をお楽しみください！</li>
+        <li><strong>配信者セーフモード：</strong><br>ONにしておくと、オンライン合流時の相手キャラを最初は黒シルエットで保護表示し、意図しない画像の映り込みを防ぎます。</li>
+      </ul>
     `
   },
   params: {
@@ -2258,6 +2332,20 @@ function buildPrepGameHelpContent() {
     `)
     .join('');
 
+  const hudGuideHtml = info.hudGuide
+    ? `
+      <div class="ctx-help-section">
+        <div class="ctx-help-sec-label">バトル画面の見方（番号解説）</div>
+        <div class="hud-guide-figure">
+          <img src="${info.hudGuide.img}" alt="${info.title} 画面の見方" loading="lazy" />
+        </div>
+        <ol class="hud-guide-list">
+          ${info.hudGuide.items.map(([label, desc], i) => `<li><span class="hud-num-pill">${i + 1}</span><div><strong>${label}</strong><p>${desc}</p></div></li>`).join('')}
+        </ol>
+      </div>
+    `
+    : '';
+
   return {
     title: `${info.title}｜操作方法・ルール説明`,
     html: `
@@ -2271,6 +2359,8 @@ function buildPrepGameHelpContent() {
           ${ruleHtml}
         </div>
       </div>
+
+      ${hudGuideHtml}
 
       <div class="ctx-help-section">
         <div class="ctx-help-sec-label">操作方法（図解）</div>
@@ -7135,6 +7225,22 @@ document.querySelectorAll('.ctrl-tab-btn').forEach((btn) => {
 });
 // 初期タブは端末に合わせて自動最適化（タッチ端末=スマホ / PC=マウス）
 setCtrlGuideTab((window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 820) ? 'touch' : 'mouse');
+
+// v15.10 バトル画面の見方（番号付き図解 5ゲームタブ切替）
+function setHudGuideTab(gameKey) {
+  document.querySelectorAll('.hud-guide-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.hudTab === gameKey);
+  });
+  document.querySelectorAll('.hud-guide-pane').forEach((p) => {
+    p.classList.toggle('hidden', p.dataset.hudPane !== gameKey);
+  });
+}
+document.querySelectorAll('.hud-guide-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setHudGuideTab(btn.dataset.hudTab || 'ohajiki');
+    playSE('cursor', 0.55);
+  });
+});
 
 window.addEventListener('keydown', (e) => {
   if (!activeGame || !document.getElementById('screen-battle').classList.contains('active')) return;
