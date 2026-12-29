@@ -5,6 +5,7 @@ import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { MATCH_PHASES, MatchPhaseMachine, CommandLog, PausableTimers } from './game_core.js';
 import { PixiStageHost } from './pixi_stage.js';
+import { t } from './i18n.js';
 import { FINDCLONE_PIXI_VFX_ASSETS, syncFindClonePixiCamera, renderFindClonePixiVfx } from './pixi_findclone_vfx.js';
 
 function mulberry32(seed) {
@@ -1551,7 +1552,7 @@ export class FindCloneGame {
     ctx.fillText(`ROUND ${intro.roundNum}`, 0, rBadgeY + rBadgeH / 2 + 0.5);
 
     // メイン見出し：「今回のお題はコレ!!」／「次のお題はコレ!!」
-    const headTxt = intro.roundNum <= 1 ? '今回のお題はコレ!!' : '次のお題はコレ!!';
+    const headTxt = intro.roundNum <= 1 ? t('今回のお題はコレ!!', 'FIND THIS TARGET!!') : t('次のお題はコレ!!', 'NEXT TARGET!!');
     const headY = -innerH / 2 + (view.isLandscapePhone ? 28 : 38);
     ctx.font = `900 ${view.isLandscapePhone ? 19 : (view.isCompact ? 20 : 25)}px "M PLUS Rounded 1c", sans-serif`;
     ctx.strokeStyle = '#ffffff';
@@ -1591,7 +1592,7 @@ export class FindCloneGame {
     ctx.fill();
     ctx.font = `900 ${view.isLandscapePhone ? 11.5 : (view.isCompact ? 12 : 14)}px "M PLUS Rounded 1c", sans-serif`;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('同じ向き・色・形の1体を早押しタップ！', 0, footY + 0.5, footW - 16);
+    ctx.fillText(t('同じ向き・色・形の1体を早押しタップ！', 'TAP THE EXACT MATCH FAST!'), 0, footY + 0.5, footW - 16);
 
     ctx.restore();
   }
@@ -1715,7 +1716,7 @@ export class FindCloneGame {
       ctx.fillStyle = '#fff9db';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${prefixText} 残り ${remainSec}秒`, ww / 2, boxY + 21, boxW - 28);
+      ctx.fillText(t(`${prefixText} 残り ${remainSec}秒`, `${prefixText} ${remainSec}s LEFT`), ww / 2, boxY + 21, boxW - 28);
 
       // 下部の残り時間バー
       const barW = boxW - 52;
@@ -1732,10 +1733,10 @@ export class FindCloneGame {
       ctx.restore();
     };
     if (this.isLocal2P) {
-      if (now < this.p1FreezeUntil) drawFreezeBanner(76, `${this.p1Name} お手つき!!`, this.p1FreezeUntil);
-      if (now < this.p2FreezeUntil) drawFreezeBanner(wh - 64, `${this.p2Name} お手つき!!`, this.p2FreezeUntil);
+      if (now < this.p1FreezeUntil) drawFreezeBanner(76, t(`${this.p1Name} お手つき!!`, `${this.p1Name} WRONG TAP!`), this.p1FreezeUntil);
+      if (now < this.p2FreezeUntil) drawFreezeBanner(wh - 64, t(`${this.p2Name} お手つき!!`, `${this.p2Name} WRONG TAP!`), this.p2FreezeUntil);
     } else if (now < this.freezeUntil) {
-      drawFreezeBanner(wh - 66, 'お手つきフリーズ中!!', this.freezeUntil);
+      drawFreezeBanner(wh - 66, t('お手つきフリーズ中!!', 'WRONG TAP! FROZEN'), this.freezeUntil);
     }
 
     // リアクションスタンプ吹き出し
@@ -1967,8 +1968,8 @@ export class FindCloneGame {
           ctx.lineWidth = 4.5;
           ctx.fillStyle = '#e11d48';
           ctx.textAlign = 'center';
-          ctx.strokeText('✕ ニセモノ!', c.x, c.y - 44 - pp * 10);
-          ctx.fillText('✕ ニセモノ!', c.x, c.y - 44 - pp * 10);
+          ctx.strokeText(t('✕ ニセモノ!', '✕ FAKE!'), c.x, c.y - 44 - pp * 10);
+          ctx.fillText(t('✕ ニセモノ!', '✕ FAKE!'), c.x, c.y - 44 - pp * 10);
           ctx.restore();
         }
       });

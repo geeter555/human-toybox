@@ -3060,6 +3060,44 @@ body.reduce-flash-mode .battle-spotlight-bg {
   white-space: nowrap;
 }
 
+/* Step 1-B: 日英2言語切替ボタン＆英語表示時の狭幅崩れ防止 */
+.lang-top-pill {
+  min-width: 52px;
+  justify-content: center;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.settings-lang-group .settings-group-head {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.settings-lang-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.settings-lang-btn {
+  min-width: 72px;
+  justify-content: center;
+  white-space: nowrap;
+}
+body[data-lang="en"] .title-catch {
+  font-size: clamp(0.76rem, 3.1vw, 0.96rem);
+  letter-spacing: 0.01em;
+}
+body[data-lang="en"] .lobby-game-card .card-body strong {
+  font-size: clamp(0.86rem, 3.3vw, 1.04rem);
+}
+body[data-lang="en"] .mini-pill,
+body[data-lang="en"] .img-btn span {
+  letter-spacing: 0.01em;
+}
+body[data-lang="en"] .settings-toggle-list .settings-inline-toggle {
+  grid-template-columns: minmax(0, 1fr) 92px;
+}
+
 .settings-footer-btns {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

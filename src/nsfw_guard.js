@@ -18,6 +18,9 @@ export const NSFW_THRESHOLDS = {
 export const NSFW_BLOCK_MESSAGE =
   '不適切な可能性のある画像が検出されたため、登録をブロックしました（端末内AIチェック）。別の写真をお試しください。';
 
+export const NSFW_BLOCK_MESSAGE_EN =
+  'Blocked: potentially inappropriate image detected by on-device AI check. Please choose another photo.';
+
 /**
  * 分類スコア配列から安全／ブロックを判定する純粋関数（誤検知防止のため Sexy 単独はブロックしない）
  */

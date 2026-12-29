@@ -480,6 +480,43 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 17 (Step 1-B): 日英2言語対応（i18n）基盤・設定/タイトル切替・全12ガイドカテゴリ英語マップ・キャンセル復元
+{
+  const i18n = await import('../src/i18n.js');
+  const { GUIDE_CATEGORIES } = await import('../src/guide_data.js');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+
+  i18n.setLang('en', { persist: false });
+  const enOk =
+    i18n.isEn() === true &&
+    i18n.t('設定', 'Settings') === 'Settings' &&
+    i18n.translateDynamicText('★3勝 / 標準土俵 / 罠:8個 / 約2分').includes('★3W') &&
+    i18n.translateDynamicText('おはじきスマッシュ') === 'Ohajiki Smash';
+
+  i18n.setLang('ja', { persist: false });
+  const jaOk =
+    i18n.isEn() === false &&
+    i18n.t('設定', 'Settings') === '設定';
+
+  const allGuideCatsCovered = GUIDE_CATEGORIES.every(
+    (c) => Boolean(i18n.GUIDE_EN_TITLES[c.id]) && c.topics.every((tp) => Boolean(i18n.GUIDE_EN_TITLES[tp.id]))
+  );
+  const uiControlsWired =
+    indexHtml.includes('id="btn-title-lang"') &&
+    indexHtml.includes('id="btn-lang-ja"') &&
+    indexHtml.includes('id="btn-lang-en"') &&
+    mainJs.includes('lang: getLang()') &&
+    mainJs.includes('setLang(snap.lang)') &&
+    mainJs.includes('applyDomTranslations()');
+
+  check(
+    'Step 1-B 日英2言語対応（src/i18n.js・タイトル/設定切替・全12ガイド英訳・キャンセル復元）完備',
+    enOk && jaOk && allGuideCatsCovered && uiControlsWired,
+    `enOk=${enOk}, jaOk=${jaOk}, guideCats=${allGuideCatsCovered}, uiWired=${uiControlsWired}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

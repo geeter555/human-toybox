@@ -2,6 +2,17 @@ import gsap from 'gsap';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import {
+  getLang,
+  isEn,
+  setLang,
+  t,
+  translateDynamicText,
+  applyDomTranslations,
+  syncLanguageToggleButtons,
+  onLangChange,
+  GUIDE_EN_TITLES
+} from './i18n.js';
+import {
   preloadSounds,
   preloadBgmTrack,
   ensureBGM,
@@ -641,8 +652,9 @@ async function verifyUserPhotoSafety(source, { onStatus = null, showCutoutBanner
     const res = await mod.checkImageSafeForRegistration(source);
     if (res && res.blocked) {
       playSE('buzz', 0.88);
-      if (showCutoutBanner) showCutoutErrorBanner(mod.NSFW_BLOCK_MESSAGE);
-      showShareToast(mod.NSFW_BLOCK_MESSAGE);
+      const blockMsg = isEn() ? (mod.NSFW_BLOCK_MESSAGE_EN || mod.NSFW_BLOCK_MESSAGE) : mod.NSFW_BLOCK_MESSAGE;
+      if (showCutoutBanner) showCutoutErrorBanner(blockMsg);
+      showShareToast(blockMsg);
       return { ok: false, result: res };
     }
     return { ok: true, result: res };
@@ -1090,7 +1102,7 @@ function syncRuleButtonsUI() {
         : ohajikiTargetWins === 3
           ? '約2分'
           : '約3分';
-    sumChip.textContent = `${wStr} / ${stStr}${sizeStr} / ${dStr}${cpuDiffStr} / ${estMin}`;
+    sumChip.textContent = translateDynamicText(`${wStr} / ${stStr}${sizeStr} / ${dStr}${cpuDiffStr} / ${estMin}`);
   }
 
   document.querySelectorAll('.gp-course-btn').forEach((b) => {
@@ -1102,7 +1114,7 @@ function syncRuleButtonsUI() {
   const densBlock = document.getElementById('density-rule-subblock');
   if (winBlock) winBlock.classList.remove('rule-subblock-dimmed');
   if (densBlock) densBlock.classList.remove('rule-subblock-dimmed');
-  if (winLabel) winLabel.textContent = '勝利条件（時間無制限）';
+  if (winLabel) winLabel.textContent = t('勝利条件（時間無制限）', 'Win Target (No Time Limit)');
 
   document.querySelectorAll('.win-opt-btn').forEach((b) => {
     b.classList.toggle('active-tool', Number(b.dataset.wins) === ohajikiTargetWins);
@@ -1132,7 +1144,7 @@ function syncRuleButtonsUI() {
     const szLbl = bridgeSizeMode === 'mini' ? 'ミニキャラ' : (bridgeSizeMode === 'big' ? 'デカキャラ' : '通常サイズ');
     const windLbl = bridgeWindMode === 'always' ? '風:常時' : (bridgeWindMode === 'off' ? '無風' : '風:6体目〜');
     const timeLbl = bridgeTurnSec > 0 ? `${bridgeTurnSec}秒` : '無制限';
-    bChip.textContent = `${stLbl} / ${szLbl} / ${windLbl} / ${timeLbl}${cpuDiffChipSuffix}`;
+    bChip.textContent = translateDynamicText(`${stLbl} / ${szLbl} / ${windLbl} / ${timeLbl}${cpuDiffChipSuffix}`);
   }
   const isBridgeStd = bridgeStageMode === 'standard' && bridgeSizeMode === 'normal' && bridgeWindMode === 'off' && bridgeTurnSec === 20;
   document.getElementById('btn-bridge-reset-std')?.classList.toggle('active-tool', isBridgeStd);
@@ -1144,7 +1156,7 @@ function syncRuleButtonsUI() {
   const rChip = document.getElementById('ragdoll-rule-summary-chip');
   if (rChip) {
     const rStLbl = ragdollStageMode === 'ice' ? 'ツルツル氷' : '標準アリーナ';
-    rChip.textContent = `${ragdollTargetWins}本先取 / ${rStLbl}${cpuDiffChipSuffix}`;
+    rChip.textContent = translateDynamicText(`${ragdollTargetWins}本先取 / ${rStLbl}${cpuDiffChipSuffix}`);
   }
   const isRagStd = ragdollTargetWins === 2 && ragdollStageMode === 'standard';
   document.getElementById('btn-ragdoll-reset-std')?.classList.toggle('active-tool', isRagStd);
@@ -1157,7 +1169,7 @@ function syncRuleButtonsUI() {
       ? 'シルエット祭り'
       : (wallholeCourse === 'action' ? 'ハードル＆サメ' : 'ミックス');
     const livesLbl = wallholeLives === 1 ? '❤️1' : (wallholeLives === 5 ? '❤️5' : '❤️3');
-    whChip.textContent = `${courseLbl} / ${livesLbl}${cpuDiffChipSuffix}`;
+    whChip.textContent = translateDynamicText(`${courseLbl} / ${livesLbl}${cpuDiffChipSuffix}`);
   }
   const isWhStd = wallholeCourse === 'mix' && wallholeLives === 3;
   document.getElementById('btn-wallhole-reset-std')?.classList.toggle('active-tool', isWhStd);
@@ -1166,7 +1178,7 @@ function syncRuleButtonsUI() {
 
   const fcChip = document.getElementById('findclone-rule-summary-chip');
   if (fcChip) {
-    fcChip.textContent = `${findcloneTargetWins}本先取${cpuDiffChipSuffix}`;
+    fcChip.textContent = translateDynamicText(`${findcloneTargetWins}本先取${cpuDiffChipSuffix}`);
   }
   document.getElementById('btn-findclone-reset-std')?.classList.toggle('active-tool', findcloneTargetWins === 3);
   document.querySelectorAll('.fc-wins-opt').forEach((b) => b.classList.toggle('active-tool', Number(b.dataset.fcwins) === findcloneTargetWins));
@@ -1181,10 +1193,11 @@ function syncSettingsModalUI() {
 
   const muteBtn = document.getElementById('btn-settings-mute');
   if (muteBtn) {
-    muteBtn.textContent = st.masterMuted ? 'ミュート中' : 'サウンド ON';
+    muteBtn.textContent = st.masterMuted ? t('ミュート中', 'Muted') : t('サウンド ON', 'Sound ON');
     muteBtn.classList.toggle('active-tool', !st.masterMuted);
     muteBtn.classList.toggle('danger-pill', st.masterMuted);
   }
+  syncLanguageToggleButtons();
 
   const setVolSlider = (sliderId, valId, val) => {
     const sl = document.getElementById(sliderId);
@@ -1222,7 +1235,9 @@ function syncSafeModeUI() {
   const onlineBtn = document.getElementById('btn-toggle-safe-mode');
   const setBtn = document.getElementById('btn-settings-safemode');
   if (onlineBtn) {
-    onlineBtn.textContent = streamerSafeMode ? 'セーフモード: ON (保護中)' : 'セーフモード: OFF';
+    onlineBtn.textContent = streamerSafeMode
+      ? t('セーフモード: ON (保護中)', 'Safe Mode: ON (Protected)')
+      : t('セーフモード: OFF', 'Safe Mode: OFF');
     onlineBtn.classList.toggle('active-tool', streamerSafeMode);
   }
   if (setBtn) {
@@ -1372,6 +1387,9 @@ function closeSettingsModal(commit = false) {
     if (streamerSafeMode !== snap.safeMode) {
       setStreamerSafeMode(snap.safeMode);
     }
+    if (snap.lang && getLang() !== snap.lang) {
+      setLang(snap.lang);
+    }
     syncSettingsModalUI();
   } else {
     settingsSnapshotBeforeOpen = null;
@@ -1384,7 +1402,8 @@ function openSettingsModal() {
   ensureBGM();
   settingsSnapshotBeforeOpen = {
     app: getAppSettings(),
-    safeMode: Boolean(streamerSafeMode)
+    safeMode: Boolean(streamerSafeMode),
+    lang: getLang()
   };
   syncSettingsModalUI();
   syncUsernameInputsUI();
@@ -1411,8 +1430,8 @@ function openSettingsModal() {
       const tTitle = document.getElementById('sbt-game-title');
       const tTip = document.getElementById('sbt-game-tip');
       if (tNum) tNum.textContent = curInfo.num || 'GAME';
-      if (tTitle) tTitle.textContent = curInfo.title || 'HUMAN TOYBOX';
-      if (tTip) tTip.textContent = curInfo.tip || curInfo.rule || '';
+      if (tTitle) tTitle.textContent = translateDynamicText(curInfo.title || 'HUMAN TOYBOX');
+      if (tTip) tTip.textContent = translateDynamicText(curInfo.tip || curInfo.rule || '');
     }
   }
   // タイトル画面・バトル画面以外から設定を開いた時だけ一番下に「タイトルへ戻る」を表示！（バトル中は非表示）
@@ -1612,7 +1631,7 @@ let toastTimer = null;
 function showShareToast(msg) {
   const el = document.getElementById('share-toast');
   if (!el) return;
-  el.textContent = msg;
+  el.textContent = translateDynamicText(String(msg || ''));
   el.classList.remove('hidden');
   gsap.fromTo(el, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, ease: 'power2.out' });
   if (toastTimer) clearTimeout(toastTimer);
@@ -1622,13 +1641,16 @@ function showShareToast(msg) {
 const ONLINE_COMING_SOON = true;
 
 function showOnlineComingSoonToast() {
-  showShareToast('オンライン対戦は現在パワーアップ準備中です！全5種目の完成後に公開予定！');
+  showShareToast(t(
+    'オンライン対戦は現在パワーアップ準備中です！全5種目の完成後に公開予定！',
+    'Real-time Online mode is being upgraded and coming soon!'
+  ));
 }
 
 function syncOnlineShareLabels() {
   if (ONLINE_COMING_SOON) {
     const lobbyShareTxt = document.getElementById('lobby-oneclick-room-txt');
-    if (lobbyShareTxt) lobbyShareTxt.textContent = 'オンライン対戦（準備中）';
+    if (lobbyShareTxt) lobbyShareTxt.textContent = t('オンライン対戦（準備中）', 'Online Match (Soon)');
     const prepInviteBtn = document.getElementById('btn-prep-quick-invite');
     if (prepInviteBtn) {
       prepInviteBtn.classList.add('is-coming-soon');
@@ -2353,8 +2375,13 @@ function renderGuideV16() {
       indexEl.classList.add('hidden');
       detailEl.classList.remove('hidden');
       backBtn?.classList.remove('hidden');
-      if (headingEl) headingEl.textContent = cat.title;
+      if (headingEl) headingEl.textContent = (isEn() && GUIDE_EN_TITLES[cat.id]) ? GUIDE_EN_TITLES[cat.id] : cat.title;
       detailEl.innerHTML = renderGuideTopicBodyHtml(topic, cat.accent || '#0284c7', true);
+      if (isEn()) {
+        const topicH = detailEl.querySelector('.guide-v16-topic-head h3');
+        if (topicH && GUIDE_EN_TITLES[topic.id]) topicH.textContent = GUIDE_EN_TITLES[topic.id];
+        applyDomTranslations(detailEl);
+      }
       if (scrollEl) scrollEl.scrollTop = 0;
       return;
     }
@@ -2366,21 +2393,23 @@ function renderGuideV16() {
   detailEl.classList.add('hidden');
   indexEl.classList.remove('hidden');
   backBtn?.classList.add('hidden');
-  if (headingEl) headingEl.textContent = '遊び方ガイド・ヘルプ';
+  if (headingEl) headingEl.textContent = t('遊び方ガイド・ヘルプ', 'How to Play & Help');
 
   indexEl.innerHTML = categories.map((cat) => {
     const isOpen = guideOpenCatId === cat.id;
     const topics = cat.topics || [];
+    const catTitle = (isEn() && GUIDE_EN_TITLES[cat.id]) ? GUIDE_EN_TITLES[cat.id] : cat.title;
     const subHtml = isOpen
-      ? `<div class="guide-v16-sublist">${topics.map((t) => (
-          `<button type="button" class="guide-v16-subbtn" data-guide-cat="${escGuideHtml(cat.id)}" data-guide-topic="${escGuideHtml(t.id)}"><span>${escGuideHtml(t.title)}</span><i>›</i></button>`
-        )).join('')}</div>`
+      ? `<div class="guide-v16-sublist">${topics.map((tp) => {
+          const tpTitle = (isEn() && GUIDE_EN_TITLES[tp.id]) ? GUIDE_EN_TITLES[tp.id] : tp.title;
+          return `<button type="button" class="guide-v16-subbtn" data-guide-cat="${escGuideHtml(cat.id)}" data-guide-topic="${escGuideHtml(tp.id)}"><span>${escGuideHtml(tpTitle)}</span><i>›</i></button>`;
+        }).join('')}</div>`
       : '';
     return `<div class="guide-v16-cat-group${isOpen ? ' is-open' : ''}" style="--g-acc:${escGuideHtml(cat.accent || '#0ea5e9')}">
       <button type="button" class="guide-v16-catbtn${isOpen ? ' is-open' : ''}" data-guide-toggle="${escGuideHtml(cat.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
         <span class="guide-v16-caret">${isOpen ? '▼' : '▶'}</span>
-        <span class="guide-v16-cat-title">${escGuideHtml(cat.title)}</span>
-        <span class="guide-v16-cat-count">${topics.length}項目</span>
+        <span class="guide-v16-cat-title">${escGuideHtml(catTitle)}</span>
+        <span class="guide-v16-cat-count">${isEn() ? `${topics.length} ${topics.length === 1 ? 'item' : 'items'}` : `${topics.length}項目`}</span>
       </button>${subHtml}
     </div>`;
   }).join('');
@@ -3736,12 +3765,20 @@ function renderGamePrepScreen() {
   // 準備画面のうちに該当バトルBGMをWeb Audio先読みデコードしておき、試合開始時の0msノイズレス再生を保証
   preloadBgmTrack(selectedGame === 'gp' ? 'ohajiki' : selectedGame);
   document.getElementById('prep-game-num').textContent = info.num;
-  document.getElementById('prep-game-title').textContent = info.title;
+  document.getElementById('prep-game-title').textContent = translateDynamicText(info.title);
   document.getElementById('prep-game-img').src = info.img;
   const prepRuleEl = document.getElementById('prep-rule-text');
   if (prepRuleEl) {
     // 画面をすっきり保つため1行要約のみ表示（詳細なルール・図解・操作方法は枠右上「？」へ集約）
-    prepRuleEl.textContent = info.rule;
+    const enPrepRules = {
+      ohajiki: 'Break outer cushion walls & knock your rival out of the ring! Bounce off walls & bumpers for BANK HIT! bonus.',
+      bridge: 'Take turns rotating & dropping pose cutouts to stack higher! Topple the tower and you lose.',
+      ragdoll: 'Fast 1v1 physics brawler! Master Light > Heavy > Guard, hold for Uppercut & Throw, and unleash Type SP!',
+      wallhole: 'Move, jump, and rotate 45° to slip through incoming 3D walls, hurdles, and sharks without splashing!',
+      findclone: 'Spot and tap the ONE real target hidden inside a chaotic crowd of disguised clones!',
+      grandprix: 'Compete across 3 or all 5 party events in a row to win the Grand Prix crown!'
+    };
+    prepRuleEl.textContent = isEn() ? (enPrepRules[selectedGame] || translateDynamicText(info.rule)) : info.rule;
   }
   const prepTipEl = document.getElementById('prep-tip-text');
   if (prepTipEl) prepTipEl.textContent = info.tip;
@@ -3791,10 +3828,10 @@ function renderGamePrepScreen() {
   const isOnline = playMode === 'multi' && p2p.isOnline();
   document.getElementById('prep-playmode-badge').textContent =
     playMode === 'single'
-      ? 'シングル（VS CPU）'
+      ? t('シングル（VS CPU）', 'Single (VS CPU)')
       : isOnline
-        ? `マルチ（ルーム ${p2p.roomCode}）`
-        : 'マルチ（この端末で2P対戦）';
+        ? t(`マルチ（ルーム ${p2p.roomCode}）`, `Multi (Room ${p2p.roomCode})`)
+        : t('マルチ（この端末で2P対戦）', 'Multi (Local 2P)');
 
   const onlineBtn = document.getElementById('btn-prep-online');
   onlineBtn?.classList.toggle('hidden', ONLINE_COMING_SOON || playMode !== 'multi');
@@ -3833,16 +3870,16 @@ function renderGamePrepScreen() {
       if (selectedGame === 'ragdoll') {
         const ragProf = getRagdollSpProfile(fighter);
         const regCount = ACTION_POSE_KEYS.filter((k) => Boolean(fighter.actionDataUrls?.[k] || fighter.actionImgs?.[k])).length;
-        const poseNote = regCount > 0 ? `・技写真${regCount}/6` : '';
-        spBadge.innerHTML = `<span class="sp-dot" style="background:${ragProf.color}"></span><span class="sp-btxt">必殺：${ragProf.short}${poseNote}</span>`;
+        const poseNote = regCount > 0 ? t(`・技写真${regCount}/6`, ` · ${regCount}/6 Poses`) : '';
+        spBadge.innerHTML = `<span class="sp-dot" style="background:${ragProf.color}"></span><span class="sp-btxt">${translateDynamicText(`必殺：${ragProf.short}`)}${poseNote}</span>`;
         spBadge.title = `【${ragProf.statLabel}】特性：${ragProf.passiveDesc} ／ SP：${ragProf.name}（${ragProf.spDesc}）`;
       } else if (selectedGame === 'ohajiki') {
         const spProf = getFighterSpProfile(fighter);
-        spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">必殺：${spProf.short}</span>`;
+        spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">${translateDynamicText(`必殺：${spProf.short}`)}</span>`;
         spBadge.title = `【${spProf.statLabel}】${spProf.name}：${spProf.desc}`;
       } else {
         const spProf = getFighterSpProfile(fighter);
-        spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">タイプ：${spProf.statLabel}</span>`;
+        spBadge.innerHTML = `<span class="sp-dot" style="background:${spProf.color}"></span><span class="sp-btxt">${t('タイプ：', 'Type: ')}${spProf.statLabel}</span>`;
         spBadge.title = `一番高い能力値タイプ：${spProf.statLabel}`;
       }
     }
@@ -3877,7 +3914,7 @@ function renderGamePrepScreen() {
   const tabP1 = document.getElementById('slot-tab-p1');
   const tabP2 = document.getElementById('slot-tab-p2');
   if (isOnline) editingSlot = 'p1';
-  tabP1.textContent = 'あなた';
+  tabP1.textContent = t('あなた', 'You');
   tabP2.style.display = isOnline ? 'none' : 'block';
   tabP2.textContent = playMode === 'single' ? 'CPU' : (userNames.p2 || '2P');
   tabP1.classList.toggle('active', editingSlot === 'p1');
@@ -7811,7 +7848,7 @@ function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen, opts =
   const p2CustomAvatar = (isOnline && p2p.role === 'guest') ? myAvatarUrl : null;
 
   if (kickerEl) kickerEl.textContent = gpActive ? `GRAND PRIX ${gpStageIdx + 1}/${getActiveGpOrder().length}` : (info.num || 'NEXT BATTLE');
-  if (titleEl) titleEl.textContent = info.title || 'HUMAN TOYBOX';
+  if (titleEl) titleEl.textContent = translateDynamicText(info.title || 'HUMAN TOYBOX');
   if (p1Img) {
     if (p1CustomAvatar) {
       p1Img.src = p1CustomAvatar;
@@ -8986,6 +9023,35 @@ window.addEventListener('blur', () => {
 (async () => {
   const bootParams = new URLSearchParams(window.location.search);
   const bootInvitedRoom = (bootParams.get('room') || '').replace(/[^0-9]/g, '').slice(0, 4);
+  // Step 1-B: 初期表示から確定言語をDOMへ即時適用（英語環境で日本語がチラつかない）
+  applyDomTranslations();
+
+  // タイトル画面＆設定モーダルの言語切替ボタン連動
+  document.getElementById('btn-title-lang')?.addEventListener('click', () => {
+    setLang(isEn() ? 'ja' : 'en');
+  });
+  document.getElementById('btn-lang-ja')?.addEventListener('click', () => {
+    setLang('ja');
+  });
+  document.getElementById('btn-lang-en')?.addEventListener('click', () => {
+    setLang('en');
+  });
+  onLangChange(() => {
+    syncSettingsModalUI();
+    syncSafeModeUI();
+    syncOnlineShareLabels();
+    updateLobbyCounts();
+    if (document.getElementById('screen-game-prep')?.classList.contains('active')) {
+      renderGamePrepScreen();
+    }
+    if (document.getElementById('screen-deck')?.classList.contains('active')) {
+      renderFullDeckScreen();
+    }
+    if (!document.getElementById('guide-modal')?.classList.contains('hidden')) {
+      renderGuideV16();
+    }
+  });
+
   if (bootInvitedRoom.length !== 4) {
     playTitleLogoIntro();
   }

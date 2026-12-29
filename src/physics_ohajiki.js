@@ -8,6 +8,7 @@ import { extractSmoothHumanColliders } from './tower_physics.js';
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { getOhajikiStageSpec } from './stage_loader.js';
+import { t } from './i18n.js';
 import { PixiStageHost } from './pixi_stage.js';
 import { OHAJIKI_PIXI_VFX_ASSETS, renderOhajikiPixiVfx } from './pixi_ohajiki_vfx.js';
 import {
@@ -5076,8 +5077,8 @@ export class OhajikiGame {
       ctx.lineWidth = 10;
       ctx.strokeStyle = '#1c103b';
       ctx.fillStyle = '#ffe047';
-      ctx.strokeText('先攻コイントス!!', 0, 0);
-      ctx.fillText('先攻コイントス!!', 0, 0);
+      ctx.strokeText(t('先攻コイントス!!', 'FIRST TURN COIN TOSS!!'), 0, 0);
+      ctx.fillText(t('先攻コイントス!!', 'FIRST TURN COIN TOSS!!'), 0, 0);
       ctx.restore();
     }
 
@@ -5169,7 +5170,7 @@ export class OhajikiGame {
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 12;
       ctx.fillStyle = winCol;
-      const resTxt = `先攻：${winName}！`;
+      const resTxt = t(`先攻：${winName}！`, `FIRST: ${winName}!`);
       ctx.strokeText(resTxt, 0, 2, 840);
       ctx.fillText(resTxt, 0, 2, 840);
       ctx.restore();
@@ -7067,7 +7068,7 @@ export class OhajikiGame {
           const inY = Math.sin(w.theta);
           const px = w.position.x - inX * 74;
           const py = w.position.y - inY * 74;
-          drawSmartPill(px, py, '💥 壁破壊!', '#ea580c', '#fffbeb', '#ffffff', 112);
+          drawSmartPill(px, py, t('💥 壁破壊!', '💥 WALL BREAK!'), '#ea580c', '#fffbeb', '#ffffff', 112);
         }
       } else {
         // 星バンパー / ミニ柱 / 角ポール の円形ターゲットロック・ハイライト！
@@ -7148,7 +7149,7 @@ export class OhajikiGame {
 
       const warnX = rp.x - Math.cos(rp.angle) * 82;
       const warnY = rp.y - Math.sin(rp.angle) * 82;
-      drawSmartPill(warnX, warnY, '⚠ 落下キケン!', '#e11d48', '#fffbeb', '#ffe047', 128);
+      drawSmartPill(warnX, warnY, t('⚠ 落下キケン!', '⚠ DROP RISK!'), '#e11d48', '#fffbeb', '#ffe047', 128);
     }
 
     // 3. BANK HIT! / DOUBLE BANK! 予告ピル（反射後に敵に当たる時のみ表示！）
@@ -8417,7 +8418,7 @@ export class OhajikiGame {
     ctx.strokeStyle = '#1c103b';
     ctx.lineWidth = 13;
     ctx.fillStyle = playerCol;
-    const msg = `${this.turnCutin.name} のターン！`;
+    const msg = t(`${this.turnCutin.name} のターン！`, `${this.turnCutin.name}'s TURN!`);
     ctx.strokeText(msg, 0, 2, 860);
     ctx.fillText(msg, 0, 2, 860);
     ctx.restore();

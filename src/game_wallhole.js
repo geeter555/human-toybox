@@ -6,6 +6,7 @@ import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { MATCH_PHASES, MatchPhaseMachine, CommandLog, PausableTimers } from './game_core.js';
 import { PixiStageHost } from './pixi_stage.js';
+import { t } from './i18n.js';
 import { WALLHOLE_PIXI_VFX_ASSETS, syncWallHolePixiCamera, renderWallHolePixiVfx } from './pixi_wallhole_vfx.js';
 
 const WALLHOLE_STAGE_ASSETS = {
@@ -2970,8 +2971,8 @@ export class WallHoleGame {
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = isCompact ? 5 : 6.5;
       ctx.fillStyle = '#ffffff';
-      ctx.strokeText('同時ミス延長戦！♡1で仕切り直し!!', 0, isCompact ? 24 : 32);
-      ctx.fillText('同時ミス延長戦！♡1で仕切り直し!!', 0, isCompact ? 24 : 32);
+      ctx.strokeText(t('同時ミス延長戦！♡1で仕切り直し!!', 'DOUBLE MISS! SUDDEN DEATH ♡1!!'), 0, isCompact ? 24 : 32);
+      ctx.fillText(t('同時ミス延長戦！♡1で仕切り直し!!', 'DOUBLE MISS! SUDDEN DEATH ♡1!!'), 0, isCompact ? 24 : 32);
       ctx.restore();
     } else if (el >= seq.readyStart && el < seq.readyEnd) {
       // Phase 3: 仕切り直し READY...（1750..2550ms・前後に完全ブランク余白あり！）

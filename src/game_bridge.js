@@ -6,6 +6,7 @@ import { PTM, createPlanckHumanBody, computeBodyWorldBoundsPx, getHumanLocalComP
 import { TraumaCamera, EASINGS } from './juice.js';
 import { battleShaderFX } from './fx_shader.js';
 import { getTowerStageSpec } from './stage_loader.js';
+import { t } from './i18n.js';
 import { MATCH_PHASES, MatchPhaseMachine, CommandLog, GameEventQueue, PausableTimers } from './game_core.js';
 import { PixiStageHost } from './pixi_stage.js';
 import { TOWER_PIXI_VFX_ASSETS, syncTowerPixiCamera, renderTowerPixiVfx } from './pixi_tower_vfx.js';
@@ -964,7 +965,7 @@ export class KumitaisoBridgeGame {
     const cutinDur = 820;
     const unlockDelay = cutinDur + 40; // ターンカットイン完全消滅後に操作解禁＆カウント開始（非重複徹底！）
     this.turnCutin = {
-      text: `${whoName} のターン！`,
+      text: t(`${whoName} のターン！`, `${whoName}'s TURN!`),
       color: this.turnOwner === 'p1' ? '#00b4ff' : '#ff477e',
       born: now,
       dur: cutinDur
@@ -1931,7 +1932,7 @@ export class KumitaisoBridgeGame {
         ctx.fillText(label, textCenterX, hudTopY + (isCompact ? 22 : 24), textAreaW);
         ctx.font = `800 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
         ctx.fillStyle = isActive ? '#ffe047' : 'rgba(255,255,255,0.75)';
-        ctx.fillText(isActive ? '操作中' : '待機中', textCenterX, hudTopY + (isCompact ? 38 : 41), textAreaW);
+        ctx.fillText(isActive ? t('操作中', 'PLAYING') : t('待機中', 'WAIT'), textCenterX, hudTopY + (isCompact ? 38 : 41), textAreaW);
         ctx.restore();
         return;
       }
@@ -2114,7 +2115,7 @@ export class KumitaisoBridgeGame {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = showActiveBlink ? '#1c103b' : 'rgba(255, 255, 255, 0.80)';
-      ctx.fillText(isActive ? '▶ 操作中' : '待機中', textCx, barY + barH * 0.52, barW - 8);
+      ctx.fillText(isActive ? t('▶ 操作中', '▶ TURN') : t('待機中', 'WAIT'), textCx, barY + barH * 0.52, barW - 8);
       ctx.restore();
       ctx.restore();
     };
@@ -2798,7 +2799,7 @@ export class KumitaisoBridgeGame {
     ctx.fillStyle = '#ffffff';
     const mapLabel = isCompact
       ? (this.overviewZoom ? '全体(戻す)' : '全体図')
-      : (this.overviewZoom ? '全体表示中(戻す)' : '全体図(タップ切替)');
+      : (this.overviewZoom ? t('全体表示中(戻す)', 'FULL VIEW (BACK)') : t('全体図(タップ切替)', 'FULL VIEW'));
     ctx.fillText(mapLabel, mx + mw / 2, my + (isCompact ? 13 : 15.5), mw - 8);
 
     // 内部クリッピング領域（高透過で背後の落下キャラがしっかり透けて見える！）
@@ -2953,8 +2954,8 @@ export class KumitaisoBridgeGame {
       ctx.lineWidth = 8;
       ctx.strokeStyle = '#1c103b';
       ctx.fillStyle = '#ffe047';
-      ctx.strokeText('先攻コイントス!!', cssW / 2, headY);
-      ctx.fillText('先攻コイントス!!', cssW / 2, headY);
+      ctx.strokeText(t('先攻コイントス!!', 'FIRST TURN COIN TOSS!!'), cssW / 2, headY);
+      ctx.fillText(t('先攻コイントス!!', 'FIRST TURN COIN TOSS!!'), cssW / 2, headY);
       ctx.restore();
     }
 
@@ -3032,7 +3033,7 @@ export class KumitaisoBridgeGame {
       ctx.strokeStyle = '#1c103b';
       ctx.lineWidth = 8;
       ctx.fillStyle = winCol;
-      const resTxt = `先攻：${winName}！`;
+      const resTxt = t(`先攻：${winName}！`, `FIRST: ${winName}!`);
       ctx.strokeText(resTxt, 0, 1, cssW - 36);
       ctx.fillText(resTxt, 0, 1, cssW - 36);
       ctx.restore();

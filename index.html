@@ -71,6 +71,7 @@
         <div class="title-top-tools">
           <span class="brand-badge">Ver.1.0</span>
           <div class="top-right-pills">
+            <button id="btn-title-lang" type="button" class="mini-pill lang-top-pill" title="Switch to English" aria-label="Language switch"><span data-i18n-ignore="1">EN</span></button>
             <button id="btn-title-settings" class="mini-pill settings-gear-btn"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>設定</span></button>
           </div>
         </div>
@@ -1626,6 +1627,17 @@
             <small id="sbt-game-tip">クッション壁を壊して場外へ弾き飛ばせ！</small>
           </div>
           <button id="btn-settings-battle-help" type="button" class="mini-pill sbt-help-btn">操作ガイド</button>
+        </div>
+
+        <!-- ⓪ 表示言語切替（日本語 / English） -->
+        <div class="settings-group settings-lang-group">
+          <div class="settings-group-head">
+            <span>言語 / Language</span>
+            <div class="settings-lang-btns" role="group" aria-label="Language">
+              <button id="btn-lang-ja" type="button" class="mini-pill settings-lang-btn" data-i18n-ignore="1">日本語</button>
+              <button id="btn-lang-en" type="button" class="mini-pill settings-lang-btn" data-i18n-ignore="1">English</button>
+            </div>
+          </div>
         </div>
 
         <!-- ① サウンド音量設定（個別スライダー） -->
