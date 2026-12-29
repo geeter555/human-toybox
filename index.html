@@ -687,8 +687,9 @@
             <div class="fighter-header-title-row">
               <span id="detail-fighter-title" class="title-chip">手足バタバタ風車</span>
             </div>
-            <div class="detail-hurt-actions detail-hurt-actions-3">
+            <div class="detail-hurt-actions detail-hurt-actions-4">
               <button id="btn-toggle-hurt-preview" class="mini-pill" type="button">変顔を見る</button>
+              <button id="btn-hurt-edit-deck" class="mini-pill" type="button" title="登録済みの変顔を詳細編集スタジオで細かく仕上げる">変顔編集</button>
               <button id="btn-hurt-cam-deck" class="mini-pill" type="button" title="カメラで変顔を撮影して顔だけ自動抽出">変顔を撮影</button>
               <label class="mini-pill deck-hurt-upload-btn" style="cursor:pointer;" title="変顔写真から顔だけを自動抽出して登録">
                 <input type="file" id="deck-hurt-face-input" accept="image/*" hidden />
@@ -1044,6 +1045,7 @@
               <div class="hurt-face-status-group">
                 <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
                 <span id="hurt-photo-badge" class="hurt-badge">未登録（自動）</span>
+                <button id="btn-edit-hurt-face-cutout" type="button" class="mini-pill hurt-edit-btn hidden" title="変顔を詳細編集スタジオで拡大修正する">詳細編集</button>
                 <button id="btn-clear-hurt-face" type="button" class="mini-pill hurt-clear-btn hidden" aria-label="変顔を解除">×</button>
               </div>
             </div>

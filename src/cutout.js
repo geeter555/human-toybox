@@ -1276,6 +1276,31 @@ export async function extractHurtFaceFromFile(file, outSize = 256) {
   }
 
   const faceCanvas = extractFaceOvalCanvas(sourceForCrop, faceWork, outSize, { segmentedBg });
+  // 詳細編集スタジオの「復元ブラシ」用に、未透過の元写真も全く同じ位置・角度・縮尺で切り出しておく！
+  const faceOrigCanvas = document.createElement('canvas');
+  faceOrigCanvas.width = WORK_SIZE;
+  faceOrigCanvas.height = WORK_SIZE;
+  {
+    const octx = faceOrigCanvas.getContext('2d');
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    const cropHalf = Math.max(20, faceWork.r * HEAD_CROP_HALF_RATIO);
+    const sx = faceWork.x - cropHalf;
+    const sy = faceWork.y - cropHalf;
+    const sSide = cropHalf * 2;
+    const ang = (typeof faceWork.angleDeg === 'number' && Number.isFinite(faceWork.angleDeg))
+      ? Math.max(-35, Math.min(35, faceWork.angleDeg))
+      : 0;
+    if (Math.abs(ang) > 1.5) {
+      octx.save();
+      octx.translate(WORK_SIZE * 0.5, WORK_SIZE * 0.5);
+      octx.rotate((-ang * Math.PI) / 180);
+      octx.drawImage(work, sx, sy, sSide, sSide, -WORK_SIZE * 0.5, -WORK_SIZE * 0.5, WORK_SIZE, WORK_SIZE);
+      octx.restore();
+    } else {
+      octx.drawImage(work, sx, sy, sSide, sSide, 0, 0, WORK_SIZE, WORK_SIZE);
+    }
+  }
   if (sourceForCrop !== work) {
     sourceForCrop.width = 0;
     sourceForCrop.height = 0;
@@ -1284,7 +1309,7 @@ export async function extractHurtFaceFromFile(file, outSize = 256) {
   work.height = 0;
 
   const faceDataUrl = faceCanvas.toDataURL('image/png');
-  return { faceCanvas, faceDataUrl, detectedBy, segmentedBg };
+  return { faceCanvas, faceOrigCanvas, faceDataUrl, detectedBy, segmentedBg };
 }
 
 /**

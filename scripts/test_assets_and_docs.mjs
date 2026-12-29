@@ -291,13 +291,17 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   const hasHurtCamBtns =
     indexHtml.includes('id="btn-hurt-cam-cutout"') &&
     indexHtml.includes('id="btn-hurt-cam-deck"') &&
+    indexHtml.includes('id="btn-edit-hurt-face-cutout"') &&
+    indexHtml.includes('id="btn-hurt-edit-deck"') &&
     indexHtml.includes('id="btn-instant-shutter"') &&
     indexHtml.includes('id="selfie-bust-hint"') &&
     !indexHtml.includes('id="selfie-face-guide"') &&
     mainJs.includes("openLiveCameraModal('hurt-cutout')") &&
-    mainJs.includes("openLiveCameraModal('hurt-deck')");
+    mainJs.includes("openLiveCameraModal('hurt-deck')") &&
+    mainJs.includes('openCutoutHurtFaceInPhotoEditor') &&
+    mainJs.includes('openDeckHurtFaceInPhotoEditor');
   check(
-    'v17.1/v17.2 二重重なり防止(normalizeBounds:false) ＆ 変顔バストアップ撮影・portraitMode顔抽出完備',
+    'v17.1〜v17.4 二重重なり防止 ＆ 変顔カメラ撮影・髪込み首上抽出・変顔詳細編集(作成/デッキ両対応)完備',
     hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns,
     `noNormGuard=${hasNoNormGuard}, portraitFace=${hasPortraitFaceGuard}, hurtCamBtns=${hasHurtCamBtns}`
   );
