@@ -36,7 +36,6 @@
   padding: 8px 10px;
   background: #fff9e6;
   border: 2.5px solid #1c103b;
-  border-left: 6px solid var(--sp-accent, #ff2a5f);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -1427,8 +1426,6 @@ img.is-loading-preview {
   font-size: 0.84rem;
   font-weight: 900;
   color: #1c103b;
-  border-left: 5px solid #e0115f;
-  padding-left: 8px;
   line-height: 1.25;
 }
 .deck-cust-btn-row {
@@ -1630,4 +1627,107 @@ img.is-loading-preview {
   #screen-cutout .cutout-inline-stage .cutout-preview-wrap {
     width: min(100%, 210px);
   }
+}
+
+/* =========================================================================
+   v17.7 ユーモア自動命名・文字数表記・デッキドラフト保存＆ゲーム内確認モーダル
+   ========================================================================= */
+#deck-confirm-modal { z-index: 106; }
+
+.cutout-auto-name-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 2px;
+}
+.auto-pose-name-btn {
+  width: 100%;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  padding: 6px 10px;
+}
+
+.deck-rename-limit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #4f3d7a;
+}
+.deck-rename-count {
+  background: #eef6ff;
+  border: 2px solid #1c103b;
+  border-radius: 999px;
+  padding: 1px 9px;
+  color: #1c103b;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.deck-dirty-banner {
+  background: #fff5cc;
+  border: 2px solid #1c103b;
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #8a3800;
+  text-align: center;
+  line-height: 1.35;
+}
+.detail-save-revert-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 8px;
+  width: 100%;
+  align-items: stretch;
+}
+.detail-revert-btn {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+.detail-save-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.detail-revert-btn:disabled,
+.detail-save-btn:disabled {
+  opacity: 0.42;
+  filter: grayscale(0.45);
+  cursor: not-allowed;
+}
+
+.deck-confirm-card {
+  width: min(92vw, 420px);
+}
+.deck-confirm-msg {
+  margin: 4px 0 8px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #1c103b;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.deck-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 10px;
+  align-items: center;
+}
+.deck-confirm-ok-btn {
+  width: 100%;
+  min-height: 44px;
+  white-space: nowrap;
 }

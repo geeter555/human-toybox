@@ -307,16 +307,30 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes('openHurtChoiceModal') &&
     mainJs.includes('openDeckCustomizeModal');
   const cutoutCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', '05_cutout_deck_latest.css'), 'utf8');
+  const audioJs = fs.readFileSync(path.join(ROOT, 'src', 'audio.js'), 'utf8');
   const hasInlineFlowAndNoWrap =
     indexHtml.includes('id="cutout-body-section"') &&
     indexHtml.includes('id="cutout-hurt-section"') &&
     indexHtml.includes('id="cutout-hurt-stage-col"') &&
     /id="cutout-body-section"[\s\S]*?id="cutout-stage-col"[\s\S]*?id="cutout-hurt-section"/.test(indexHtml) &&
     /#screen-cutout \.capture-btn-grid-2 \.img-btn[\s\S]*?white-space:\s*nowrap/.test(cutoutCss);
+  const hasV177Features =
+    audioJs.includes('BGM_LOOP_CONFIG') &&
+    audioJs.includes('buildSeamlessLoopAudioBuffer') &&
+    indexHtml.includes('id="btn-auto-pose-name"') &&
+    indexHtml.includes('id="deck-rename-count"') &&
+    indexHtml.includes('id="btn-deck-revert"') &&
+    indexHtml.includes('id="btn-deck-save"') &&
+    indexHtml.includes('id="deck-confirm-modal"') &&
+    !indexHtml.includes('id="btn-deck-save-quips"') &&
+    mainJs.includes('SELF_SE_BTN_IDS') &&
+    mainJs.includes('openDeckConfirmModal') &&
+    !mainJs.includes('confirm(`「${target.title}」') &&
+    !/\.detail-sp-type-card\s*\{[^}]*border-left\s*:/i.test(cutoutCss);
   check(
-    'v17.1〜v17.6 二重重なり防止・変顔2択・作成枠内1本道展開＆改行防止・デッキカスタマイズ＆名前変更完備',
-    hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns && hasInlineFlowAndNoWrap,
-    `noNormGuard=${hasNoNormGuard}, portraitFace=${hasPortraitFaceGuard}, hurtCamBtns=${hasHurtCamBtns}, inlineFlowNoWrap=${hasInlineFlowAndNoWrap}`
+    'v17.1〜v17.7 作成枠内展開・BGM案Aループ・ユーモア命名・ドラフト保存＆ゲーム内確認モーダル・枠統一完備',
+    hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns && hasInlineFlowAndNoWrap && hasV177Features,
+    `noNormGuard=${hasNoNormGuard}, portraitFace=${hasPortraitFaceGuard}, hurtCamBtns=${hasHurtCamBtns}, inlineFlowNoWrap=${hasInlineFlowAndNoWrap}, v177=${hasV177Features}`
   );
 }
 

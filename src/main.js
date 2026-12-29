@@ -1461,7 +1461,23 @@ const CANCEL_BTN_IDS = new Set([
   'btn-close-customize-modal',
   'btn-close-ctx-help',
   'btn-close-whatis-modal',
-  'btn-close-ragdoll-layout'
+  'btn-close-ragdoll-layout',
+  'btn-close-hurt-choice',
+  'btn-close-rename-modal',
+  'btn-cancel-rename-modal',
+  'btn-close-deck-customize',
+  'btn-close-deck-confirm',
+  'btn-deck-confirm-cancel'
+]);
+
+// click側で専用SE(confirm/confirm_big/buzz等)を1回だけ鳴らすボタンはpointerdown側のSEを抑止して二重鳴りを完全防止
+const SELF_SE_BTN_IDS = new Set([
+  'btn-detail-rename',
+  'btn-profile-save-username',
+  'btn-deck-save',
+  'btn-deck-revert',
+  'btn-detail-delete',
+  'btn-deck-confirm-ok'
 ]);
 
 function attachSpringButtons() {
@@ -1471,28 +1487,30 @@ function attachSpringButtons() {
       const id = btn.id || '';
       if ((id === 'btn-launch-match' || id === 'btn-launch-match-mobile' || id === 'btn-next-gp') && battleLaunchAnimating) return;
       if (id === 'btn-enter-lobby' && isTitleTransitionPlaying) return;
-      if (BIG_CONFIRM_IDS.has(id)) {
-        playSE('confirm_big', 0.88);
-      } else if (CANCEL_BTN_IDS.has(id)) {
-        playSE('cancel', 0.86);
-      } else if (
-        btn.classList.contains('playmode-tab') ||
-        btn.classList.contains('win-opt-btn') ||
-        btn.classList.contains('density-opt-btn') ||
-        btn.classList.contains('turnmode-opt-btn') ||
-        btn.classList.contains('happening-opt-btn') ||
-        btn.classList.contains('chaos-opt-btn') ||
-        btn.classList.contains('quip-preset-btn') ||
-        btn.classList.contains('face-censor-btn') ||
-        btn.classList.contains('slot-tab') ||
-        btn.classList.contains('shape-btn') ||
-        btn.classList.contains('angle-btn') ||
-        btn.classList.contains('bg-swatch') ||
-        btn.classList.contains('share-type-tab')
-      ) {
-        playSE('cursor', 0.78);
-      } else {
-        playSE('pop', 0.76);
+      if (!SELF_SE_BTN_IDS.has(id)) {
+        if (BIG_CONFIRM_IDS.has(id)) {
+          playSE('confirm_big', 0.88);
+        } else if (CANCEL_BTN_IDS.has(id)) {
+          playSE('cancel', 0.86);
+        } else if (
+          btn.classList.contains('playmode-tab') ||
+          btn.classList.contains('win-opt-btn') ||
+          btn.classList.contains('density-opt-btn') ||
+          btn.classList.contains('turnmode-opt-btn') ||
+          btn.classList.contains('happening-opt-btn') ||
+          btn.classList.contains('chaos-opt-btn') ||
+          btn.classList.contains('quip-preset-btn') ||
+          btn.classList.contains('face-censor-btn') ||
+          btn.classList.contains('slot-tab') ||
+          btn.classList.contains('shape-btn') ||
+          btn.classList.contains('angle-btn') ||
+          btn.classList.contains('bg-swatch') ||
+          btn.classList.contains('share-type-tab')
+        ) {
+          playSE('cursor', 0.78);
+        } else {
+          playSE('pop', 0.76);
+        }
       }
       gsap.fromTo(btn, { scale: 0.94 }, { scale: 1, duration: 0.38, ease: 'elastic.out(1.2, 0.45)' });
     });
@@ -1665,7 +1683,7 @@ const p2p = new P2PRoomManager({
       'share-modal', 'settings-modal', 'guide-modal', 'context-help-modal',
       'ragdoll-layout-editor-modal', 'quit-match-confirm-modal', 'customize-modal',
       'what-is-game-modal', 'selfie-timer-modal', 'fourkoma-modal',
-      'hurt-choice-modal', 'deck-rename-modal', 'deck-customize-modal'
+      'hurt-choice-modal', 'deck-rename-modal', 'deck-customize-modal', 'deck-confirm-modal'
     ].forEach((mid) => document.getElementById(mid)?.classList.add('hidden'));
     playMode = 'multi';
     selectedGame = mode;
@@ -2053,16 +2071,13 @@ function stopSelfieCameraStream() {
 
 document.getElementById('btn-open-timer-cam')?.addEventListener('click', () => openLiveCameraModal('body'));
 document.getElementById('btn-body-cam-cutout')?.addEventListener('click', () => {
-  playSE('pop', 0.78);
   openLiveCameraModal('body');
 });
 document.getElementById('btn-hurt-cam-cutout')?.addEventListener('click', () => {
-  playSE('pop', 0.78);
   openLiveCameraModal('hurt-cutout');
 });
 document.getElementById('btn-hurt-cam-deck')?.addEventListener('click', () => {
   closeDeckCustomizeModal();
-  playSE('pop', 0.78);
   openLiveCameraModal('hurt-deck');
 });
 
@@ -2095,7 +2110,6 @@ document.getElementById('btn-hurt-choice-auto')?.addEventListener('click', async
   if (!pendingHurtChoice) return;
   const { file, targetMode } = pendingHurtChoice;
   closeHurtChoiceModal();
-  playSE('pop', 0.8);
   if (targetMode === 'deck') {
     await applyDeckHurtFaceFile(file);
   } else {
@@ -2107,7 +2121,6 @@ document.getElementById('btn-hurt-choice-manual')?.addEventListener('click', asy
   const { file, targetMode } = pendingHurtChoice;
   closeHurtChoiceModal();
   closeDeckCustomizeModal();
-  playSE('pop', 0.8);
   await openManualHurtPhotoInEditor(file, targetMode);
 });
 
@@ -4052,8 +4065,146 @@ document.getElementById('btn-prep-online')?.addEventListener('click', () => {
 });
 
 // =========================================================
-// デッキ一覧画面 (#screen-deck) ＋ 白フチあとから変更機能
+// デッキ一覧画面 (#screen-deck) ＋ ドラフト編集（元に戻す／変更を保存）＆ゲーム内確認モーダル
 // =========================================================
+const deckSavedSnapshots = new Map(); // fighterId -> deep snapshot before unsaved edits
+const deckDirtyIds = new Set();       // fighterId with pending unsaved changes
+let pendingDeckConfirmCb = null;
+
+function snapshotFighterForDeck(f) {
+  if (!f) return null;
+  return {
+    title: f.title,
+    dataUrl: f.dataUrl,
+    img: f.img || null,
+    canvas: f.canvas || null,
+    cleanDataUrl: f.cleanDataUrl,
+    cleanImg: f.cleanImg || null,
+    cleanCanvas: f.cleanCanvas || null,
+    hurtDataUrl: f.hurtDataUrl || null,
+    hurtImg: f.hurtImg || null,
+    hurtCanvas: f.hurtCanvas || null,
+    cleanHurtDataUrl: f.cleanHurtDataUrl || null,
+    cleanHurtImg: f.cleanHurtImg || null,
+    cleanHurtCanvas: f.cleanHurtCanvas || null,
+    stats: f.stats ? { ...f.stats } : null,
+    hull: Array.isArray(f.hull) ? f.hull.map((pt) => ({ ...pt })) : null,
+    poseReason: f.poseReason,
+    faceBox: f.faceBox ? { ...f.faceBox } : null,
+    censorMeta: f.censorMeta ? { ...f.censorMeta } : null,
+    quips: f.quips ? { ...f.quips } : null,
+    actionDataUrls: f.actionDataUrls ? { ...f.actionDataUrls } : {},
+    actionImgs: f.actionImgs ? { ...f.actionImgs } : {}
+  };
+}
+
+function restoreFighterFromSnapshot(target, snap) {
+  if (!target || !snap) return;
+  target.title = snap.title;
+  target.dataUrl = snap.dataUrl;
+  target.img = snap.img;
+  target.canvas = snap.canvas;
+  target.cleanDataUrl = snap.cleanDataUrl;
+  target.cleanImg = snap.cleanImg;
+  target.cleanCanvas = snap.cleanCanvas;
+  target.hurtDataUrl = snap.hurtDataUrl;
+  target.hurtImg = snap.hurtImg;
+  target.hurtCanvas = snap.hurtCanvas;
+  target.cleanHurtDataUrl = snap.cleanHurtDataUrl;
+  target.cleanHurtImg = snap.cleanHurtImg;
+  target.cleanHurtCanvas = snap.cleanHurtCanvas;
+  target.stats = snap.stats ? { ...snap.stats } : target.stats;
+  target.hull = Array.isArray(snap.hull) ? snap.hull.map((pt) => ({ ...pt })) : target.hull;
+  target.poseReason = snap.poseReason;
+  target.faceBox = snap.faceBox ? { ...snap.faceBox } : null;
+  target.censorMeta = snap.censorMeta ? { ...snap.censorMeta } : null;
+  target.quips = snap.quips ? { ...snap.quips } : null;
+  target.actionDataUrls = snap.actionDataUrls ? { ...snap.actionDataUrls } : {};
+  target.actionImgs = snap.actionImgs ? { ...snap.actionImgs } : {};
+}
+
+function ensureDeckBaseline(target) {
+  if (!target || !target.id) return;
+  if (!deckSavedSnapshots.has(target.id)) {
+    deckSavedSnapshots.set(target.id, snapshotFighterForDeck(target));
+  }
+}
+
+function isCurrentDeckFighterDirty() {
+  const target = deck[detailIdx];
+  return Boolean(target && target.id && deckDirtyIds.has(target.id));
+}
+
+function syncDeckDirtyUI() {
+  const dirty = isCurrentDeckFighterDirty();
+  const banner = document.getElementById('deck-dirty-banner');
+  const revertBtn = document.getElementById('btn-deck-revert');
+  const saveBtn = document.getElementById('btn-deck-save');
+  if (banner) banner.classList.toggle('hidden', !dirty);
+  if (revertBtn) revertBtn.disabled = !dirty;
+  if (saveBtn) saveBtn.disabled = !dirty;
+}
+
+function markDeckTargetDirty(target) {
+  if (!target || !target.id) return;
+  deckDirtyIds.add(target.id);
+  syncDeckDirtyUI();
+}
+
+function openDeckConfirmModal({ title = '確認', message = '本当に実行しますか？', okLabel = '実行する', okTone = 'pink', onConfirm = null }) {
+  const modal = document.getElementById('deck-confirm-modal');
+  const titleEl = document.getElementById('deck-confirm-title');
+  const msgEl = document.getElementById('deck-confirm-msg');
+  const okBtn = document.getElementById('btn-deck-confirm-ok');
+  const okLbl = document.getElementById('deck-confirm-ok-label');
+  if (titleEl) titleEl.textContent = title;
+  if (msgEl) msgEl.textContent = message;
+  if (okLbl) okLbl.textContent = okLabel;
+  if (okBtn) {
+    okBtn.classList.remove('btn-pink', 'btn-green', 'btn-orange', 'btn-blue');
+    okBtn.classList.add(okTone === 'green' ? 'btn-green' : (okTone === 'orange' ? 'btn-orange' : 'btn-pink'));
+  }
+  pendingDeckConfirmCb = typeof onConfirm === 'function' ? onConfirm : null;
+  modal?.classList.remove('hidden');
+}
+
+function closeDeckConfirmModal() {
+  pendingDeckConfirmCb = null;
+  document.getElementById('deck-confirm-modal')?.classList.add('hidden');
+}
+
+function guardUnsavedDeckNavigation(onProceed) {
+  const target = deck[detailIdx];
+  if (!target || !deckDirtyIds.has(target.id)) {
+    onProceed();
+    return;
+  }
+  openDeckConfirmModal({
+    title: '未保存の変更があります',
+    message: `「${target.title}」の変更がまだ保存されていません。\n変更を破棄して移動してもよろしいですか？`,
+    okLabel: '破棄して移動',
+    okTone: 'pink',
+    onConfirm: () => {
+      const snap = deckSavedSnapshots.get(target.id);
+      if (snap) restoreFighterFromSnapshot(target, snap);
+      deckDirtyIds.delete(target.id);
+      showingHurtPreview = false;
+      onProceed();
+    }
+  });
+}
+
+document.getElementById('btn-close-deck-confirm')?.addEventListener('click', closeDeckConfirmModal);
+document.getElementById('btn-deck-confirm-cancel')?.addEventListener('click', closeDeckConfirmModal);
+document.getElementById('deck-confirm-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'deck-confirm-modal') closeDeckConfirmModal();
+});
+document.getElementById('btn-deck-confirm-ok')?.addEventListener('click', async () => {
+  const cb = pendingDeckConfirmCb;
+  closeDeckConfirmModal();
+  if (cb) await cb();
+});
+
 function renderFullDeckScreen() {
   document.getElementById('btn-deck-return-game')?.classList.toggle('hidden', returnScreenFromDeck !== 'screen-game-prep');
   if (detailIdx >= deck.length) detailIdx = 0;
@@ -4071,11 +4222,14 @@ function renderFullDeckScreen() {
     card.appendChild(thumb);
     card.appendChild(sm);
     card.addEventListener('click', () => {
-      detailIdx = idx;
-      p1Idx = idx;
-      showingHurtPreview = false;
-      playSE('cursor', 0.78);
-      renderFullDeckScreen();
+      if (idx === detailIdx) return;
+      guardUnsavedDeckNavigation(() => {
+        detailIdx = idx;
+        p1Idx = idx;
+        showingHurtPreview = false;
+        playSE('cursor', 0.78);
+        renderFullDeckScreen();
+      });
     });
     grid.appendChild(card);
   });
@@ -4086,8 +4240,10 @@ function renderFullDeckScreen() {
     const titleEl = document.getElementById('detail-fighter-title');
     if (titleEl) titleEl.textContent = '読み込み中...';
     if (detailImg) detailImg.classList.add('is-loading-preview');
+    syncDeckDirtyUI();
     return;
   }
+  ensureDeckBaseline(target);
   if (target) {
     document.getElementById('detail-fighter-title').textContent = target.title;
     document.getElementById('detail-rename-input').value = target.title;
@@ -4139,52 +4295,101 @@ function renderFullDeckScreen() {
       showingHurtPreview ? '通常に戻す' : (hasHurt ? '変顔を見る' : '変顔未登録');
     const hurtEditBtn = document.getElementById('btn-hurt-edit-deck');
     if (hurtEditBtn) hurtEditBtn.disabled = !hasHurt;
+    syncDeckDirtyUI();
   }
 }
 
-async function persistCurrentDetailQuips(toastMsg = '一言吹き出しを保存しました！') {
+function applyDraftDetailQuips() {
   const target = deck[detailIdx];
   if (!target) return;
+  ensureDeckBaseline(target);
   target.quips = sanitizeFighterQuips({
     icon: target.quips?.icon || '💢',
-    attack: document.getElementById('deck-quip-attack').value,
-    hit: document.getElementById('deck-quip-hit').value,
-    fall: document.getElementById('deck-quip-fall').value
+    attack: document.getElementById('deck-quip-attack')?.value ?? '',
+    hit: document.getElementById('deck-quip-hit')?.value ?? '',
+    fall: document.getElementById('deck-quip-fall')?.value ?? ''
   }, detailIdx);
-  document.getElementById('deck-quip-attack').value = target.quips.attack;
-  document.getElementById('deck-quip-hit').value = target.quips.hit;
-  document.getElementById('deck-quip-fall').value = target.quips.fall;
-  await saveDeck(deck);
-  if (p2p.isOnline() && detailIdx === p1Idx) {
-    p2p.sendFighter(getP1Fighter(), userNames.p1);
-  }
-  if (toastMsg) showShareToast(toastMsg);
+  markDeckTargetDirty(target);
 }
 
-document.getElementById('btn-deck-save-quips').addEventListener('click', async () => {
-  await persistCurrentDetailQuips('このキャラの一言吹き出しを保存しました！');
+['deck-quip-attack', 'deck-quip-hit', 'deck-quip-fall'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('input', () => {
+    applyDraftDetailQuips();
+  });
 });
 
-['deck-quip-attack', 'deck-quip-hit', 'deck-quip-fall'].forEach((id) => {
-  document.getElementById(id)?.addEventListener('change', () => {
-    persistCurrentDetailQuips('');
+document.getElementById('btn-deck-revert')?.addEventListener('click', () => {
+  const target = deck[detailIdx];
+  if (!target || !deckDirtyIds.has(target.id)) return;
+  playSE('pop', 0.76);
+  openDeckConfirmModal({
+    title: '変更を元に戻す',
+    message: `「${target.title}」の未保存の編集内容をすべて破棄し、保存前の状態へ戻しますか？`,
+    okLabel: '元に戻す',
+    okTone: 'pink',
+    onConfirm: () => {
+      const snap = deckSavedSnapshots.get(target.id);
+      if (snap) restoreFighterFromSnapshot(target, snap);
+      deckDirtyIds.delete(target.id);
+      showingHurtPreview = false;
+      renderFullDeckScreen();
+      playSE('cancel', 0.85);
+      showShareToast(`「${target.title}」を編集前の状態に戻しました！`);
+    }
+  });
+});
+
+document.getElementById('btn-deck-save')?.addEventListener('click', () => {
+  const target = deck[detailIdx];
+  if (!target || !deckDirtyIds.has(target.id)) return;
+  playSE('pop', 0.76);
+  openDeckConfirmModal({
+    title: '変更を保存する',
+    message: `「${target.title}」への編集内容を上書き保存しますか？`,
+    okLabel: '保存する',
+    okTone: 'green',
+    onConfirm: async () => {
+      target.quips = sanitizeFighterQuips({
+        icon: target.quips?.icon || '💢',
+        attack: document.getElementById('deck-quip-attack')?.value ?? target.quips?.attack ?? '',
+        hit: document.getElementById('deck-quip-hit')?.value ?? target.quips?.hit ?? '',
+        fall: document.getElementById('deck-quip-fall')?.value ?? target.quips?.fall ?? ''
+      }, detailIdx);
+      deckSavedSnapshots.set(target.id, snapshotFighterForDeck(target));
+      deckDirtyIds.delete(target.id);
+      syncDeckDirtyUI();
+      playSE('confirm_big', 0.88);
+      showShareToast(`「${target.title}」の変更を保存しました！`);
+      try {
+        await saveDeck(deck);
+        if (p2p.isOnline() && detailIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+      } catch (err) {
+        console.warn('[DeckSave]', err);
+      }
+    }
   });
 });
 
 document.getElementById('btn-deck-back').addEventListener('click', () => {
-  returnScreenFromDeck = 'screen-lobby';
-  updateLobbyCounts();
-  showScreen('screen-lobby');
+  guardUnsavedDeckNavigation(() => {
+    returnScreenFromDeck = 'screen-lobby';
+    updateLobbyCounts();
+    showScreen('screen-lobby');
+  });
 });
 document.getElementById('btn-deck-return-game')?.addEventListener('click', () => {
-  returnScreenFromDeck = 'screen-lobby';
-  updateLobbyCounts();
-  renderGamePrepScreen();
-  showScreen('screen-game-prep');
+  guardUnsavedDeckNavigation(() => {
+    returnScreenFromDeck = 'screen-lobby';
+    updateLobbyCounts();
+    renderGamePrepScreen();
+    showScreen('screen-game-prep');
+  });
 });
 document.getElementById('btn-deck-add-photo')?.addEventListener('click', () => {
-  returnScreenFromCutout = 'screen-deck';
-  openCutoutEditor();
+  guardUnsavedDeckNavigation(() => {
+    returnScreenFromCutout = 'screen-deck';
+    openCutoutEditor();
+  });
 });
 document.getElementById('btn-toggle-hurt-preview').addEventListener('click', () => {
   const target = deck[detailIdx];
@@ -4240,6 +4445,7 @@ async function applyDeckHurtFaceFile(file) {
       censorMeta: target.censorMeta || null
     });
     finalHurtCanvas.width = 0; finalHurtCanvas.height = 0;
+    ensureDeckBaseline(target);
     target.hurtDataUrl = tempBuilt.dataUrl;
     target.hurtImg = tempBuilt.img;
     target.hurtCanvas = tempBuilt.canvas;
@@ -4248,11 +4454,10 @@ async function applyDeckHurtFaceFile(file) {
     target.cleanHurtCanvas = tempBuilt.cleanCanvas;
 
     showingHurtPreview = true;
-    await saveDeck(deck);
-    if (p2p.isOnline() && detailIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+    markDeckTargetDirty(target);
     renderFullDeckScreen();
     playSE('confirm', 0.85);
-    showShareToast(`「${target.title}」の変顔（顔だけ）を登録しました！`);
+    showShareToast(`「${target.title}」の変顔を反映しました！（下の「変更を保存」で確定）`);
   } catch (_) {
     playSE('buzz', 0.85);
     showShareToast('変顔の読み込みに失敗しました。顔がはっきり写った写真でお試しください！');
@@ -4269,17 +4474,24 @@ document.getElementById('deck-hurt-face-input')?.addEventListener('change', (e) 
 });
 document.getElementById('btn-hurt-edit-deck')?.addEventListener('click', () => {
   closeDeckCustomizeModal();
-  playSE('pop', 0.8);
   openDeckHurtFaceInPhotoEditor(detailIdx);
 });
 
-// デッキ：名前変更ポップアップ
+// デッキ：名前変更ポップアップ（最大12文字表記＆リアルタイムカウンター付き・ドラフト反映）
+function syncDeckRenameCounter() {
+  const inp = document.getElementById('detail-rename-input');
+  const cnt = document.getElementById('deck-rename-count');
+  if (cnt && inp) {
+    cnt.textContent = `${inp.value.length} / 12文字`;
+  }
+}
 function openDeckRenameModal() {
   const target = deck[detailIdx];
   if (!target) return;
   const modal = document.getElementById('deck-rename-modal');
   const inp = document.getElementById('detail-rename-input');
   if (inp) inp.value = target.title || '';
+  syncDeckRenameCounter();
   modal?.classList.remove('hidden');
   setTimeout(() => {
     if (inp) { inp.focus(); inp.select(); }
@@ -4288,27 +4500,28 @@ function openDeckRenameModal() {
 function closeDeckRenameModal() {
   document.getElementById('deck-rename-modal')?.classList.add('hidden');
 }
-async function confirmDeckRename() {
+function confirmDeckRename() {
   const target = deck[detailIdx];
   const val = document.getElementById('detail-rename-input')?.value?.trim();
   if (!target || !val) {
+    playSE('buzz', 0.72);
     showShareToast('キャラ名を入力してください！');
     return;
   }
-  target.title = val;
+  const changed = target.title !== val;
+  if (changed) {
+    ensureDeckBaseline(target);
+    target.title = val;
+    markDeckTargetDirty(target);
+  }
   closeDeckRenameModal();
   renderFullDeckScreen();
   playSE('confirm', 0.8);
-  showShareToast(`キャラ名を「${val}」に変更しました！`);
-  try {
-    await saveDeck(deck);
-    if (p2p.isOnline() && detailIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
-  } catch (err) {
-    console.warn('confirmDeckRename saveDeck error:', err);
-  }
+  showShareToast(changed
+    ? `キャラ名を「${val}」に変更しました！（下の「変更を保存」で確定）`
+    : `キャラ名は「${val}」のままです`);
 }
 document.getElementById('btn-open-rename-modal')?.addEventListener('click', () => {
-  playSE('pop', 0.78);
   openDeckRenameModal();
 });
 document.getElementById('btn-close-rename-modal')?.addEventListener('click', closeDeckRenameModal);
@@ -4317,6 +4530,7 @@ document.getElementById('deck-rename-modal')?.addEventListener('click', (e) => {
   if (e.target.id === 'deck-rename-modal') closeDeckRenameModal();
 });
 document.getElementById('btn-detail-rename')?.addEventListener('click', confirmDeckRename);
+document.getElementById('detail-rename-input')?.addEventListener('input', syncDeckRenameCounter);
 document.getElementById('detail-rename-input')?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
@@ -4343,7 +4557,6 @@ function closeDeckCustomizeModal() {
   document.getElementById('deck-customize-modal')?.classList.add('hidden');
 }
 document.getElementById('btn-open-deck-customize')?.addEventListener('click', () => {
-  playSE('pop', 0.8);
   openDeckCustomizeModal();
 });
 document.getElementById('btn-close-deck-customize')?.addEventListener('click', closeDeckCustomizeModal);
@@ -4352,12 +4565,10 @@ document.getElementById('deck-customize-modal')?.addEventListener('click', (e) =
 });
 document.getElementById('btn-cust-body-edit')?.addEventListener('click', () => {
   closeDeckCustomizeModal();
-  playSE('pop', 0.8);
   openDeckBodyInPhotoEditor(detailIdx);
 });
 document.getElementById('btn-cust-body-recam')?.addEventListener('click', () => {
   closeDeckCustomizeModal();
-  playSE('pop', 0.8);
   openLiveCameraModal('body-deck');
 });
 document.getElementById('deck-body-photo-input')?.addEventListener('change', async (e) => {
@@ -4406,6 +4617,7 @@ async function applyDeckBodyPhotoFile(file) {
     if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
     if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
 
+    ensureDeckBaseline(target);
     target.dataUrl = built.dataUrl;
     target.img = built.img;
     target.canvas = built.canvas;
@@ -4417,11 +4629,10 @@ async function applyDeckBodyPhotoFile(file) {
     target.poseReason = built.poseReason;
     target.faceBox = built.faceBox;
     showingHurtPreview = false;
-    await saveDeck(deck);
-    if (p2p.isOnline() && detailIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+    markDeckTargetDirty(target);
     renderFullDeckScreen();
     playSE('confirm', 0.85);
-    showShareToast(`「${target.title}」の全身写真を更新しました！`);
+    showShareToast(`「${target.title}」の全身写真を反映しました！（下の「変更を保存」で確定）`);
   } catch (err) {
     console.warn('[ApplyDeckBodyPhoto]', err);
     playSE('buzz', 0.85);
@@ -4680,14 +4891,15 @@ async function applyDeckActionPoseFile(actKey, file) {
     const sticker = await buildActionPoseSticker(res.cutCanvas, currentEditorBorderOpts());
     if (res.originalCanvas) { res.originalCanvas.width = 0; res.originalCanvas.height = 0; }
     if (res.cutCanvas) { res.cutCanvas.width = 0; res.cutCanvas.height = 0; }
+    ensureDeckBaseline(target);
     if (!target.actionDataUrls) target.actionDataUrls = {};
     if (!target.actionImgs) target.actionImgs = {};
     target.actionDataUrls[actKey] = sticker.dataUrl;
     target.actionImgs[actKey] = sticker.img;
-    await saveDeck(deck);
+    markDeckTargetDirty(target);
     renderFullDeckScreen();
     playSE('confirm', 0.8);
-    showShareToast(`「${target.title}」の【${label}】技ポーズを登録しました！`);
+    showShareToast(`【${label}】技ポーズを反映しました！（下の「変更を保存」で確定）`);
   } catch (err) {
     console.warn('[ActionPoseUpload]', err);
     showShareToast('技ポーズの切り抜きに失敗しました。別の写真でお試しください。');
@@ -4702,13 +4914,11 @@ ACTION_POSE_KEYS.forEach((actKey) => {
 
   editBtn?.addEventListener('click', () => {
     closeDeckCustomizeModal();
-    playSE('pop', 0.8);
     openActionPoseInPhotoEditor(detailIdx, actKey);
   });
 
   camBtn?.addEventListener('click', () => {
     closeDeckCustomizeModal();
-    playSE('pop', 0.8);
     openLiveCameraModal(`act-deck:${actKey}`);
   });
 
@@ -4720,31 +4930,50 @@ ACTION_POSE_KEYS.forEach((actKey) => {
     await applyDeckActionPoseFile(actKey, file);
   });
 
-  clearBtn?.addEventListener('click', async () => {
+  clearBtn?.addEventListener('click', () => {
     const target = deck[detailIdx];
     if (!target || !target.actionDataUrls?.[actKey]) return;
+    ensureDeckBaseline(target);
     delete target.actionDataUrls[actKey];
     if (target.actionImgs) delete target.actionImgs[actKey];
-    await saveDeck(deck);
+    markDeckTargetDirty(target);
     renderFullDeckScreen();
     clearBtn.disabled = true;
-    showShareToast(`【${ACTION_POSE_LABELS[actKey]}】技ポーズを解除（自動変形に戻しました）`);
+    showShareToast(`【${ACTION_POSE_LABELS[actKey]}】技ポーズを解除しました（下の「変更を保存」で確定）`);
   });
 });
-document.getElementById('btn-detail-delete').addEventListener('click', async () => {
+document.getElementById('btn-detail-delete').addEventListener('click', () => {
   if (deck.length <= 1) {
-    alert('デッキには最低1体のキャラが必要です。');
+    playSE('buzz', 0.72);
+    showShareToast('デッキには最低1体のキャラが必要です！');
     return;
   }
   const target = deck[detailIdx];
-  if (confirm(`「${target.title}」をデッキから削除しますか？`)) {
-    deck.splice(detailIdx, 1);
-    detailIdx = 0;
-    p1Idx = 0;
-    p2Idx = Math.min(1, deck.length - 1);
-    await saveDeck(deck);
-    renderFullDeckScreen();
-  }
+  if (!target) return;
+  playSE('pop', 0.76);
+  openDeckConfirmModal({
+    title: 'キャラを削除する',
+    message: `「${target.title}」をマイキャラデッキから完全に削除しますか？\n（この操作は元に戻せません）`,
+    okLabel: '削除する',
+    okTone: 'pink',
+    onConfirm: async () => {
+      deckSavedSnapshots.delete(target.id);
+      deckDirtyIds.delete(target.id);
+      deck.splice(detailIdx, 1);
+      detailIdx = 0;
+      p1Idx = 0;
+      p2Idx = Math.min(1, deck.length - 1);
+      showingHurtPreview = false;
+      renderFullDeckScreen();
+      playSE('cancel', 0.86);
+      showShareToast(`「${target.title}」をデッキから削除しました`);
+      try {
+        await saveDeck(deck);
+      } catch (err) {
+        console.warn('[DeleteFighter]', err);
+      }
+    }
+  });
 });
 
 document.getElementById('btn-export-deck').addEventListener('click', () => exportDeckAsPack(deck));
@@ -5127,6 +5356,7 @@ async function closePhotoEditorStudio(applyChanges = true) {
               censorMeta: target.censorMeta || null
             });
             finalHurtCanvas.width = 0; finalHurtCanvas.height = 0;
+            ensureDeckBaseline(target);
             target.hurtDataUrl = tempBuilt.dataUrl;
             target.hurtImg = tempBuilt.img;
             target.hurtCanvas = tempBuilt.canvas;
@@ -5134,10 +5364,9 @@ async function closePhotoEditorStudio(applyChanges = true) {
             target.cleanHurtImg = tempBuilt.cleanImg;
             target.cleanHurtCanvas = tempBuilt.cleanCanvas;
             showingHurtPreview = true;
-            await saveDeck(deck);
-            if (p2p.isOnline() && hCtx.fighterIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+            markDeckTargetDirty(target);
             playSE('confirm', 0.85);
-            showShareToast(`「${target.title}」の手動編集変顔を合成して保存しました！`);
+            showShareToast(`「${target.title}」の手動編集変顔を反映しました！（下の「変更を保存」で確定）`);
           }
         }
       }
@@ -5166,6 +5395,7 @@ async function closePhotoEditorStudio(applyChanges = true) {
             censorMeta: hasFaceCensor ? { ...faceCensorState } : (target.censorMeta || null)
           });
           if (finalSrc !== cutoutCanvas) { finalSrc.width = 0; finalSrc.height = 0; }
+          ensureDeckBaseline(target);
           target.dataUrl = built.dataUrl;
           target.img = built.img;
           target.canvas = built.canvas;
@@ -5178,10 +5408,9 @@ async function closePhotoEditorStudio(applyChanges = true) {
           target.faceBox = built.faceBox;
           if (hasFaceCensor) target.censorMeta = { ...faceCensorState };
           showingHurtPreview = false;
-          await saveDeck(deck);
-          if (p2p.isOnline() && hCtx.fighterIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+          markDeckTargetDirty(target);
           playSE('confirm', 0.85);
-          showShareToast(`「${target.title}」の全身詳細編集を保存しました！`);
+          showShareToast(`「${target.title}」の全身編集を反映しました！（下の「変更を保存」で確定）`);
         }
       }
       renderFullDeckScreen();
@@ -5204,6 +5433,7 @@ async function closePhotoEditorStudio(applyChanges = true) {
           if (finalSrc !== cutoutCanvas) {
             finalSrc.width = 0; finalSrc.height = 0;
           }
+          ensureDeckBaseline(target);
           target.hurtDataUrl = tempBuilt.dataUrl;
           target.hurtImg = tempBuilt.img;
           target.hurtCanvas = tempBuilt.canvas;
@@ -5211,10 +5441,9 @@ async function closePhotoEditorStudio(applyChanges = true) {
           target.cleanHurtImg = tempBuilt.cleanImg;
           target.cleanHurtCanvas = tempBuilt.cleanCanvas;
           showingHurtPreview = true;
-          await saveDeck(deck);
-          if (p2p.isOnline() && hCtx.fighterIdx === p1Idx) p2p.sendFighter(getP1Fighter(), userNames.p1);
+          markDeckTargetDirty(target);
           playSE('confirm', 0.85);
-          showShareToast(`「${target.title}」の変顔を詳細編集して保存しました！`);
+          showShareToast(`「${target.title}」の変顔詳細編集を反映しました！（下の「変更を保存」で確定）`);
         }
       }
       renderFullDeckScreen();
@@ -5223,7 +5452,7 @@ async function closePhotoEditorStudio(applyChanges = true) {
     }
   }
 
-  // 格ゲー技ポーズの詳細編集モードから戻る場合は、編集結果を該当スロットへ直接保存してデッキ画面へ復帰！
+  // 格ゲー技ポーズの詳細編集モードから戻る場合は、ドラフト反映してデッキ画面へ復帰（「変更を保存」で確定）
   if (actionPoseEditContext) {
     const ctxInfo = actionPoseEditContext;
     actionPoseEditContext = null;
@@ -5238,12 +5467,13 @@ async function closePhotoEditorStudio(applyChanges = true) {
         if (finalSrc !== cutoutCanvas) {
           finalSrc.width = 0; finalSrc.height = 0;
         }
+        ensureDeckBaseline(target);
         if (!target.actionDataUrls) target.actionDataUrls = {};
         if (!target.actionImgs) target.actionImgs = {};
         target.actionDataUrls[ctxInfo.actKey] = sticker.dataUrl;
         target.actionImgs[ctxInfo.actKey] = sticker.img;
-        await saveDeck(deck);
-        showShareToast(`「${target.title}」の【${ACTION_POSE_LABELS[ctxInfo.actKey] || ctxInfo.actKey}】技ポーズを保存しました！`);
+        markDeckTargetDirty(target);
+        showShareToast(`【${ACTION_POSE_LABELS[ctxInfo.actKey] || ctxInfo.actKey}】技ポーズを反映しました！（下の「変更を保存」で確定）`);
       }
     }
     renderFullDeckScreen();
@@ -5836,7 +6066,77 @@ document.getElementById('btn-apply-gacha-name').addEventListener('click', () => 
   const picked = POSE_GACHA_LIST[currentGachaIdx] || POSE_GACHA_LIST[0];
   const nameInput = document.getElementById('fighter-custom-name');
   nameInput.value = picked.nick;
+  refreshLiveBorderAndStats();
   showShareToast(`キャラ名に「${picked.nick}」をセットしました！`);
+});
+
+// 写真ポーズからバカっぽいユーモアあふれる名前を自動生成（全種最大12文字以内）
+const FUNNY_POSE_NAME_POOLS = {
+  power: [
+    '顔面フルスイング番長', '理不尽ラリアット課長', '全力ゲンコツおじさん',
+    '必殺チョップ職人', '気合いの空振り大将', '突撃！脳筋ミサイル',
+    '破壊神たけし系', '熱血メガトン先輩', '張り手連打マシーン',
+    '暴走ダイナマイト君', 'ど根性アッパー太郎', '伝説の鉄拳サラリー',
+    'パワー系うっかりさん', '無敵の肘鉄マスター'
+  ],
+  weight: [
+    'テコでも動かん岩男', 'どすこい不動産王', '重力に愛されすぎた人',
+    '床ぶち抜き親方', '鋼鉄の腰おろし番長', '絶対どかない文鎮',
+    '座布団クラッシャー', '重戦車おもち太郎', '踏ん張り限界突破丸',
+    '人間テトラポッド', '土俵のラスボス感', 'どっしり貫禄センパイ',
+    '不動明王ごっこ', '地球を押し下げる者'
+  ],
+  speed: [
+    'マッハ割り込み太郎', '音速の帰宅部エース', '電光石火のすっぽん',
+    '風切るスリム棒人間', '残像だけ置いてく男', '超特急！遅刻ギリギリ',
+    'ツッコミ待ち弾丸野郎', 'シュッと消える忍者風', '爆速ペンシルミサイル',
+    '光速の早弁マスター', '直立ロケット野郎', '秒速5センチの暴走',
+    'すれ違いざまの怪人', '空気抵抗ゼロ人間'
+  ],
+  spin: [
+    '手足バタバタ風車', '人間プロペラ大暴走', 'ぐるぐる洗濯機先輩',
+    '遠心力で脳みそシェイク', '大の字トルネード男', '回転寿司の最終兵器',
+    '暴れヒトデ特攻隊', 'うっかり大回転太郎', '荒ぶるバンザイ旋風',
+    'コマ回し人間選手権', '四方八方へっぴり腰', '無制御スピン番長',
+    'ゴロゴロ転がり魔人', '宇宙まで飛ぶ風車君'
+  ],
+  balanced: [
+    'そこらへんの最強市民', '絶妙にクセ強い人', '謎のキメ顔チャレンジャー',
+    'ちょっと変な万能戦士', '全力でふざける優等生', 'ノリだけで参戦した男',
+    '奇跡のバランス芸人', 'うさんくさい救世主', '自称・町のヒーロー',
+    'なんとなく強そうな人', '謎ポーズ量産マシーン', '今日も元気な珍獣系'
+  ]
+};
+let lastAutoPoseName = '';
+
+function generateFunnyPoseNameFromCutout() {
+  const res = analyzePoseStats(cutoutCanvas);
+  const s = res?.stats || { power: 68, weight: 68, speed: 67, spin: 67 };
+  const vals = [
+    { key: 'power', v: s.power },
+    { key: 'weight', v: s.weight },
+    { key: 'speed', v: s.speed },
+    { key: 'spin', v: s.spin }
+  ].sort((a, b) => b.v - a.v);
+  const topKey = (vals[0].v - vals[1].v <= 4) ? 'balanced' : vals[0].key;
+  const pool = FUNNY_POSE_NAME_POOLS[topKey] || FUNNY_POSE_NAME_POOLS.balanced;
+  const candidates = pool.filter((n) => n !== lastAutoPoseName);
+  const picked = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+  lastAutoPoseName = picked;
+  return picked.slice(0, 12);
+}
+
+document.getElementById('btn-auto-pose-name')?.addEventListener('click', () => {
+  if (!hasCutoutPhoto) {
+    playSE('buzz', 0.72);
+    showShareToast('先に①で全身ポーズ写真を登録してください！');
+    return;
+  }
+  const picked = generateFunnyPoseNameFromCutout();
+  const nameInput = document.getElementById('fighter-custom-name');
+  if (nameInput) nameInput.value = picked;
+  refreshLiveBorderAndStats();
+  showShareToast(`ポーズから「${picked}」と命名しました！`);
 });
 
 document.getElementById('photo-input').addEventListener('change', (e) => processSelectedPhoto(e.target.files?.[0]));
@@ -6473,12 +6773,10 @@ document.getElementById('hurt-camera-input')?.addEventListener('change', (e) => 
   openHurtChoiceModal(file, purpose === 'hurt-deck' ? 'deck' : 'cutout');
 });
 document.getElementById('btn-edit-hurt-face-cutout')?.addEventListener('click', () => {
-  playSE('pop', 0.8);
   openCutoutHurtFaceInPhotoEditor();
 });
 document.getElementById('cutout-hurt-preview-box')?.addEventListener('click', () => {
   if (!hurtFaceOnlySource && !hurtCutoutSource) return;
-  playSE('pop', 0.8);
   openCutoutHurtFaceInPhotoEditor();
 });
 document.getElementById('btn-clear-hurt-face')?.addEventListener('click', () => {
@@ -6878,13 +7176,20 @@ document.getElementById('btn-steal-fighter').addEventListener('click', async () 
   alert(`「${p2p.remoteFighter.title}」をデッキに保存しました！`);
 });
 document.getElementById('btn-block-remote').addEventListener('click', () => {
-  if (confirm('この対戦相手を通報・切断し、今後の再入室をローカルブロックしますか？')) {
-    p2p.blockCurrentRemoteAndDisconnect();
-    document.getElementById('remote-fighter-box').classList.add('hidden');
-    syncSafeModeUI();
-    updateToyboxWaitingRoomUI();
-    showShareToast('🚫 相手を切断し、ブロックリストに登録しました（設定画面から解除可能）');
-  }
+  openDeckConfirmModal({
+    title: '対戦相手を通報・ブロック',
+    message: 'この対戦相手を通報・切断し、今後の再入室をローカルブロックしますか？',
+    okLabel: 'ブロックする',
+    okTone: 'pink',
+    onConfirm: () => {
+      p2p.blockCurrentRemoteAndDisconnect();
+      document.getElementById('remote-fighter-box').classList.add('hidden');
+      syncSafeModeUI();
+      updateToyboxWaitingRoomUI();
+      playSE('cancel', 0.85);
+      showShareToast('相手を切断し、ブロックリストに登録しました（設定画面から解除可能）');
+    }
+  });
 });
 
 // =========================================================

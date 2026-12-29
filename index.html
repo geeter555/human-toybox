@@ -782,12 +782,17 @@
               <span class="quip-tag fall-qtag">KO・負け</span>
               <input type="text" id="deck-quip-fall" maxlength="12" placeholder="例: 覚えてろよ…！" />
             </div>
-
-            <button id="btn-deck-save-quips" class="mini-pill quip-save-btn">このキャラに吹き出しセリフを保存！</button>
           </div>
 
           <div class="detail-actions-box">
-            <button id="btn-detail-delete" class="mini-pill danger-pill detail-delete-full-btn">キャラ削除</button>
+            <div id="deck-dirty-banner" class="deck-dirty-banner hidden" role="status">
+              未保存の変更があります（「変更を保存」で確定）
+            </div>
+            <div class="detail-save-revert-row">
+              <button id="btn-deck-revert" type="button" class="mini-pill detail-revert-btn" disabled>元に戻す</button>
+              <button id="btn-deck-save" type="button" class="img-btn btn-green detail-save-btn" disabled><span>変更を保存</span></button>
+            </div>
+            <button id="btn-detail-delete" type="button" class="mini-pill danger-pill detail-delete-full-btn">キャラ削除</button>
           </div>
         </div>
       </div>
@@ -1009,7 +1014,10 @@
           <!-- ③ キャラ名・同意・保存 -->
           <div class="tool-box">
             <div class="tool-box-title">③ キャラ名 ＆ 保存</div>
-            <input type="text" id="fighter-custom-name" maxlength="12" placeholder="キャラ名（空欄ならポーズから自動命名）" />
+            <input type="text" id="fighter-custom-name" maxlength="12" placeholder="キャラ名（最大12文字・空欄なら自動命名）" />
+            <div class="cutout-auto-name-row">
+              <button id="btn-auto-pose-name" type="button" class="mini-pill auto-pose-name-btn">写真ポーズから名前をつける</button>
+            </div>
             <label class="consent-line">
               <input type="checkbox" id="chk-allow-share" checked />
               <span>オンライン対戦相手がこのキャラを図鑑に保存して使うことを許可</span>
@@ -1853,15 +1861,34 @@
     <div id="deck-rename-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-rename-modal-title">
       <div class="share-modal-card deck-rename-card">
         <div class="share-modal-head">
-          <strong id="deck-rename-modal-title">キャラ名を変更</strong>
+          <strong id="deck-rename-modal-title">キャラ名を変更（最大12文字）</strong>
           <button id="btn-close-rename-modal" type="button" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
         <div class="deck-rename-modal-body">
+          <div class="deck-rename-limit-row">
+            <span class="deck-rename-limit-note">最大12文字まで入力できます</span>
+            <span id="deck-rename-count" class="deck-rename-count">0 / 12文字</span>
+          </div>
           <input type="text" id="detail-rename-input" class="deck-rename-modal-input" maxlength="12" placeholder="新しいキャラ名（最大12文字）" />
           <div class="deck-rename-modal-actions">
             <button id="btn-cancel-rename-modal" type="button" class="mini-pill">キャンセル</button>
             <button id="btn-detail-rename" type="button" class="img-btn btn-green deck-rename-confirm-btn"><span>決定</span></button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- マイキャラデッキ：汎用ゲーム内確認モーダル（元に戻す／変更を保存／キャラ削除／未保存破棄） -->
+    <div id="deck-confirm-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-confirm-title">
+      <div class="share-modal-card deck-confirm-card">
+        <div class="share-modal-head">
+          <strong id="deck-confirm-title">確認</strong>
+          <button id="btn-close-deck-confirm" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <p id="deck-confirm-msg" class="deck-confirm-msg">本当に実行しますか？</p>
+        <div class="deck-confirm-actions">
+          <button id="btn-deck-confirm-cancel" type="button" class="mini-pill">キャンセル</button>
+          <button id="btn-deck-confirm-ok" type="button" class="img-btn btn-pink deck-confirm-ok-btn"><span id="deck-confirm-ok-label">実行する</span></button>
         </div>
       </div>
     </div>

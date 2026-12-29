@@ -1606,7 +1606,7 @@ body.in-title-mode #app {
   font-weight: bold;
   color: #1c103b;
   background: #eef8ff;
-  border-left: 6px solid #0077ff;
+  border: 2px solid #1c103b;
   padding: 5px 10px;
   border-radius: 8px;
   margin-top: 2px;

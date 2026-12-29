@@ -55,6 +55,17 @@ export const BGM_TRACKS = {
   wallhole: '/assets/audio/bgm_wallhole_thinking.mp3', // OpenTracks: HRK「Thinking time」
   findclone: '/assets/audio/bgm_findclone_thinking.mp3'// OpenTracks: MFP「Thinking Time」
 };
+
+// 全7曲の波形自己相関・ゼロクロス実測によるシームレスループ設定（案A：フレーズ繰り返し点＆前後無音完全カット）
+export const BGM_LOOP_CONFIG = {
+  title:     { introStart: 0.0474, loopStart: 20.7200, loopEnd: 43.2201, xfadeSec: 0.060 },
+  lobby:     { introStart: 0.0123, loopStart: 0.0123,  loopEnd: 74.6667, xfadeSec: 0.012 },
+  ohajiki:   { introStart: 0.1251, loopStart: 3.2800,  loopEnd: 36.9660, xfadeSec: 0.350 },
+  bridge:    { introStart: 2.0105, loopStart: 18.5000, loopEnd: 56.9000, xfadeSec: 0.030 },
+  ragdoll:   { introStart: 0.0207, loopStart: 0.0207,  loopEnd: 96.0437, xfadeSec: 0.012 },
+  wallhole:  { introStart: 0.0000, loopStart: 0.0000,  loopEnd: 72.0000, xfadeSec: 0.010 },
+  findclone: { introStart: 0.0000, loopStart: 9.5000,  loopEnd: 73.5000, xfadeSec: 0.030 }
+};
 const BGM_SRC = BGM_FALLBACK_SRC;
 const SETTINGS_STORAGE_KEY = 'nb_app_settings_v27';
 // 実況音声は今後のアップデートで差し替え予定のため一時完全OFF（音声通信・再生・TTSをすべて停止）
@@ -115,6 +126,14 @@ let bgmIntensityLevel = 'normal'; // 'normal' | 'tension' | 'climax'
 let currentBgmTrackId = 'title';
 const bgmTrackPool = {};
 const bgmTrackMissing = new Set();
+const bgmSeamlessCache = {};   // trackId -> { buffer, loopStart, loopEnd, introStart }
+const bgmSeamlessLoading = {}; // trackId -> Promise
+let bgmWebSource = null;
+let bgmWebGain = null;
+let bgmWebTrackId = null;
+let bgmWebPausedOffset = 0;
+let bgmWebStartedCtxTime = 0;
+let bgmWebStartedOffset = 0;
 let bgmDuckFactor = 1.0;
 let bgmDuckHoldTimer = null;
 let bgmDuckRecoverRaf = null;
@@ -150,16 +169,202 @@ function cancelBgmDuck() {
   bgmDuckFactor = 1.0;
 }
 
+function applyBgmGainImmediate() {
+  const g = Math.min(1, Math.max(0, getEffectiveBgmGain()));
+  if (bgmWebGain && audioCtx) {
+    try {
+      bgmWebGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      bgmWebGain.gain.setValueAtTime(g, audioCtx.currentTime);
+    } catch (_) {
+      try { bgmWebGain.gain.value = g; } catch (__) {}
+    }
+  }
+  if (bgmAudio) {
+    try { bgmAudio.volume = bgmWebSource ? 0 : g; } catch (_) {}
+  }
+}
+
+function getCurrentWebBgmOffset() {
+  const entry = bgmWebTrackId ? bgmSeamlessCache[bgmWebTrackId] : null;
+  if (!entry || !bgmWebSource || !audioCtx) return bgmWebPausedOffset || 0;
+  const elapsed = Math.max(0, audioCtx.currentTime - bgmWebStartedCtxTime);
+  let pos = bgmWebStartedOffset + elapsed;
+  const loopLen = entry.loopEnd - entry.loopStart;
+  if (loopLen > 0.1 && pos >= entry.loopEnd) {
+    pos = entry.loopStart + ((pos - entry.loopStart) % loopLen);
+  }
+  return Math.max(0, Math.min(entry.buffer.duration - 0.01, pos));
+}
+
+function stopWebBgm(preserveOffset = false) {
+  if (preserveOffset && bgmWebSource) {
+    bgmWebPausedOffset = getCurrentWebBgmOffset();
+  } else if (!preserveOffset) {
+    bgmWebPausedOffset = 0;
+  }
+  if (bgmWebSource) {
+    try { bgmWebSource.onended = null; } catch (_) {}
+    try { bgmWebSource.stop(); } catch (_) {}
+    try { bgmWebSource.disconnect(); } catch (_) {}
+    bgmWebSource = null;
+  }
+  if (bgmWebGain) {
+    try { bgmWebGain.disconnect(); } catch (_) {}
+    bgmWebGain = null;
+  }
+  if (!preserveOffset) bgmWebTrackId = null;
+}
+
+/**
+ * 波形に等パワー・コサインクロスフェードを焼き込んだサンプル精度シームレスループAudioBufferを生成
+ */
+function buildSeamlessLoopAudioBuffer(ctx, decoded, cfg = {}) {
+  const sr = decoded.sampleRate;
+  const nCh = decoded.numberOfChannels;
+  const totalSamples = decoded.length;
+  const introStart = Math.max(0, Math.min(decoded.duration - 1, Number(cfg.introStart) || 0));
+  const loopEndRaw = Math.min(decoded.duration, Number(cfg.loopEnd) || decoded.duration);
+  const loopStartRaw = Math.max(introStart, Math.min(loopEndRaw - 1, Number(cfg.loopStart) ?? introStart));
+
+  const introSample = Math.min(totalSamples - 1, Math.round(introStart * sr));
+  const endSample = Math.max(introSample + Math.round(sr * 0.5), Math.min(totalSamples, Math.round(loopEndRaw * sr)));
+  const loopStartOrigSample = Math.max(introSample, Math.min(endSample - 1, Math.round(loopStartRaw * sr)));
+
+  const outLen = Math.max(1, endSample - introSample);
+  const relLoopStart = Math.max(0, (loopStartOrigSample - introSample) / sr);
+  const relLoopEnd = outLen / sr;
+
+  const outBuf = ctx.createBuffer(nCh, outLen, sr);
+  const xfadeSec = Math.max(0.008, Math.min(0.6, Number(cfg.xfadeSec) || 0.025));
+  const maxXfade = Math.floor(Math.min(xfadeSec * sr, (endSample - loopStartOrigSample) * 0.25));
+
+  for (let c = 0; c < nCh; c++) {
+    const src = decoded.getChannelData(c);
+    const dst = outBuf.getChannelData(c);
+    dst.set(src.subarray(introSample, endSample));
+
+    // 先頭3msの極短フェードインで再生開始時クリックを防止
+    const headFade = Math.min(Math.round(sr * 0.003), outLen);
+    for (let i = 0; i < headFade; i++) {
+      dst[i] *= (i / headFade);
+    }
+
+    // ループ終端へ「loopStart直前区間」を等パワー(cos/sin)クロスフェード焼き込み → 繋ぎ目の波形・音色が100%連続！
+    if (maxXfade > 8 && loopStartOrigSample >= maxXfade) {
+      const preStart = loopStartOrigSample - maxXfade;
+      const dstTailStart = outLen - maxXfade;
+      for (let i = 0; i < maxXfade; i++) {
+        const t = i / maxXfade; // 0..1
+        const wOut = Math.cos(t * Math.PI * 0.5);
+        const wIn = Math.sin(t * Math.PI * 0.5);
+        dst[dstTailStart + i] = dst[dstTailStart + i] * wOut + src[preStart + i] * wIn;
+      }
+    } else if (maxXfade > 8) {
+      // loopStart が曲頭付近のループ済み音源（lobby / ragdoll / wallhole）は、極短10ms等パワーブレンドでゼロクロス接続
+      const edgeFade = Math.min(maxXfade, Math.round(sr * 0.012));
+      const dstTailStart = outLen - edgeFade;
+      for (let i = 0; i < edgeFade; i++) {
+        const t = i / edgeFade;
+        const wOut = Math.cos(t * Math.PI * 0.5);
+        const wIn = Math.sin(t * Math.PI * 0.5);
+        dst[dstTailStart + i] = dst[dstTailStart + i] * wOut + dst[i] * wIn;
+      }
+    }
+  }
+
+  return { buffer: outBuf, loopStart: relLoopStart, loopEnd: relLoopEnd, introStart };
+}
+
+function loadSeamlessBgmBuffer(trackId) {
+  const key = BGM_TRACKS[trackId] ? trackId : 'lobby';
+  if (bgmSeamlessCache[key]) return Promise.resolve(bgmSeamlessCache[key]);
+  if (bgmSeamlessLoading[key]) return bgmSeamlessLoading[key];
+  const ctx = getAudioCtx();
+  if (!ctx || typeof fetch !== 'function') return Promise.resolve(null);
+
+  const url = BGM_TRACKS[key];
+  bgmSeamlessLoading[key] = fetch(url)
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((arr) => (arr ? ctx.decodeAudioData(arr) : null))
+    .then((decoded) => {
+      if (!decoded) return null;
+      const cfg = BGM_LOOP_CONFIG[key] || {};
+      const built = buildSeamlessLoopAudioBuffer(ctx, decoded, cfg);
+      bgmSeamlessCache[key] = built;
+      // 読み込み完了時点でまだ同じ曲が再生対象なら、現在の再生位置を引き継いでシームレス版へ無音ゼロ切替！
+      if (currentBgmTrackId === key && bgmUnlocked && getEffectiveBgmGain() > 0 && !bgmWebSource) {
+        startWebBgmIfReady(key, true);
+      }
+      return built;
+    })
+    .catch(() => null)
+    .finally(() => { delete bgmSeamlessLoading[key]; });
+  return bgmSeamlessLoading[key];
+}
+
+function startWebBgmIfReady(trackId, handoverFromHtml = false) {
+  const key = BGM_TRACKS[trackId] ? trackId : 'lobby';
+  const entry = bgmSeamlessCache[key];
+  const ctx = getAudioCtx();
+  if (!entry || !ctx || ctx.state !== 'running') return false;
+  const gain = getEffectiveBgmGain();
+  if (gain <= 0) return false;
+
+  let startOffset = 0;
+  if (handoverFromHtml && bgmAudio && !bgmAudio.paused) {
+    const htmlPos = Math.max(0, (bgmAudio.currentTime || 0) - (entry.introStart || 0));
+    const loopLen = entry.loopEnd - entry.loopStart;
+    if (loopLen > 0.1 && htmlPos >= entry.loopEnd) {
+      startOffset = entry.loopStart + ((htmlPos - entry.loopStart) % loopLen);
+    } else {
+      startOffset = Math.max(0, Math.min(entry.buffer.duration - 0.05, htmlPos));
+    }
+  } else if (bgmWebTrackId === key && bgmWebPausedOffset > 0) {
+    startOffset = Math.max(0, Math.min(entry.buffer.duration - 0.05, bgmWebPausedOffset));
+  }
+
+  stopWebBgm(false);
+
+  const src = ctx.createBufferSource();
+  src.buffer = entry.buffer;
+  src.loop = true;
+  src.loopStart = entry.loopStart;
+  src.loopEnd = entry.loopEnd;
+
+  const gNode = ctx.createGain();
+  const now = ctx.currentTime;
+  if (handoverFromHtml) {
+    gNode.gain.setValueAtTime(0.001, now);
+    gNode.gain.linearRampToValueAtTime(gain, now + 0.04);
+  } else {
+    gNode.gain.setValueAtTime(gain, now);
+  }
+
+  src.connect(gNode);
+  gNode.connect(ctx.destination);
+  src.start(now, startOffset);
+
+  bgmWebSource = src;
+  bgmWebGain = gNode;
+  bgmWebTrackId = key;
+  bgmWebStartedCtxTime = now;
+  bgmWebStartedOffset = startOffset;
+  bgmWebPausedOffset = 0;
+
+  if (bgmAudio) {
+    try { bgmAudio.pause(); } catch (_) {}
+  }
+  return true;
+}
+
 /**
  * フィニッシュズーム等の決定的な瞬間にBGMを一瞬引っ込め、SEの衝撃と時空停止感を際立たせる
  */
 export function duckBgmTemporarily(duckRatio = 0.16, holdMs = 740, recoverMs = 280) {
-  if (!bgmAudio || appSettings.masterMuted || appSettings.bgmVolume <= 0) return;
+  if ((!bgmAudio && !bgmWebSource) || appSettings.masterMuted || appSettings.bgmVolume <= 0) return;
   cancelBgmDuck();
   bgmDuckFactor = Math.max(0.05, Math.min(1.0, duckRatio));
-  try {
-    bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain()));
-  } catch (_) {}
+  applyBgmGainImmediate();
 
   bgmDuckHoldTimer = setTimeout(() => {
     bgmDuckHoldTimer = null;
@@ -169,42 +374,38 @@ export function duckBgmTemporarily(duckRatio = 0.16, holdMs = 740, recoverMs = 2
       const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const p = Math.min(1, (now - startAt) / Math.max(16, recoverMs));
       bgmDuckFactor = fromRatio + (1.0 - fromRatio) * (1 - Math.pow(1 - p, 2));
-      if (bgmAudio) {
-        try {
-          bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain()));
-        } catch (_) {}
-      }
+      applyBgmGainImmediate();
       if (p < 1 && typeof requestAnimationFrame === 'function') {
         bgmDuckRecoverRaf = requestAnimationFrame(step);
       } else {
         bgmDuckFactor = 1.0;
         bgmDuckRecoverRaf = null;
-        if (bgmAudio) {
-          try {
-            bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain()));
-          } catch (_) {}
-        }
+        applyBgmGainImmediate();
       }
     };
     if (typeof requestAnimationFrame === 'function') {
       bgmDuckRecoverRaf = requestAnimationFrame(step);
     } else {
       bgmDuckFactor = 1.0;
-      if (bgmAudio) {
-        try { bgmAudio.volume = Math.min(1, Math.max(0, getEffectiveBgmGain())); } catch (_) {}
-      }
+      applyBgmGainImmediate();
     }
   }, holdMs);
 }
 
 function applyLiveAudioVolumes() {
-  if (bgmAudio) {
-    const gain = getEffectiveBgmGain();
-    bgmAudio.volume = Math.min(1, Math.max(0, gain));
-    if (gain <= 0) {
-      if (!bgmAudio.paused) bgmAudio.pause();
-    } else if (bgmUnlocked && bgmAudio.paused) {
-      bgmAudio.play().catch(() => {});
+  const gain = getEffectiveBgmGain();
+  if (gain <= 0) {
+    if (bgmWebSource) stopWebBgm(true);
+    if (bgmAudio && !bgmAudio.paused) {
+      try { bgmAudio.pause(); } catch (_) {}
+    }
+  } else {
+    applyBgmGainImmediate();
+    if (bgmUnlocked && !bgmWebSource) {
+      if (!startWebBgmIfReady(currentBgmTrackId, false)) {
+        if (bgmAudio && bgmAudio.paused) bgmAudio.play().catch(() => {});
+        loadSeamlessBgmBuffer(currentBgmTrackId);
+      }
     }
   }
   if (currentVoiceGain) {
@@ -240,22 +441,29 @@ let bgmPausedByBackground = false;
  */
 export function setAppBackgroundAudioPaused(isBackground) {
   if (isBackground) {
-    if (bgmAudio && !bgmAudio.paused) {
+    if (bgmWebSource || (bgmAudio && !bgmAudio.paused)) {
       bgmPausedByBackground = true;
-      try { bgmAudio.pause(); } catch (_) {}
+      if (bgmWebSource) stopWebBgm(true);
+      if (bgmAudio && !bgmAudio.paused) {
+        try { bgmAudio.pause(); } catch (_) {}
+      }
     }
     if (audioCtx && audioCtx.state === 'running') {
       audioCtx.suspend().catch(() => {});
     }
   } else {
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
+    const resumeDone = (audioCtx && audioCtx.state === 'suspended')
+      ? audioCtx.resume().catch(() => {})
+      : Promise.resolve();
     if (bgmPausedByBackground) {
       bgmPausedByBackground = false;
-      if (bgmAudio && bgmUnlocked && getEffectiveBgmGain() > 0) {
-        bgmAudio.play().catch(() => {});
-      }
+      resumeDone.then(() => {
+        if (bgmUnlocked && getEffectiveBgmGain() > 0) {
+          if (!startWebBgmIfReady(currentBgmTrackId, false) && bgmAudio) {
+            bgmAudio.play().catch(() => {});
+          }
+        }
+      });
     }
   }
 }
@@ -314,6 +522,7 @@ export async function preloadSounds() {
   if (bgmAudio.volume > 0) {
     bgmAudio.play().then(() => {
       bgmUnlocked = true;
+      loadSeamlessBgmBuffer('title');
     }).catch(() => {});
   }
 
@@ -428,12 +637,14 @@ function createOrGetBgmAudio(trackId) {
 
 export function setBgmTrack(trackId = 'lobby') {
   const nextId = BGM_TRACKS[trackId] ? trackId : 'lobby';
+  const sameTrack = currentBgmTrackId === nextId;
   currentBgmTrackId = nextId;
   const nextAudio = createOrGetBgmAudio(nextId);
-  if (bgmAudio === nextAudio) {
+  if (sameTrack && (bgmWebSource || (bgmAudio === nextAudio && !bgmAudio.paused))) {
     ensureBGM();
     return;
   }
+  stopWebBgm(false);
   if (bgmAudio) {
     try {
       bgmAudio.pause();
@@ -443,32 +654,69 @@ export function setBgmTrack(trackId = 'lobby') {
   bgmAudio = nextAudio;
   bgmIntensityLevel = 'normal';
   cancelBgmDuck();
+  const introOffset = BGM_LOOP_CONFIG[nextId]?.introStart || 0;
   try {
     bgmAudio.playbackRate = 1.0;
-    bgmAudio.currentTime = 0;
+    bgmAudio.currentTime = introOffset;
   } catch (_) {}
   const gain = getEffectiveBgmGain();
   bgmAudio.volume = gain;
   if (bgmUnlocked && gain > 0) {
-    bgmAudio.play().catch(() => {});
+    // キャッシュ済みなら0msでWeb Audio完全シームレスループ開始、未デコードならHTML Audioで即鳴らし＋裏でシームレス版へ切替
+    if (!startWebBgmIfReady(nextId, false)) {
+      bgmAudio.play().catch(() => {});
+      loadSeamlessBgmBuffer(nextId);
+    }
+  } else {
+    loadSeamlessBgmBuffer(nextId);
   }
 }
 
 export function ensureBGM() {
-  getAudioCtx();
+  const ctx = getAudioCtx();
   if (!bgmAudio) bgmAudio = createOrGetBgmAudio(currentBgmTrackId);
   const gain = getEffectiveBgmGain();
-  bgmAudio.volume = gain;
   if (gain <= 0) {
     bgmUnlocked = true;
     return Promise.resolve(true);
   }
-  if (!bgmAudio.paused) {
+  if (bgmWebSource && bgmWebTrackId === currentBgmTrackId) {
     bgmUnlocked = true;
+    applyBgmGainImmediate();
     return Promise.resolve(true);
   }
+  const tryWebStart = () => {
+    if (bgmSeamlessCache[currentBgmTrackId]) {
+      return startWebBgmIfReady(currentBgmTrackId, Boolean(bgmAudio && !bgmAudio.paused));
+    }
+    loadSeamlessBgmBuffer(currentBgmTrackId);
+    return false;
+  };
+  if (ctx && ctx.state === 'running') {
+    if (tryWebStart()) {
+      bgmUnlocked = true;
+      return Promise.resolve(true);
+    }
+  } else if (ctx && ctx.state === 'suspended') {
+    ctx.resume().then(() => {
+      if (bgmUnlocked && getEffectiveBgmGain() > 0 && !bgmWebSource) {
+        tryWebStart();
+      }
+    }).catch(() => {});
+  }
+  bgmAudio.volume = gain;
+  if (!bgmAudio.paused) {
+    bgmUnlocked = true;
+    loadSeamlessBgmBuffer(currentBgmTrackId);
+    return Promise.resolve(true);
+  }
+  const introOffset = BGM_LOOP_CONFIG[currentBgmTrackId]?.introStart || 0;
+  try {
+    if ((bgmAudio.currentTime || 0) < introOffset) bgmAudio.currentTime = introOffset;
+  } catch (_) {}
   return bgmAudio.play().then(() => {
     bgmUnlocked = true;
+    loadSeamlessBgmBuffer(currentBgmTrackId);
     return true;
   }).catch(() => false);
 }
