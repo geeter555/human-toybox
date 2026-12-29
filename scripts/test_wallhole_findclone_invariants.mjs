@@ -769,18 +769,20 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.setPaused(false);
   const pauseShifted = g.foundFx.born >= bornBefore + 380;
 
-  // 縦長スマホ 390x844 で横幅720固定のまま縦幅(worldH)が900px超へ大幅拡充されること＆全4解像度描画OK
+  // 縦長スマホ 390x844 で縦幅大幅拡充、PC 1280x860 で横幅大幅拡充されること＆全4解像度描画OK
   let multiResOk = true;
   let portraitWorldH = 0;
+  let pcWorldW = 0;
   for (const [rw, rh] of [[320, 568], [390, 844], [844, 390], [1280, 860]]) {
     cv.width = rw; cv.height = rh; cv.clientWidth = rw; cv.clientHeight = rh;
     cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: rw, height: rh });
     try {
       g.render(virtualNowMs + 120);
       if (rw === 390 && rh === 844) portraitWorldH = g.worldH;
+      if (rw === 1280 && rh === 860) pcWorldW = g.worldW;
     } catch (_) { multiResOk = false; }
   }
-  const verticalExpanded = portraitWorldH >= 960 && g.worldW === 720;
+  const verticalExpanded = portraitWorldH >= 960 && pcWorldW >= 1000;
 
   // ラウンド2 setupRound() で自動的に「次のお題はコレ!!」ポップが起動すること
   g.setupRound();
@@ -789,9 +791,9 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.destroy();
 
   check(
-    'v15.1/v15.3 GAME 05 PixiJS v8 刷新＋お題ポップ2.5秒(R1/R2)＋縦拡充＋1秒フリーズ＋4解像度描画OK',
+    'v15.1/v15.4 GAME 05 PixiJS v8 刷新＋お題ポップ2.5秒(R1/R2)＋縦＆PC横拡充＋1秒フリーズ＋4解像度描画OK',
     introStartedOnR1 && stillActiveAt1500 && introStartedOnR2 && noRightClickTrigger && freezeActive && foundTriggered && pauseShifted && verticalExpanded && multiResOk && hasCaptureMethod,
-    `r1Intro=${introStartedOnR1}, at1500=${stillActiveAt1500}, r2Intro=${introStartedOnR2}, noRC=${noRightClickTrigger}, freeze=${freezeActive}, found=${foundTriggered}, pauseShift=${pauseShifted}, vertH=${portraitWorldH}, multiRes=${multiResOk}`
+    `r1Intro=${introStartedOnR1}, at1500=${stillActiveAt1500}, r2Intro=${introStartedOnR2}, noRC=${noRightClickTrigger}, freeze=${freezeActive}, found=${foundTriggered}, pauseShift=${pauseShifted}, vertH=${portraitWorldH}, pcW=${pcWorldW}, multiRes=${multiResOk}`
   );
 }
 

@@ -18,7 +18,9 @@ function mulberry32(seed) {
   };
 }
 
-const WORLD_W = 720;
+const WORLD_W_BASE = 720;
+const WORLD_W_MAX_PC = 1120;
+const WORLD_W_MAX_LANDSCAPE = 920;
 const WORLD_H_MIN = 660;
 const WORLD_H_MAX = 1140;
 const ROUND_INTRO_DUR_MS = 2500;
@@ -47,7 +49,7 @@ export class FindCloneGame {
     this.targetWins = Math.max(2, Math.min(5, Number(opts.findcloneTargetWins) || 3));
     this.crowdMode = opts.findcloneCrowd === 'chaos' ? 'chaos' : 'normal';
 
-    this.worldW = WORLD_W;
+    this.worldW = WORLD_W_BASE;
     this.worldH = WORLD_H_MIN;
 
     this.p1Wins = 0;
@@ -170,10 +172,13 @@ export class FindCloneGame {
     }
   }
 
-  rescaleCrowdForWorldH(oldH, newH) {
-    if (!oldH || !newH || Math.abs(oldH - newH) < 2) return;
-    const ratio = newH / oldH;
+  rescaleCrowdForWorldSize(oldW, oldH, newW, newH) {
+    if (!oldW || !oldH || !newW || !newH) return;
+    if (Math.abs(oldW - newW) < 2 && Math.abs(oldH - newH) < 2) return;
+    const rx = newW / oldW;
+    const ry = newH / oldH;
     const padY = 52;
+    const padX = 68;
     for (const c of this.crowd) {
       if (!c) continue;
       if (this.isLocal2P) {
@@ -188,10 +193,12 @@ export class FindCloneGame {
         c.minY = 24 + padY;
         c.maxY = Math.max(c.minY + 40, newH - 24 - padY);
       }
-      c.y = Math.max(c.minY, Math.min(c.maxY, c.y * ratio));
+      c.x = Math.max(padX, Math.min(newW - padX, c.x * rx));
+      c.y = Math.max(c.minY, Math.min(c.maxY, c.y * ry));
     }
     if (this.foundFx) {
-      this.foundFx.y = Math.max(70, Math.min(newH - 70, this.foundFx.y * ratio));
+      this.foundFx.x = Math.max(70, Math.min(newW - 70, this.foundFx.x * rx));
+      this.foundFx.y = Math.max(70, Math.min(newH - 70, this.foundFx.y * ry));
     }
   }
 
@@ -228,6 +235,7 @@ export class FindCloneGame {
       return { vx, vy };
     };
 
+    const ww = this.worldW || WORLD_W_BASE;
     const buildBandCrowd = (ownerKey, minY, maxY, count) => {
       const bandList = [];
       const padY = 52;
@@ -241,7 +249,7 @@ export class FindCloneGame {
           isReal: false,
           fakeType: fType,
           fighter: fType === 'other_char' ? otherFighter : this.targetFighter,
-          x: 84 + this.rng() * (WORLD_W - 168),
+          x: 84 + this.rng() * Math.max(120, ww - 168),
           y: minY + padY + this.rng() * ySpan,
           minY: minY + padY,
           maxY: maxY - padY,
@@ -257,7 +265,7 @@ export class FindCloneGame {
         isReal: true,
         fakeType: 'none',
         fighter: this.targetFighter,
-        x: 118 + this.rng() * (WORLD_W - 236),
+        x: 118 + this.rng() * Math.max(120, ww - 236),
         y: minY + padY + this.rng() * ySpan,
         minY: minY + padY,
         maxY: maxY - padY,
@@ -397,7 +405,7 @@ export class FindCloneGame {
       this.spawnFoundConfetti(spotEnt.x, spotEnt.y, 28);
       this.pixiHost?.triggerImpactFlash(now, 100, 1.14);
       battleShaderFX.triggerShockwave({
-        normX: Math.max(0.1, Math.min(0.9, spotEnt.x / WORLD_W)),
+        normX: Math.max(0.1, Math.min(0.9, spotEnt.x / (this.worldW || WORLD_W_BASE))),
         normY: Math.max(0.15, Math.min(0.88, spotEnt.y / (this.worldH || WORLD_H_MIN))),
         strength: 0.72,
         chroma: 0.45,
@@ -465,7 +473,8 @@ export class FindCloneGame {
       const pts = e.touches
         ? Array.from(e.changedTouches || [e.touches[0]]).map((t) => ({ clientX: t.clientX, clientY: t.clientY }))
         : [{ clientX: e.clientX, clientY: e.clientY }];
-      const v = this.lastView || { originX: 0, originY: 0, scale: Math.max(1, rect.width) / WORLD_W, worldH: this.worldH };
+      const v = this.lastView || { originX: 0, originY: 0, scale: Math.max(1, rect.width) / (this.worldW || WORLD_W_BASE), worldW: this.worldW, worldH: this.worldH };
+      const ww = v.worldW || this.worldW || WORLD_W_BASE;
       const wh = v.worldH || this.worldH || WORLD_H_MIN;
 
       for (const raw of pts) {
@@ -476,7 +485,7 @@ export class FindCloneGame {
         const py = (cy - v.originY) / Math.max(0.1, v.scale);
 
         // ステージ外（上部HUD等）タップは無視
-        if (px < 12 || px > WORLD_W - 12 || py < 12 || py > wh - 12) continue;
+        if (px < 12 || px > ww - 12 || py < 12 || py > wh - 12) continue;
 
         const tapOwner = this.isLocal2P ? (py >= wh / 2 ? 'p2' : 'p1') : this.myKey;
         const ownerFreeze = this.isLocal2P
@@ -579,14 +588,15 @@ export class FindCloneGame {
         now >= this.roundRevealUntil &&
         !this.isRoundIntroActive(now)
       ) {
+        const ww = this.worldW || WORLD_W_BASE;
         const wh = this.worldH || WORLD_H_MIN;
         this.crowd.forEach((c) => {
           c.x += c.vx * dtScale;
           c.y += c.vy * dtScale;
           const minY = c.minY ?? 68;
           const maxY = c.maxY ?? (wh - 68);
-          if (c.x < 68 || c.x > WORLD_W - 68) {
-            c.x = Math.max(68, Math.min(WORLD_W - 68, c.x));
+          if (c.x < 68 || c.x > ww - 68) {
+            c.x = Math.max(68, Math.min(ww - 68, c.x));
             c.vx *= -1;
           }
           if (c.y < minY || c.y > maxY) {
@@ -594,6 +604,29 @@ export class FindCloneGame {
             c.vy *= -1;
           }
         });
+        // 全キャラ均等のソフト分散反発（最大45体でも団子・完全隠れを防ぎつつ本物だけ浮くバレもゼロ！）
+        const n = this.crowd.length;
+        const sepDist = this.isLocal2P ? 40 : 46;
+        for (let i = 0; i < n; i++) {
+          const a = this.crowd[i];
+          for (let j = i + 1; j < n; j++) {
+            const b = this.crowd[j];
+            if (a.lane !== b.lane) continue;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > 0.04 && d2 < sepDist * sepDist) {
+              const d = Math.sqrt(d2);
+              const push = (sepDist - d) * 0.055 * dtScale;
+              const nx = (dx / d) * push;
+              const ny = (dy / d) * push;
+              a.x = Math.max(68, Math.min(ww - 68, a.x - nx));
+              a.y = Math.max(a.minY ?? 68, Math.min(a.maxY ?? (wh - 68), a.y - ny));
+              b.x = Math.max(68, Math.min(ww - 68, b.x + nx));
+              b.y = Math.max(b.minY ?? 68, Math.min(b.maxY ?? (wh - 68), b.y + ny));
+            }
+          }
+        }
       }
       this.render(now);
       requestAnimationFrame(step);
@@ -641,27 +674,39 @@ export class FindCloneGame {
     const tvMonitorH = isCompact ? 76 : (isLandscapePhone ? 68 : 90);
     const hudSafeBottomPx = hudTopY + Math.max(hudCardH, tvMonitorH) + (isLandscapePhone ? 6 : 8);
 
-    const sidePad = isCompact ? 8 : 18;
+    const sidePad = isCompact ? 8 : (isLandscapePhone ? 14 : 26);
     // 下部フローティングスタンプドック（実測高さ約76〜84px）と絶対に被らない安全クリアランス確保！
     const bottomPad = isLandscapePhone ? 12 : (isCompact ? 98 : 94);
     const availW = Math.max(260, cssW - sidePad * 2);
     const playH = Math.max(160, cssH - hudSafeBottomPx - bottomPad);
 
-    // 横幅は WORLD_W(720) 固定のまま、画面の縦余白を最大限活かしてフィールドを縦に大きく拡充！
+    // 縦長画面（スマホ縦）は横幅720固定で縦を大幅拡充、横長画面（PC・スマホ横）は縦660固定で横幅を大幅拡充！
+    const prevWorldW = this.worldW || WORLD_W_BASE;
     const prevWorldH = this.worldH || WORLD_H_MIN;
-    const targetWorldH = Math.round(
-      Math.max(WORLD_H_MIN, Math.min(WORLD_H_MAX, WORLD_W * (playH / availW)))
-    );
-    if (Math.abs(targetWorldH - prevWorldH) >= 4) {
+    const baseAspect = WORLD_W_BASE / WORLD_H_MIN;
+    const availAspect = availW / playH;
+    let targetWorldW = WORLD_W_BASE;
+    let targetWorldH = WORLD_H_MIN;
+    if (availAspect < baseAspect) {
+      targetWorldW = WORLD_W_BASE;
+      targetWorldH = Math.round(Math.max(WORLD_H_MIN, Math.min(WORLD_H_MAX, WORLD_W_BASE * (playH / availW))));
+    } else {
+      targetWorldH = WORLD_H_MIN;
+      const maxW = isLandscapePhone ? WORLD_W_MAX_LANDSCAPE : WORLD_W_MAX_PC;
+      targetWorldW = Math.round(Math.max(WORLD_W_BASE, Math.min(maxW, WORLD_H_MIN * availAspect)));
+    }
+    if (Math.abs(targetWorldW - prevWorldW) >= 4 || Math.abs(targetWorldH - prevWorldH) >= 4) {
+      this.worldW = targetWorldW;
       this.worldH = targetWorldH;
       if (this.crowd && this.crowd.length > 0) {
-        this.rescaleCrowdForWorldH(prevWorldH, targetWorldH);
+        this.rescaleCrowdForWorldSize(prevWorldW, prevWorldH, targetWorldW, targetWorldH);
       }
     }
+    const worldW = this.worldW;
     const worldH = this.worldH;
 
-    const scale = Math.min(availW / WORLD_W, playH / worldH);
-    const originX = (cssW - WORLD_W * scale) / 2;
+    const scale = Math.min(availW / worldW, playH / worldH);
+    const originX = (cssW - worldW * scale) / 2;
     const originY = hudSafeBottomPx + (playH - worldH * scale) / 2;
 
     const view = {
@@ -674,7 +719,7 @@ export class FindCloneGame {
       hudCardH,
       tvMonitorH,
       hudSafeBottomPx,
-      worldW: WORLD_W,
+      worldW,
       worldH,
       scale,
       originX,
@@ -764,14 +809,15 @@ export class FindCloneGame {
   /**
    * 案Bベース：シンプル＆上品なゴールド枠＋温かみのあるクリーム・スタジオステージ床（点滅ランプ廃止で目に優しい！）
    */
-  drawStudioStageDeck(ctx, worldH) {
+  drawStudioStageDeck(ctx, worldW, worldH) {
+    const ww = worldW || WORLD_W_BASE;
     const wh = worldH || WORLD_H_MIN;
 
     // 1. 立体フロアのドロップシャドウ
     ctx.save();
     ctx.fillStyle = 'rgba(24, 92, 148, 0.22)';
     ctx.beginPath();
-    ctx.roundRect(6, 14, WORLD_W - 12, wh - 8, 44);
+    ctx.roundRect(6, 14, ww - 12, wh - 8, 44);
     ctx.fill();
     ctx.restore();
 
@@ -782,7 +828,7 @@ export class FindCloneGame {
     rimSideGrad.addColorStop(1, '#bd720a');
     ctx.fillStyle = rimSideGrad;
     ctx.beginPath();
-    ctx.roundRect(4, 10, WORLD_W - 8, wh - 12, 44);
+    ctx.roundRect(4, 10, ww - 8, wh - 12, 44);
     ctx.fill();
 
     // 3. すっきりしたゴールド外枠（点滅ランプなし・光沢ハイライト付き）
@@ -792,56 +838,56 @@ export class FindCloneGame {
     rimTopGrad.addColorStop(1, '#e09114');
     ctx.fillStyle = rimTopGrad;
     ctx.beginPath();
-    ctx.roundRect(4, 4, WORLD_W - 8, wh - 14, 42);
+    ctx.roundRect(4, 4, ww - 8, wh - 14, 42);
     ctx.fill();
 
     // 外周ソフト白ハイライト
     ctx.strokeStyle = 'rgba(255, 252, 232, 0.88)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(6, 6, WORLD_W - 12, wh - 18, 40);
+    ctx.roundRect(6, 6, ww - 12, wh - 18, 40);
     ctx.stroke();
 
     // 4. 明るいクリーム・スタジオ床パネル（枠幅をスリム化してプレイ可能面積も拡大！）
     const pad = 20;
     const floorGrad = ctx.createRadialGradient(
-      WORLD_W * 0.5, wh * 0.44, 30,
-      WORLD_W * 0.5, wh * 0.5, Math.max(WORLD_W, wh) * 0.58
+      ww * 0.5, wh * 0.44, 30,
+      ww * 0.5, wh * 0.5, Math.max(ww, wh) * 0.58
     );
     floorGrad.addColorStop(0, '#fffdf5');
     floorGrad.addColorStop(0.62, '#fff5de');
     floorGrad.addColorStop(1, '#f3e1bc');
     ctx.fillStyle = floorGrad;
     ctx.beginPath();
-    ctx.roundRect(pad, pad, WORLD_W - pad * 2, wh - pad * 2 - 4, 30);
+    ctx.roundRect(pad, pad, ww - pad * 2, wh - pad * 2 - 4, 30);
     ctx.fill();
 
     // 内側ゴールド段差トリム
     ctx.strokeStyle = 'rgba(214, 150, 38, 0.42)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(pad + 1, pad + 1, WORLD_W - pad * 2 - 2, wh - pad * 2 - 6, 29);
+    ctx.roundRect(pad + 1, pad + 1, ww - pad * 2 - 2, wh - pad * 2 - 6, 29);
     ctx.stroke();
 
     // さりげないスタジオ床の同心スポット円（キャラを邪魔しない極薄ライン）
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(pad + 3, pad + 3, WORLD_W - pad * 2 - 6, wh - pad * 2 - 10, 27);
+    ctx.roundRect(pad + 3, pad + 3, ww - pad * 2 - 6, wh - pad * 2 - 10, 27);
     ctx.clip();
     ctx.strokeStyle = 'rgba(232, 184, 96, 0.22)';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.ellipse(WORLD_W * 0.5, wh * 0.5, 250, Math.min(340, wh * 0.34), 0, 0, Math.PI * 2);
+    ctx.ellipse(ww * 0.5, wh * 0.5, Math.min(390, ww * 0.35), Math.min(340, wh * 0.34), 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.ellipse(WORLD_W * 0.5, wh * 0.5, 145, Math.min(200, wh * 0.20), 0, 0, Math.PI * 2);
+    ctx.ellipse(ww * 0.5, wh * 0.5, Math.min(230, ww * 0.21), Math.min(200, wh * 0.20), 0, 0, Math.PI * 2);
     ctx.stroke();
     // 上方からの昼スタジオ・ソフトスポットライト
-    const spot = ctx.createRadialGradient(WORLD_W * 0.5, 90, 12, WORLD_W * 0.5, wh * 0.45, Math.max(360, wh * 0.52));
+    const spot = ctx.createRadialGradient(ww * 0.5, 90, 12, ww * 0.5, wh * 0.45, Math.max(360, Math.max(ww, wh) * 0.52));
     spot.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
     spot.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = spot;
-    ctx.fillRect(pad, pad, WORLD_W - pad * 2, wh - pad * 2);
+    ctx.fillRect(pad, pad, ww - pad * 2, wh - pad * 2);
     ctx.restore();
   }
 
@@ -1127,7 +1173,7 @@ export class FindCloneGame {
       alpha = Math.max(0, 1 - outP);
     }
 
-    const stageCx = view.originX + (WORLD_W * view.scale) * 0.5;
+    const stageCx = view.originX + (view.worldW * view.scale) * 0.5;
     const stageCy = view.originY + (view.worldH * view.scale) * 0.5;
     const cardW = view.isLandscapePhone
       ? Math.min(view.cssW * 0.54, 330)
@@ -1140,7 +1186,7 @@ export class FindCloneGame {
     // ステージ内側に丸角フォーカスベール（上空やHUDに横切れ線を出さず、お題カードがパッと主役に！）
     const sx = view.originX + 18 * view.scale;
     const sy = view.originY + 18 * view.scale;
-    const sw = (WORLD_W - 36) * view.scale;
+    const sw = (view.worldW - 36) * view.scale;
     const sh = (view.worldH - 40) * view.scale;
     ctx.fillStyle = `rgba(15, 41, 74, ${(0.34 * alpha).toFixed(3)})`;
     ctx.beginPath();
@@ -1306,6 +1352,7 @@ export class FindCloneGame {
     ctx.lineCap = 'round';
     ctx.miterLimit = 2;
 
+    const ww = view.worldW || WORLD_W_BASE;
     const wh = view.worldH || WORLD_H_MIN;
 
     // ワールド座標系の前面テキスト＆リボン
@@ -1328,8 +1375,8 @@ export class FindCloneGame {
       const remainMs = Math.max(0, untilMs - now);
       const remainSec = Math.max(0.1, remainMs / 1000).toFixed(1);
       const ratio = Math.max(0, Math.min(1, remainMs / FREEZE_DUR_MS));
-      const boxW = WORLD_W - 260;
-      const boxX = (WORLD_W - boxW) / 2;
+      const boxW = Math.min(480, ww - 220);
+      const boxX = (ww - boxW) / 2;
       const boxH = 52;
       const boxY = yPos - boxH / 2;
       ctx.save();
@@ -1345,11 +1392,11 @@ export class FindCloneGame {
       ctx.fillStyle = '#fff9db';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${prefixText} 残り ${remainSec}秒`, WORLD_W / 2, boxY + 21, boxW - 28);
+      ctx.fillText(`${prefixText} 残り ${remainSec}秒`, ww / 2, boxY + 21, boxW - 28);
 
       // 下部の残り時間バー
       const barW = boxW - 52;
-      const barX = (WORLD_W - barW) / 2;
+      const barX = (ww - barW) / 2;
       const barY = boxY + boxH - 12;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
       ctx.beginPath();
@@ -1376,7 +1423,7 @@ export class FindCloneGame {
       const isP1 = b.actor === 'p1';
       const who = isP1 ? this.p1Name : this.p2Name;
       const col = isP1 ? '#127be2' : '#d82564';
-      const bx = isP1 ? 174 : WORLD_W - 174;
+      const bx = isP1 ? 174 : ww - 174;
       const by = wh - 52 - Math.min(16, p * 22);
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -1411,6 +1458,7 @@ export class FindCloneGame {
 
   render(now = 0) {
     const view = this.computeViewLayout();
+    const ww = view.worldW || WORLD_W_BASE;
     const wh = view.worldH || WORLD_H_MIN;
     const ctx = this.ctx;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -1435,7 +1483,7 @@ export class FindCloneGame {
     ctx.scale(view.scale, view.scale);
 
     // 案B すっきりゴールド枠スタジオステージ床（ランプ点滅なし！）
-    this.drawStudioStageDeck(ctx, wh);
+    this.drawStudioStageDeck(ctx, ww, wh);
 
     const isRevealing = this.inRoundReveal || now < this.roundRevealUntil;
     const isIntroPop = this.isRoundIntroActive(now);
@@ -1450,21 +1498,21 @@ export class FindCloneGame {
       ctx.setLineDash([12, 8]);
       ctx.beginPath();
       ctx.moveTo(28, wh / 2);
-      ctx.lineTo(WORLD_W - 28, wh / 2);
+      ctx.lineTo(ww - 28, wh / 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = '#fff9e6';
       ctx.strokeStyle = '#e59916';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.roundRect(WORLD_W / 2 - 114, wh / 2 - 13, 228, 26, 13);
+      ctx.roundRect(ww / 2 - 114, wh / 2 - 13, 228, 26, 13);
       ctx.fill();
       ctx.stroke();
       ctx.font = '900 12px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#7c4700';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`▲ ${this.p1Name} ／ ▼ ${this.p2Name}`, WORLD_W / 2, wh / 2 + 0.5);
+      ctx.fillText(`▲ ${this.p1Name} ／ ▼ ${this.p2Name}`, ww / 2, wh / 2 + 0.5);
       ctx.restore();
     }
 
@@ -1473,7 +1521,7 @@ export class FindCloneGame {
       ctx.save();
       ctx.fillStyle = 'rgba(245, 184, 46, 0.06)';
       ctx.beginPath();
-      ctx.roundRect(26, 26, WORLD_W - 52, wh - 56, 26);
+      ctx.roundRect(26, 26, ww - 52, wh - 56, 26);
       ctx.fill();
       ctx.restore();
     } else {

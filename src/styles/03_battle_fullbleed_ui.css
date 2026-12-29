@@ -1049,9 +1049,10 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 28px;
   padding: 16px;
-  max-width: min(94vw, 560px);
+  max-width: min(94vw, 680px);
+  width: min(94vw, 680px);
 }
 .blt-badge {
   padding: 14px 28px 14px !important;
@@ -1069,22 +1070,28 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
 }
 .blt-vs-strip {
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
+  margin-top: 4px;
 }
 .blt-fighter-chip {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   background: #ffffff;
-  border: 4px solid #1c103b;
-  border-radius: 18px;
-  padding: 6px 12px 6px 8px;
-  box-shadow: 0 5px 0 #1c103b;
+  border: 4.5px solid #1c103b;
+  border-radius: 22px;
+  padding: 12px 12px 10px;
+  box-shadow: 0 6px 0 #1c103b;
+  flex: 1 1 0;
   min-width: 0;
-  max-width: 44%;
+  max-width: 260px;
 }
 .blt-fighter-chip.blt-p1 {
   border-color: #0088ff;
@@ -1093,77 +1100,82 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   border-color: #ff2d78;
 }
 .blt-fighter-chip img {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 104px;
+  height: 104px;
+  border-radius: 16px;
   object-fit: contain;
   background: #fff9e6;
-  border: 2.5px solid #1c103b;
+  border: 3px solid #1c103b;
   flex: 0 0 auto;
 }
 .blt-fighter-chip span {
+  display: block;
+  width: 100%;
+  text-align: center;
   font-weight: 900;
-  font-size: clamp(0.82rem, 2.6vw, 1rem);
+  font-size: clamp(1.08rem, 2.6vw, 1.38rem);
+  line-height: 1.2;
   color: #1c103b;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
 }
 .blt-vs-pill {
   font-family: 'Luckiest Guy', sans-serif;
-  font-size: clamp(1.35rem, 4.5vw, 1.95rem);
+  font-size: clamp(1.8rem, 5.2vw, 2.6rem);
   color: #ffe047;
-  -webkit-text-stroke: 5px #1c103b;
+  -webkit-text-stroke: 6px #1c103b;
   paint-order: stroke fill;
-  text-shadow: 0 4px 0 #1c103b;
+  text-shadow: 0 5px 0 #1c103b;
   flex: 0 0 auto;
 }
-@media (max-width: 420px) {
+@media (max-width: 520px) {
   .blt-stage {
-    gap: 10px;
-    padding: 8px 6px;
-    max-width: 98vw;
+    gap: 24px;
+    padding: 10px 6px;
+    width: 96vw;
+    max-width: 96vw;
   }
   .blt-badge {
-    padding: 10px 12px !important;
+    padding: 11px 14px !important;
     max-width: 95vw;
   }
   .blt-badge strong {
-    font-size: clamp(0.92rem, 4.4vw, 1.32rem) !important;
+    font-size: clamp(0.95rem, 4.5vw, 1.42rem) !important;
     -webkit-text-stroke: 4px #1c103b !important;
     white-space: nowrap;
     line-height: 1.2;
   }
-  /* 全ゲーム・全スマホ幅（320px含む）で常に横並び「P1 VS P2」を維持し、サイズ縮小で綺麗に収容！ */
+  /* 全ゲーム・全スマホ幅（320px含む）で常に横並び「P1 VS P2」＆MAX6文字が折り返し/省略ゼロで大きく収容！ */
   .blt-vs-strip {
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 8px;
+    margin-top: 4px;
   }
   .blt-fighter-chip {
     flex: 1 1 0;
     min-width: 0;
     max-width: 44%;
-    border-width: 3px;
-    border-radius: 14px;
-    padding: 4px 7px 4px 5px;
-    gap: 5px;
-    box-shadow: 0 4px 0 #1c103b;
-    justify-content: flex-start;
+    border-width: 4px;
+    border-radius: 18px;
+    padding: 9px 6px 8px;
+    gap: 6px;
+    box-shadow: 0 5px 0 #1c103b;
   }
   .blt-fighter-chip img {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    border-width: 2px;
+    width: clamp(64px, 21vw, 86px);
+    height: clamp(64px, 21vw, 86px);
+    border-radius: 13px;
+    border-width: 2.5px;
   }
   .blt-fighter-chip span {
-    font-size: clamp(0.72rem, 3.2vw, 0.88rem);
+    font-size: clamp(0.88rem, 4.4vw, 1.12rem);
+    letter-spacing: -0.02em;
     white-space: nowrap;
   }
   .blt-vs-pill {
-    font-size: clamp(1.05rem, 4.2vw, 1.32rem);
-    -webkit-text-stroke: 3.5px #1c103b;
+    font-size: clamp(1.35rem, 5.4vw, 1.85rem);
+    -webkit-text-stroke: 4px #1c103b;
     line-height: 1;
   }
 }
