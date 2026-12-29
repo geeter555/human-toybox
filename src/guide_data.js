@@ -1,5 +1,5 @@
-// HUMAN TOYBOX 遊び方ガイド・ヘルプ（ロマサガRS風 3段階ドリルダウン構造）
-// 12大カテゴリ → プルダウン小項目一覧 → 1トピック集中リッチ図解詳細ページ（◀戻る／閉じる固定）
+// HUMAN TOYBOX 遊び方ガイド・ヘルプ（v16.1 ロマサガRS風 3段階ドリルダウン＋個別実物素材図鑑＋コールアウト操作図解）
+// 12大カテゴリ（全見出し1行・番号なし） → プルダウン小項目一覧 → 1トピック集中リッチ詳細ページ
 
 export const GUIDE_CATEGORIES = [
   {
@@ -9,22 +9,22 @@ export const GUIDE_CATEGORIES = [
     topics: [
       {
         id: 'intro_flow',
-        title: '遊び方の基本（3ステップ）',
+        title: '遊び方の基本',
         headline: '撮った全身ポーズがそのまま大暴れ!!',
-        image: '/assets/cards/card_gp.jpg',
-        imageAlt: 'HUMAN TOYBOX 5大パーティバトル',
+        image: '/assets/guide/ref_lobby.jpg',
+        imageAlt: 'HUMAN TOYBOX ロビー画面（シングル・マルチ・全5種目＋H-1グランプリ）',
         cards: [
           { title: 'STEP 1：マイキャラを用意（すぐ遊べる！）', text: '初期プリセット4体（全6技ポーズ＆変顔登録済）が入っているため、登録ゼロでも0秒で対戦OK！ロビー「キャラを作る」から自分の写真やVTuber透過PNGも追加できます。', tone: 'sky' },
           { title: 'STEP 2：遊び方＆種目を選ぶ', text: 'ロビーで「シングルプレイ（CPU対戦）」または「マルチプレイ（この端末で2P対戦）」を選び、全5種目またはH-1グランプリをタップ！', tone: 'amber' },
-          { title: 'STEP 3：ルール調整してバトル開始！', text: '勝利数・ステージ・CPUのつよさ（よわい／ふつう／つよい）を好みで設定してスタート。試合後は勝敗カード＆爆笑4コマも保存できます！', tone: 'pink' }
+          { title: 'STEP 3：ルール調整してバトル開始！', text: '勝利数・ステージ・CPUのつよさ（よわい／ふつう／つよい）を好みで設定してスタート。決着後は勝敗カード＆爆笑4コマも画像保存できます！', tone: 'pink' }
         ]
       },
       {
         id: 'play_modes',
-        title: '対戦モード（1人CPU／同じ端末2P）',
-        headline: '1人でもみんなでも即バトル!!',
-        image: '/assets/cards/card_ohajiki.jpg',
-        imageAlt: 'おはじきスマッシュ対戦イメージ',
+        title: '対戦モード',
+        headline: '1人CPU戦も、同じ端末で2P対戦も即スタート!!',
+        image: '/assets/guide/ref_prep_rules.jpg',
+        imageAlt: '準備画面（ルール設定・CPUのつよさ・キャラ選択）',
         cards: [
           { title: 'シングルプレイ（CPU対戦）', text: 'CPUの強さを「よわい（入門）」「ふつう（白熱）」「つよい（ガチAI）」の3段階からいつでも変更できます（自動保存）。', tone: 'sky' },
           { title: '同じ端末で2P対戦', text: 'スマホ1台・PC1台を2人で交互（または上下分割・キーボード左右）で遊べるパーティ対戦！', tone: 'emerald' },
@@ -40,16 +40,21 @@ export const GUIDE_CATEGORIES = [
     topics: [
       {
         id: 'params_overview',
-        title: 'ポーズと4タイプ能力値・必殺SP',
+        title: 'ポーズと4タイプ能力値',
         headline: 'ポーズの形がそのまま4タイプ能力値＆必殺SPに!!',
         image: '/assets/guide/diag_params_4types.jpg',
         imageAlt: 'ポーズと4タイプ能力値・必殺SP図解',
-        cards: [
-          { title: '合計270pt固定のトレードオフ計算', text: '切り抜いた写真の輪郭・面積・広がり・縦横比から4つの能力値（各最大100）を自動算出！一番高い能力値がそのキャラのタイプ＆必殺SPになります。', tone: 'amber' },
-          { title: 'WEIGHT（重さ・踏ん張り）', text: '四股踏み・しゃがみ姿勢で上昇。吹っ飛びにくく、おはじきSP「横綱ヨロイ」で吹っ飛びを35%に軽減！', tone: 'amber' },
-          { title: 'POWER（吹き飛ばし・攻撃力）', text: '横蹴り・仁王立ち等で上昇。激突ダメージ＆吹っ飛び力が最強で、おはじきSP「メテオ粉砕」は壁ごと貫通KO！', tone: 'pink' },
-          { title: 'SPEED（初速・技の発生速度）', text: '直立・スリム姿勢で上昇。おはじきSP「ミラージュ反射」は壁2回無傷反射、タイマンSPは爽快8連打！', tone: 'sky' },
-          { title: 'ROLL（回転力・暴れ性能）', text: '大の字・バンザイ姿勢で上昇。タワーで手足が引っかかりやすく、おはじきSP「大回転スイング」は敵を掴んで穴へぶん投げ！', tone: 'purple' }
+        itemGroups: [
+          {
+            heading: '4タイプ能力値（合計270ptトレードオフ計算）',
+            accent: '#f59e0b',
+            items: [
+              { img: '/assets/starters/starter_weight.png', title: 'WEIGHT（重さ・踏ん張り）', text: '四股踏み・しゃがみ姿勢で上昇。吹っ飛びにくく、タイマンでは最大体力＆ガード性能がアップ！', tone: 'amber' },
+              { img: '/assets/starters/starter_power.png', title: 'POWER（吹き飛ばし・攻撃力）', text: '横蹴り・仁王立ち等で上昇。おはじき吹っ飛び力＆タイマン攻撃ダメージが最強クラス！', tone: 'pink' },
+              { img: '/assets/starters/starter_speed.png', title: 'SPEED（初速・機動力）', text: '直立・スリム姿勢で上昇。おはじき初速と壁反射、タイマンの技発生の速さがトップクラス！', tone: 'sky' },
+              { img: '/assets/starters/starter_roll.png', title: 'ROLL（回転力・暴れ性能）', text: '大の字・バンザイ姿勢で上昇。激突時の回転吹き飛ばし＆タワーでの手足引っ掛けが強み！', tone: 'purple' }
+            ]
+          }
         ]
       }
     ]
@@ -76,21 +81,23 @@ export const GUIDE_CATEGORIES = [
       },
       {
         id: 'g1_controls',
-        title: '操作方法（スマホ・マウス・キーボード）',
+        title: '操作方法',
         headline: '画面どこでも引っ張って弾くだけ!!',
-        image: '/assets/cards/card_ohajiki.jpg',
-        imageAlt: 'おはじきスマッシュ操作イメージ',
+        ctrlGame: 'ohajiki',
         controls: {
           touch: [
-            { badge: 'ドラッグ', title: '画面どこでも引っ張って離す＝発射', desc: '元の位置（中央リング内）へ指を戻すと発射キャンセルできます。' },
-            { badge: 'SPボタン', title: '画面下のSPボタン＝必殺技ON/OFF', desc: 'ゲージ100%の時にタップして発光させてから発射するとタイプ別必殺SPが炸裂！' }
+            ['画面ドラッグ→離す', '発射（強さ＆角度調整）'],
+            ['元の位置へ戻す', 'ショットをキャンセル'],
+            ['右下 SPボタン', '必殺SP ON / OFF 切替']
           ],
           mouse: [
-            { badge: '左ドラッグ', title: '引っ張って離す＝発射（元位置戻しでキャンセル）', desc: '広域ドラッグでミリ単位の弱ショットからMAXフルパワーまで自在に調整できます。' },
-            { badge: 'SPクリック', title: '下部SPボタンをクリック＝必殺発動セット', desc: '発光状態でショットすると斜め帯カットイン付きで必殺技が飛び出します。' }
+            ['左ドラッグ→離す', '発射（強さ＆角度調整）'],
+            ['元の位置へ戻す', 'ショットをキャンセル'],
+            ['SPボタンクリック', '必殺SP ON / OFF 切替']
           ],
           key: [
-            { badge: 'Space', title: 'SP必殺技のON/OFF切替', desc: 'ショット自体はマウス左ドラッグで狙い、Spaceキーで素早く必殺をセットできます。' }
+            ['Space', '必殺SP ON / OFF 切替'],
+            ['マウス左ドラッグ', '引っ張り発射・角度調整']
           ]
         }
       },
@@ -101,46 +108,88 @@ export const GUIDE_CATEGORIES = [
         image: '/assets/guide/diag_ohajiki_bank.jpg',
         imageAlt: '反射ハイライト・壁破壊・落下キケン予測の3パターン比較',
         cards: [
-          { title: '★ BANK HIT! / ★★ DOUBLE BANK!', text: '敵に当たる前に壁・星バンパー・ミニ柱・角ポールへ反射すると（最大2回）軽めピンボール再加速！そのまま敵へ直撃すると威力+12〜22%・吹っ飛び+10〜18%・SP+4〜8%の豪華ボーナスが炸裂！', tone: 'amber' },
+          { title: '★ BANK HIT! / ★★ DOUBLE BANK!', text: '敵に当たる前に壁・星バンパー・ミニ柱・角ポールへ反射すると（最大2回）軽めピンボール再加速！そのまま敵へ直撃すると威力+12〜22%・吹っ飛び+10〜18%・SP+4〜8%の豪華ボーナス！', tone: 'amber' },
           { title: 'オレンジ赤強調 ＝ 「壁破壊!」予告', text: 'ヒビ壁（HP1）へのショットや高ダメージ強ショット・必殺技など、この1発で壁が割れる軌道はオレンジ赤発光＋「壁破壊!」で事前表示されます。', tone: 'orange' },
-          { title: '赤アーク＆矢印 ＝ 「落下キケン!」予告', text: 'すでに開いた穴から自分が場外へ落ちてしまう危険軌道は赤アーク＆外向き矢印で即警告！そのまま元位置へ指を戻せばキャンセルできます。', tone: 'pink' }
+          { title: '赤アーク＆矢印 ＝ 「落下キケン!」予告', text: 'すでに開いた穴から自分が場外へ落ちてしまう危険軌道は赤アーク＆外向き矢印で即警告！そのまま元位置へ戻せばキャンセルできます。', tone: 'pink' }
         ]
       },
       {
         id: 'g1_sp',
-        title: '4タイプ必殺SPショット',
+        title: '4タイプ必殺SP',
         headline: 'ゲージ100%で回数無制限・タイプ別必殺!!',
         image: '/assets/guide/diag_params_4types.jpg',
         imageAlt: '4タイプ必殺SP一覧',
-        cards: [
-          { title: 'POWER：メテオ粉砕', text: '途中のギミック・ポール・壁をすべて粉砕！序盤は壁破壊＋崖際セーフ、42%以上の相手は壁ごとブチ抜きKO！', tone: 'pink' },
-          { title: 'WEIGHT：横綱ヨロイ', text: '発動すると次の相手ターン終了まで金剛アーマーON！受けるダメージ＆吹っ飛びを35%へ大幅軽減します。', tone: 'amber' },
-          { title: 'SPEED：ミラージュ反射', text: '全タイプ最速＆壁を2回まで割らずに鏡面反射（2回反射ガイド表示）！反射数に応じ44/38/34%以上で貫通KO！', tone: 'sky' },
-          { title: 'ROLL：大回転スイング', text: '当たった相手を1.2秒以上グルグル振り回し、射程内の開いた穴（またはヒビ壁）方向へ豪快にぶん投げます！', tone: 'purple' }
+        itemGroups: [
+          {
+            heading: 'タイプ別 必殺SPショット（全4種）',
+            accent: '#0096ff',
+            items: [
+              { img: '/assets/starters/starter_power.png', title: 'POWER：メテオ粉砕', text: '途中のギミック・ポール・壁をすべて粉砕！42%以上の相手は壁ごとブチ抜きKO！', tone: 'pink' },
+              { img: '/assets/starters/starter_weight.png', title: 'WEIGHT：横綱ヨロイ', text: '発動すると次の相手ターン終了まで金剛アーマーON！受けるダメージ＆吹っ飛びを35%へ軽減。', tone: 'amber' },
+              { img: '/assets/starters/starter_speed.png', title: 'SPEED：ミラージュ反射', text: '全タイプ最速＆壁を2回まで割らずに鏡面反射（2回反射ガイド表示）！反射数に応じ44/38/34%以上で貫通KO！', tone: 'sky' },
+              { img: '/assets/starters/starter_roll.png', title: 'ROLL：大回転スイング', text: '当たった相手を1.2秒以上グルグル振り回し、射程内の開いた穴（またはヒビ壁）へぶん投げ！', tone: 'purple' }
+            ]
+          }
         ]
       },
       {
         id: 'g1_items',
-        title: 'アイテム＆罠ギミック一覧',
-        headline: '5種アイテム＆5種ギミックを使いこなせ!!',
-        image: '/assets/guide/hud_ohajiki.jpg',
-        imageAlt: 'おはじきスマッシュのアイテムと罠ギミック',
-        cards: [
-          { title: 'どすこい太り／スピード強化／完全回復', text: 'どすこい太り＝3ターン丸く太って跳ね返り激減／スピード強化＝次の初速が爆速UP／完全回復＝ダメージ％が一気に0%へ全回復！', tone: 'emerald' },
-          { title: '分身の術／SP MAX（超レア）', text: '分身の術＝そっくり分身を1体召喚（分身が落ちても負けなし）／SP MAX＝拾った瞬間に必殺ゲージ100%満タン！※必殺通過中でも拾えます。', tone: 'amber' },
-          { title: '5種のステージ罠ギミック', text: '星バンパー（強反発＆BANK対象）／ミニ柱（軌道変化）／ネバネバもち床（強ブレーキ）／ルーレットマス（ランダム方向へ高速射出）／巨大ハリセン（自動スパーン反撃）。', tone: 'sky' }
+        title: 'アイテム＆罠ギミック',
+        headline: '全5アイテム＆全5罠ギミックを完全攻略!!',
+        itemGroups: [
+          {
+            heading: 'アイテム一覧（全5種・必殺通過中でも取得OK）',
+            accent: '#10b981',
+            items: [
+              { img: '/assets/props/ohajiki/item_big.png', title: 'どすこい太り', text: '3ターンの間まるく太り、ぶつかった時の跳ね返り・吹っ飛びが大幅に減少！', tone: 'orange' },
+              { img: '/assets/props/ohajiki/item_turbo.png', title: '超スピード', text: '次の発射スピードが爆速アップ！一気に相手を弾き飛ばす大チャンス。', tone: 'sky' },
+              { img: '/assets/props/ohajiki/item_bunshin.png', title: '分身の術', text: '本体とそっくりな分身を1体召喚！分身が場外へ落ちても負けになりません。', tone: 'purple' },
+              { img: '/assets/props/ohajiki/item_heal.png', title: '回復（-35%）', text: '溜まった吹っ飛びダメージ％を一気に35%回復！ピンチからの立て直しに最適。', tone: 'emerald' },
+              { img: '/assets/props/ohajiki/item_sp_max.png', title: 'SP MAX（超レア）', text: '出現率が低いレアアイテム。拾った瞬間に必殺SPゲージが100%満タン！', tone: 'amber' }
+            ]
+          },
+          {
+            heading: 'ステージ罠ギミック一覧（全5種）',
+            accent: '#0096ff',
+            items: [
+              { img: '/assets/props/ohajiki/trap_star_bumper.png', title: '星バンパー', text: '当たると強く跳ね返る弾性バンパー。反射直撃で BANK HIT! ボーナス対象！', tone: 'amber' },
+              { img: '/assets/props/ohajiki/trap_mini_pillar.png', title: 'ミニ支柱', text: '軌道を鋭く曲げる小型反射ポール。 BANK HIT! の角度づくりに活用しよう。', tone: 'sky' },
+              { img: '/assets/props/ohajiki/trap_mochi_pad.png', title: 'ネバネバもちもち床', text: '踏むと強烈にブレーキがかかる罠床（必殺SP発動中は影響を受けず貫通！）。', tone: 'pink' },
+              { img: '/assets/guide/icon_roulette.png', title: 'ルーレットマス', text: '乗ると2周ゆっくり回ったあと、止まった矢印の方向へ高速射出！', tone: 'purple' },
+              { img: '/assets/props/ohajiki/trap_harisen.png', title: '巨大ハリセン', text: '近づくと自動でスパーン！と反撃して相手も自分も弾き飛ばす。', tone: 'orange' }
+            ]
+          },
+          {
+            heading: '外周クッション壁＆角ポール（3種）',
+            accent: '#64748b',
+            items: [
+              { img: '/assets/stage/ohajiki/wall_intact.png', title: '無傷クッション壁', text: '安全に跳ね返して BANK HIT! を狙える外周壁。強打でヒビが入ります。', tone: 'sky' },
+              { img: '/assets/stage/ohajiki/wall_cracked.png', title: 'ヒビ壁（あと1発で崩壊）', text: '次の強ショットや必殺でボロノイ破片になって崩壊（5ターン後に自動修復）。', tone: 'orange' },
+              { img: '/assets/stage/ohajiki/corner_post.png', title: '8つの角ポール', text: '壁と壁の継ぎ目にある小型反射柱。BANK HIT! 反射対象です。', tone: 'slate' }
+            ]
+          }
         ]
       },
       {
         id: 'g1_rules',
-        title: 'ルール設定・先攻＆サドンデス',
-        headline: '負けた側先攻＆20ショットでサドンデス!!',
-        image: '/assets/cards/card_ohajiki.jpg',
-        imageAlt: 'おはじきスマッシュのステージとルール',
+        title: 'ステージ・ルール＆サドンデス',
+        headline: '3種ステージ・負けた側先攻＆20手サドンデス!!',
+        image: '/assets/guide/ref_prep_rules.jpg',
+        imageAlt: 'おはじきスマッシュ ルール・ステージ設定画面',
+        itemGroups: [
+          {
+            heading: '選べるステージ（全3種）',
+            accent: '#0096ff',
+            items: [
+              { img: '/assets/stage/ohajiki/floor_standard.jpg', title: '標準土俵', text: '王道バランス床。初めて遊ぶ時やガチ対戦の基準ステージ！', tone: 'amber' },
+              { img: '/assets/stage/ohajiki/floor_ice.jpg', title: 'ツルツル氷の床', text: '超スリップ滑走ステージ！一度吹っ飛ぶと止まりにくく超ロングKOが続出。', tone: 'sky' },
+              { img: '/assets/stage/ohajiki/floor_stone.jpg', title: 'ゴツゴツ石の床', text: '重摩擦・低速戦ステージ。近距離パワー勝負＆緻密なポジショニングが熱い！', tone: 'slate' }
+            ]
+          }
+        ],
         cards: [
-          { title: '先攻ルール＆ダメージ％半減引継ぎ', text: '開幕は3Dコイントスで決定。2ラウンド目以降は通常KO・自爆・反動落ちを問わず、常に直前に落ちた（負けた）側が0%復活＆先攻！勝った側はダメージ％を半分（50%）だけ引き継ぎます。', tone: 'sky' },
-          { title: 'サドンデス（20ショット経過）', text: '20ショット（各自10手）経過すると全クッション壁が崩壊し、外周リングが縮むサドンデスへ突入！（残り5ターン以下で画面に警告表示）', tone: 'pink' },
-          { title: 'カスタマイズ設定', text: '勝利条件（★1〜5勝）／ステージ（標準土俵・ツルツル氷・ゴツゴツ石）／キャラサイズ（ミニ・通常・デカ）／罠ギミック数（少5・普通8・多12）を自由に変更できます。', tone: 'slate' }
+          { title: '先攻ルール＆ダメージ％半減引継ぎ', text: '開幕は3Dコイントスで決定。2R目以降は通常KO・自爆・反動落ちを問わず、常に直前に落ちた（負けた）側が0%復活＆先攻！勝った側はダメージ％を50%だけ引き継ぎます。', tone: 'sky' },
+          { title: 'サドンデス（20ショット経過）', text: '20ショット（各自10手）経過すると全クッション壁が崩壊し、外周リングが縮むサドンデスへ突入！（残り5ターン以下で画面に警告表示）', tone: 'pink' }
         ]
       }
     ]
@@ -167,38 +216,48 @@ export const GUIDE_CATEGORIES = [
       },
       {
         id: 'g2_controls',
-        title: '操作方法（スマホ・マウス・キーボード）',
+        title: '操作方法',
         headline: '横ドラッグ＆15°回転でパズルのように積め!!',
-        image: '/assets/cards/card_bridge.jpg',
-        imageAlt: 'ぐらぐらタワーバトル操作イメージ',
+        ctrlGame: 'bridge',
         controls: {
           touch: [
-            { badge: '横ドラッグ', title: '左右スライドで落下位置を調整', desc: '水色の着地ガイドを見ながらミリ単位で狙えます。' },
-            { badge: 'タップ/↺↻', title: '画面タップ or 下部ボタンで15°回転', desc: '手足や体の凹凸がピタッと噛み合う角度を探そう！' },
-            { badge: '投下/全体図', title: '「キャラを投下！」で落下／右下ミニマップで全体固定', desc: '全体図固定のままキャラを落とすこともできます。' }
+            ['横ドラッグ', '落下位置を左右調整'],
+            ['画面タップ / ↺・↻', '15°左右回転'],
+            ['「キャラを投下！」', '安全にキャラを落下'],
+            ['右下 全体図マップ', '全体固定／通常カメラ切替']
           ],
           mouse: [
-            { badge: '左ドラッグ', title: '左右移動で位置調整', desc: 'キャンバス上でドラッグして位置を合わせます。' },
-            { badge: 'クリック/ホイール', title: '左クリック・右クリック・ホイールで15°回転', desc: '片手マウス操作だけで素早く回転できます。' },
-            { badge: '投下/全体図', title: '「キャラを投下！」＆右下ミニマップクリック', desc: '誤投下を防ぐ専用ボタン式で安心です。' }
+            ['左ドラッグ', '落下位置を左右調整'],
+            ['左/右クリック・ホイール', '15°左右回転'],
+            ['投下ボタンクリック', 'キャラを落下'],
+            ['全体図クリック', '全体固定／通常カメラ切替']
           ],
           key: [
-            { badge: 'A/D・←→', title: '左右移動', desc: '細かく位置合わせできます。' },
-            { badge: 'Q/E・W/S・↑↓', title: '15°左右回転', desc: 'お好みのキーで素早く回転！' },
-            { badge: 'Space / Z', title: 'Space・Enterで投下 ／ Zキーで全体図切替', desc: 'キーボードだけでも完全プレイ可能です。' }
+            ['A / D・← / →', '落下位置を左右移動'],
+            ['Q / E・W / S・↑ / ↓', '15°左右回転'],
+            ['Space / Enter', 'キャラを投下'],
+            ['Z', '全体図カメラ固定切替']
           ]
         }
       },
       {
         id: 'g2_rules',
-        title: '積み上げ物理＆ランダム選出・設定',
+        title: '台座・ルール＆ランダム選出',
         headline: '写真のシルエットそのままのリアル重心物理!!',
-        image: '/assets/cards/card_bridge.jpg',
-        imageAlt: 'ぐらぐらタワーバトルの積み上げイメージ',
+        itemGroups: [
+          {
+            heading: '選べる台座（全3種）',
+            accent: '#f97316',
+            items: [
+              { img: '/assets/stage/tower/pedestal_standard.png', title: '標準台座', text: '王道バランス幅の安定台座。高層タワー記録を狙うならコレ！', tone: 'amber' },
+              { img: '/assets/stage/tower/pedestal_narrow.png', title: '極細台座', text: '土台が細く1手目からスリル満点！手足を噛み合わせるテクが試される。', tone: 'pink' },
+              { img: '/assets/stage/tower/pedestal_seesaw.png', title: 'シーソー台座', text: '左右の重量バランスでグラグラ傾く！対称に積むか一気に崩すか心理戦！', tone: 'sky' }
+            ]
+          }
+        ],
         cards: [
           { title: '出場メンバー選出＆完全ランダム降下', text: '準備画面で選んだ1〜5体（または「ALLおまかせ」全キャラ）から、完全ランダム（同じキャラが連続することもあり）で交互に降ってきます！', tone: 'amber' },
-          { title: 'シルエット重心＆手足の噛み合わせ', text: '能力値ではなく写真の形そのものが勝負！大の字や四股踏みの凹凸をパズルのように引っかけると安定感バツグン。全キャラがピタッと止まったら手番交代です。', tone: 'sky' },
-          { title: 'ルール設定オプション', text: '台座（標準／極細／シーソー）・キャラサイズ（ミニ／通常／デカ）・強風（無風／6体目〜強風／開幕から嵐）・持ち時間（20秒／30秒／無制限）から選べます。', tone: 'slate' }
+          { title: 'サイズ・強風・持ち時間オプション', text: 'サイズ（ミニ／通常／デカ）・強風（無風／6体目〜強風／開幕から嵐）・持ち時間（20秒／30秒／無制限）を自在に設定できます。', tone: 'slate' }
         ]
       }
     ]
@@ -225,46 +284,71 @@ export const GUIDE_CATEGORIES = [
       },
       {
         id: 'g3_controls',
-        title: '操作方法（スマホ・マウス・キーボード）',
+        title: '操作方法',
         headline: '左手ガード×右手攻撃の本格格ゲー操作!!',
-        image: '/assets/cards/card_ragdoll.jpg',
-        imageAlt: 'ぼこすかタイマンバトル操作イメージ',
+        ctrlGame: 'ragdoll',
         controls: {
           touch: [
-            { badge: '左手：守', title: 'ガードボタン（長押し持続・地上キャンセル対応）', desc: '地上なら攻撃中でもガードで即防御移行！空中に浮いたらガード連打で受身TECH!発動。' },
-            { badge: '右手：弱', title: '単押し＝3連パンチ ／ 長押し離し＝跳びアッパー', desc: '出が最速！アッパー命中後は強キックで空中追撃(+20%)が繋がります。' },
-            { badge: '右手：強/SP', title: '単押し＝強キック ／ 長押し離し＝強投げ ／ SP＝必殺', desc: '設定の「配置編集」からボタン位置・サイズ・透過度を自分好みにカスタム可能！' }
+            ['左手：守（長押し）', '完全持続ガード / 空中受身TECH!'],
+            ['右手：弱（単押し）', '最速3連パンチ'],
+            ['右手：弱（長押し離し）', '跳びアッパー（投げ回避＆打ち上げ）'],
+            ['右手：強（単押し）', '強キック（2発でガード破壊）'],
+            ['右手：強（長押し離し）', '強投げ（ガード崩し）'],
+            ['右手：SP', 'ゲージ100%でタイプ別必殺技']
           ],
           mouse: [
-            { badge: '丸ボタン', title: '画面下の守・弱・強・SPボタンをクリック／長押し', desc: 'PCプレイ時はキーボード操作のほうが反応しやすくおすすめです！' }
+            ['各丸ボタンクリック', '弱パンチ / 強キック / SP必殺'],
+            ['各丸ボタン長押し', '持続ガード / 跳びアッパー / 強投げ']
           ],
           key: [
-            { badge: '左手ホーム', title: 'A＝弱 / Q＝アッパー / S＝強 / E＝投げ / D＝ガード / Space＝SP', desc: '長押し不要で1キー即出し可能！' },
-            { badge: '右手ホーム', title: 'J＝弱 / U＝アッパー / K＝強 / O＝投げ / L＝ガード / Enter＝SP', desc: 'シングル戦は左手・右手どちらのホームポジションでも操作できます！' }
+            ['A / J', '弱3連パンチ'],
+            ['Q / U', '跳びアッパー（即出し）'],
+            ['S / K', '強キック'],
+            ['E / O', '強投げ（即出し）'],
+            ['D / L（長押し）', '持続ガード / 空中受身TECH!'],
+            ['Space / Enter', 'SP必殺技']
           ]
         }
       },
       {
         id: 'g3_triangle',
-        title: '3すくみ・強キック・受身TECH!',
+        title: '3すくみ・技＆受身TECH!',
         headline: '弱・投げ・ガードの読み合いを制せよ!!',
         image: '/assets/guide/diag_ragdoll_triangle.jpg',
         imageAlt: 'ぼこすかタイマンバトル 3すくみ＆強キック・跳びアッパー・受身相関図',
-        cards: [
-          { title: '基本3すくみ：弱 ＞ 強投げ ＞ ガード ＞ 弱', text: '弱攻撃は最速で強攻撃や投げの予備動作を潰せます。ガードは弱を0ダメ完封（直前220msでジャスト反撃！）。強投げはガードを貫通！', tone: 'pink' },
-          { title: '強キック＆跳びアッパーの駆け引き', text: '強キックは2発でガード破壊（2.5秒ピヨリスタン！）＆強投げにも勝利。跳びアッパーは地上投げを飛び越えて打ち上げ（空振り・ガードされると着地狩り+15%の大ピンチ）。', tone: 'amber' },
-          { title: '受身ガード（TECH!）＆ピンチRAGE', text: 'アッパーや強攻撃で空中に浮いた瞬間はガードで即受身（TECH!）可能！HP25%以下でRAGEオーラが発動し、SP獲得量+35%で大逆転を狙えます。', tone: 'emerald' }
+        itemGroups: [
+          {
+            heading: '全5アクション＆受身性能',
+            accent: '#ec4899',
+            items: [
+              { img: '/assets/icons/ragdoll/punch.png', title: '弱3連パンチ', text: '最速発生で強キックや投げの予備動作を潰す！1撃目ヒットで3連まで連続ヒット。', tone: 'amber' },
+              { img: '/assets/icons/ragdoll/upper.png', title: '跳びアッパー（弱長押し）', text: '地上投げを飛び越えて打ち上げ！命中後は強キック空中追撃(+20%)が繋がる。', tone: 'orange' },
+              { img: '/assets/icons/ragdoll/kick.png', title: '強キック', text: '2発でガード破壊（2.5秒ピヨリスタン！）＆強投げにも競り勝つ主力打撃。', tone: 'pink' },
+              { img: '/assets/icons/ragdoll/throw.png', title: '強投げ（強長押し）', text: 'ガードを貫通して豪快に投げ飛ばす！固まる相手を崩す切り札。', tone: 'purple' },
+              { img: '/assets/icons/ragdoll/guard.png', title: '持続ガード＆受身TECH!', text: '弱を0ダメ完封・直前220msでジャスト反撃！空中打ち上げ時は連打で即受身（TECH!）。', tone: 'sky' }
+            ]
+          }
         ]
       },
       {
         id: 'g3_custom',
-        title: '専用6技ポーズ・ボタン配置・設定',
-        headline: '自分の全力アクション写真で6技カスタム!!',
-        image: '/assets/guide/diag_face_ai_flow.jpg',
-        imageAlt: '専用6技ポーズ＆変顔カスタム図解',
+        title: '6技ポーズ・ボタン配置・設定',
+        headline: '配置編集＆選べるアリーナで自分仕様に!!',
+        image: '/assets/guide/ref_ragdoll_layout.jpg',
+        imageAlt: 'ぼこすかタイマンバトル ボタン配置カスタム画面',
+        itemGroups: [
+          {
+            heading: '選べるバトルアリーナ（全2種）',
+            accent: '#ec4899',
+            items: [
+              { img: '/assets/stage/ragdoll/bg_ragdoll_arena.jpg', title: '標準アリーナ', text: '王道タイマン会場。ステップと間合い管理が素直に決まる！', tone: 'amber' },
+              { img: '/assets/stage/ragdoll/bg_ragdoll_ice.jpg', title: 'ツルツル氷アリーナ', text: '足元が滑る超スリップ格闘！距離感が大きく変わる変則バトル。', tone: 'sky' }
+            ]
+          }
+        ],
         cards: [
-          { title: '専用6技ポーズ登録（マイキャラデッキ）', text: '「弱攻撃・強攻撃・ガード・弱タメ（アッパー）・強タメ（投げ）・SP必殺」の全6枠に自分の実写ポーズを登録可能！試合中＆SPカットインで炸裂します。', tone: 'purple' },
-          { title: 'ボタン配置カスタム＆ルール設定', text: '設定画面から透過丸ボタンの位置・大きさ・透過度を自由調整。勝利条件（1本勝負／2本先取／3本先取）・ステージ（標準アリーナ／ツルツル氷）を選べます。', tone: 'sky' }
+          { title: '専用6技ポーズ登録（マイキャラデッキ）', text: '「弱・強・ガード・弱タメ・強タメ・SP必殺」の全6枠に自分の実写ポーズを登録可能！試合中＆SPカットインで炸裂します。', tone: 'purple' },
+          { title: '透過丸ボタンの自由配置＆勝利条件', text: '設定画面の「配置編集」から4つの丸ボタン位置・大きさ・透過度をドラッグ調整！勝利条件は1本勝負／2本先取／3本先取から選択OK。', tone: 'sky' }
         ]
       }
     ]
@@ -291,38 +375,48 @@ export const GUIDE_CATEGORIES = [
       },
       {
         id: 'g4_controls',
-        title: '操作方法（スマホ・マウス・キーボード）',
+        title: '操作方法',
         headline: '横ドラッグ・画面タップ・45°回転の直感操作!!',
-        image: '/assets/cards/card_wallhole.jpg',
-        imageAlt: 'ドキドキしょうがいパニック操作イメージ',
+        ctrlGame: 'wallhole',
         controls: {
           touch: [
-            { badge: '横ドラッグ', title: '左右にスライドして穴へ位置合わせ', desc: 'ドラッグとタップを7重ガードで分離しているため、移動時の誤ジャンプが起きません！' },
-            { badge: '画面タップ', title: '軽くポンッとタップ＝ジャンプ', desc: 'ハードルやサメ、天井四角穴を飛び越えよう（着地直前120msの先行ジャンプ予約対応）。' },
-            { badge: '↺ / ↻ / ⇄', title: '右下ボタンで45°回転（左端「⇄」で左利き切替）', desc: '片手親指で無理なく届くレイアウトへワンタップ反転できます。' }
+            ['横ドラッグ', '左右レーン移動（誤ジャンプ防止付）'],
+            ['画面タップ', 'ジャンプ（着地120ms先行入力付）'],
+            ['↺ / ↻ ボタン', '45°左右回転'],
+            ['左端 ⇄ ボタン', '右利き／左利きレイアウト反転']
           ],
           mouse: [
-            { badge: '左ドラッグ', title: '左右移動で位置調整', desc: '素早くレーン移動できます。' },
-            { badge: '左クリック', title: 'ジャンプ', desc: '2連ハードルやサメをリズムよく跳び越えよう！' },
-            { badge: '右クリック/ホイール', title: '45°回転（下部ワイドボタンもOK）', desc: '右クリック回転時に誤ジャンプしない安全設計です。' }
+            ['左ドラッグ', '左右レーン移動'],
+            ['左クリック', 'ジャンプ'],
+            ['右クリック / ホイール', '45°左右回転（誤ジャンプなし）']
           ],
           key: [
-            { badge: 'A/D・←→', title: '左右移動', desc: 'デッキ上を素早く移動します。' },
-            { badge: 'W・↑・Space', title: 'ジャンプ', desc: 'ハードル・サメ・天井穴に対応！' },
-            { badge: 'Q/E・Z/X・,/.', title: '45°左右回転', desc: '実写シルエット＆斜めゲートにピタッとフィット！' }
+            ['A / D・← / →', '左右レーン移動'],
+            ['W / ↑ / Space', 'ジャンプ'],
+            ['Q / E・Z / X・, / .', '45°左右回転']
           ]
         }
       },
       {
         id: 'g4_tips',
-        title: '障害物のコツ＆コース・ライフ設定',
-        headline: 'ツイン白枠シルエット＆透け壁を見極めろ!!',
-        image: '/assets/cards/card_wallhole.jpg',
-        imageAlt: 'ドキドキしょうがいパニックの障害物突破イメージ',
+        title: '障害物一覧＆コース・ライフ',
+        headline: '全6種の迫る障害物＆透過透け壁を完全攻略!!',
+        itemGroups: [
+          {
+            heading: '登場する障害物一覧（全6種・後ろに罠がある壁は透けます）',
+            accent: '#8b5cf6',
+            items: [
+              { img: '/assets/guide/obs_silhouette_wall.jpg', title: 'ツイン実写シルエット壁', text: '1P・2P両方のポーズ穴が白枠で並んで出現！自分の形の穴へ45°回転でフィットしよう。', tone: 'sky' },
+              { img: '/assets/guide/obs_ground_rect.jpg', title: '地上四角穴', text: 'キャラ身長にぴったり合わせた地上ゲート。横ドラッグで素早くレーンを合わせよう！', tone: 'pink' },
+              { img: '/assets/guide/obs_ceil_rect.jpg', title: '天井四角穴（ジャンプ抜け）', text: '空中に開いた四角穴（天井抜き）。タイミングよく画面タップで飛び込もう！', tone: 'amber' },
+              { img: '/assets/guide/obs_diag_gate.jpg', title: '床貫通 斜めゲート（±45°）', text: '床までスパッと切り抜かれた45°斜めゲート。↺/↻ボタンで1回傾けて駆け抜けろ！', tone: 'purple' },
+              { img: '/assets/stage/wallhole/hurdle_red.png', title: 'キャンディロールハードル', text: '赤・黄・水色の回転バー！2連・3連ハードルはリズムよくジャンプ回避。', tone: 'orange' },
+              { img: '/assets/stage/wallhole/shark_fin_realistic_3d.png', title: 'おもちゃのサメ（背ビレ）', text: 'ランウェイの床スレスレを左右に往復しながら迫る！足元をジャンプでかわそう。', tone: 'slate' }
+            ]
+          }
+        ],
         cards: [
-          { title: 'ツイン白枠シルエットは自分のポーズを見分けろ', text: '実写シルエット壁には1P・2Pのポーズ穴が両方白枠で並んで出現します！自分の形の穴へ飛び込み、45°刻み回転でピタッと合わせよう。', tone: 'purple' },
-          { title: '後ろの罠が透けて見える安全設計', text: '壁のすぐ後ろにハードルやサメが控えている時は、手前の壁がうっすら半透過になって後ろの障害物を先読みできます！', tone: 'sky' },
-          { title: 'コース＆ライフ設定', text: '出題コース（ミックス：全種完全ランダム連結／シルエット祭り：高密度ツイン連発／ハードル＆サメ：3連ハードル＆サメ複合特化）とライフ数（❤️1／❤️3／❤️5）を選べます。', tone: 'amber' }
+          { title: 'コース＆ライフ設定', text: 'コース（ミックス：全種完全ランダム連結／シルエット祭り：高密度ツイン連発／ハードル＆サメ：3連＆複合特化）とライフ数（❤️1／❤️3／❤️5）を選べます。', tone: 'amber' }
         ]
       }
     ]
@@ -347,31 +441,42 @@ export const GUIDE_CATEGORIES = [
       },
       {
         id: 'g5_controls',
-        title: '操作方法（スマホ・マウス）',
+        title: '操作方法',
         headline: '本物1体だけを早押しタップ／クリック!!',
-        image: '/assets/cards/card_findclone.jpg',
-        imageAlt: 'ぞろぞろニセモノかくれんぼ操作イメージ',
+        ctrlGame: 'findclone',
         controls: {
           touch: [
-            { badge: '早押しタップ', title: '中央「TARGET」と完全一致する本物1体をタップ！', desc: 'ニセモノを押すと1秒間お手つきフリーズしてしまうので要注意！' }
+            ['本物キャラをタップ', '即キャッチ（FOUND! ＆ ★+1）'],
+            ['ニセモノ誤タップ', '1秒間お手つきフリーズ']
           ],
           mouse: [
-            { badge: '左クリック', title: '中央「TARGET」と完全一致する本物1体を左クリック！', desc: 'PC・横長画面はフィールドがワイドに広がり、大群衆を一望できます。' }
+            ['本物キャラ左クリック', '即キャッチ（FOUND! ＆ ★+1）'],
+            ['ニセモノ誤クリック', '1秒間お手つきフリーズ']
           ],
           key: [
-            { badge: 'マウス専用', title: 'マウス左クリックでプレイしてください', desc: '本物キャラの周囲は優先タップ判定が入るため、密集時でも狙いやすい設計です。' }
+            ['マウス左クリック専用', '本物優先判定で密集時も狙いやすい']
           ]
         }
       },
       {
         id: 'g5_tips',
-        title: 'ニセモノの見分け方＆メンバー選出',
-        headline: '変装小物・白黒金・おばけに騙されるな!!',
-        image: '/assets/cards/card_findclone.jpg',
-        imageAlt: 'ニセモノ群衆バリエーション',
+        title: 'ニセモノ図鑑＆メンバー選出',
+        headline: '5種のニセモノ変装に騙されず本物を見抜け!!',
+        itemGroups: [
+          {
+            heading: '登場するニセモノバリエーション（全5種）',
+            accent: '#14b8a6',
+            items: [
+              { img: '/assets/guide/fake_disguise.jpg', title: 'バラエティ変装小物', text: 'パーティ帽・サングラス・ヒゲ・赤ピエロ鼻など、顔サイズにぴったり変装したニセモノ！', tone: 'pink' },
+              { img: '/assets/guide/fake_monogold.jpg', title: '白黒＆金色違い', text: 'モノクロ写真やキンキラ金色に変色したニセモノ（色覚サポートONで破線リング表示）。', tone: 'amber' },
+              { img: '/assets/guide/fake_other_char.jpg', title: '別キャラ乱入', text: 'デッキ内の別キャラが群衆に紛れ込んで視界をかき乱す！', tone: 'sky' },
+              { img: '/assets/guide/fake_ghost_spin.jpg', title: '半透明おばけ＆コマ回転', text: 'うっすら透けたおばけや、その場でグルグル回るコマ回転ニセモノ！', tone: 'purple' },
+              { img: '/assets/guide/fake_flip_squash.jpg', title: 'さかさま＆つぶれ', text: '上下逆さまやペシャンコに潰れたおもしろ変形ニセモノ！', tone: 'orange' }
+            ]
+          }
+        ],
         cards: [
-          { title: '多彩なニセモノバリエーション', text: 'パーティ帽＋サングラス＋ヒゲの変装／ネオンサングラス＋赤ピエロ鼻／白黒＆金色違い／デッキ別キャラ乱入／半透明おばけ＆ぐるぐるコマ回転／さかさま＆つぶれがワチャワチャ登場！', tone: 'emerald' },
-          { title: '出場メンバー選出＆重複なしお題', text: '準備画面で選んだ1〜5体（または「ALLおまかせ」）から毎ラウンド重複なしシャッフルでお題が出題されます。勝利条件は2本／3本／5本先取から選択OK！', tone: 'amber' }
+          { title: '出場メンバー選出＆重複なしお題', text: '準備画面で選んだ1〜5体（または「ALLおまかせ」）から毎ラウンド重複なしシャッフルでお題が出題されます。勝利条件は2本／3本／5本先取から選択OK！', tone: 'emerald' }
         ]
       }
     ]
@@ -383,10 +488,10 @@ export const GUIDE_CATEGORIES = [
     topics: [
       {
         id: 'gp_overview',
-        title: '連戦ツアーの遊び方＆コース',
+        title: '連戦ツアー＆コース',
         headline: '全種目通しで真の総合チャンピオンを決めろ!!',
         image: '/assets/cards/card_gp.jpg',
-        imageAlt: 'PARTY GP H-1グランプリ',
+        imageAlt: 'PARTY GP H-1グランプリ 表彰ステージ',
         cards: [
           { title: '厳選3種目ツアー', text: 'おはじきスマッシュ → ぐらぐらタワーバトル → ぞろぞろニセモノかくれんぼ の3種目をテンポよく連戦！', tone: 'amber' },
           { title: '全5種目フル制覇ツアー', text: 'GAME 01〜05の全5ゲームをぶっ通しで戦い、最多勝利者が総合チャンピオンに輝きます！', tone: 'pink' },
@@ -402,10 +507,10 @@ export const GUIDE_CATEGORIES = [
     topics: [
       {
         id: 'cust_cutout',
-        title: 'AI切り抜き＆詳細編集スタジオ',
+        title: 'AI切り抜き＆詳細編集',
         headline: '全身写真を2秒で自動切り抜き＆薄白フチ!!',
-        image: '/assets/guide/diag_face_ai_flow.jpg',
-        imageAlt: 'AI切り抜き・478点顔隠し・変顔合成フロー',
+        image: '/assets/guide/ref_cutout_studio.jpg',
+        imageAlt: 'キャラ作成・AI切り抜きスタジオ実画面',
         cards: [
           { title: '4種の自動切り抜き＆透過PNG保護', text: '実写人物AI・二次元高精細AI・透過PNGそのまま（VTuber立ち絵保護）・GB/BBクロマキー透過にワンタップ対応！ポーズを活かす極薄白フチを自動付与します。', tone: 'sky' },
           { title: '詳細編集スタジオ（最大400%拡大）', text: '消しゴム＆復元ブラシでの細かい手直し、サイズ・回転・左右反転、お好みの顔隠し設定を大画面スタジオで仕上げられます。', tone: 'emerald' },
@@ -414,25 +519,25 @@ export const GUIDE_CATEGORIES = [
       },
       {
         id: 'cust_hurt_poses',
-        title: '変顔（顔だけ登録）＆格ゲー6技ポーズ',
-        headline: '体はそのまま「顔だけ変顔」へ瞬間チェンジ!!',
-        image: '/assets/guide/diag_face_ai_flow.jpg',
-        imageAlt: '顔だけ変顔＆6技ポーズ',
+        title: '顔だけ変顔＆6技ポーズ',
+        headline: '体はそのまま「顔だけ変顔」＆専用6技カスタム!!',
+        image: '/assets/guide/ref_deck_poses.jpg',
+        imageAlt: 'マイキャラデッキ一覧（変顔・6技ポーズ・配信パック管理画面）',
         cards: [
-          { title: '顔だけ変顔（478点AI自動水平＆回転合成）', text: '変顔写真を選ぶとAIが顔部分だけを楕円切り抜きし、元の全身ポーズの顔位置・傾きへ自然合成！被弾・激突・落下KO時に爆笑変顔が炸裂します（未登録時は自動マンガ変顔）。', tone: 'pink' },
-          { title: 'タイマン専用6技ポーズ', text: 'マイキャラデッキから「弱・強・ガード・弱タメ・強タメ・SP必殺」の6枠を自由登録。自分の全力アクションで格ゲーを戦えます！', tone: 'purple' }
+          { title: '顔だけ変顔（478点AI自動水平＆回転合成）', text: '変顔写真を選ぶとAIが顔部分だけを楕円切り抜きし、元の全身ポーズの顔位置・傾きへ自然合成！被弾・激突・落下KO時に爆笑変顔が炸裂します。', tone: 'pink' },
+          { title: 'タイマン専用6技ポーズ登録', text: 'マイキャラデッキから「弱・強・ガード・弱タメ・強タメ・SP必殺」の6枠を自由登録。自分の全力アクションで格ゲーを戦えます！', tone: 'purple' }
         ]
       },
       {
         id: 'cust_profile_pack',
-        title: 'プロフィール画像・配信パック・スタンプ',
-        headline: '名前・アイコン・スタンプ・パック共有まで自在!!',
-        image: '/assets/cards/card_gp.jpg',
-        imageAlt: 'カスタマイズ機能',
+        title: 'プロフィール・配信パック・スタンプ',
+        headline: '丸型アイコン・スタンプ・パック共有まで自在!!',
+        image: '/assets/guide/ref_profile_stamps.jpg',
+        imageAlt: 'プレイヤー名＆丸型プロフィール画像設定画面と対戦スタンプ4枠編集画面',
         cards: [
           { title: 'プレイヤー名＆丸型プロフィール画像', text: '「カスタマイズ → プレイヤー設定」で登録した名前（最大6文字）と丸型トリミング画像は、試合中HUD・VS遷移・コイントス・勝敗カードに自動反映！', tone: 'sky' },
-          { title: '配信パック保存・読込（.json）', text: 'マイキャラデッキ一覧から登録キャラ一式をファイル書き出しして、別端末への引っ越しや友達・視聴者への配布がワンタップで完結！', tone: 'emerald' },
-          { title: '対戦スタンプ編集＆一言吹き出し', text: '4枠のスタンプアイコン＋セリフ（最大8文字）と、各キャラの「攻撃・成功／被弾・ミス／KO・負け」一言吹き出し（最大12文字）を自由カスタム！', tone: 'amber' }
+          { title: '対戦スタンプ4枠カスタマイズ', text: '「カスタマイズ → 対戦スタンプ編集」から4枠のアイコンとセリフ（最大8文字）を自由に編集できます。', tone: 'orange' },
+          { title: '配信パック保存・読込（.json）', text: 'マイキャラデッキ一覧から登録キャラ一式をファイル書き出しして、別端末への引っ越しや友達・視聴者への配布がワンタップで完結！', tone: 'emerald' }
         ]
       }
     ]
@@ -444,18 +549,21 @@ export const GUIDE_CATEGORIES = [
     topics: [
       {
         id: 'set_audio_battle',
-        title: '音量・実況ボイス・バトル中メニュー',
+        title: '音量・実況・バトル中メニュー',
         headline: 'BGM・SE・実況ボイス＆試合中ポーズ管理!!',
+        image: '/assets/guide/ref_settings.jpg',
+        imageAlt: 'ゲーム設定モーダル実画面（音量スライダー・表示サポート・セーフモード）',
         cards: [
           { title: 'BGM／SE／実況ボイス音量', text: '設定画面からBGM・効果音・実況ボイスの音量をそれぞれ個別に調整・ミュートできます（自動保存）。', tone: 'sky' },
-          { title: 'バトル中の設定メニュー（自動一時停止）', text: '対戦中に右上の「設定（⚙）」を開くと試合＆タイマーが自動で一時停止！現在種目の1行ガイド確認・音量調整・操作配置変更・試合中止が安全に行えます。', tone: 'amber' },
-          { title: 'タイマンバトルのボタン配置カスタム', text: 'GAME 03 の設定メニュー内「配置編集」から、透過丸ボタン（守・弱・強・SP）の位置・大きさ・透過度をドラッグで自由に調整できます。', tone: 'pink' }
+          { title: 'バトル中の設定メニュー（自動一時停止）', text: '対戦中に右上の「設定（⚙）」を開くと試合＆タイマーが自動で一時停止！現在種目の1行ガイド確認・音量調整・操作配置変更・試合中止が安全に行えます。', tone: 'amber' }
         ]
       },
       {
         id: 'set_accessibility',
         title: 'アクセシビリティ設定',
         headline: '誰でも遊びやすい視覚＆演出サポート!!',
+        image: '/assets/guide/ref_settings.jpg',
+        imageAlt: 'アクセシビリティ設定トグル（画面揺れ・点滅控えめ・色覚サポート）',
         cards: [
           { title: '画面揺れ演出／点滅・フラッシュ控えめ', text: '激しいシェイクやフラッシュ演出が苦手な場合、設定画面からいつでもOFF・控えめモードへ切り替えられます。', tone: 'emerald' },
           { title: '色覚サポートモード', text: 'ONにすると1Pに「★」・2Pに「◆」マークを併記し、ぞろぞろニセモノかくれんぼの色違いニセモノにも判別用破線リングを追加します。', tone: 'sky' }
@@ -470,10 +578,10 @@ export const GUIDE_CATEGORIES = [
     topics: [
       {
         id: 'safe_mosaic',
-        title: '顔モザイク焼き込み＆478点AI自動顔隠し',
+        title: '顔モザイク焼き込み＆AI顔隠し',
         headline: '素顔データを残さないピクセル直接焼き込み!!',
         image: '/assets/guide/diag_face_ai_flow.jpg',
-        imageAlt: '478点AI自動顔隠しとピクセル焼き込み保護',
+        imageAlt: '478点AI自動顔隠しとピクセル焼き込み保護フロー',
         cards: [
           { title: '478点AI顔メッシュによる自動フィット', text: '3段ハイブリッドAI（FaceDetector＋PoseLandmarker＋FaceLandmarker 478点）が傾いた顔や横蹴りポーズの目元まで自動検出し、黒目線・サングラス・モザイク・ニコニコお面をぴったり配置！', tone: 'emerald' },
           { title: '完全ピクセル焼き込み保護', text: '顔隠しはキャラ保存時に画像ピクセル自体へ直接焼き込まれるため、素顔データがアプリや共有パック内に一切残りません。後から変顔を差し替えても顔隠し設定が自動再適用されます。', tone: 'sky' }
@@ -481,11 +589,13 @@ export const GUIDE_CATEGORIES = [
       },
       {
         id: 'safe_privacy',
-        title: '完全ローカル保存＆配信者セーフモード',
+        title: 'ローカル保存＆セーフモード',
         headline: '写真は外部サーバーへ一切送信されません!!',
+        image: '/assets/guide/ref_safe_privacy.jpg',
+        imageAlt: '完全ローカル保存と配信者セーフモードのシルエット保護図解',
         cards: [
           { title: 'ブラウザ内ローカル完結（サーバー送信ゼロ）', text: '撮影した写真・AI切り抜き・顔検出・マイキャラ・戦績はすべてお使いのスマホ／PCブラウザ内のみで処理・保存されます。外部サーバーへ勝手に保存されることはありません。', tone: 'emerald' },
-          { title: '配信者セーフモード（シルエット保護）', text: 'ONにすると、オンライン合流時の相手キャラを最初は「黒塗り？シルエット」で保護表示し、実況配信での意図しない画像映り込みを防ぎます。', tone: 'amber' }
+          { title: '配信者セーフモード（シルエット保護）', text: 'ONにすると、相手キャラを最初は「黒塗り？シルエット」で保護表示し、実況配信での意図しない画像映り込みを防ぎます。', tone: 'amber' }
         ]
       }
     ]
@@ -499,6 +609,8 @@ export const GUIDE_CATEGORIES = [
         id: 'faq_qa',
         title: 'よくある質問',
         headline: '困った時はこちらをチェック!!',
+        image: '/assets/guide/ref_cutout_studio.jpg',
+        imageAlt: '詳細編集スタジオ・配信パック管理の参考画面',
         cards: [
           { title: 'Q. 登録したキャラや記録はどこに保存される？', text: 'すべてお使いのスマホ・PCブラウザ内（ローカルストレージ／IndexedDB）のみに保存されます。別端末へ移す場合はデッキ一覧の「配信パック保存」→「パック読込」をご利用ください。', tone: 'sky' },
           { title: 'Q. 写真がうまく切り抜けない／顔位置が少しズレた時は？', text: '取り込み後の「詳細編集」スタジオで、4種の自動切り抜き切替・拡大消しゴム／復元ブラシ・顔隠し枠のドラッグ微調整がいつでも行えます。', tone: 'amber' },
@@ -510,6 +622,8 @@ export const GUIDE_CATEGORIES = [
         id: 'faq_credits',
         title: 'クレジット・ライセンス',
         headline: '使用しているオープンソース技術・素材',
+        image: '/assets/guide/ref_settings.jpg',
+        imageAlt: '設定画面下部のクレジット・ライセンス表記',
         cards: [
           { title: '描画・物理・AIエンジン', text: '描画：PixiJS v8（MIT）／物理演算：Matter.js・Planck.js（MIT）／アニメーション：GSAP・lottie-web（MIT）／ローカルAI：MediaPipe Tasks Vision（Apache 2.0）', tone: 'sky' },
           { title: 'アイコン・フォント・規約', text: 'ベクターアイコン：game-icons.net（CC BY 3.0）／フォント：Google Fonts（SIL OFL）／利用規約・プライバシーポリシーはタイトル画面下部リンクより常時確認できます。', tone: 'slate' }

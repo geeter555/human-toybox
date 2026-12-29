@@ -18,6 +18,7 @@ import {
 } from './audio.js';
 import { battleShaderFX } from './fx_shader.js';
 import { GUIDE_CATEGORIES } from './guide_data.js';
+import { renderControlCalloutSvg } from './guide_ctrl_diagrams.js';
 import {
   WORK_SIZE,
   DEFAULT_BORDER_OPTS,
@@ -2093,9 +2094,9 @@ function renderGuideV16() {
       }
       if (topic.controls) {
         const devTabs = [
-          ['touch', '📱 スマホ'],
-          ['mouse', '🖱️ マウス'],
-          ['key', '⌨️ キーボード']
+          ['touch', 'スマホ'],
+          ['mouse', 'マウス'],
+          ['key', 'キーボード']
         ];
         const activeDev = topic.controls[guideDeviceTab] ? guideDeviceTab : 'touch';
         html += `<div class="guide-v16-ctrl-wrap">`;
@@ -2104,11 +2105,26 @@ function renderGuideV16() {
         )).join('')}</div>`;
         html += devTabs.map(([k]) => {
           const rows = topic.controls[k] || [];
-          return `<div class="guide-v16-dev-pane${activeDev === k ? '' : ' hidden'}" data-gdev-pane="${k}">${rows.map((r) => (
-            `<div class="guide-v16-ctrl-row"><span class="guide-v16-ctrl-badge">${escGuideHtml(r.badge)}</span><div><strong>${escGuideHtml(r.title)}</strong><p>${escGuideHtml(r.desc)}</p></div></div>`
-          )).join('')}</div>`;
+          const diagramSvg = topic.ctrlGame ? `<div class="guide-v16-callout-box">${renderControlCalloutSvg(topic.ctrlGame, k)}</div>` : '';
+          const tableRows = rows.map(([keyLbl, actLbl]) => (
+            `<div class="guide-v16-ctrl-pair"><span class="guide-v16-ctrl-key">${escGuideHtml(keyLbl)}</span><span class="guide-v16-ctrl-act">${escGuideHtml(actLbl)}</span></div>`
+          )).join('');
+          return `<div class="guide-v16-dev-pane${activeDev === k ? '' : ' hidden'}" data-gdev-pane="${k}">${diagramSvg}<div class="guide-v16-ctrl-table">${tableRows}</div></div>`;
         }).join('');
         html += `</div>`;
+      }
+      if (Array.isArray(topic.itemGroups) && topic.itemGroups.length > 0) {
+        html += topic.itemGroups.map((grp) => `
+          <div class="guide-v16-item-group">
+            <div class="guide-v16-group-head" style="--g-acc:${escGuideHtml(grp.accent || cat.accent || '#0ea5e9')}">${escGuideHtml(grp.heading)}</div>
+            <div class="guide-v16-item-grid">${(grp.items || []).map((it) => `
+              <div class="guide-v16-item-card tone-${escGuideHtml(it.tone || 'slate')}">
+                <div class="guide-v16-item-thumb"><img src="${escGuideHtml(it.img)}" alt="${escGuideHtml(it.title)}" loading="eager" /></div>
+                <div class="guide-v16-item-copy"><strong>${escGuideHtml(it.title)}</strong><p>${escGuideHtml(it.text)}</p></div>
+              </div>
+            `).join('')}</div>
+          </div>
+        `).join('');
       }
       if (Array.isArray(topic.cards) && topic.cards.length > 0) {
         html += `<div class="guide-v16-cards">${topic.cards.map((c) => (
