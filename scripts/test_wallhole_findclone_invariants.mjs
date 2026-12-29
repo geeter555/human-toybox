@@ -717,6 +717,57 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
 }
 
+// Test 9: v15.1 GAME 05 PixiJS v8 案B×案A刷新（右クリック誤爆ゼロ・FOUND演出＆ポーズシフト・4解像度描画・HUMAN TOYBOX文字なし）
+{
+  const cv = makeStubCanvas(1280, 860);
+  const f1 = makeF('fa', 'キャラA');
+  const f2 = makeF('fb', 'キャラB');
+  const g = new FindCloneGame(
+    cv,
+    f1,
+    f2,
+    { onTurn() {}, onFinish() {} },
+    { isLocal2P: false, findcloneTargetWins: 5, matchSeed: 202605 }
+  );
+  g.running = true;
+  g.unlockAfterGo();
+  g.render(virtualNowMs);
+  const v = g.lastView;
+
+  // 右クリック（button=2）では本物・ニセモノとも反応しないこと（K-17）
+  const rx = v.originX + g.realEntity.x * v.scale;
+  const ry = v.originY + g.realEntity.y * v.scale;
+  g.onDown({ button: 2, clientX: rx, clientY: ry });
+  const noRightClickTrigger = g.p1Wins === 0 && !g.inRoundReveal;
+
+  // 左クリック本物発見で foundFx / foundEntity / コンフェッティが生成されること
+  g.onDown({ button: 0, clientX: rx, clientY: ry });
+  const foundTriggered = g.p1Wins === 1 && g.inRoundReveal && Boolean(g.foundFx) && g.foundEntity === g.realEntity && g.particles.length >= 20;
+
+  // ポーズ復帰で foundFx.born / roundStartedAt が正しく時間シフトすること
+  const bornBefore = g.foundFx.born;
+  g.setPaused(true);
+  virtualNowMs += 400;
+  g.setPaused(false);
+  const pauseShifted = g.foundFx.born >= bornBefore + 380;
+
+  // 全4解像度（320x568 / 390x844 / 844x390 / 1280x860）で発見演出中描画が例外ゼロ
+  let multiResOk = true;
+  for (const [rw, rh] of [[320, 568], [390, 844], [844, 390], [1280, 860]]) {
+    cv.width = rw; cv.height = rh; cv.clientWidth = rw; cv.clientHeight = rh;
+    cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: rw, height: rh });
+    try { g.render(virtualNowMs + 120); } catch (_) { multiResOk = false; }
+  }
+  const hasCaptureMethod = typeof g.getCaptureCanvas === 'function' && Boolean(g.getCaptureCanvas());
+  g.destroy();
+
+  check(
+    'v15.1 GAME 05 PixiJS v8 案B×案A刷新：右クリック誤爆ゼロ・FOUND!演出＆ポーズシフト・4解像度描画OK',
+    noRightClickTrigger && foundTriggered && pauseShifted && multiResOk && hasCaptureMethod,
+    `noRC=${noRightClickTrigger}, found=${foundTriggered}, pauseShift=${pauseShifted}, multiRes=${multiResOk}, cap=${hasCaptureMethod}`
+  );
+}
+
 console.log(`\n結果: ${pass} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

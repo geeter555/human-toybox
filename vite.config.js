@@ -57,6 +57,7 @@ export default defineConfig({
           if (norm.includes('/src/physics_ohajiki.js') || norm.includes('/src/ohajiki_vfx.js')) return 'game-ohajiki';
           if (norm.includes('/src/game_ragdoll.js') || norm.includes('/src/pixi_ragdoll_vfx.js') || norm.includes('/src/pose_rig.js')) return 'game-ragdoll';
           if (norm.includes('/src/game_wallhole.js') || norm.includes('/src/pixi_wallhole_vfx.js')) return 'game-wallhole';
+          if (norm.includes('/src/game_findclone.js') || norm.includes('/src/pixi_findclone_vfx.js')) return 'game-findclone';
           if (norm.includes('/src/game_bridge.js') || norm.includes('/src/pixi_tower_vfx.js')) return 'game-bridge';
           if (norm.includes('/src/cutout.js') || norm.includes('/src/tower_physics.js')) return 'cutout-core';
         }
