@@ -1422,11 +1422,30 @@ img.is-loading-preview {
   display: grid;
   gap: 8px;
 }
+.deck-cust-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .deck-cust-sec-title {
   font-size: 0.84rem;
   font-weight: 900;
   color: #1c103b;
   line-height: 1.25;
+}
+.deck-cust-corner-clear {
+  width: auto !important;
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 0.68rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.deck-cust-corner-clear:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .deck-cust-btn-row {
   display: grid;

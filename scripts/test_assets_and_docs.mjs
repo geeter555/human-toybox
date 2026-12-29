@@ -314,6 +314,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     indexHtml.includes('id="cutout-hurt-stage-col"') &&
     /id="cutout-body-section"[\s\S]*?id="cutout-stage-col"[\s\S]*?id="cutout-hurt-section"/.test(indexHtml) &&
     /#screen-cutout \.capture-btn-grid-2 \.img-btn[\s\S]*?white-space:\s*nowrap/.test(cutoutCss);
+  const battleFullCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', '03_battle_fullbleed_ui.css'), 'utf8');
   const hasV177Features =
     audioJs.includes('BGM_LOOP_CONFIG') &&
     audioJs.includes('buildSeamlessLoopAudioBuffer') &&
@@ -322,6 +323,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     /voiceVolume:\s*50/.test(audioJs) &&
     indexHtml.includes('id="btn-auto-pose-name"') &&
     indexHtml.includes('id="btn-hurt-clear-deck"') &&
+    indexHtml.includes('deck-cust-corner-clear') &&
     indexHtml.includes('id="deck-rename-count"') &&
     indexHtml.includes('id="btn-deck-revert"') &&
     indexHtml.includes('id="btn-deck-save"') &&
@@ -329,8 +331,10 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     !indexHtml.includes('id="btn-deck-save-quips"') &&
     mainJs.includes('SELF_SE_BTN_IDS') &&
     mainJs.includes('openDeckConfirmModal') &&
+    mainJs.includes('settingsSnapshotBeforeOpen') &&
     !mainJs.includes('confirm(`「${target.title}」') &&
-    !/\.detail-sp-type-card\s*\{[^}]*border-left\s*:/i.test(cutoutCss);
+    !/\.detail-sp-type-card\s*\{[^}]*border-left\s*:/i.test(cutoutCss) &&
+    !/\.guide-v16-catbtn\s*\{[^}]*border-left\s*:/i.test(battleFullCss);
   check(
     'v17.1〜v17.7 作成枠内展開・BGM案Aループ・ユーモア命名・ドラフト保存＆ゲーム内確認モーダル・枠統一完備',
     hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns && hasInlineFlowAndNoWrap && hasV177Features,

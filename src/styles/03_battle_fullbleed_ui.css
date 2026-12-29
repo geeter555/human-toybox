@@ -1516,10 +1516,9 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 13px 16px 13px 18px;
+  padding: 13px 16px;
   border-radius: 14px;
   border: 3px solid #1c103b;
-  border-left: 11px solid var(--g-acc, #0ea5e9);
   background: #ffffff;
   color: #1c103b;
   font-family: inherit;
@@ -1535,14 +1534,14 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   background: #f8fbff;
 }
 .guide-v16-catbtn.is-open {
-  background: var(--g-acc, #0ea5e9);
+  background: #1c103b;
   color: #ffffff;
-  border-left-color: #ffe047;
+  border-color: #1c103b;
   box-shadow: 0 4px 0 #1c103b;
 }
 .guide-v16-caret {
   font-size: 0.82rem;
-  color: var(--g-acc, #0ea5e9);
+  color: #1c103b;
   text-align: center;
 }
 .guide-v16-catbtn.is-open .guide-v16-caret {
@@ -1914,8 +1913,7 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   .guide-v16-catbtn {
     grid-template-columns: 14px minmax(0, 1fr) auto;
     gap: 5px;
-    padding: 10px 9px 10px 10px;
-    border-left-width: 8px;
+    padding: 10px 10px;
     font-size: 0.78rem;
   }
   .guide-v16-cat-count {
@@ -1981,8 +1979,7 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   .guide-v16-catbtn {
     grid-template-columns: 12px minmax(0, 1fr) auto;
     gap: 4px;
-    padding: 9px 7px 9px 8px;
-    border-left-width: 7px;
+    padding: 9px 8px;
     font-size: 0.67rem;
   }
   .guide-v16-caret {

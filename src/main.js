@@ -1342,13 +1342,30 @@ function syncBattlePauseState() {
   }
 }
 
-function closeSettingsModal() {
+let settingsSnapshotBeforeOpen = null;
+
+function closeSettingsModal(commit = false) {
+  if (!commit && settingsSnapshotBeforeOpen) {
+    const snap = settingsSnapshotBeforeOpen;
+    settingsSnapshotBeforeOpen = null;
+    updateAppSettings(snap.app);
+    if (streamerSafeMode !== snap.safeMode) {
+      setStreamerSafeMode(snap.safeMode);
+    }
+    syncSettingsModalUI();
+  } else {
+    settingsSnapshotBeforeOpen = null;
+  }
   document.getElementById('settings-modal')?.classList.add('hidden');
   syncBattlePauseState();
 }
 
 function openSettingsModal() {
   ensureBGM();
+  settingsSnapshotBeforeOpen = {
+    app: getAppSettings(),
+    safeMode: Boolean(streamerSafeMode)
+  };
   syncSettingsModalUI();
   syncUsernameInputsUI();
   const modal = document.getElementById('settings-modal');
@@ -1731,15 +1748,15 @@ document.querySelectorAll('.settings-gear-btn').forEach((btn) => {
 });
 
 document.getElementById('btn-close-settings-modal').addEventListener('click', () => {
-  closeSettingsModal();
+  closeSettingsModal(false);
 });
 document.getElementById('btn-settings-done').addEventListener('click', () => {
-  closeSettingsModal();
+  closeSettingsModal(true);
   showShareToast('設定を保存しました！');
 });
 document.getElementById('settings-modal').addEventListener('click', (e) => {
   if (e.target.id === 'settings-modal') {
-    closeSettingsModal();
+    closeSettingsModal(false);
   }
 });
 
@@ -2185,7 +2202,7 @@ document.getElementById('btn-start-3sec-shutter').addEventListener('click', () =
 document.getElementById('btn-settings-reset').addEventListener('click', () => {
   resetAppSettings();
   syncSettingsModalUI();
-  showShareToast('音量・演出設定を初期値にリセットしました！');
+  showShareToast('初期値に戻しました！（「設定を保存して閉じる」で確定）');
 });
 
 // v16.0 ロマサガRS風 3段階ドリルダウン「遊び方ガイド・ヘルプ」状態＆描画
