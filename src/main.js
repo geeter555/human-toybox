@@ -7266,17 +7266,15 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
     waitPollId = requestAnimationFrame(tick);
   };
 
-  el.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
+  const beginPress = (sourceId) => {
     if (el.disabled || isBattleBlockingModalOpen()) return;
-    e.preventDefault();
+    if (activePointerId !== null) return;
     if (clearIconTimer) { clearTimeout(clearIconTimer); clearIconTimer = null; }
     stopWaitPoll();
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-    activePointerId = e.pointerId;
+    activePointerId = sourceId;
     isCharged = false;
     isChargingNow = false;
-    el.setPointerCapture?.(e.pointerId);
     el.classList.remove('is-hold-charged');
     el.classList.remove('is-charging');
     if (canStartChargingNow()) {
@@ -7285,11 +7283,11 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
       // 溜め行動の実行中（投げ・跳びアッパー動作中など）は行動が終わるまでゲージを一切溜めない！
       scheduleWaitUntilChargeable();
     }
-  });
+  };
 
-  const handleEnd = (e, isCancel = false) => {
+  const finishPress = (sourceId, isCancel = false) => {
     if (activePointerId === null) return;
-    if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+    if (sourceId !== null && sourceId !== undefined && activePointerId !== sourceId) return;
     activePointerId = null;
     stopWaitPoll();
     if (isCancel || isBattleBlockingModalOpen()) {
@@ -7308,12 +7306,22 @@ function bindTapOrHoldActionButton(id, onTap, onChargeStart, onChargeRelease, on
     }
   };
 
-  el.addEventListener('pointerup', (e) => handleEnd(e, false));
-  el.addEventListener('pointercancel', (e) => handleEnd(e, false));
-  el.addEventListener('lostpointercapture', (e) => handleEnd(e, false));
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (el.disabled || isBattleBlockingModalOpen()) return;
+    e.preventDefault();
+    el.setPointerCapture?.(e.pointerId);
+    beginPress(e.pointerId);
+  });
+
+  el.addEventListener('pointerup', (e) => finishPress(e.pointerId, false));
+  el.addEventListener('pointercancel', (e) => finishPress(e.pointerId, true));
+  el.addEventListener('lostpointercapture', (e) => finishPress(e.pointerId, true));
+
+  return { pressStart: beginPress, pressEnd: finishPress };
 }
 
-bindTapOrHoldActionButton(
+const ragPunchCtrl = bindTapOrHoldActionButton(
   'btn-rag-punch',
   () => activeGame?.actionPunch?.(),
   () => activeGame?.actionChargeStart?.('upper'),
@@ -7322,7 +7330,7 @@ bindTapOrHoldActionButton(
   260,
   () => (activeGame?.canChargeAction ? activeGame.canChargeAction() : true)
 );
-bindTapOrHoldActionButton(
+const ragKickCtrl = bindTapOrHoldActionButton(
   'btn-rag-kick',
   () => activeGame?.actionKick?.(),
   () => activeGame?.actionChargeStart?.('throw'),
@@ -7380,14 +7388,14 @@ window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-  // GAME 03 ぼこすかタイマンバトル：左手(A/Q/S/E/D/Space)＋シングル時は右手(J/U/K/O/L/Enter)両対応！
+  // GAME 03 ぼこすかタイマンバトル：左手(A/S/D/Space)＋シングル時は右手(J/K/L/Enter)両対応！
+  // ※スマホ・マウスと完全同一条件（弱/強は260ms長押し溜め→離しで跳びアッパー/強投げ。即出しバイパス禁止）
   if (activeGame.actionPunch) {
     if (e.repeat) return;
     const k = e.key.toLowerCase();
-    if (k === 'a' || k === 'z' || k === 'f') { activeGame.actionPunch(); return; }
-    if (k === 'q') { activeGame.actionUpper?.(); return; }
-    if (k === 's' || k === 'x') { activeGame.actionKick(); return; }
-    if (k === 'e') { activeGame.actionThrow?.(); return; }
+    const srcId = `key:${k}`;
+    if (k === 'a' || k === 'z' || k === 'f') { ragPunchCtrl?.pressStart(srcId); return; }
+    if (k === 's' || k === 'x') { ragKickCtrl?.pressStart(srcId); return; }
     if (k === 'd' || k === 'c' || k === 'w') {
       if (activeGame.actionGuardHold) activeGame.actionGuardHold(true);
       else activeGame.actionGuard();
@@ -7400,10 +7408,8 @@ window.addEventListener('keydown', (e) => {
       if (k === 'l' || e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); activeGame.local2PAction('guard'); return; }
       if (k === 'u' || e.key === 'Enter') { e.preventDefault(); activeGame.local2PAction('sp'); return; }
     } else {
-      if (k === 'j' || e.key === 'ArrowLeft') { e.preventDefault(); activeGame.actionPunch(); return; }
-      if (k === 'u') { activeGame.actionUpper?.(); return; }
-      if (k === 'k' || e.key === 'ArrowDown') { e.preventDefault(); activeGame.actionKick(); return; }
-      if (k === 'o') { activeGame.actionThrow?.(); return; }
+      if (k === 'j' || e.key === 'ArrowLeft') { e.preventDefault(); ragPunchCtrl?.pressStart(srcId); return; }
+      if (k === 'k' || e.key === 'ArrowDown') { e.preventDefault(); ragKickCtrl?.pressStart(srcId); return; }
       if (k === 'l' || e.key === 'ArrowUp' || e.key === 'ArrowRight') {
         e.preventDefault();
         if (activeGame.actionGuardHold) activeGame.actionGuardHold(true);
@@ -7493,6 +7499,14 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
+  if (activeGame?.actionPunch) {
+    const k = e.key.toLowerCase();
+    const srcId = `key:${k}`;
+    const isP1PunchKey = k === 'a' || k === 'z' || k === 'f' || (!activeGame.isLocal2P && (k === 'j' || e.key === 'ArrowLeft'));
+    const isP1KickKey = k === 's' || k === 'x' || (!activeGame.isLocal2P && (k === 'k' || e.key === 'ArrowDown'));
+    if (isP1PunchKey) ragPunchCtrl?.pressEnd(srcId, false);
+    if (isP1KickKey) ragKickCtrl?.pressEnd(srcId, false);
+  }
   if (activeGame?.actionGuardHold) {
     const k = e.key.toLowerCase();
     const isP1GuardKey = k === 'd' || k === 'c' || k === 'w' || (!activeGame.isLocal2P && (k === 'l' || e.key === 'ArrowUp' || e.key === 'ArrowRight'));
@@ -7508,6 +7522,12 @@ window.addEventListener('keyup', (e) => {
     if (activeGame.isLocal2P) activeGame.setMoveInput(0, 'p2');
     else activeGame.setMoveInput(0);
   }
+});
+
+window.addEventListener('blur', () => {
+  ragPunchCtrl?.pressEnd(null, true);
+  ragKickCtrl?.pressEnd(null, true);
+  activeGame?.actionGuardHold?.(false);
 });
 
 // Boot Application (+ Auto-Join Room when opened from ?room=XXXX invite link!)
