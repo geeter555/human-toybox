@@ -374,9 +374,9 @@ export class FindCloneGame {
     const otherPool = this.roster.filter((f) => f && f.id !== this.targetFighter?.id);
     const hasDistinctOthers = otherPool.length > 0;
 
-    // スマホでも1体1体がクッキリ大きく見やすい群衆数（通常：1R目14体〜最大26体）
-    const baseCount = this.crowdMode === 'chaos' ? 16 : 10;
-    const decoyCount = Math.min(25, baseCount + this.roundNum * 3);
+    // スマホ視認性(124px大型)と程よい難易度を両立する群衆数（通常：1R目19体→22→25→28→最大31体）
+    const baseCount = this.crowdMode === 'chaos' ? 21 : 15;
+    const decoyCount = Math.min(30, baseCount + this.roundNum * 3);
 
     // 採用案1・3（白黒/金※紫廃止）・5・6で83%を構成し、旧ポーズ変形（上下逆・つぶれ）は17%の控えめアクセントに調整！
     const fakeTypes = hasDistinctOthers
@@ -498,7 +498,7 @@ export class FindCloneGame {
     const wh = this.worldH || WORLD_H_MIN;
     if (this.isLocal2P) {
       // ローカル2P対戦：上半分＝1Pエリア／下半分＝2Pエリアの公平な同時早押し対決！
-      const halfCount = Math.max(7, Math.round(decoyCount * 0.55));
+      const halfCount = Math.max(9, Math.round(decoyCount * 0.55));
       const top = buildBandCrowd('p1', 24, wh / 2 - 16, halfCount);
       const bot = buildBandCrowd('p2', wh / 2 + 16, wh - 24, halfCount);
       this.crowd = [...top.bandList, ...bot.bandList];
