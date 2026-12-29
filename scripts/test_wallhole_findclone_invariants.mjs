@@ -600,13 +600,17 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
   g2p.running = true;
   g2p.unlockAfterGo();
+  // ラウンド1お題全面ポップ中は先押しタップをブロックし、ポップ終了後に即得点可能！
   g2p.render(virtualNowMs);
   const v = g2p.lastView;
-  // 2Pエリア（下半分）の本物をタップして2Pに1点入るか検証！
   const clientX = v.originX + g2p.realEntityP2.x * v.scale;
   const clientY = v.originY + g2p.realEntityP2.y * v.scale;
   g2p.onDown({ clientX, clientY });
-  const p2Scored = g2p.p2Wins === 1 && g2p.p1Wins === 0;
+  const blockedDuringIntro = g2p.p2Wins === 0;
+  virtualNowMs += 1250;
+  g2p.render(virtualNowMs);
+  g2p.onDown({ clientX, clientY });
+  const p2Scored = blockedDuringIntro && g2p.p2Wins === 1 && g2p.p1Wins === 0;
   // roundRevealUntil 経過直後（setupRound 発火前）にもう一度タップしても二重得点しない！
   virtualNowMs = g2p.roundRevealUntil + 5;
   g2p.onDown({ clientX, clientY });
@@ -717,7 +721,7 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
 }
 
-// Test 9: v15.1 GAME 05 PixiJS v8 案B×案A刷新（右クリック誤爆ゼロ・FOUND演出＆ポーズシフト・4解像度描画・HUMAN TOYBOX文字なし）
+// Test 9: v15.1/v15.2 GAME 05 PixiJS v8 案B×案A刷新＋お題全面ポップ＋縦拡充＋フリーズ残り秒数
 {
   const cv = makeStubCanvas(1280, 860);
   const f1 = makeF('fa', 'キャラA');
@@ -731,6 +735,10 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   );
   g.running = true;
   g.unlockAfterGo();
+  const introStartedOnR1 = g.isRoundIntroActive(virtualNowMs) && g.roundIntro?.roundNum === 1;
+  g.render(virtualNowMs + 200);
+  // お題ポップ経過後（+1250ms）に本物・ニセモノ判定が有効になること
+  virtualNowMs += 1250;
   g.render(virtualNowMs);
   const v = g.lastView;
 
@@ -740,31 +748,49 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.onDown({ button: 2, clientX: rx, clientY: ry });
   const noRightClickTrigger = g.p1Wins === 0 && !g.inRoundReveal;
 
+  // お手つきタップでフリーズ発動＆残り秒数描画で例外ゼロ
+  const fake = g.crowd.find((c) => !c.isReal);
+  const fx = v.originX + fake.x * v.scale;
+  const fy = v.originY + fake.y * v.scale;
+  g.onDown({ button: 0, clientX: fx, clientY: fy });
+  const freezeActive = g.freezeUntil > virtualNowMs;
+  g.render(virtualNowMs + 200);
+  virtualNowMs += 1100; // フリーズ解除後
+
   // 左クリック本物発見で foundFx / foundEntity / コンフェッティが生成されること
   g.onDown({ button: 0, clientX: rx, clientY: ry });
   const foundTriggered = g.p1Wins === 1 && g.inRoundReveal && Boolean(g.foundFx) && g.foundEntity === g.realEntity && g.particles.length >= 20;
 
-  // ポーズ復帰で foundFx.born / roundStartedAt が正しく時間シフトすること
+  // ポーズ復帰で foundFx.born が正しく時間シフトすること
   const bornBefore = g.foundFx.born;
   g.setPaused(true);
   virtualNowMs += 400;
   g.setPaused(false);
   const pauseShifted = g.foundFx.born >= bornBefore + 380;
 
-  // 全4解像度（320x568 / 390x844 / 844x390 / 1280x860）で発見演出中描画が例外ゼロ
+  // 縦長スマホ 390x844 で横幅720固定のまま縦幅(worldH)が900px超へ大幅拡充されること＆全4解像度描画OK
   let multiResOk = true;
+  let portraitWorldH = 0;
   for (const [rw, rh] of [[320, 568], [390, 844], [844, 390], [1280, 860]]) {
     cv.width = rw; cv.height = rh; cv.clientWidth = rw; cv.clientHeight = rh;
     cv.getBoundingClientRect = () => ({ left: 0, top: 0, width: rw, height: rh });
-    try { g.render(virtualNowMs + 120); } catch (_) { multiResOk = false; }
+    try {
+      g.render(virtualNowMs + 120);
+      if (rw === 390 && rh === 844) portraitWorldH = g.worldH;
+    } catch (_) { multiResOk = false; }
   }
+  const verticalExpanded = portraitWorldH >= 960 && g.worldW === 720;
+
+  // ラウンド2 setupRound() で自動的に「次のお題はコレ!!」ポップが起動すること
+  g.setupRound();
+  const introStartedOnR2 = g.isRoundIntroActive(virtualNowMs) && g.roundIntro?.roundNum === 2;
   const hasCaptureMethod = typeof g.getCaptureCanvas === 'function' && Boolean(g.getCaptureCanvas());
   g.destroy();
 
   check(
-    'v15.1 GAME 05 PixiJS v8 案B×案A刷新：右クリック誤爆ゼロ・FOUND!演出＆ポーズシフト・4解像度描画OK',
-    noRightClickTrigger && foundTriggered && pauseShifted && multiResOk && hasCaptureMethod,
-    `noRC=${noRightClickTrigger}, found=${foundTriggered}, pauseShift=${pauseShifted}, multiRes=${multiResOk}, cap=${hasCaptureMethod}`
+    'v15.1/v15.2 GAME 05 PixiJS v8 刷新＋お題ポップ(R1/R2)＋縦拡充＋フリーズ残り秒数＋4解像度描画OK',
+    introStartedOnR1 && introStartedOnR2 && noRightClickTrigger && freezeActive && foundTriggered && pauseShifted && verticalExpanded && multiResOk && hasCaptureMethod,
+    `r1Intro=${introStartedOnR1}, r2Intro=${introStartedOnR2}, noRC=${noRightClickTrigger}, freeze=${freezeActive}, found=${foundTriggered}, pauseShift=${pauseShifted}, vertH=${portraitWorldH}, multiRes=${multiResOk}`
   );
 }
 

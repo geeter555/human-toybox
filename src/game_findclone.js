@@ -19,56 +19,11 @@ function mulberry32(seed) {
 }
 
 const WORLD_W = 720;
-const WORLD_H = 620;
+const WORLD_H_MIN = 660;
+const WORLD_H_MAX = 1140;
+const ROUND_INTRO_DUR_MS = 1180;
+const FREEZE_DUR_MS = 1050;
 const CONFETTI_COLORS = ['#ff5c8a', '#ffd23f', '#2ec4b6', '#38bdf8', '#ff8c42', '#a78bfa'];
-
-// マーキー電球の座標を丸角ステージ外周に沿って等間隔計算（初回のみ生成）
-function buildStageBulbs(x, y, w, h, r, count = 42) {
-  const straightW = Math.max(0, w - r * 2);
-  const straightH = Math.max(0, h - r * 2);
-  const arcLen = (Math.PI / 2) * r;
-  const total = 2 * straightW + 2 * straightH + 4 * arcLen;
-  const pts = [];
-  for (let i = 0; i < count; i++) {
-    let d = (i / count) * total;
-    let px = x + r;
-    let py = y;
-    if (d < straightW) {
-      px = x + r + d;
-      py = y;
-    } else if ((d -= straightW) < arcLen) {
-      const a = -Math.PI / 2 + (d / arcLen) * (Math.PI / 2);
-      px = x + w - r + Math.cos(a) * r;
-      py = y + r + Math.sin(a) * r;
-    } else if ((d -= arcLen) < straightH) {
-      px = x + w;
-      py = y + r + d;
-    } else if ((d -= straightH) < arcLen) {
-      const a = (d / arcLen) * (Math.PI / 2);
-      px = x + w - r + Math.cos(a) * r;
-      py = y + h - r + Math.sin(a) * r;
-    } else if ((d -= arcLen) < straightW) {
-      px = x + w - r - d;
-      py = y + h;
-    } else if ((d -= straightW) < arcLen) {
-      const a = Math.PI / 2 + (d / arcLen) * (Math.PI / 2);
-      px = x + r + Math.cos(a) * r;
-      py = y + h - r + Math.sin(a) * r;
-    } else if ((d -= arcLen) < straightH) {
-      px = x;
-      py = y + h - r - d;
-    } else {
-      d -= straightH;
-      const a = Math.PI + (d / Math.max(1, arcLen)) * (Math.PI / 2);
-      px = x + r + Math.cos(a) * r;
-      py = y + r + Math.sin(a) * r;
-    }
-    pts.push({ x: px, y: py, idx: i });
-  }
-  return pts;
-}
-
-const STAGE_MARQUEE_BULBS = buildStageBulbs(16, 16, WORLD_W - 32, WORLD_H - 32, 46, 44);
 
 export class FindCloneGame {
   constructor(canvas, p1Fighter, p2Fighter, callbacks, opts = {}) {
@@ -92,6 +47,9 @@ export class FindCloneGame {
     this.targetWins = Math.max(2, Math.min(5, Number(opts.findcloneTargetWins) || 3));
     this.crowdMode = opts.findcloneCrowd === 'chaos' ? 'chaos' : 'normal';
 
+    this.worldW = WORLD_W;
+    this.worldH = WORLD_H_MIN;
+
     this.p1Wins = 0;
     this.p2Wins = 0;
     this.roundNum = 0;
@@ -99,6 +57,7 @@ export class FindCloneGame {
     this.finished = false;
     this.inRoundReveal = false;
     this.roundRevealUntil = 0;
+    this.roundIntro = null; // { born, dur, roundNum, fighter }
     this.roundStartedAt = 0;
     this.roundElapsedFrozenSec = 0;
     this.roundFlashAt = 0;
@@ -118,7 +77,7 @@ export class FindCloneGame {
     this.pixiHost = new PixiStageHost(canvas, { preloadAssets: FINDCLONE_PIXI_VFX_ASSETS });
 
     // 昼バラエティスタジオの浮遊コンフェッティ（背景装飾・軽量固定数）
-    this.ambientConfetti = Array.from({ length: 18 }, (_, i) => ({
+    this.ambientConfetti = Array.from({ length: 16 }, (_, i) => ({
       nx: ((i * 73 + 19) % 100) / 100,
       ny: ((i * 41 + 7) % 100) / 100,
       size: 4.5 + (i % 4) * 1.4,
@@ -145,8 +104,27 @@ export class FindCloneGame {
     this.pausedAt = 0;
     this.timers = new PausableTimers();
 
+    // 初回レイアウトから縦幅を確定したうえでラウンド構築
+    this.computeViewLayout();
     this.setupRound();
     this.bindInput();
+  }
+
+  isRoundIntroActive(now = performance.now()) {
+    return Boolean(this.roundIntro && now < this.roundIntro.born + this.roundIntro.dur);
+  }
+
+  startRoundTargetIntro(now = performance.now()) {
+    this.roundIntro = {
+      born: now,
+      dur: ROUND_INTRO_DUR_MS,
+      roundNum: this.roundNum,
+      fighter: this.targetFighter
+    };
+    this.roundStartedAt = now + ROUND_INTRO_DUR_MS;
+    this.roundElapsedFrozenSec = 0;
+    this.roundFlashAt = now + ROUND_INTRO_DUR_MS;
+    playSE('confirm_big', 0.45);
   }
 
   isDrawableReady(src) {
@@ -192,6 +170,31 @@ export class FindCloneGame {
     }
   }
 
+  rescaleCrowdForWorldH(oldH, newH) {
+    if (!oldH || !newH || Math.abs(oldH - newH) < 2) return;
+    const ratio = newH / oldH;
+    const padY = 52;
+    for (const c of this.crowd) {
+      if (!c) continue;
+      if (this.isLocal2P) {
+        if (c.lane === 'p1') {
+          c.minY = 24 + padY;
+          c.maxY = Math.max(c.minY + 24, newH / 2 - 16 - padY);
+        } else {
+          c.minY = newH / 2 + 16 + padY;
+          c.maxY = Math.max(c.minY + 24, newH - 24 - padY);
+        }
+      } else {
+        c.minY = 24 + padY;
+        c.maxY = Math.max(c.minY + 40, newH - 24 - padY);
+      }
+      c.y = Math.max(c.minY, Math.min(c.maxY, c.y * ratio));
+    }
+    if (this.foundFx) {
+      this.foundFx.y = Math.max(70, Math.min(newH - 70, this.foundFx.y * ratio));
+    }
+  }
+
   setupRound() {
     const now = performance.now();
     this.roundNum++;
@@ -199,9 +202,7 @@ export class FindCloneGame {
     this.roundRevealUntil = 0;
     this.foundFx = null;
     this.foundEntity = null;
-    this.roundStartedAt = this.readyLocked ? 0 : now;
     this.roundElapsedFrozenSec = 0;
-    this.roundFlashAt = this.readyLocked ? 0 : now;
     this.crowd = [];
     this.roundWinnerText = '';
     this.targetFighter = (this.roundNum % 2 === 1) ? this.p1Fighter : this.p2Fighter;
@@ -269,16 +270,17 @@ export class FindCloneGame {
       return { bandList, realEnt };
     };
 
+    const wh = this.worldH || WORLD_H_MIN;
     if (this.isLocal2P) {
       // ローカル2P対戦：上半分＝1Pエリア／下半分＝2Pエリアの公平な同時早押し対決！
       const halfCount = Math.max(10, Math.round(decoyCount * 0.55));
-      const top = buildBandCrowd('p1', 26, WORLD_H / 2 - 14, halfCount);
-      const bot = buildBandCrowd('p2', WORLD_H / 2 + 14, WORLD_H - 26, halfCount);
+      const top = buildBandCrowd('p1', 24, wh / 2 - 16, halfCount);
+      const bot = buildBandCrowd('p2', wh / 2 + 16, wh - 24, halfCount);
       this.crowd = [...top.bandList, ...bot.bandList];
       this.realEntity = top.realEnt;
       this.realEntityP2 = bot.realEnt;
     } else {
-      const full = buildBandCrowd('all', 26, WORLD_H - 26, decoyCount);
+      const full = buildBandCrowd('all', 24, wh - 24, decoyCount);
       this.crowd = full.bandList;
       this.realEntity = full.realEnt;
       this.realEntityP2 = null;
@@ -287,6 +289,14 @@ export class FindCloneGame {
     // 色違いスプライトをラウンド開始時に1回だけプリレンダ（iOS対応＆爆速描画）
     const tSrc = getFighterDrawable(this.targetFighter, false);
     if (tSrc) this.buildPurpleTintedSprite(tSrc);
+
+    // 2ラウンド目以降は即座に「次のお題はコレ!!」全面ポップ演出を直列起動（1R目はREADY/GO直後のunlockAfterGoで起動）
+    if (!this.readyLocked) {
+      this.startRoundTargetIntro(now);
+    } else {
+      this.roundStartedAt = 0;
+      this.roundFlashAt = 0;
+    }
 
     this.syncDynamicBgm();
     this.scheduleCpuSearch();
@@ -318,9 +328,12 @@ export class FindCloneGame {
     if (this.cpuSpotTimer) this.timers.clearTimeout(this.cpuSpotTimer);
     if (this.isOnline || this.isLocal2P || this.readyLocked || this.finished) return;
     const range = this.getCpuSearchRangeMs();
-    const thinkMs = range.min + this.rng() * range.span;
+    const now = performance.now();
+    const introRemain = this.roundIntro ? Math.max(0, (this.roundIntro.born + this.roundIntro.dur) - now) : 0;
+    const thinkMs = introRemain + range.min + this.rng() * range.span;
     this.cpuSpotTimer = this.timers.setTimeout(() => {
-      if (this.finished || !this.running || performance.now() < this.roundRevealUntil) return;
+      const cur = performance.now();
+      if (this.finished || !this.running || cur < this.roundRevealUntil || this.isRoundIntroActive(cur)) return;
       this.claimRealTarget('p2');
     }, thinkMs);
   }
@@ -352,6 +365,7 @@ export class FindCloneGame {
     const now = performance.now();
     if (this.finished || this.inRoundReveal || now < this.roundRevealUntil) return;
     this.inRoundReveal = true;
+    this.roundIntro = null;
     if (this.cpuSpotTimer) this.timers.clearTimeout(this.cpuSpotTimer);
 
     if (this.roundStartedAt > 0) {
@@ -384,7 +398,7 @@ export class FindCloneGame {
       this.pixiHost?.triggerImpactFlash(now, 100, 1.14);
       battleShaderFX.triggerShockwave({
         normX: Math.max(0.1, Math.min(0.9, spotEnt.x / WORLD_W)),
-        normY: Math.max(0.15, Math.min(0.88, spotEnt.y / WORLD_H)),
+        normY: Math.max(0.15, Math.min(0.88, spotEnt.y / (this.worldH || WORLD_H_MIN))),
         strength: 0.72,
         chroma: 0.45,
         rainbow: 0.55,
@@ -436,13 +450,23 @@ export class FindCloneGame {
       if (e.button !== undefined && e.button !== 0) return;
       if (e.touches && e.cancelable) e.preventDefault();
       const now = performance.now();
-      if (this.paused || this.readyLocked || this.finished || this.inRoundReveal || now < this.roundRevealUntil) return;
+      if (
+        this.paused ||
+        this.readyLocked ||
+        this.finished ||
+        this.inRoundReveal ||
+        now < this.roundRevealUntil ||
+        this.isRoundIntroActive(now)
+      ) {
+        return;
+      }
 
       const rect = this.canvas.getBoundingClientRect();
       const pts = e.touches
         ? Array.from(e.changedTouches || [e.touches[0]]).map((t) => ({ clientX: t.clientX, clientY: t.clientY }))
         : [{ clientX: e.clientX, clientY: e.clientY }];
-      const v = this.lastView || { originX: 0, originY: 0, scale: Math.max(1, rect.width) / WORLD_W };
+      const v = this.lastView || { originX: 0, originY: 0, scale: Math.max(1, rect.width) / WORLD_W, worldH: this.worldH };
+      const wh = v.worldH || this.worldH || WORLD_H_MIN;
 
       for (const raw of pts) {
         if (!raw) continue;
@@ -452,9 +476,9 @@ export class FindCloneGame {
         const py = (cy - v.originY) / Math.max(0.1, v.scale);
 
         // ステージ外（上部HUD等）タップは無視
-        if (px < 12 || px > WORLD_W - 12 || py < 12 || py > WORLD_H - 12) continue;
+        if (px < 12 || px > WORLD_W - 12 || py < 12 || py > wh - 12) continue;
 
-        const tapOwner = this.isLocal2P ? (py >= WORLD_H / 2 ? 'p2' : 'p1') : this.myKey;
+        const tapOwner = this.isLocal2P ? (py >= wh / 2 ? 'p2' : 'p1') : this.myKey;
         const ownerFreeze = this.isLocal2P
           ? (tapOwner === 'p2' ? this.p2FreezeUntil : this.p1FreezeUntil)
           : this.freezeUntil;
@@ -474,10 +498,10 @@ export class FindCloneGame {
         if (hitFake) {
           this.wrongAttempts++;
           if (this.isLocal2P) {
-            if (tapOwner === 'p2') this.p2FreezeUntil = now + 1050;
-            else this.p1FreezeUntil = now + 1050;
+            if (tapOwner === 'p2') this.p2FreezeUntil = now + FREEZE_DUR_MS;
+            else this.p1FreezeUntil = now + FREEZE_DUR_MS;
           } else {
-            this.freezeUntil = now + 1050;
+            this.freezeUntil = now + FREEZE_DUR_MS;
           }
           hitFake.poofAt = now;
           this.camShake?.add(0.42, 1, 0, 7);
@@ -494,12 +518,10 @@ export class FindCloneGame {
     const now = performance.now();
     this.readyLocked = false;
     this.lastFrameAt = now;
-    this.roundStartedAt = now;
-    this.roundFlashAt = now;
     this.phaseMachine.transition(MATCH_PHASES.PLAYER_AIM);
-    // WarioWare風 0.85秒の1単語キャッチフラッシュ！
-    this.verbFlash = { text: '本物を探せ！', born: now, dur: 860 };
-    this.callbacks.onTurn('上のお題と同じ「向き・形・色」の本物を早押しタップ！');
+    // READY/GO 完全消滅後に直列で「ROUND 1 お題はコレ!!」全面ポップ演出を起動！
+    this.startRoundTargetIntro(now);
+    this.callbacks.onTurn('お題と同じ「向き・形・色」の本物を早押しタップ！');
     this.scheduleCpuSearch();
   }
 
@@ -519,6 +541,7 @@ export class FindCloneGame {
     if (this.roundRevealUntil > 0) this.roundRevealUntil += delta;
     if (this.roundStartedAt > 0) this.roundStartedAt += delta;
     if (this.roundFlashAt > 0) this.roundFlashAt += delta;
+    if (this.roundIntro?.born) this.roundIntro.born += delta;
     if (this.freezeUntil > 0) this.freezeUntil += delta;
     if (this.p1FreezeUntil > 0) this.p1FreezeUntil += delta;
     if (this.p2FreezeUntil > 0) this.p2FreezeUntil += delta;
@@ -549,12 +572,19 @@ export class FindCloneGame {
       const dtScale = Math.min(2.2, Math.max(0.5, (now - this.lastFrameAt) / 16.667));
       this.lastFrameAt = now;
 
-      if (!this.readyLocked && !this.finished && !this.inRoundReveal && now >= this.roundRevealUntil) {
+      if (
+        !this.readyLocked &&
+        !this.finished &&
+        !this.inRoundReveal &&
+        now >= this.roundRevealUntil &&
+        !this.isRoundIntroActive(now)
+      ) {
+        const wh = this.worldH || WORLD_H_MIN;
         this.crowd.forEach((c) => {
           c.x += c.vx * dtScale;
           c.y += c.vy * dtScale;
           const minY = c.minY ?? 68;
-          const maxY = c.maxY ?? (WORLD_H - 68);
+          const maxY = c.maxY ?? (wh - 68);
           if (c.x < 68 || c.x > WORLD_W - 68) {
             c.x = Math.max(68, Math.min(WORLD_W - 68, c.x));
             c.vx *= -1;
@@ -606,18 +636,33 @@ export class FindCloneGame {
     const isCompact = cssW < 720;
     const isLandscapePhone = cssW >= 640 && cssH <= 440;
     // 上部設定ボタン(右上に常駐)と絶対に被らない安全余白
-    const hudTopY = isCompact ? 42 : (isLandscapePhone ? 10 : 16);
-    const hudCardH = isCompact ? 62 : (isLandscapePhone ? 56 : 74);
-    const tvMonitorH = isCompact ? 80 : (isLandscapePhone ? 70 : 96);
-    const hudSafeBottomPx = hudTopY + Math.max(hudCardH, tvMonitorH) + (isLandscapePhone ? 8 : 12);
+    const hudTopY = isCompact ? 42 : (isLandscapePhone ? 8 : 12);
+    const hudCardH = isCompact ? 60 : (isLandscapePhone ? 54 : 70);
+    const tvMonitorH = isCompact ? 76 : (isLandscapePhone ? 68 : 90);
+    const hudSafeBottomPx = hudTopY + Math.max(hudCardH, tvMonitorH) + (isLandscapePhone ? 6 : 8);
 
-    const sidePad = isCompact ? 10 : 20;
+    const sidePad = isCompact ? 8 : 18;
     // 下部フローティングスタンプドックと被らない安全余白（横画面スマホは右端配置のため縦スペース全開放！）
-    const bottomPad = isLandscapePhone ? 10 : (isCompact ? 68 : 70);
+    const bottomPad = isLandscapePhone ? 8 : (isCompact ? 64 : 62);
+    const availW = Math.max(260, cssW - sidePad * 2);
     const playH = Math.max(160, cssH - hudSafeBottomPx - bottomPad);
-    const scale = Math.min((cssW - sidePad * 2) / WORLD_W, playH / WORLD_H);
+
+    // 横幅は WORLD_W(720) 固定のまま、画面の縦余白を最大限活かしてフィールドを縦に大きく拡充！
+    const prevWorldH = this.worldH || WORLD_H_MIN;
+    const targetWorldH = Math.round(
+      Math.max(WORLD_H_MIN, Math.min(WORLD_H_MAX, WORLD_W * (playH / availW)))
+    );
+    if (Math.abs(targetWorldH - prevWorldH) >= 4) {
+      this.worldH = targetWorldH;
+      if (this.crowd && this.crowd.length > 0) {
+        this.rescaleCrowdForWorldH(prevWorldH, targetWorldH);
+      }
+    }
+    const worldH = this.worldH;
+
+    const scale = Math.min(availW / WORLD_W, playH / worldH);
     const originX = (cssW - WORLD_W * scale) / 2;
-    const originY = hudSafeBottomPx + (playH - WORLD_H * scale) / 2;
+    const originY = hudSafeBottomPx + (playH - worldH * scale) / 2;
 
     const view = {
       cssW,
@@ -629,6 +674,8 @@ export class FindCloneGame {
       hudCardH,
       tvMonitorH,
       hudSafeBottomPx,
+      worldW: WORLD_W,
+      worldH,
       scale,
       originX,
       originY
@@ -638,7 +685,7 @@ export class FindCloneGame {
   }
 
   /**
-   * 案Bベース：明るく爽やかな昼バラエティクイズスタジオ背景
+   * 案Bベース：明るく爽やかな昼バラエティクイズスタジオ背景（上部ガーランド装飾なし・スッキリ仕様）
    */
   drawStudioBackdrop(ctx, view, now) {
     const { cssW, cssH } = view;
@@ -655,7 +702,7 @@ export class FindCloneGame {
     // 2. 昼の公開収録サンバースト光線（ゆっくり回転・目に優しい低コントラスト）
     ctx.save();
     const rayCx = cssW * 0.5;
-    const rayCy = view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.36;
+    const rayCy = view.hudSafeBottomPx + (cssH - view.hudSafeBottomPx) * 0.38;
     const maxR = Math.hypot(cssW, cssH) * 0.92;
     const rot = appSt.reduceFlash ? 0 : (now * 0.00009);
     const rays = 14;
@@ -673,7 +720,7 @@ export class FindCloneGame {
     }
     ctx.restore();
 
-    // 3. ふわふわ昼の白いスタジオ雲（画面左右の余白を楽しく彩る）
+    // 3. ふわふわ昼の白いスタジオ雲（画面左右の余白を控えめに彩る）
     const drawCloud = (cx, cy, sc) => {
       ctx.save();
       ctx.translate(cx, cy);
@@ -688,41 +735,14 @@ export class FindCloneGame {
       ctx.restore();
     };
     const drift = appSt.reduceFlash ? 0 : Math.sin(now * 0.00045) * 14;
-    drawCloud(cssW * 0.11 + drift, view.hudSafeBottomPx + 24, view.isCompact ? 0.65 : 0.95);
-    drawCloud(cssW * 0.89 - drift * 0.8, view.hudSafeBottomPx + 36, view.isCompact ? 0.62 : 0.92);
     if (!view.isCompact) {
+      drawCloud(cssW * 0.09 + drift, view.hudSafeBottomPx + 42, 0.92);
+      drawCloud(cssW * 0.91 - drift * 0.8, view.hudSafeBottomPx + 56, 0.90);
       drawCloud(cssW * 0.07 - drift * 0.5, cssH * 0.78, 0.82);
       drawCloud(cssW * 0.93 + drift * 0.6, cssH * 0.74, 0.85);
     }
 
-    // 4. 左右トップ隅のパステル三角ガーランド（HUDの背面に控えめ配置）
-    const drawGarland = (x0, y0, x1, y1, count) => {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo((x0 + x1) * 0.5, Math.max(y0, y1) + 20, x1, y1);
-      ctx.stroke();
-      for (let i = 0; i < count; i++) {
-        const t = (i + 0.5) / count;
-        const gx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * ((x0 + x1) * 0.5) + t * t * x1;
-        const gy = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (Math.max(y0, y1) + 20) + t * t * y1;
-        ctx.fillStyle = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
-        ctx.beginPath();
-        ctx.moveTo(gx - 8, gy);
-        ctx.lineTo(gx + 8, gy);
-        ctx.lineTo(gx, gy + 15);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-    };
-    const gSpan = view.isCompact ? Math.min(110, cssW * 0.30) : Math.min(230, cssW * 0.22);
-    drawGarland(-4, 6, gSpan, 24, view.isCompact ? 5 : 8);
-    drawGarland(cssW + 4, 6, cssW - gSpan, 24, view.isCompact ? 5 : 8);
-
-    // 5. さりげない昼バラエティ浮遊紙吹雪
+    // 4. さりげない昼バラエティ浮遊紙吹雪
     if (!appSt.reduceFlash) {
       ctx.save();
       for (const cf of this.ambientConfetti) {
@@ -732,7 +752,7 @@ export class FindCloneGame {
         ctx.save();
         ctx.translate(xPx, yPx);
         ctx.rotate(now * 0.0015 + cf.phase);
-        ctx.globalAlpha = 0.42;
+        ctx.globalAlpha = 0.36;
         ctx.fillStyle = cf.color;
         ctx.fillRect(-cf.size * 0.5, -cf.size * 0.32, cf.size, cf.size * 0.64);
         ctx.restore();
@@ -742,110 +762,87 @@ export class FindCloneGame {
   }
 
   /**
-   * 案Bベース：ゴールド電球マーキー枠＋温かみのあるクリーム・クイズスタジオステージ床
+   * 案Bベース：シンプル＆上品なゴールド枠＋温かみのあるクリーム・スタジオステージ床（点滅ランプ廃止で目に優しい！）
    */
-  drawStudioStageDeck(ctx, now) {
-    const appSt = getAppSettings();
+  drawStudioStageDeck(ctx, worldH) {
+    const wh = worldH || WORLD_H_MIN;
 
     // 1. 立体フロアのドロップシャドウ
     ctx.save();
     ctx.fillStyle = 'rgba(24, 92, 148, 0.22)';
     ctx.beginPath();
-    ctx.roundRect(6, 16, WORLD_W - 12, WORLD_H - 10, 54);
+    ctx.roundRect(6, 14, WORLD_W - 12, wh - 8, 44);
     ctx.fill();
     ctx.restore();
 
     // 2. ステージ下部の立体厚みベゼル（温かなアンバーゴールド）
-    const rimSideGrad = ctx.createLinearGradient(0, 6, 0, WORLD_H);
+    const rimSideGrad = ctx.createLinearGradient(0, 6, 0, wh);
     rimSideGrad.addColorStop(0, '#ffd859');
     rimSideGrad.addColorStop(0.55, '#e89c17');
     rimSideGrad.addColorStop(1, '#bd720a');
     ctx.fillStyle = rimSideGrad;
     ctx.beginPath();
-    ctx.roundRect(4, 10, WORLD_W - 8, WORLD_H - 12, 54);
+    ctx.roundRect(4, 10, WORLD_W - 8, wh - 12, 44);
     ctx.fill();
 
-    // 3. ゴールド・マーキー外枠（上面ハイライト付き・黒縁なしの清潔仕上げ）
-    const rimTopGrad = ctx.createLinearGradient(0, 4, 0, WORLD_H - 8);
+    // 3. すっきりしたゴールド外枠（点滅ランプなし・光沢ハイライト付き）
+    const rimTopGrad = ctx.createLinearGradient(0, 4, 0, wh - 8);
     rimTopGrad.addColorStop(0, '#ffe885');
     rimTopGrad.addColorStop(0.35, '#ffca3a');
     rimTopGrad.addColorStop(1, '#e09114');
     ctx.fillStyle = rimTopGrad;
     ctx.beginPath();
-    ctx.roundRect(4, 4, WORLD_W - 8, WORLD_H - 16, 52);
+    ctx.roundRect(4, 4, WORLD_W - 8, wh - 14, 42);
     ctx.fill();
 
     // 外周ソフト白ハイライト
-    ctx.strokeStyle = 'rgba(255, 252, 232, 0.85)';
+    ctx.strokeStyle = 'rgba(255, 252, 232, 0.88)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(6, 6, WORLD_W - 12, WORLD_H - 20, 50);
+    ctx.roundRect(6, 6, WORLD_W - 12, wh - 18, 40);
     ctx.stroke();
 
-    // 4. 明るいクリーム・スタジオ床パネル（実写キャラの視認性最優先の柔らかトーン）
-    const pad = 28;
+    // 4. 明るいクリーム・スタジオ床パネル（枠幅をスリム化してプレイ可能面積も拡大！）
+    const pad = 20;
     const floorGrad = ctx.createRadialGradient(
-      WORLD_W * 0.5, WORLD_H * 0.44, 30,
-      WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.56
+      WORLD_W * 0.5, wh * 0.44, 30,
+      WORLD_W * 0.5, wh * 0.5, Math.max(WORLD_W, wh) * 0.58
     );
     floorGrad.addColorStop(0, '#fffdf5');
     floorGrad.addColorStop(0.62, '#fff5de');
     floorGrad.addColorStop(1, '#f3e1bc');
     ctx.fillStyle = floorGrad;
     ctx.beginPath();
-    ctx.roundRect(pad, pad, WORLD_W - pad * 2, WORLD_H - pad * 2 - 4, 36);
+    ctx.roundRect(pad, pad, WORLD_W - pad * 2, wh - pad * 2 - 4, 30);
     ctx.fill();
 
     // 内側ゴールド段差トリム
-    ctx.strokeStyle = 'rgba(214, 150, 38, 0.45)';
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(214, 150, 38, 0.42)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(pad + 1, pad + 1, WORLD_W - pad * 2 - 2, WORLD_H - pad * 2 - 6, 35);
+    ctx.roundRect(pad + 1, pad + 1, WORLD_W - pad * 2 - 2, wh - pad * 2 - 6, 29);
     ctx.stroke();
 
     // さりげないスタジオ床の同心スポット円（キャラを邪魔しない極薄ライン）
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(pad + 3, pad + 3, WORLD_W - pad * 2 - 6, WORLD_H - pad * 2 - 10, 33);
+    ctx.roundRect(pad + 3, pad + 3, WORLD_W - pad * 2 - 6, wh - pad * 2 - 10, 27);
     ctx.clip();
     ctx.strokeStyle = 'rgba(232, 184, 96, 0.22)';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.ellipse(WORLD_W * 0.5, WORLD_H * 0.5, 250, 200, 0, 0, Math.PI * 2);
+    ctx.ellipse(WORLD_W * 0.5, wh * 0.5, 250, Math.min(340, wh * 0.34), 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.ellipse(WORLD_W * 0.5, WORLD_H * 0.5, 145, 115, 0, 0, Math.PI * 2);
+    ctx.ellipse(WORLD_W * 0.5, wh * 0.5, 145, Math.min(200, wh * 0.20), 0, 0, Math.PI * 2);
     ctx.stroke();
     // 上方からの昼スタジオ・ソフトスポットライト
-    const spot = ctx.createRadialGradient(WORLD_W * 0.5, 90, 12, WORLD_W * 0.5, WORLD_H * 0.45, 340);
-    spot.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+    const spot = ctx.createRadialGradient(WORLD_W * 0.5, 90, 12, WORLD_W * 0.5, wh * 0.45, Math.max(360, wh * 0.52));
+    spot.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
     spot.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = spot;
-    ctx.fillRect(pad, pad, WORLD_W - pad * 2, WORLD_H - pad * 2);
+    ctx.fillRect(pad, pad, WORLD_W - pad * 2, wh - pad * 2);
     ctx.restore();
-
-    // 5. マーキー電球（交互にふわっと明滅する昼バラエティ演出）
-    const phaseStep = appSt.reduceFlash ? 0 : Math.floor(now / 360) % 2;
-    for (const b of STAGE_MARQUEE_BULBS) {
-      const lit = (b.idx % 2) === phaseStep;
-      // 電球ソケット陰影
-      ctx.fillStyle = 'rgba(156, 92, 6, 0.38)';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y + 1.2, 6.2, 0, Math.PI * 2);
-      ctx.fill();
-      // 点灯ソフトグロー
-      if (lit) {
-        ctx.fillStyle = 'rgba(255, 249, 196, 0.55)';
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 9.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // 電球本体
-      ctx.fillStyle = lit ? '#fffef0' : '#ffe28a';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 4.9, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 
   /**
@@ -905,7 +902,7 @@ export class FindCloneGame {
       ctx.stroke();
 
       // 丸アバター（白リング付き・黒トゲなし）
-      const avSz = isCompact ? (cssW <= 340 ? 30 : 34) : (isLandscapePhone ? 34 : 46);
+      const avSz = isCompact ? (cssW <= 340 ? 30 : 34) : (isLandscapePhone ? 34 : 44);
       const avPad = isCompact ? 5 : 9;
       const avX = isP1 ? (x + avPad) : (x + cardW - avSz - avPad);
       const avY = y + (hudCardH - avSz) / 2;
@@ -936,21 +933,21 @@ export class FindCloneGame {
       ctx.textAlign = isP1 ? 'left' : 'right';
       ctx.textBaseline = 'alphabetic';
       const nx = isP1 ? textX : (textX + textW);
-      const ny = y + (isCompact ? 22 : (isLandscapePhone ? 21 : 27));
+      const ny = y + (isCompact ? 21 : (isLandscapePhone ? 20 : 26));
       ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
       ctx.fillText(labelName, nx, ny + 1.6, textW);
       ctx.fillStyle = '#ffffff';
       ctx.fillText(labelName, nx, ny, textW);
 
       // 案A風の勝利スターピル（枠内に確実に収容・5本先取×320pxでも干渉ゼロ）
-      const pillH = isCompact ? 20 : (isLandscapePhone ? 19 : 24);
-      const pillY = y + hudCardH - pillH - (isCompact ? 7 : 9);
+      const pillH = isCompact ? 19 : (isLandscapePhone ? 18 : 23);
+      const pillY = y + hudCardH - pillH - (isCompact ? 7 : 8);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
       ctx.beginPath();
       ctx.roundRect(textX, pillY, textW, pillH, pillH / 2);
       ctx.fill();
 
-      const baseStarR = isCompact ? 5.6 : (isLandscapePhone ? 5.8 : 7.6);
+      const baseStarR = isCompact ? 5.6 : (isLandscapePhone ? 5.6 : 7.4);
       const baseStarGap = isCompact ? 13 : (isLandscapePhone ? 14 : 18);
       const innerPad = isCompact ? 4 : 6;
       const availSpan = Math.max(18, textW - innerPad * 2);
@@ -1020,9 +1017,9 @@ export class FindCloneGame {
     // 内側の明るいモニター画面（キャラがパッと見分けやすいクリームホワイト）
     const inset = isCompact ? 6 : 8;
     const scrX = mx + inset;
-    const scrY = my + (isCompact ? 12 : 14);
+    const scrY = my + (isCompact ? 11 : 13);
     const scrW = centerW - inset * 2;
-    const scrH = mh - (isCompact ? 22 : 26);
+    const scrH = mh - (isCompact ? 20 : 24);
     const scrGrad = ctx.createLinearGradient(scrX, scrY, scrX, scrY + scrH);
     scrGrad.addColorStop(0, '#ffffff');
     scrGrad.addColorStop(1, '#eef9ff');
@@ -1057,8 +1054,8 @@ export class FindCloneGame {
     ctx.restore();
 
     // 上部「TARGET」バッジピル（案Bデザイン）
-    const pillW = Math.min(centerW - 14, isCompact ? 76 : 92);
-    const pillH = isCompact ? 16 : 18;
+    const pillW = Math.min(centerW - 14, isCompact ? 74 : 90);
+    const pillH = isCompact ? 15 : 17;
     const pillX = cssW / 2 - pillW / 2;
     const pillY = my - 4;
     const badgeGrad = ctx.createLinearGradient(pillX, pillY, pillX, pillY + pillH);
@@ -1071,21 +1068,22 @@ export class FindCloneGame {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.font = `900 ${isCompact ? 9.5 : 11}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.font = `900 ${isCompact ? 9 : 10.5}px "M PLUS Rounded 1c", sans-serif`;
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('TARGET', cssW / 2, pillY + pillH / 2 + 0.5);
 
-    // 下部コンパクト経過タイマーバッジ（案Bのストップウォッチ風）
-    const elapsedSec = this.readyLocked
+    // 下部コンパクト経過タイマーバッジ（お題ポップ中・READY中は 0:00 停止）
+    const introActive = this.isRoundIntroActive(now);
+    const elapsedSec = (this.readyLocked || introActive)
       ? 0
       : (this.inRoundReveal ? this.roundElapsedFrozenSec : Math.max(0, (now - (this.roundStartedAt || now)) / 1000));
     const secInt = Math.min(599, Math.floor(elapsedSec));
     const mm = Math.floor(secInt / 60);
     const ss = String(secInt % 60).padStart(2, '0');
     const timeStr = `R${Math.max(1, this.roundNum)}  ${mm}:${ss}`;
-    const tPillW = Math.min(centerW - 12, isCompact ? 76 : 92);
+    const tPillW = Math.min(centerW - 12, isCompact ? 74 : 90);
     const tPillH = isCompact ? 15 : 17;
     const tPillX = cssW / 2 - tPillW / 2;
     const tPillY = my + mh - tPillH + 3;
@@ -1096,11 +1094,156 @@ export class FindCloneGame {
     ctx.roundRect(tPillX, tPillY, tPillW, tPillH, tPillH / 2);
     ctx.fill();
     ctx.stroke();
-    ctx.font = `900 ${isCompact ? 9 : 10.5}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.font = `900 ${isCompact ? 8.8 : 10.2}px "M PLUS Rounded 1c", sans-serif`;
     ctx.fillStyle = '#7c4700';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(timeStr, cssW / 2, tPillY + tPillH / 2 + 0.5);
+
+    ctx.restore();
+  }
+
+  /**
+   * ラウンドごとのお題全面ポップ演出（「ROUND X / 次のお題はコレ!!」＋巨大ターゲット表示）
+   */
+  drawRoundIntroPop(ctx, view, now) {
+    const intro = this.roundIntro;
+    if (!intro) return;
+    const el = now - intro.born;
+    if (el < 0 || el >= intro.dur) {
+      if (el >= intro.dur) this.roundIntro = null;
+      return;
+    }
+
+    const p = el / intro.dur;
+    let sc = 1.0;
+    let alpha = 1.0;
+    if (p < 0.20) {
+      sc = 0.48 + EASINGS.easeOutBack(p / 0.20) * 0.52;
+      alpha = Math.min(1, p / 0.12);
+    } else if (p > 0.80) {
+      const outP = (p - 0.80) / 0.20;
+      sc = 1.0 + outP * 0.08;
+      alpha = Math.max(0, 1 - outP);
+    }
+
+    const stageCx = view.originX + (WORLD_W * view.scale) * 0.5;
+    const stageCy = view.originY + (view.worldH * view.scale) * 0.5;
+    const cardW = view.isLandscapePhone
+      ? Math.min(view.cssW * 0.54, 330)
+      : (view.isCompact ? Math.min(view.cssW - 36, 290) : Math.min(view.cssW * 0.52, 400));
+    const cardH = view.isLandscapePhone
+      ? Math.min(view.cssH - view.hudSafeBottomPx - 20, 238)
+      : (view.isCompact ? 310 : 356);
+
+    ctx.save();
+    // ステージ内側に丸角フォーカスベール（上空やHUDに横切れ線を出さず、お題カードがパッと主役に！）
+    const sx = view.originX + 18 * view.scale;
+    const sy = view.originY + 18 * view.scale;
+    const sw = (WORLD_W - 36) * view.scale;
+    const sh = (view.worldH - 40) * view.scale;
+    ctx.fillStyle = `rgba(15, 41, 74, ${(0.34 * alpha).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, sw, sh, Math.max(12, 28 * view.scale));
+    ctx.fill();
+
+    ctx.globalAlpha = alpha;
+    ctx.translate(stageCx, stageCy);
+    ctx.scale(sc, sc);
+
+    // ドロップシャドウ
+    ctx.fillStyle = 'rgba(15, 41, 74, 0.28)';
+    ctx.beginPath();
+    ctx.roundRect(-cardW / 2, -cardH / 2 + 8, cardW, cardH, 28);
+    ctx.fill();
+
+    // ゴールド外枠カード
+    const frameGrad = ctx.createLinearGradient(0, -cardH / 2, 0, cardH / 2);
+    frameGrad.addColorStop(0, '#ffe885');
+    frameGrad.addColorStop(0.5, '#ffca3a');
+    frameGrad.addColorStop(1, '#e09114');
+    ctx.fillStyle = frameGrad;
+    ctx.beginPath();
+    ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 28);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // 内側の明るいホワイトステージ
+    const pad = 12;
+    const innerW = cardW - pad * 2;
+    const innerH = cardH - pad * 2;
+    const inGrad = ctx.createLinearGradient(0, -innerH / 2, 0, innerH / 2);
+    inGrad.addColorStop(0, '#ffffff');
+    inGrad.addColorStop(1, '#fff6df');
+    ctx.fillStyle = inGrad;
+    ctx.beginPath();
+    ctx.roundRect(-innerW / 2, -innerH / 2, innerW, innerH, 20);
+    ctx.fill();
+
+    // 上部「ROUND X」コーラルレッドバッジ
+    const rBadgeW = view.isCompact ? 124 : 152;
+    const rBadgeH = view.isLandscapePhone ? 26 : 32;
+    const rBadgeY = -cardH / 2 - rBadgeH * 0.42;
+    const rbGrad = ctx.createLinearGradient(0, rBadgeY, 0, rBadgeY + rBadgeH);
+    rbGrad.addColorStop(0, '#ff5b6c');
+    rbGrad.addColorStop(1, '#e02840');
+    ctx.fillStyle = rbGrad;
+    ctx.beginPath();
+    ctx.roundRect(-rBadgeW / 2, rBadgeY, rBadgeW, rBadgeH, rBadgeH / 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.font = `900 ${view.isLandscapePhone ? 13 : 15}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`ROUND ${intro.roundNum}`, 0, rBadgeY + rBadgeH / 2 + 0.5);
+
+    // メイン見出し：「今回のお題はコレ!!」／「次のお題はコレ!!」
+    const headTxt = intro.roundNum <= 1 ? '今回のお題はコレ!!' : '次のお題はコレ!!';
+    const headY = -innerH / 2 + (view.isLandscapePhone ? 28 : 38);
+    ctx.font = `900 ${view.isLandscapePhone ? 19 : (view.isCompact ? 20 : 25)}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.strokeText(headTxt, 0, headY);
+    ctx.fillStyle = '#d95b00';
+    ctx.fillText(headTxt, 0, headY);
+
+    // 中央スポット円＋巨大ターゲットキャラ
+    const circleY = view.isLandscapePhone ? 6 : 8;
+    const circleR = view.isLandscapePhone ? 66 : (view.isCompact ? 86 : 102);
+    const spotG = ctx.createRadialGradient(0, circleY, 10, 0, circleY, circleR);
+    spotG.addColorStop(0, '#fffdf0');
+    spotG.addColorStop(0.65, '#ffeaa0');
+    spotG.addColorStop(1, 'rgba(255, 224, 118, 0.15)');
+    ctx.fillStyle = spotG;
+    ctx.beginPath();
+    ctx.arc(0, circleY, circleR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 176, 36, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    const tSrc = getFighterDrawable(intro.fighter || this.targetFighter, false);
+    if (this.isDrawableReady(tSrc)) {
+      const imgSz = circleR * 1.72;
+      ctx.drawImage(tSrc, -imgSz / 2, circleY - imgSz / 2, imgSz, imgSz);
+    }
+
+    // 下部サブヒントピル
+    const footY = innerH / 2 - (view.isLandscapePhone ? 18 : 24);
+    const footW = innerW - 24;
+    const footH = view.isLandscapePhone ? 24 : 30;
+    ctx.fillStyle = '#0ea5e9';
+    ctx.beginPath();
+    ctx.roundRect(-footW / 2, footY - footH / 2, footW, footH, footH / 2);
+    ctx.fill();
+    ctx.font = `900 ${view.isLandscapePhone ? 11.5 : (view.isCompact ? 12 : 14)}px "M PLUS Rounded 1c", sans-serif`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('同じ向き・色・形の1体を早押しタップ！', 0, footY + 0.5, footW - 16);
 
     ctx.restore();
   }
@@ -1153,7 +1296,7 @@ export class FindCloneGame {
   }
 
   /**
-   * オーバーレイ層（HUD・FOUND!文字・勝者リボン・お手つきバナー・スタンプ・キャッチフラッシュ）
+   * オーバーレイ層（HUD・お題全面ポップ・FOUND!文字・勝者リボン・お手つき残り秒数バナー・スタンプ）
    */
   renderOverlayContent(ctx, view, now, camSample, isRevealing, activeSpotEnt) {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -1162,6 +1305,8 @@ export class FindCloneGame {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.miterLimit = 2;
+
+    const wh = view.worldH || WORLD_H_MIN;
 
     // ワールド座標系の前面テキスト＆リボン
     ctx.save();
@@ -1177,11 +1322,11 @@ export class FindCloneGame {
     if (isRevealing && activeSpotEnt) {
       this.drawFoundCallout(ctx, activeSpotEnt, now);
 
-      const bannerY = activeSpotEnt.y > WORLD_H * 0.5 ? WORLD_H * 0.22 : WORLD_H * 0.80;
+      const bannerY = activeSpotEnt.y > wh * 0.5 ? wh * 0.22 : wh * 0.80;
       ctx.save();
       ctx.fillStyle = 'rgba(24, 92, 148, 0.22)';
       ctx.beginPath();
-      ctx.roundRect(104, bannerY - 24, WORLD_W - 208, 54, 27);
+      ctx.roundRect(96, bannerY - 24, WORLD_W - 192, 54, 27);
       ctx.fill();
 
       const rbGrad = ctx.createLinearGradient(0, bannerY - 28, 0, bannerY + 26);
@@ -1191,46 +1336,67 @@ export class FindCloneGame {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.roundRect(104, bannerY - 28, WORLD_W - 208, 52, 26);
+      ctx.roundRect(96, bannerY - 28, WORLD_W - 192, 52, 26);
       ctx.fill();
       ctx.stroke();
 
       ctx.strokeStyle = '#d97706';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(106, bannerY - 26, WORLD_W - 212, 48, 24);
+      ctx.roundRect(98, bannerY - 26, WORLD_W - 196, 48, 24);
       ctx.stroke();
 
       ctx.font = '900 19.5px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#5c2d00';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(this.roundWinnerText, WORLD_W / 2, bannerY - 1, WORLD_W - 240);
+      ctx.fillText(this.roundWinnerText, WORLD_W / 2, bannerY - 1, WORLD_W - 224);
       ctx.restore();
     }
 
-    // お手つきフリーズピル（1P/2Pそれぞれ対応）
-    const drawFreezeBanner = (yPos, labelText) => {
+    // お手つきフリーズピル（残り秒数カウントダウン＋進捗バー付き！）
+    const drawFreezeBanner = (yPos, prefixText, untilMs) => {
+      const remainMs = Math.max(0, untilMs - now);
+      const remainSec = Math.max(0.1, remainMs / 1000).toFixed(1);
+      const ratio = Math.max(0, Math.min(1, remainMs / FREEZE_DUR_MS));
+      const boxW = WORLD_W - 260;
+      const boxX = (WORLD_W - boxW) / 2;
+      const boxH = 52;
+      const boxY = yPos - boxH / 2;
       ctx.save();
-      ctx.fillStyle = 'rgba(225, 29, 72, 0.92)';
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.94)';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.roundRect(174, yPos - 22, WORLD_W - 348, 44, 22);
+      ctx.roundRect(boxX, boxY, boxW, boxH, 26);
       ctx.fill();
       ctx.stroke();
-      ctx.font = '900 16.5px "M PLUS Rounded 1c", sans-serif';
+
+      ctx.font = '900 17.5px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#fff9db';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(labelText, WORLD_W / 2, yPos + 0.5);
+      ctx.fillText(`${prefixText} 残り ${remainSec}秒`, WORLD_W / 2, boxY + 21, boxW - 28);
+
+      // 下部の残り時間バー
+      const barW = boxW - 52;
+      const barX = (WORLD_W - barW) / 2;
+      const barY = boxY + boxH - 12;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 5.5, 3);
+      ctx.fill();
+      ctx.fillStyle = '#ffe047';
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, Math.max(6, barW * ratio), 5.5, 3);
+      ctx.fill();
       ctx.restore();
     };
     if (this.isLocal2P) {
-      if (now < this.p1FreezeUntil) drawFreezeBanner(76, `${this.p1Name} お手つきフリーズ中!!`);
-      if (now < this.p2FreezeUntil) drawFreezeBanner(WORLD_H - 64, `${this.p2Name} お手つきフリーズ中!!`);
+      if (now < this.p1FreezeUntil) drawFreezeBanner(76, `${this.p1Name} お手つき!!`, this.p1FreezeUntil);
+      if (now < this.p2FreezeUntil) drawFreezeBanner(wh - 64, `${this.p2Name} お手つき!!`, this.p2FreezeUntil);
     } else if (now < this.freezeUntil) {
-      drawFreezeBanner(WORLD_H - 62, 'お手つきフリーズ中!!');
+      drawFreezeBanner(wh - 66, 'お手つきフリーズ中!!', this.freezeUntil);
     }
 
     // リアクションスタンプ吹き出し
@@ -1242,7 +1408,7 @@ export class FindCloneGame {
       const who = isP1 ? this.p1Name : this.p2Name;
       const col = isP1 ? '#127be2' : '#d82564';
       const bx = isP1 ? 174 : WORLD_W - 174;
-      const by = WORLD_H - 52 - Math.min(16, p * 22);
+      const by = wh - 52 - Math.min(16, p * 22);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(bx, by);
@@ -1268,38 +1434,15 @@ export class FindCloneGame {
     // 上部 案AプレイヤーHUD ＋ 案BゴールドTV TARGETモニター
     this.drawArcadeHUD(ctx, view, now);
 
-    // WarioWare風 0.85秒キャッチフラッシュ
-    if (this.verbFlash) {
-      const el = now - this.verbFlash.born;
-      if (el < this.verbFlash.dur) {
-        const p = el / this.verbFlash.dur;
-        const sc = p < 0.22 ? 0.4 + EASINGS.easeOutBack(p / 0.22) * 0.64 : (p > 0.78 ? 1 + (p - 0.78) * 0.9 : 1.0);
-        const alpha = p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
-        const cy = view.hudSafeBottomPx + (view.cssH - view.hudSafeBottomPx) * 0.46;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(view.cssW / 2, cy);
-        ctx.scale(sc, sc);
-        ctx.font = `900 ${view.isCompact ? 34 : 48}px "RocknRoll One", "M PLUS Rounded 1c", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = view.isCompact ? 12 : 16;
-        ctx.strokeText(this.verbFlash.text, 0, 0);
-        ctx.strokeStyle = '#d96b00';
-        ctx.lineWidth = view.isCompact ? 5 : 7;
-        ctx.strokeText(this.verbFlash.text, 0, 0);
-        ctx.fillStyle = '#ffe047';
-        ctx.fillText(this.verbFlash.text, 0, 0);
-        ctx.restore();
-      } else {
-        this.verbFlash = null;
-      }
+    // ラウンドごとの「次のお題はコレ!!」全面ポップ演出
+    if (!this.readyLocked && !this.finished && this.isRoundIntroActive(now)) {
+      this.drawRoundIntroPop(ctx, view, now);
     }
   }
 
   render(now = 0) {
     const view = this.computeViewLayout();
+    const wh = view.worldH || WORLD_H_MIN;
     const ctx = this.ctx;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
@@ -1322,10 +1465,11 @@ export class FindCloneGame {
     ctx.translate(view.originX, view.originY);
     ctx.scale(view.scale, view.scale);
 
-    // 案B ゴールドマーキー電球ステージ床
-    this.drawStudioStageDeck(ctx, now);
+    // 案B すっきりゴールド枠スタジオステージ床（ランプ点滅なし！）
+    this.drawStudioStageDeck(ctx, wh);
 
     const isRevealing = this.inRoundReveal || now < this.roundRevealUntil;
+    const isIntroPop = this.isRoundIntroActive(now);
     const appSt = getAppSettings();
     const activeSpotEnt = this.foundEntity || this.realEntity;
 
@@ -1336,31 +1480,31 @@ export class FindCloneGame {
       ctx.lineWidth = 3.5;
       ctx.setLineDash([12, 8]);
       ctx.beginPath();
-      ctx.moveTo(34, WORLD_H / 2);
-      ctx.lineTo(WORLD_W - 34, WORLD_H / 2);
+      ctx.moveTo(28, wh / 2);
+      ctx.lineTo(WORLD_W - 28, wh / 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = '#fff9e6';
       ctx.strokeStyle = '#e59916';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.roundRect(WORLD_W / 2 - 114, WORLD_H / 2 - 13, 228, 26, 13);
+      ctx.roundRect(WORLD_W / 2 - 114, wh / 2 - 13, 228, 26, 13);
       ctx.fill();
       ctx.stroke();
       ctx.font = '900 12px "M PLUS Rounded 1c", sans-serif';
       ctx.fillStyle = '#7c4700';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`▲ ${this.p1Name} ／ ▼ ${this.p2Name}`, WORLD_W / 2, WORLD_H / 2 + 0.5);
+      ctx.fillText(`▲ ${this.p1Name} ／ ▼ ${this.p2Name}`, WORLD_W / 2, wh / 2 + 0.5);
       ctx.restore();
     }
 
-    // READY/GO 中は群衆を伏せて開始前の先探しフライングを防止！
-    if (this.readyLocked) {
+    // READY/GO 中 ＆ お題全面ポップ中は群衆を伏せてフライング先探しを完全防止！
+    if (this.readyLocked || isIntroPop) {
       ctx.save();
-      ctx.fillStyle = 'rgba(245, 184, 46, 0.08)';
+      ctx.fillStyle = 'rgba(245, 184, 46, 0.06)';
       ctx.beginPath();
-      ctx.roundRect(34, 34, WORLD_W - 68, WORLD_H - 72, 30);
+      ctx.roundRect(26, 26, WORLD_W - 52, wh - 56, 26);
       ctx.fill();
       ctx.restore();
     } else {
@@ -1394,7 +1538,7 @@ export class FindCloneGame {
       }
 
       const tintedImg = this.buildPurpleTintedSprite(getFighterDrawable(this.targetFighter, false));
-      const baseSz = this.isLocal2P ? 72 : 88;
+      const baseSz = this.isLocal2P ? 74 : 90;
       // Y座標ソートで奥→手前へ自然に重なり（発見キャラは最前面！）
       const drawOrder = [...this.crowd].sort((a, b) => {
         if (isRevealing) {

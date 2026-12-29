@@ -25,8 +25,8 @@ export function syncFindClonePixiCamera(pixiHost, view, camSample) {
   zoomContainer.pivot.set(0, 0);
 
   if (camSample && camSample.active) {
-    const cx = 360;
-    const cy = 310;
+    const cx = (view.worldW || 720) * 0.5;
+    const cy = (view.worldH || 660) * 0.5;
     const invS = 1 / Math.max(0.1, view.scale || 1);
     shakeContainer.position.set(cx + (camSample.x || 0) * invS, cy + (camSample.y || 0) * invS);
     shakeContainer.rotation = camSample.rot || 0;
@@ -125,8 +125,9 @@ export function renderFindClonePixiVfx(pixiHost, game, view, now) {
   // 3. ラウンド開始時の軽いスタジオ閃き（画面端のさりげないキラッ）
   if (texGlint && game.roundFlashAt && now - game.roundFlashAt < 540) {
     const p = (now - game.roundFlashAt) / 540;
+    const wh = view.worldH || 660;
     const spots = [
-      [88, 72], [632, 72], [88, 548], [632, 548]
+      [88, 72], [632, 72], [88, wh - 72], [632, wh - 72]
     ];
     for (let i = 0; i < spots.length; i++) {
       const sp = vfxPool.acquire(texGlint);
