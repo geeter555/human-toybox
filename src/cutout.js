@@ -555,11 +555,14 @@ function compositeOnNeutralBg(sourceCanvas, outW, outH, sx = 0, sy = 0, sw = sou
  *   Stage 3: MediaPipe FaceLandmarker（478点3D顔メッシュ精査 → 厳密な顔輪郭・目の高さ・傾き角度 angleDeg を抽出！）
  *   Fallback: オフライン時は肌色＆首・肩支持スコアリングのシルエット推定へ安全フォールバック
  */
-export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
+export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas, options = {}) {
+  const portraitMode = Boolean(options?.portraitMode);
   const srcForAI = originalCanvas || cutoutCanvas;
-  const silSource = cutoutCanvas || originalCanvas;
-  if (!srcForAI) return { x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.24), r: 78, angleDeg: 0, detectedBy: 'default' };
+  // 透過切り抜き済みキャンバスがある時だけシルエット推定を使う（背景付き生カメラ写真に使うと画面上端の天井を頭と誤認するため厳禁！）
+  const silSource = cutoutCanvas || null;
+  if (!srcForAI) return { x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * (portraitMode ? 0.42 : 0.24)), r: portraitMode ? 200 : 78, angleDeg: 0, detectedBy: 'default' };
 
+  const maxFaceRadius = portraitMode ? 460 : 210;
   const silEst = silSource ? estimateHeadFromSilhouette(silSource) : null;
   const box = silSource ? findOpaqueBBox(silSource, 256) : null;
   const hasBox = Boolean(box && box.cnt >= 20 && box.maxY > box.minY);
@@ -607,7 +610,7 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
         candidates.push({
           x: Math.round(x),
           y: Math.round(y),
-          r: Math.round(Math.max(44, Math.min(210, Math.max(w, h) * 0.58))),
+          r: Math.round(Math.max(44, Math.min(maxFaceRadius, Math.max(w, h) * 0.58))),
           score
         });
       }
@@ -657,6 +660,10 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
       const rotSide = Math.max(280, Math.min(560, bh * 0.48));
       runCropPass(silEst.x, silEst.y + rotSide * 0.06, rotSide, 1.05, -18);
       runCropPass(silEst.x, silEst.y + rotSide * 0.06, rotSide, 1.05, 18);
+    } else if (candidates.length === 0 && portraitMode) {
+      // バストアップ・首傾げ変顔でも確実に拾うための左右チルト探索
+      runCropPass(WORK_SIZE * 0.5, WORK_SIZE * 0.44, WORK_SIZE * 0.92, 1.02, -16);
+      runCropPass(WORK_SIZE * 0.5, WORK_SIZE * 0.44, WORK_SIZE * 0.92, 1.02, 16);
     }
 
     if (candidates.length > 0) {
@@ -665,7 +672,8 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
       for (const c of candidates) {
         const onPerson = isOnPerson(c.x, c.y) ? 1.55 : 0.30;
         const upperBonus = hasBox && c.y <= by + bh * 0.62 ? 1.25 : 0.72;
-        const rank = c.score * onPerson * upperBonus;
+        const sizeBonus = portraitMode ? (1 + Math.min(0.6, c.r / 420)) : 1;
+        const rank = c.score * onPerson * upperBonus * sizeBonus;
         if (rank > bestRank) {
           bestRank = rank;
           best = c;
@@ -680,10 +688,14 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
   }
 
   // --- Stage 2: MediaPipe PoseLandmarker（全身骨格AI：横顔・極小顔・逆立ち・横蹴り救済！） ---
-  const needPose =
-    !coarse ||
-    coarse.score < 0.58 ||
-    (silEst && Math.hypot(coarse.x - silEst.x, coarse.y - silEst.y) > Math.max(120, coarse.r * 2.2));
+  // ※バストアップ/ポートレートモードでStage 1が十分な信頼度で顔を捉えた場合は全身モデルで上書きしない！
+  const needPose = portraitMode
+    ? (!coarse || coarse.score < 0.42)
+    : (
+      !coarse ||
+      coarse.score < 0.58 ||
+      (silEst && Math.hypot(coarse.x - silEst.x, coarse.y - silEst.y) > Math.max(120, coarse.r * 2.2))
+    );
   if (needPose) {
     try {
       const poseAI = await getPoseLandmarkerAI();
@@ -715,7 +727,7 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
             const earDist = (lEar && rEar) ? Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y) * WORK_SIZE : 0;
             const eyeDist = (lEye && rEye) ? Math.hypot(lEye.x - rEye.x, lEye.y - rEye.y) * WORK_SIZE : 0;
             const shDist = (lSh && rSh) ? Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y) * WORK_SIZE : 0;
-            const estR = Math.round(Math.max(46, Math.min(185, Math.max(earDist * 0.68, eyeDist * 1.35, shDist * 0.34, 62))));
+            const estR = Math.round(Math.max(46, Math.min(portraitMode ? 360 : 185, Math.max(earDist * 0.68, eyeDist * 1.35, shDist * 0.34, 62))));
 
             let poseAngleDeg = 0;
             if (lEye && rEye && Math.hypot(lEye.x - rEye.x, lEye.y - rEye.y) > 0.008) {
@@ -749,18 +761,21 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
   }
 
   // --- Stage 3: MediaPipe FaceLandmarker（478点顔メッシュ精査：厳密な輪郭・目線・傾き角 angleDeg！） ---
-  const refineAnchor = coarse || silEst;
+  const refineAnchor = coarse || silEst || (portraitMode ? { x: WORK_SIZE * 0.5, y: WORK_SIZE * 0.44, r: 300 } : null);
   if (refineAnchor) {
     try {
       const faceMeshAI = await getFaceLandmarkerAI();
-      const side = Math.max(180, Math.min(WORK_SIZE, Math.round((refineAnchor.r || 78) * 3.4)));
+      const side = portraitMode && !coarse
+        ? WORK_SIZE
+        : Math.max(200, Math.min(WORK_SIZE, Math.round((refineAnchor.r || 78) * (portraitMode ? 3.8 : 3.4))));
       const cropX = Math.max(0, Math.min(WORK_SIZE - side, Math.round(refineAnchor.x - side * 0.5)));
       const cropY = Math.max(0, Math.min(WORK_SIZE - side, Math.round(refineAnchor.y - side * 0.48)));
       const sx = (cropX / WORK_SIZE) * srcForAI.width;
       const sy = (cropY / WORK_SIZE) * srcForAI.height;
       const sw = (side / WORK_SIZE) * srcForAI.width;
       const sh = (side / WORK_SIZE) * srcForAI.height;
-      const meshCv = compositeOnNeutralBg(srcForAI, 320, 320, sx, sy, sw, sh, 0);
+      const meshSize = portraitMode ? 448 : 320;
+      const meshCv = compositeOnNeutralBg(srcForAI, meshSize, meshSize, sx, sy, sw, sh, 0);
       try {
         const meshRes = faceMeshAI.detect(meshCv);
         const flm = meshRes?.faceLandmarks?.[0];
@@ -779,7 +794,7 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
             const fy = Math.round(cropY + ((minY + maxY) * 0.5) * side);
             const fw = (maxX - minX) * side;
             const fh = (maxY - minY) * side;
-            const fr = Math.round(Math.max(42, Math.min(210, Math.max(fw, fh) * 0.54)));
+            const fr = Math.round(Math.max(42, Math.min(maxFaceRadius, Math.max(fw * 0.56, fh * 0.54))));
 
             // 両目外端 (#33 = 画面左側の目尻, #263 = 画面右側の目尻) から厳密な目の高さ＆頭傾き角度を算出！
             const eyeL = flm[33];
@@ -834,7 +849,7 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
       detectedBy: coarse.detectedBy
     };
   }
-  const fb = silEst || estimateHeadFromSilhouette(silSource);
+  const fb = silEst || (silSource ? estimateHeadFromSilhouette(silSource) : { x: WORK_SIZE * 0.5, y: Math.round(WORK_SIZE * (portraitMode ? 0.42 : 0.24)), r: portraitMode ? 200 : 78, detectedBy: 'default' });
   return { ...fb, angleDeg: 0, eyeOffsetY: -0.10 };
 }
 
@@ -1135,7 +1150,8 @@ export async function extractHurtFaceFromFile(file, outSize = 256) {
   let faceRegion = null;
   let detectedBy = 'center-fallback';
   try {
-    const det = await detectFaceRegionSmart(work, null);
+    // バストアップ／ポートレート専用モードでAI顔検出（背景付き生写真のシルエット誤認＆210px上限カットを完全回避！）
+    const det = await detectFaceRegionSmart(work, null, { portraitMode: true });
     if (det && typeof det.detectedBy === 'string' && det.detectedBy.startsWith('ai-')) {
       // work座標 → 元画像座標へ逆変換（高解像度のまま切り出す！）
       faceRegion = {
@@ -1148,7 +1164,7 @@ export async function extractHurtFaceFromFile(file, outSize = 256) {
       detectedBy = det.detectedBy;
     }
   } catch (_) {
-    // フォールバック：中央の顔相当領域を使用
+    // フォールバック：バストアップ中央の顔相当領域を使用
   }
   work.width = 0;
   work.height = 0;
@@ -1156,8 +1172,8 @@ export async function extractHurtFaceFromFile(file, outSize = 256) {
   if (!faceRegion) {
     faceRegion = {
       x: sw * 0.5,
-      y: sh * 0.45,
-      r: Math.min(sw, sh) * 0.34,
+      y: sh * 0.38,
+      r: Math.min(sw, sh) * 0.24,
       normalized: false
     };
   }

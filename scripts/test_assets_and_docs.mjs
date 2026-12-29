@@ -281,23 +281,53 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
-// Test 11 (v17.1): renderLiveBorderBackdrop の二重重なり防止（normalizeBounds: false 維持＆変顔カメラ導線完備）
+// Test 11 (v17.1/v17.2): renderLiveBorderBackdrop 二重重なり防止 ＆ 変顔バストアップ撮影＋portraitMode顔検出完備
 {
   const cutoutSrc = fs.readFileSync(path.join(ROOT, 'src', 'cutout.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
   const hasNoNormGuard = /renderLiveBorderBackdrop[\s\S]*?addHighResStickerBorder\([^)]*\{\s*normalizeBounds:\s*false\s*\}/.test(cutoutSrc);
+  const hasPortraitFaceGuard = cutoutSrc.includes('portraitMode: true') && cutoutSrc.includes('const maxFaceRadius = portraitMode ? 460 : 210');
   const hasHurtCamBtns =
     indexHtml.includes('id="btn-hurt-cam-cutout"') &&
     indexHtml.includes('id="btn-hurt-cam-deck"') &&
     indexHtml.includes('id="btn-instant-shutter"') &&
-    indexHtml.includes('id="selfie-face-guide"') &&
+    indexHtml.includes('id="selfie-bust-hint"') &&
+    !indexHtml.includes('id="selfie-face-guide"') &&
     mainJs.includes("openLiveCameraModal('hurt-cutout')") &&
     mainJs.includes("openLiveCameraModal('hurt-deck')");
   check(
-    'v17.1 切り抜きプレビュー二重重なり防止(normalizeBounds:false) ＆ 変顔カメラ撮影導線(作成/デッキ両対応)',
-    hasNoNormGuard && hasHurtCamBtns,
-    `noNormGuard=${hasNoNormGuard}, hurtCamBtns=${hasHurtCamBtns}`
+    'v17.1/v17.2 二重重なり防止(normalizeBounds:false) ＆ 変顔バストアップ撮影・portraitMode顔抽出完備',
+    hasNoNormGuard && hasPortraitFaceGuard && hasHurtCamBtns,
+    `noNormGuard=${hasNoNormGuard}, portraitFace=${hasPortraitFaceGuard}, hurtCamBtns=${hasHurtCamBtns}`
+  );
+}
+
+// Test 12 (v17.2 永久再発防止): 単発アクションボタンへ選択状態クラス(active-tool)が誤付与されていないこと
+{
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const lines = indexHtml.split(/\r?\n/);
+  // 選択中状態・ON/OFFトグルのみ許可（単発アクションボタンへの active-tool 誤付与を永久ブロック！）
+  const allowedStateMarkers = [
+    'btn-tier-normal', 'btn-bridge-reset-std', 'btn-ragdoll-reset-std', 'btn-wallhole-reset-std', 'btn-findclone-reset-std',
+    'win-opt-btn', 'stage-opt-btn', 'bigmode-opt-btn', 'density-opt-btn',
+    'bridge-stage-opt', 'bridge-size-opt', 'bridge-wind-opt', 'bridge-time-opt',
+    'rag-wins-opt', 'rag-stage-opt', 'wh-course-opt', 'wh-lives-opt', 'fc-wins-opt',
+    'gp-course-btn', 'cpu-diff-opt-btn',
+    'btn-ai-human', 'btn-mode-erase', 'shape-btn', 'angle-btn', 'face-censor-btn',
+    'btn-settings-mute', 'btn-settings-shake', 'btn-toggle-mirror-cam'
+  ];
+  const offenders = [];
+  lines.forEach((line, idx) => {
+    if (!/\bactive-tool\b/.test(line)) return;
+    if (line.trim().startsWith('<!--')) return;
+    const isAllowed = allowedStateMarkers.some((m) => line.includes(m));
+    if (!isAllowed) offenders.push(`L${idx + 1}: ${line.trim().slice(0, 90)}`);
+  });
+  check(
+    'v17.2 単発アクションボタンへの active-tool 誤付与ゼロ（選択中トグル・ラジオ状態のみ許可）',
+    offenders.length === 0,
+    offenders.join(' | ')
   );
 }
 

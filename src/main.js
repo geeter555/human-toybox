@@ -1932,7 +1932,7 @@ async function openLiveCameraModal(purpose = 'body') {
   if (titleEl) {
     titleEl.textContent = isHurt ? '変顔を撮影（顔だけ自動切り取り）' : '3秒タイマー全身撮影';
   }
-  document.getElementById('selfie-face-guide')?.classList.toggle('hidden', !isHurt);
+  document.getElementById('selfie-bust-hint')?.classList.toggle('hidden', !isHurt);
   if (isHurt) {
     selectedCameraDeviceId = '';
     selfieFacingMode = 'user';
@@ -5813,9 +5813,12 @@ async function applyCutoutHurtFaceFile(file) {
     if (hurtFaceOnlySource) { hurtFaceOnlySource.width = 0; hurtFaceOnlySource.height = 0; }
     hurtFaceOnlySource = faceCanvas;
     hurtCutoutSource = null;
-    syncHurtFaceUI(detectedBy === 'ai-face' ? '登録OK!' : 'セット済', faceDataUrl);
+    const aiOk = typeof detectedBy === 'string' && detectedBy.startsWith('ai-');
+    syncHurtFaceUI(aiOk ? '顔抽出OK!' : 'セット済', faceDataUrl);
     playSE('confirm', 0.72);
-    showShareToast('変顔の顔部分だけを自動切り取りしました！');
+    showShareToast(aiOk
+      ? '変顔の顔部分だけをAI自動切り取りしました！'
+      : '変顔写真をセットしました（少し離れて胸から上で撮るとさらに高精度になります！）');
   } catch (_) {
     syncHurtFaceUI(hurtFaceOnlySource || hurtCutoutSource ? '登録済' : '未登録（自動）', null);
     playSE('buzz', 0.85);

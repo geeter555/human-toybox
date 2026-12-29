@@ -712,36 +712,25 @@
   padding: 5px 8px;
   font-size: 0.76rem;
 }
-/* 変顔撮影時の顔ガイドオーバル（ライブカメラ映像上） */
-.selfie-face-guide {
+/* 変顔撮影時のバストアップ撮影案内（ガイド枠なし・自然に胸から上を撮る案内のみ） */
+.selfie-bust-hint {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  z-index: 3;
-}
-.selfie-face-oval {
-  width: 48%;
-  height: 62%;
-  border: 3.5px dashed rgba(255, 224, 71, 0.94);
-  border-radius: 50%;
-  box-shadow: 0 0 0 9999px rgba(18, 12, 38, 0.24), inset 0 0 18px rgba(255, 224, 71, 0.22);
-}
-.selfie-face-guide-hint {
-  position: absolute;
+  left: 50%;
   bottom: 10px;
-  background: rgba(28, 16, 59, 0.84);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 16px);
+  pointer-events: none;
+  z-index: 3;
+  background: rgba(28, 16, 59, 0.86);
   color: #ffe047;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  padding: 4px 12px;
-  border-radius: 999px;
+  padding: 5px 14px;
+  border-radius: 12px;
   border: 2px solid #ffe047;
-  white-space: nowrap;
+  text-align: center;
+  line-height: 1.35;
 }
 #screen-cutout .hurt-face-status-group {
   display: inline-flex;
