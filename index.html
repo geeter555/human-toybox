@@ -687,11 +687,12 @@
             <div class="fighter-header-title-row">
               <span id="detail-fighter-title" class="title-chip">手足バタバタ風車</span>
             </div>
-            <div class="detail-hurt-actions">
+            <div class="detail-hurt-actions detail-hurt-actions-3">
               <button id="btn-toggle-hurt-preview" class="mini-pill" type="button">変顔を見る</button>
+              <button id="btn-hurt-cam-deck" class="mini-pill active-tool" type="button" title="カメラで変顔を撮影して顔だけ自動抽出">変顔を撮影</button>
               <label class="mini-pill deck-hurt-upload-btn" style="cursor:pointer;" title="変顔写真から顔だけを自動抽出して登録">
                 <input type="file" id="deck-hurt-face-input" accept="image/*" hidden />
-                <span>変顔を変更</span>
+                <span>変顔写真</span>
               </label>
             </div>
           </div>
@@ -1029,13 +1030,17 @@
             </div>
           </div>
 
-          <!-- 変顔（顔だけ登録）＆名前＆登録 -->
+          <!-- 変顔（顔だけカメラ撮影 or 写真選択）＆名前＆登録 -->
           <div class="tool-box" data-cutout-tab="save">
             <div class="hurt-and-name">
-              <label class="mini-pill hurt-upload-pill" style="cursor:pointer;">
-                <input type="file" id="hurt-photo-input" accept="image/*" hidden />
-                <span>＋変顔(顔のみ)</span>
-              </label>
+              <div class="hurt-action-btns">
+                <button id="btn-hurt-cam-cutout" type="button" class="mini-pill active-tool hurt-cam-pill">変顔を撮影</button>
+                <label class="mini-pill hurt-upload-pill" style="cursor:pointer;">
+                  <input type="file" id="hurt-photo-input" accept="image/*" hidden />
+                  <span>変顔写真</span>
+                </label>
+                <input type="file" id="hurt-camera-input" accept="image/*" capture="user" hidden />
+              </div>
               <div class="hurt-face-status-group">
                 <img id="hurt-face-thumb" class="hurt-face-thumb hidden" alt="登録変顔(顔のみ)" draggable="false" />
                 <span id="hurt-photo-badge" class="hurt-badge">未登録（自動）</span>
@@ -1822,13 +1827,13 @@
       </div>
     </div>
 
-    <!-- 3秒セルフタイマー内蔵ライブカメラモーダル（ポーズ枠なし・完全自由発想仕様！） -->
-    <div id="selfie-timer-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <!-- 3秒セルフタイマー内蔵ライブカメラモーダル（全身撮影＆変顔顔だけ撮影両対応！） -->
+    <div id="selfie-timer-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="selfie-modal-title">
       <div class="share-modal-card selfie-modal-card">
         <div class="share-modal-head">
-          <strong>3秒タイマー全身撮影</strong>
+          <strong id="selfie-modal-title">3秒タイマー全身撮影</strong>
           <div class="modal-head-actions">
-            <button type="button" class="ctx-help-btn modal-inline-help-btn" data-help-topic="selfie_cam" title="3秒タイマー撮影・仮想カメラのヘルプを見る" aria-label="撮影ヘルプ">?</button>
+            <button type="button" class="ctx-help-btn modal-inline-help-btn" data-help-topic="selfie_cam" title="ライブカメラ・変顔撮影のヘルプを見る" aria-label="撮影ヘルプ">?</button>
             <button id="btn-close-timer-cam" class="mini-pill danger-pill">閉じる ✕</button>
           </div>
         </div>
@@ -1841,12 +1846,19 @@
         </div>
         <div class="selfie-video-wrap">
           <video id="selfie-live-video" autoplay playsinline muted></video>
+          <div id="selfie-face-guide" class="selfie-face-guide hidden" aria-hidden="true">
+            <div class="selfie-face-oval"></div>
+            <span class="selfie-face-guide-hint">枠の中に顔を合わせて変顔！</span>
+          </div>
           <div id="selfie-countdown-num" class="selfie-countdown-num hidden">3</div>
           <div id="selfie-shutter-flash" class="selfie-shutter-flash hidden"></div>
         </div>
         <div class="selfie-ctrl-row">
+          <button id="btn-instant-shutter" type="button" class="img-btn btn-blue selfie-shutter-btn">
+            <span>今すぐ撮影！</span>
+          </button>
           <button id="btn-start-3sec-shutter" type="button" class="img-btn btn-orange selfie-shutter-btn">
-            <span>3秒カウントで撮影スタート！</span>
+            <span>3秒タイマー撮影</span>
           </button>
         </div>
       </div>

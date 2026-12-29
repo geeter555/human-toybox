@@ -1695,7 +1695,8 @@ function drawDilatedSilhouette(targetCtx, cleanCanvas, radiusPx, fillColor, size
   layer.height = 0;
 }
 
-export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borderOpts = DEFAULT_BORDER_OPTS) {
+export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borderOpts = DEFAULT_BORDER_OPTS, options = {}) {
+  const normalizeBounds = options?.normalizeBounds !== false;
   const clean = document.createElement('canvas');
   clean.width = size;
   clean.height = size;
@@ -1727,7 +1728,7 @@ export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borde
     const minMargin = Math.min(minX, minY, size - 1 - maxX, size - 1 - maxY);
     const tooSmall = maxSpan < size * 0.56;
     const tooEdgeClose = minMargin < size * 0.025 || maxSpan > size * 0.93;
-    if (tooSmall || tooEdgeClose) {
+    if (normalizeBounds && (tooSmall || tooEdgeClose)) {
       const targetSpan = tooSmall ? size * 0.64 : size * 0.88;
       const normScale = targetSpan / Math.max(1, maxSpan);
       const dw = bw * normScale;
@@ -1783,7 +1784,9 @@ export function renderLiveBorderBackdrop(sourceCanvas, backdropCanvas, borderOpt
   if (whiteW <= 0 && outlineMode === 'none') return;
 
   const previewSize = 480;
-  const { out, clean } = addHighResStickerBorder(sourceCanvas, previewSize, borderOpts);
+  // ライブプレビュー＆詳細編集スタジオでは cutoutCanvas と厳密に 1:1 の座標へ白フチを重ねる必要があるため、
+  // 自動拡大・中央寄せ正規化（normalizeBounds）を無効化して「小さい／端寄り写真の二重重なり」を永久防止！
+  const { out, clean } = addHighResStickerBorder(sourceCanvas, previewSize, borderOpts, { normalizeBounds: false });
   bctx.imageSmoothingEnabled = true;
   bctx.imageSmoothingQuality = 'high';
   bctx.drawImage(out, 0, 0, backdropCanvas.width, backdropCanvas.height);

@@ -281,6 +281,26 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 11 (v17.1): renderLiveBorderBackdrop の二重重なり防止（normalizeBounds: false 維持＆変顔カメラ導線完備）
+{
+  const cutoutSrc = fs.readFileSync(path.join(ROOT, 'src', 'cutout.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const hasNoNormGuard = /renderLiveBorderBackdrop[\s\S]*?addHighResStickerBorder\([^)]*\{\s*normalizeBounds:\s*false\s*\}/.test(cutoutSrc);
+  const hasHurtCamBtns =
+    indexHtml.includes('id="btn-hurt-cam-cutout"') &&
+    indexHtml.includes('id="btn-hurt-cam-deck"') &&
+    indexHtml.includes('id="btn-instant-shutter"') &&
+    indexHtml.includes('id="selfie-face-guide"') &&
+    mainJs.includes("openLiveCameraModal('hurt-cutout')") &&
+    mainJs.includes("openLiveCameraModal('hurt-deck')");
+  check(
+    'v17.1 切り抜きプレビュー二重重なり防止(normalizeBounds:false) ＆ 変顔カメラ撮影導線(作成/デッキ両対応)',
+    hasNoNormGuard && hasHurtCamBtns,
+    `noNormGuard=${hasNoNormGuard}, hurtCamBtns=${hasHurtCamBtns}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

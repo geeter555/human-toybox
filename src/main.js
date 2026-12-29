@@ -1910,6 +1910,84 @@ async function refreshCameraDeviceDropdown() {
   } catch (_) {}
 }
 
+let selfieCapturePurpose = 'body'; // 'body' | 'hurt-cutout' | 'hurt-deck'
+
+function triggerNativeCameraFallback(purpose) {
+  if (purpose === 'hurt-cutout' || purpose === 'hurt-deck') {
+    const hCam = document.getElementById('hurt-camera-input');
+    if (hCam) {
+      hCam.dataset.purpose = purpose;
+      hCam.value = '';
+      hCam.click();
+      return;
+    }
+  }
+  document.getElementById('camera-input')?.click();
+}
+
+async function openLiveCameraModal(purpose = 'body') {
+  selfieCapturePurpose = purpose;
+  const isHurt = purpose === 'hurt-cutout' || purpose === 'hurt-deck';
+  const titleEl = document.getElementById('selfie-modal-title');
+  if (titleEl) {
+    titleEl.textContent = isHurt ? '変顔を撮影（顔だけ自動切り取り）' : '3秒タイマー全身撮影';
+  }
+  document.getElementById('selfie-face-guide')?.classList.toggle('hidden', !isHurt);
+  if (isHurt) {
+    selectedCameraDeviceId = '';
+    selfieFacingMode = 'user';
+    selfieMirrorOn = true;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    triggerNativeCameraFallback(purpose);
+    return;
+  }
+  document.getElementById('selfie-timer-modal').classList.remove('hidden');
+  await startSelfieCameraStream();
+}
+
+function captureCurrentSelfieFrame() {
+  const flashEl = document.getElementById('selfie-shutter-flash');
+  const video = document.getElementById('selfie-live-video');
+  const purpose = selfieCapturePurpose;
+
+  playSE('confirm_big', 0.95);
+  if (flashEl) {
+    flashEl.classList.remove('hidden');
+    gsap.fromTo(flashEl, { opacity: 1 }, { opacity: 0, duration: 0.35, onComplete: () => flashEl.classList.add('hidden') });
+  }
+
+  const vw = video?.videoWidth || 720;
+  const vh = video?.videoHeight || 720;
+  const side = Math.min(vw, vh);
+  const cap = document.createElement('canvas');
+  cap.width = 1024;
+  cap.height = 1024;
+  const cctx = cap.getContext('2d');
+  const shouldMirror = selfieMirrorOn && selfieFacingMode !== 'environment';
+  if (shouldMirror) {
+    cctx.translate(1024, 0);
+    cctx.scale(-1, 1);
+  }
+  cctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 1024, 1024);
+  cap.toBlob((blob) => {
+    cap.width = 0;
+    cap.height = 0;
+    stopSelfieCameraStream();
+    document.getElementById('selfie-timer-modal').classList.add('hidden');
+    if (!blob) return;
+    const prefix = purpose === 'body' ? 'pose' : 'hurt_face';
+    const file = new File([blob], `${prefix}_${Date.now()}.png`, { type: 'image/png' });
+    if (purpose === 'hurt-cutout') {
+      applyCutoutHurtFaceFile(file);
+    } else if (purpose === 'hurt-deck') {
+      applyDeckHurtFaceFile(file);
+    } else {
+      processSelectedPhoto(file);
+    }
+  }, 'image/png');
+}
+
 async function startSelfieCameraStream() {
   stopSelfieCameraStream();
   const video = document.getElementById('selfie-live-video');
@@ -1934,7 +2012,7 @@ async function startSelfieCameraStream() {
     }
     showShareToast('カメラへのアクセスが非対応のため、標準カメラ選択を開きます');
     document.getElementById('selfie-timer-modal').classList.add('hidden');
-    document.getElementById('camera-input')?.click();
+    triggerNativeCameraFallback(selfieCapturePurpose);
     return false;
   }
 }
@@ -1953,13 +2031,14 @@ function stopSelfieCameraStream() {
   document.getElementById('selfie-countdown-num')?.classList.add('hidden');
 }
 
-document.getElementById('btn-open-timer-cam')?.addEventListener('click', async () => {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    document.getElementById('camera-input')?.click();
-    return;
-  }
-  document.getElementById('selfie-timer-modal').classList.remove('hidden');
-  await startSelfieCameraStream();
+document.getElementById('btn-open-timer-cam')?.addEventListener('click', () => openLiveCameraModal('body'));
+document.getElementById('btn-hurt-cam-cutout')?.addEventListener('click', () => {
+  playSE('pop', 0.78);
+  openLiveCameraModal('hurt-cutout');
+});
+document.getElementById('btn-hurt-cam-deck')?.addEventListener('click', () => {
+  playSE('pop', 0.78);
+  openLiveCameraModal('hurt-deck');
 });
 
 document.getElementById('btn-close-timer-cam').addEventListener('click', () => {
@@ -1989,11 +2068,14 @@ document.getElementById('btn-flip-timer-cam').addEventListener('click', async ()
   await startSelfieCameraStream();
 });
 
+document.getElementById('btn-instant-shutter')?.addEventListener('click', () => {
+  if (selfieTimerId) return;
+  captureCurrentSelfieFrame();
+});
+
 document.getElementById('btn-start-3sec-shutter').addEventListener('click', () => {
   if (selfieTimerId) return;
   const numEl = document.getElementById('selfie-countdown-num');
-  const flashEl = document.getElementById('selfie-shutter-flash');
-  const video = document.getElementById('selfie-live-video');
   let sec = 3;
   numEl.textContent = String(sec);
   numEl.classList.remove('hidden');
@@ -2011,34 +2093,7 @@ document.getElementById('btn-start-3sec-shutter').addEventListener('click', () =
       clearInterval(selfieTimerId);
       selfieTimerId = null;
       numEl.classList.add('hidden');
-      playSE('confirm_big', 0.95);
-
-      flashEl.classList.remove('hidden');
-      gsap.fromTo(flashEl, { opacity: 1 }, { opacity: 0, duration: 0.35, onComplete: () => flashEl.classList.add('hidden') });
-
-      const vw = video.videoWidth || 720;
-      const vh = video.videoHeight || 720;
-      const side = Math.min(vw, vh);
-      const cap = document.createElement('canvas');
-      cap.width = 1024;
-      cap.height = 1024;
-      const cctx = cap.getContext('2d');
-      const shouldMirror = selfieMirrorOn && selfieFacingMode !== 'environment';
-      if (shouldMirror) {
-        cctx.translate(1024, 0);
-        cctx.scale(-1, 1);
-      }
-      cctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 1024, 1024);
-      cap.toBlob((blob) => {
-        cap.width = 0;
-        cap.height = 0;
-        stopSelfieCameraStream();
-        document.getElementById('selfie-timer-modal').classList.add('hidden');
-        if (blob) {
-          const file = new File([blob], `pose_${Date.now()}.png`, { type: 'image/png' });
-          processSelectedPhoto(file);
-        }
-      }, 'image/png');
+      captureCurrentSelfieFrame();
     }
   }, 950);
 });
@@ -4062,9 +4117,7 @@ document.getElementById('btn-toggle-hurt-preview').addEventListener('click', () 
   showingHurtPreview = !showingHurtPreview;
   renderFullDeckScreen();
 });
-document.getElementById('deck-hurt-face-input')?.addEventListener('change', async (e) => {
-  const inputEl = e.target;
-  const file = inputEl.files?.[0];
+async function applyDeckHurtFaceFile(file) {
   const target = deck[detailIdx];
   if (!file || !target) return;
   try {
@@ -4127,6 +4180,15 @@ document.getElementById('deck-hurt-face-input')?.addEventListener('change', asyn
   } catch (_) {
     playSE('buzz', 0.85);
     showShareToast('変顔の読み込みに失敗しました。顔がはっきり写った写真でお試しください！');
+  }
+}
+
+document.getElementById('deck-hurt-face-input')?.addEventListener('change', async (e) => {
+  const inputEl = e.target;
+  const file = inputEl.files?.[0];
+  if (!file) return;
+  try {
+    await applyDeckHurtFaceFile(file);
   } finally {
     inputEl.value = '';
   }
@@ -5743,9 +5805,7 @@ document.getElementById('btn-reset-cutout').addEventListener('click', () => {
   refreshLiveBorderAndStats();
 });
 
-document.getElementById('hurt-photo-input').addEventListener('change', async (e) => {
-  const inputEl = e.target;
-  const file = inputEl.files?.[0];
+async function applyCutoutHurtFaceFile(file) {
   if (!file) return;
   syncHurtFaceUI('抽出中...', null);
   try {
@@ -5755,11 +5815,34 @@ document.getElementById('hurt-photo-input').addEventListener('change', async (e)
     hurtCutoutSource = null;
     syncHurtFaceUI(detectedBy === 'ai-face' ? '登録OK!' : 'セット済', faceDataUrl);
     playSE('confirm', 0.72);
+    showShareToast('変顔の顔部分だけを自動切り取りしました！');
   } catch (_) {
-    inputEl.value = '';
     syncHurtFaceUI(hurtFaceOnlySource || hurtCutoutSource ? '登録済' : '未登録（自動）', null);
     playSE('buzz', 0.85);
-    showShareToast('変顔写真の読み込みに失敗しました。別の写真でお試しください！');
+    showShareToast('変顔写真の読み込みに失敗しました。顔がはっきり写った写真でお試しください！');
+  }
+}
+
+document.getElementById('hurt-photo-input').addEventListener('change', async (e) => {
+  const inputEl = e.target;
+  const file = inputEl.files?.[0];
+  if (!file) return;
+  try {
+    await applyCutoutHurtFaceFile(file);
+  } finally {
+    inputEl.value = '';
+  }
+});
+document.getElementById('hurt-camera-input')?.addEventListener('change', async (e) => {
+  const inputEl = e.target;
+  const file = inputEl.files?.[0];
+  if (!file) return;
+  const purpose = inputEl.dataset.purpose || 'hurt-cutout';
+  try {
+    if (purpose === 'hurt-deck') await applyDeckHurtFaceFile(file);
+    else await applyCutoutHurtFaceFile(file);
+  } finally {
+    inputEl.value = '';
   }
 });
 document.getElementById('btn-clear-hurt-face')?.addEventListener('click', () => {

@@ -577,6 +577,10 @@
   gap: 8px;
   width: 100%;
 }
+#screen-deck .detail-hurt-actions.detail-hurt-actions-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
 #screen-deck .detail-hurt-actions .mini-pill {
   width: 100%;
   min-height: 36px;
@@ -585,8 +589,8 @@
   justify-content: center;
   text-align: center;
   white-space: nowrap;
-  padding: 5px 8px;
-  font-size: 0.76rem;
+  padding: 5px 6px;
+  font-size: 0.74rem;
 }
 
 #screen-deck .quip-save-btn {
@@ -692,13 +696,51 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-#screen-cutout .hurt-and-name .hurt-upload-pill {
-  flex: 1 1 140px;
+#screen-cutout .hurt-action-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1 1 200px;
+}
+#screen-cutout .hurt-action-btns .mini-pill {
   min-height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-align: center;
+  white-space: nowrap;
+  padding: 5px 8px;
+  font-size: 0.76rem;
+}
+/* 変顔撮影時の顔ガイドオーバル（ライブカメラ映像上） */
+.selfie-face-guide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 3;
+}
+.selfie-face-oval {
+  width: 48%;
+  height: 62%;
+  border: 3.5px dashed rgba(255, 224, 71, 0.94);
+  border-radius: 50%;
+  box-shadow: 0 0 0 9999px rgba(18, 12, 38, 0.24), inset 0 0 18px rgba(255, 224, 71, 0.22);
+}
+.selfie-face-guide-hint {
+  position: absolute;
+  bottom: 10px;
+  background: rgba(28, 16, 59, 0.84);
+  color: #ffe047;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid #ffe047;
   white-space: nowrap;
 }
 #screen-cutout .hurt-face-status-group {
@@ -764,8 +806,8 @@
     padding: 4px 10px;
   }
   #screen-deck .detail-hurt-actions .mini-pill {
-    font-size: 0.72rem;
-    padding: 5px 6px;
+    font-size: clamp(0.62rem, 2.7vw, 0.72rem);
+    padding: 5px 3px;
   }
   .detail-rename-row {
     grid-template-columns: minmax(0, 1fr) 82px;
