@@ -370,6 +370,35 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 13 (nightly/2026-12-30): 旧「キャラを再編集」文言ゼロ・デッキ編集コンテキスト隔離・BGM背景再生抑止＆LRU上限
+{
+  const guideSrc = fs.readFileSync(path.join(ROOT, 'src', 'guide_data.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const audioJs = fs.readFileSync(path.join(ROOT, 'src', 'audio.js'), 'utf8');
+
+  const noStaleReedit = !guideSrc.includes('キャラを再編集') && !indexHtml.includes('キャラを再編集');
+  const deckHurtMatch = mainJs.match(/async function openDeckHurtFaceInPhotoEditor[\s\S]*?openPhotoEditorStudio\(/);
+  const deckHurtClearsMask = Boolean(deckHurtMatch && deckHurtMatch[0].includes('currentMaskObj = null;'));
+  const actionPoseMatch = mainJs.match(/async function openActionPoseInPhotoEditor[\s\S]*?openPhotoEditorStudio\(/);
+  const actionPoseIsolated = Boolean(
+    actionPoseMatch &&
+    actionPoseMatch[0].includes('masterInitialCutCanvas = cloneCanvasToWork(baseCv);') &&
+    actionPoseMatch[0].includes('masterInitialOrigCanvas = cloneCanvasToWork(baseCv);') &&
+    actionPoseMatch[0].includes('currentMaskObj = null;')
+  );
+  const audioBgAndLru =
+    audioJs.includes('MAX_SEAMLESS_BGM_CACHE') &&
+    audioJs.includes('touchSeamlessBgmLru') &&
+    audioJs.includes('!bgmPausedByBackground');
+
+  check(
+    'nightly/2026-12-30 旧再編集表記ゼロ・詳細編集マスク/元画像隔離・BGM背景レース抑止＆LRU上限完備',
+    noStaleReedit && deckHurtClearsMask && actionPoseIsolated && audioBgAndLru,
+    `noReedit=${noStaleReedit}, hurtMask=${deckHurtClearsMask}, actIsolated=${actionPoseIsolated}, audioSafe=${audioBgAndLru}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

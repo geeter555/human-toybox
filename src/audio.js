@@ -127,6 +127,8 @@ let currentBgmTrackId = 'title';
 const bgmTrackPool = {};
 const bgmTrackMissing = new Set();
 const bgmSeamlessCache = {};   // trackId -> { buffer, loopStart, loopEnd, introStart }
+const bgmSeamlessOrder = [];   // LRU順序（iOS WKWebView PCM RAM上限保護）
+const MAX_SEAMLESS_BGM_CACHE = 3; // 現在曲＋lobby＋直近1曲に制限し ~159MB 常駐を回避
 const bgmSeamlessLoading = {}; // trackId -> Promise
 let bgmWebSource = null;
 let bgmWebGain = null;
@@ -275,9 +277,24 @@ function buildSeamlessLoopAudioBuffer(ctx, decoded, cfg = {}) {
   return { buffer: outBuf, loopStart: relLoopStart, loopEnd: relLoopEnd, introStart };
 }
 
+function touchSeamlessBgmLru(key) {
+  const idx = bgmSeamlessOrder.indexOf(key);
+  if (idx >= 0) bgmSeamlessOrder.splice(idx, 1);
+  bgmSeamlessOrder.push(key);
+  while (bgmSeamlessOrder.length > MAX_SEAMLESS_BGM_CACHE) {
+    const evictIdx = bgmSeamlessOrder.findIndex((k) => k !== key && k !== currentBgmTrackId && k !== bgmWebTrackId && k !== 'lobby');
+    if (evictIdx < 0) break;
+    const evictKey = bgmSeamlessOrder.splice(evictIdx, 1)[0];
+    delete bgmSeamlessCache[evictKey];
+  }
+}
+
 function loadSeamlessBgmBuffer(trackId) {
   const key = BGM_TRACKS[trackId] ? trackId : 'lobby';
-  if (bgmSeamlessCache[key]) return Promise.resolve(bgmSeamlessCache[key]);
+  if (bgmSeamlessCache[key]) {
+    touchSeamlessBgmLru(key);
+    return Promise.resolve(bgmSeamlessCache[key]);
+  }
   if (bgmSeamlessLoading[key]) return bgmSeamlessLoading[key];
   const ctx = getAudioCtx();
   if (!ctx || typeof fetch !== 'function') return Promise.resolve(null);
@@ -291,8 +308,9 @@ function loadSeamlessBgmBuffer(trackId) {
       const cfg = BGM_LOOP_CONFIG[key] || {};
       const built = buildSeamlessLoopAudioBuffer(ctx, decoded, cfg);
       bgmSeamlessCache[key] = built;
-      // 読み込み完了時点でまだ同じ曲が再生対象なら、現在の再生位置を引き継いでシームレス版へ無音ゼロ切替！
-      if (currentBgmTrackId === key && bgmUnlocked && getEffectiveBgmGain() > 0 && !bgmWebSource) {
+      touchSeamlessBgmLru(key);
+      // 読み込み完了時点でまだ同じ曲が再生対象かつフォアグラウンドなら、現在の再生位置を引き継いでシームレス版へ無音ゼロ切替！
+      if (currentBgmTrackId === key && bgmUnlocked && !bgmPausedByBackground && getEffectiveBgmGain() > 0 && !bgmWebSource) {
         startWebBgmIfReady(key, true);
       }
       return built;

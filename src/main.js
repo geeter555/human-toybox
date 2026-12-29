@@ -4820,6 +4820,7 @@ async function openDeckHurtFaceInPhotoEditor(fighterIdx) {
     initialAICutCanvas = cloneCanvasToWork(baseCv);
     masterInitialCutCanvas = cloneCanvasToWork(baseCv);
     masterInitialOrigCanvas = cloneCanvasToWork(baseCv);
+    currentMaskObj = null;
     faceCensorState = { mode: 'none', x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.25), r: 96, blockSize: 24, angleDeg: 0, autoDetected: false };
     hurtFaceEditContext = { mode: 'deck', fighterIdx };
     openPhotoEditorStudio('cut', `「${target.title}」の変顔を詳細編集中！拡大して髪・輪郭やサイズを仕上げられます`);
@@ -4897,12 +4898,10 @@ async function openActionPoseInPhotoEditor(fighterIdx, actKey) {
     cutoutCtx.clearRect(0, 0, WORK_SIZE, WORK_SIZE);
     cutoutCtx.drawImage(baseCv, 0, 0);
     originalPhotoCanvas = baseCv;
-    initialAICutCanvas = (() => {
-      const c = document.createElement('canvas');
-      c.width = WORK_SIZE; c.height = WORK_SIZE;
-      c.getContext('2d').drawImage(baseCv, 0, 0);
-      return c;
-    })();
+    initialAICutCanvas = cloneCanvasToWork(baseCv);
+    masterInitialCutCanvas = cloneCanvasToWork(baseCv);
+    masterInitialOrigCanvas = cloneCanvasToWork(baseCv);
+    currentMaskObj = null;
     faceCensorState = { mode: 'none', x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.25), r: 96, blockSize: 24, angleDeg: 0, autoDetected: false };
     actionPoseEditContext = { fighterIdx, actKey };
     openPhotoEditorStudio('cut');
@@ -5722,7 +5721,7 @@ function openCutoutEditor(editDeckIndex = null) {
   } else {
     document.getElementById('hurt-photo-badge').textContent = '未登録（自動）';
     document.getElementById('fighter-custom-name').value = '';
-    document.getElementById('cutout-status').textContent = 'カメラ起動・写真選択で取り込むと自動でAI切り抜きされます！';
+    document.getElementById('cutout-status').textContent = '撮影または写真選択でAI自動切り抜き！';
     const baseSrc = getFighterCleanDrawable(getP1Fighter());
     if (baseSrc) cutoutCtx.drawImage(baseSrc, 0, 0, WORK_SIZE, WORK_SIZE);
   }
@@ -6184,7 +6183,7 @@ let aiBusy = false;
 document.getElementById('btn-ai-human').addEventListener('click', async () => {
   const status = document.getElementById('cutout-status');
   if (!originalPhotoCanvas) {
-    status.textContent = '先に上の「写真ファイルを選択」または「カメラで撮影」から写真を読み込んでください！';
+    status.textContent = '先に上の「写真ファイルを選択」または「全身を撮影」から写真を読み込んでください！';
     return;
   }
   if (aiBusy) return;
@@ -6210,7 +6209,7 @@ document.getElementById('btn-ai-human').addEventListener('click', async () => {
 document.getElementById('btn-ai-hd').addEventListener('click', async () => {
   const status = document.getElementById('cutout-status');
   if (!originalPhotoCanvas) {
-    status.textContent = '先に上の「写真ファイルを選択」または「カメラで撮影」から写真を読み込んでください！';
+    status.textContent = '先に上の「写真ファイルを選択」または「全身を撮影」から写真を読み込んでください！';
     return;
   }
   if (aiBusy) return;
