@@ -447,7 +447,7 @@ const GAME_INFO = {
   },
   findclone: {
     num: 'GAME 05',
-    title: '増殖！ニセモノキャラさがし',
+    title: 'ぞろぞろニセモノかくれんぼ',
     voiceKey: 'prep_findclone',
     img: '/assets/cards/card_findclone.jpg',
     rule: '変装小物・色違い（白黒/金）・別キャラ乱入・半透明おばけ＆コマ回転など多彩なニセモノ大群衆の中から、中央TARGETモニターのお題と完全一致する「たった1体の本物」を早押しタップで捕まえろ！設定本数（2/3/5本）先取で勝利！',
@@ -506,7 +506,7 @@ const GAME_INFO = {
       {
         group: 'グランプリ連戦コース',
         items: [
-          ['厳選3種目ツアー', 'おはじき→タワー→ニセモノ探し'],
+          ['厳選3種目ツアー', 'おはじき→タワー→ニセモノかくれんぼ'],
           ['全5種目フル制覇！', '全5ゲーム通しで真の王者決定']
         ]
       }
@@ -590,7 +590,7 @@ let wallholeSpeed = 'normal'; // 互換用（爆速水準デフォルト固定�
 let wallholeCourse = 'mix'; // 'mix' | 'silhouette' | 'action'
 let wallholeLives = 3; // 1 | 3 | 5
 
-// GAME 05 増殖！ニセモノキャラさがし設定
+// GAME 05 ぞろぞろニセモノかくれんぼ設定
 let findcloneTargetWins = 3; // 2 | 3 | 5
 let findcloneCrowd = 'normal'; // 今後アップデート予定のため 'normal' 固定
 let findclonePickMode = 'omakase'; // 'omakase' | 'custom'（タワーバトルと同じ選出仕様）
@@ -2170,11 +2170,11 @@ document.getElementById('btn-back-title').addEventListener('click', () => {
 // =========================================================
 const CONTEXT_HELP_TOPICS = {
   bridge_pick: {
-    title: '出場メンバー選出（タワー／ニセモノさがし共通）',
+    title: '出場メンバー選出（タワー／ニセモノかくれんぼ共通）',
     html: `
       <p class="ctx-help-lead">
         選んだ1〜5体（または「ALLおまかせ」全キャラ）が出場メンバーになります！<br>
-        <strong>タワーバトル</strong>では完全ランダム（同じキャラ連続あり）で降下し、<strong>ニセモノさがし</strong>では毎ラウンド重複なしシャッフルでお題が出題されます。
+        <strong>タワーバトル</strong>では完全ランダム（同じキャラ連続あり）で降下し、<strong>ニセモノかくれんぼ</strong>では毎ラウンド重複なしシャッフルでお題が出題されます。
       </p>
       <div class="ctx-param-stack">
         <div class="ctx-param-item">
@@ -2187,7 +2187,7 @@ const CONTEXT_HELP_TOPICS = {
         </div>
         <div class="ctx-param-item">
           <span class="param-pill pp-weight">物理＆見極め</span>
-          <div><strong>ポーズの形がそのまま面白さに直結！</strong><br>タワーでは実写シルエットの重心物理、ニセモノさがしでは変装や別キャラ乱入のワチャワチャ感を楽しめます。</div>
+          <div><strong>ポーズの形がそのまま面白さに直結！</strong><br>タワーでは実写シルエットの重心物理、ニセモノかくれんぼでは変装や別キャラ乱入のワチャワチャ感を楽しめます。</div>
         </div>
       </div>
     `
@@ -2455,7 +2455,7 @@ const LOBBY_DOG_HINTS = {
   bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
   ragdoll: 'ぼこすかタイマンバトル！弱・強・持続ガードとタイプ別必殺技でK.O.せよ！',
   wallhole: 'ドキドキしょうがいパニック！迫るカベ穴・ハードル・サメをかわし続けろ！',
-  findclone: '増殖！ニセモノキャラさがし！大群衆から本物1体だけを早押し捕獲！',
+  findclone: 'ぞろぞろニセモノかくれんぼ！大群衆から本物1体だけを早押し捕獲！',
   grandprix: 'H-1グランプリ（3種/5種ツアー）！連戦して総合チャンピオンを決めろ！'
 };
 
@@ -3176,7 +3176,7 @@ document.querySelectorAll('.wh-lives-opt').forEach((btn) => {
   });
 });
 
-// GAME 05 ニセモノさがしルール選択イベント（カオス大群は今後アップデート予定のため一時廃止）
+// GAME 05 ぞろぞろニセモノかくれんぼルール選択イベント（カオス大群は今後アップデート予定のため一時廃止）
 document.getElementById('btn-findclone-reset-std')?.addEventListener('click', () => {
   findcloneTargetWins = 3;
   findcloneCrowd = 'normal';

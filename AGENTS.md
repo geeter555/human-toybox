@@ -21,7 +21,7 @@
 - `src/game_bridge.js`: GAME 02 ぐらぐらタワーバトル
 - `src/game_ragdoll.js`: GAME 03 ぼこすかタイマンバトル
 - `src/game_wallhole.js`: GAME 04 ドキドキしょうがいパニック
-- `src/game_findclone.js`: GAME 05 増殖！ニセモノキャラさがし
+- `src/game_findclone.js`: GAME 05 ぞろぞろニセモノかくれんぼ
 - `src/cutout.js`: AI切り抜き、クロマキー、顔モザイク焼き込み、VTuber透過PNG保護、白フチ生成
 - `src/victory_lottie.js` & `public/assets/lottie/`: 勝利リザルト3連Lottie（`Confetti.json`, `Crown.json`, `trophy.json`）
 - `public/assets/cards/`: ロビー・準備画面用の各ゲームカード画像（640x360）
