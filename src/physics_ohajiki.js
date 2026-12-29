@@ -5765,10 +5765,8 @@ export class OhajikiGame {
 
     // ROUND X FIGHT!! が完全に消えたあと200msの間をおいてから次ラウンドのターン表示へ遷移！
     if (elapsed >= KO_TOTAL_SEQUENCE_MS + 200) {
-      // 通常撃墜時は「落ちた側先攻」と「完全交互」が一致。自爆時のみ同一キャラの2回連続ターン（特にCPU自爆→CPU先攻）を確実に防ぐ！
-      const nextStarter = this.turnMode === 'simul'
-        ? 'simul_aim'
-        : (this.lastShooter === 'p1' ? 'p2' : (this.lastShooter === 'p2' ? 'p1' : seq.fallenLabel));
+      // ユーザー確定ルール（v15.9）：通常KO・自爆・反動落ちを問わず、次ラウンドは常に「負けた側（落ちた側）」が先攻！
+      const nextStarter = this.turnMode === 'simul' ? 'simul_aim' : seq.fallenLabel;
       this.koSequence = null;
       this.enterTurn(nextStarter, { sendSync: true });
     }

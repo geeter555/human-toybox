@@ -1565,44 +1565,59 @@ test('v15.6 ゆっくり接触デッドゾーン(relSpd<2.2でダメージ0/多�
   gFast.destroy();
 });
 
-// --- TEST 35 (v15.6): CPU 2回連続ターン完全根絶（通常交代・CPU自爆ラウンドまたぎ・旧トークン遅延タイマー・不正ターン発射） ---
-test('v15.6 CPU 2回連続ターン完全根絶（通常交代・CPU自爆ラウンド切替・旧トークン・不正発射遮断）', () => {
+// --- TEST 35 (v15.6 / v15.9): 同一ラウンド内CPU二重発射・旧トークン遮断 ＆ ラウンド切替は自爆含め全4パターン「負けた側先攻」 ---
+test('v15.6/v15.9 同一ラウンド内CPU二重発射・旧トークン遮断 ＆ ラウンド切替は自爆含め常に負けた側先攻', () => {
   virtualNowMs += 2600;
   const g = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
-  g.targetWins = 3;
-  // 1) CPUが自爆落下したラウンド切替後、必ずP1が先攻になる（CPU 2回連続にならない！）
+  g.targetWins = 5;
+
+  // 1) 同一ラウンド内のCPU発射・二重発射遮断
   g.enterTurn('p2');
   assert(g.turn === 'cpu_thinking', `CPUターンでcpu_thinkingにならなかった (${g.turn})`);
   const staleSeq = g.turnSeqId;
-  // CPU発射（p2）
   g.fireFighter(g.p2, 40, 0, 60);
   assert(g.lastShooter === 'p2' && g.turn === 'wait_p1', `CPU発射後の状態が不正 (last=${g.lastShooter}, turn=${g.turn})`);
-  // 同じターンに不正なCPU二重発射を試みても完全拒否されること
   const velBefore = { ...g.p2.velocity };
   g.fireFighter(g.p2, -90, 0, 120);
   assert(Math.abs(g.p2.velocity.x - velBefore.x) < 0.001, 'wait_p1中にCPUの二重発射が通ってしまった！');
 
-  // CPU自爆落下→次ラウンド遷移
+  // 2) CPU自爆落下（P1勝利）→ ユーザー確定ルール：自爆・反動落ちでも必ず「負けた側（落ちた側＝CPU）」が次ラウンド先攻！
   Matter.Body.setPosition(g.p2, { x: CENTER + 500, y: ARENA_Y });
   g.triggerRoundDecision('p2', virtualNowMs);
   assert(Boolean(g.koSequence), 'KOシーケンスが開始されなかった');
-  // シーケンス完了まで時刻を進めて次ラウンドへ
   virtualNowMs = g.koSequence.startAt + 4600;
   g.updateKoAndRespawnSequence(virtualNowMs);
-  assert(g.turn === 'p1', `CPU自爆後の次ラウンドがCPU連続先攻になってしまった！(turn=${g.turn})`);
+  assert(g.turn === 'cpu_thinking', `CPU自爆（P1勝利）後の次ラウンドが負けた側(CPU)先攻でない！(turn=${g.turn})`);
 
-  // 2) 旧ターントークンの遅延タイマーコールバックが来ても絶対発火しない
+  // 3) 旧ターントークンの遅延タイマーコールバックが来ても絶対発火しない
+  const curSeq = g.turnSeqId;
   g.computeSmartCpuShot(staleSeq);
-  assert(g.turn === 'p1', `旧トークンによるCPU誤発射でターンが壊れた (turn=${g.turn})`);
+  assert(g.turn === 'cpu_thinking' && g.turnSeqId === curSeq, `旧トークンによるCPU誤発射でターンが壊れた (turn=${g.turn})`);
 
-  // 3) P1がCPUを落とした通常KO時は「落ちた側先攻＝CPU(p2)」が従来どおり正しく維持される！
+  // 4) CPU通常KO勝利（P1落下）→ 負けた側(P1)先攻！
+  g.fireFighter(g.p2, -40, 0, 70);
+  Matter.Body.setPosition(g.p1, { x: CENTER - 500, y: ARENA_Y });
+  g.triggerRoundDecision('p1', virtualNowMs);
+  virtualNowMs = g.koSequence.startAt + 4600;
+  g.updateKoAndRespawnSequence(virtualNowMs);
+  assert(g.turn === 'p1', `CPU通常KO勝利（P1落下）後に負けた側(P1)先攻にならなかった (turn=${g.turn})`);
+
+  // 5) P1自爆落下（CPU勝利）→ 負けた側(P1)先攻！
   g.fireFighter(g.p1, 50, 0, 80);
   assert(g.lastShooter === 'p1' && g.turn === 'wait_p2', 'P1発射後にwait_p2にならなかった');
+  Matter.Body.setPosition(g.p1, { x: CENTER + 500, y: ARENA_Y });
+  g.triggerRoundDecision('p1', virtualNowMs);
+  virtualNowMs = g.koSequence.startAt + 4600;
+  g.updateKoAndRespawnSequence(virtualNowMs);
+  assert(g.turn === 'p1', `P1自爆（CPU勝利）後に負けた側(P1)先攻にならなかった (turn=${g.turn})`);
+
+  // 6) P1通常KO勝利（CPU落下）→ 負けた側(CPU)先攻！
+  g.fireFighter(g.p1, 50, 0, 80);
   Matter.Body.setPosition(g.p2, { x: CENTER + 500, y: ARENA_Y });
   g.triggerRoundDecision('p2', virtualNowMs);
   virtualNowMs = g.koSequence.startAt + 4600;
   g.updateKoAndRespawnSequence(virtualNowMs);
-  assert(g.turn === 'cpu_thinking', `P1がCPUを落とした通常KO後にCPU先攻にならなかった (turn=${g.turn})`);
+  assert(g.turn === 'cpu_thinking', `P1通常KO勝利（CPU落下）後に負けた側(CPU)先攻にならなかった (turn=${g.turn})`);
   g.destroy();
 });
 
