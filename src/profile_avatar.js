@@ -32,6 +32,14 @@ function initCache() {
 
 export function loadProfileAvatarDataUrl() {
   initCache();
+  if (!cachedDataUrl && typeof localStorage !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(PROFILE_AVATAR_KEY);
+      if (saved && saved.startsWith('data:image/')) {
+        cachedDataUrl = saved;
+      }
+    } catch (_) {}
+  }
   return cachedDataUrl;
 }
 

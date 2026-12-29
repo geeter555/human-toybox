@@ -179,17 +179,25 @@ test('1体ピック時：選択した1体のみが全ターン確実に降って
   g.destroy();
 });
 
-test('最大5体ピック：袋シャッフルで5ターン以内に全5体が偏りなく登場＆袋跨ぎ連続重複なし', () => {
-  const g = createTowerGame({ rosterPool: ROSTER_5 });
-  g.deckBag = [];
-  g.lastPickedId = null;
-  const bag1 = [];
-  for (let i = 0; i < 5; i++) bag1.push(g.pickNextDropFighter('p1').id);
-  const uniq1 = new Set(bag1);
-  assert(uniq1.size === 5, `1袋目で5体全員が出なかった (${bag1.join(',')})`);
-  const nextFirst = g.pickNextDropFighter('p2').id;
-  assert(nextFirst !== bag1[4], `袋の継ぎ目で同一キャラが連続した (${bag1[4]} -> ${nextFirst})`);
-  g.destroy();
+test('最大5体ピック：完全ランダム選出（連続同一キャラ発生あり＋全キャラ出現＋同シード再現性）', () => {
+  const g1 = createTowerGame({ rosterPool: ROSTER_5, matchSeed: 246810 });
+  const g2 = createTowerGame({ rosterPool: ROSTER_5, matchSeed: 246810 });
+  const seq1 = [];
+  const seq2 = [];
+  let hasConsecutive = false;
+  for (let i = 0; i < 60; i++) {
+    const a = g1.pickNextDropFighter(i % 2 === 0 ? 'p1' : 'p2').id;
+    const b = g2.pickNextDropFighter(i % 2 === 0 ? 'p1' : 'p2').id;
+    if (i > 0 && a === seq1[i - 1]) hasConsecutive = true;
+    seq1.push(a);
+    seq2.push(b);
+  }
+  const uniq = new Set(seq1);
+  assert(uniq.size === 5, `60回抽選で5体全員が登場しなかった (${[...uniq].join(',')})`);
+  assert(hasConsecutive, `完全ランダム仕様なのに60回連続して同一キャラ連続が1回も起きなかった`);
+  assert(seq1.join(',') === seq2.join(','), `同一シードでオンライン同期用の選出列が一致しなかった`);
+  g1.destroy();
+  g2.destroy();
 });
 
 test('開始直列＆15°回転＆コイントス前HUD非ネタバレ：完了後に先攻側のみ操作中＋15°回転可能', () => {

@@ -14,7 +14,7 @@ export const DEFAULT_BORDER_OPTS = {
   outlineMode: 'thin'   // 'none' | 'thin' | 'bold'
 };
 export const BORDER_STYLE_VERSION = 2;
-export const STARTER_PHOTO_VERSION = 6;
+export const STARTER_PHOTO_VERSION = 7;
 
 export const QUIP_ICON_OPTIONS = ['💢', '🔥', '😱', '😎', '👑', '💀', '🤣', '⚡'];
 
@@ -321,72 +321,160 @@ function findOpaqueBBox(sourceCanvas, probe = 256) {
   return { d, probe, minX, maxX, minY, maxY, cnt };
 }
 
+function isLikelySkinRgb(r, g, b) {
+  const maxC = Math.max(r, g, b);
+  const minC = Math.min(r, g, b);
+  return (
+    r > 85 &&
+    g > 35 &&
+    b > 20 &&
+    r > g &&
+    r > b &&
+    (maxC - minC) > 12 &&
+    Math.abs(r - g) > 8 &&
+    r < 252
+  );
+}
+
 export function estimateHeadFromSilhouette(sourceCanvas) {
   const { d, probe, minX, maxX, minY, maxY, cnt } = findOpaqueBBox(sourceCanvas, 256);
-  if (cnt < 20 || maxY <= minY) return { x: WORK_SIZE / 2, y: WORK_SIZE * 0.24, r: 92, detectedBy: 'default' };
+  if (cnt < 20 || maxY <= minY) return { x: WORK_SIZE / 2, y: WORK_SIZE * 0.24, r: 78, detectedBy: 'default' };
 
   const bodyH = maxY - minY;
+  const bodyW = Math.max(1, maxX - minX);
   const scale = WORK_SIZE / probe;
 
-  // 1) 胴体ゾーン（高さ35%〜75%）の横方向重心（万歳・大の字ジャンプでも両腕に引っ張られず体幹中心を正確に特定！）
-  const torsoY0 = Math.floor(minY + bodyH * 0.35);
-  const torsoY1 = Math.ceil(minY + bodyH * 0.75);
-  let tSumX = 0, tCnt = 0;
-  for (let y = torsoY0; y <= torsoY1; y += 2) {
-    for (let x = minX; x <= maxX; x += 2) {
-      if (d[(y * probe + x) * 4 + 3] > 50) {
-        tSumX += x;
-        tCnt++;
-      }
-    }
-  }
-  const torsoCx = tCnt > 10 ? (tSumX / tCnt) : (minX + maxX) * 0.5;
-
-  // 2) 体幹中心付近（±24%幅）の上から下へスキャンし、頭部の最初の塊を検出（挙げた両手を無視！）
-  const headHalfSearchW = Math.max(14, (maxX - minX) * 0.24);
-  const hx0 = Math.max(0, Math.floor(torsoCx - headHalfSearchW));
-  const hx1 = Math.min(probe - 1, Math.ceil(torsoCx + headHalfSearchW));
-  let headTopY = -1;
-  for (let y = minY; y <= minY + bodyH * 0.48; y++) {
-    let rowHits = 0;
-    for (let x = hx0; x <= hx1; x++) {
-      if (d[(y * probe + x) * 4 + 3] > 50) rowHits++;
-    }
-    if (rowHits >= 5) {
-      headTopY = y;
-      break;
-    }
-  }
-  if (headTopY < 0) headTopY = minY;
-
-  const headBandH = Math.max(14, Math.min(bodyH * 0.22, (maxY - headTopY) * 0.20));
-  const headEndY = Math.min(maxY, Math.round(headTopY + headBandH));
-  let sumX = 0, sumY = 0, hCnt = 0;
-  for (let y = headTopY; y <= headEndY; y += 2) {
-    for (let x = hx0; x <= hx1; x += 2) {
-      if (d[(y * probe + x) * 4 + 3] > 50) {
-        sumX += x;
-        sumY += y;
-        hCnt++;
+  // 1) 上部32%の横連続クラスターを走査し、横蹴り(POWER等)・バンザイ・傾きポーズでも
+  //    手足に引っ張られず「最上部かつコンパクトで肌色密度の高い頭部の塊」を直接特定！
+  const topBandEnd = Math.min(maxY, Math.round(minY + bodyH * 0.30));
+  const rowRuns = [];
+  for (let y = minY; y <= topBandEnd; y += 2) {
+    let runStart = -1;
+    for (let x = minX; x <= maxX + 1; x++) {
+      const opaque = x <= maxX && d[(y * probe + x) * 4 + 3] > 50;
+      if (opaque && runStart < 0) {
+        runStart = x;
+      } else if (!opaque && runStart >= 0) {
+        const w = x - runStart;
+        if (w >= 4) rowRuns.push({ y, x0: runStart, x1: x - 1, cx: (runStart + x - 1) * 0.5, w });
+        runStart = -1;
       }
     }
   }
 
-  if (hCnt > 5) {
-    const hx = (sumX / hCnt) * scale;
-    const hy = (sumY / hCnt) * scale;
-    const hr = Math.max(54, Math.min(148, (maxY - headTopY) * scale * 0.115));
-    return { x: Math.round(hx), y: Math.round(hy), r: Math.round(hr), detectedBy: 'silhouette' };
+  // 横位置が近い連続ランを縦にグループ化（頭クラスター vs 挙げた左右の手クラスターを分離！）
+  const clusters = [];
+  const mergeGapX = Math.max(12, bodyH * 0.10);
+  for (const run of rowRuns) {
+    let bestC = null;
+    let bestDist = Infinity;
+    for (const cl of clusters) {
+      if (run.y - cl.maxY > 10) continue;
+      const dist = Math.abs(run.cx - cl.cx);
+      const overlaps = run.x0 <= cl.maxX + 4 && run.x1 >= cl.minX - 4;
+      if ((overlaps || dist < mergeGapX) && dist < bestDist) {
+        bestDist = dist;
+        bestC = cl;
+      }
+    }
+    if (!bestC) {
+      clusters.push({
+        minX: run.x0, maxX: run.x1, minY: run.y, maxY: run.y,
+        sumX: run.cx * run.w, sumY: run.y * run.w, weight: run.w, cx: run.cx
+      });
+    } else {
+      bestC.minX = Math.min(bestC.minX, run.x0);
+      bestC.maxX = Math.max(bestC.maxX, run.x1);
+      bestC.maxY = Math.max(bestC.maxY, run.y);
+      bestC.sumX += run.cx * run.w;
+      bestC.sumY += run.y * run.w;
+      bestC.weight += run.w;
+      bestC.cx = bestC.sumX / bestC.weight;
+    }
   }
+
+  const headTargetH = Math.max(14, bodyH * 0.17);
+  let bestHead = null;
+  let bestScore = -1e9;
+
+  for (const cl of clusters) {
+    // 頭として妥当な上部窓（クラスター頂点から身長の18%まで）に絞って肌色率＆中心を計測
+    const wY0 = cl.minY;
+    const wY1 = Math.min(cl.maxY, Math.round(cl.minY + headTargetH));
+    let oxSum = 0, oySum = 0, oCnt = 0;
+    let sxSum = 0, sySum = 0, sCnt = 0;
+    for (let y = wY0; y <= wY1; y += 2) {
+      for (let x = cl.minX; x <= cl.maxX; x += 2) {
+        const idx = (y * probe + x) * 4;
+        if (d[idx + 3] <= 50) continue;
+        oxSum += x;
+        oySum += y;
+        oCnt++;
+        if (isLikelySkinRgb(d[idx], d[idx + 1], d[idx + 2])) {
+          sxSum += x;
+          sySum += y;
+          sCnt++;
+        }
+      }
+    }
+    if (oCnt < 8) continue;
+    const clW = Math.max(1, cl.maxX - cl.minX);
+    const clH = Math.max(1, wY1 - wY0);
+    const skinRatio = sCnt / oCnt;
+    // 頭は直下（首〜肩ゾーン）に胴体の不透明ピクセルが連続して支えている（バンザイで高く挙げた手先は直下が空洞になりやすい！）
+    const neckY0 = Math.min(maxY, wY1 + 2);
+    const neckY1 = Math.min(maxY, Math.round(wY1 + bodyH * 0.14));
+    const neckX0 = Math.max(minX, Math.round(cl.cx - Math.max(6, clW * 0.45)));
+    const neckX1 = Math.min(maxX, Math.round(cl.cx + Math.max(6, clW * 0.45)));
+    let neckHits = 0, neckTot = 0;
+    for (let y = neckY0; y <= neckY1; y += 2) {
+      for (let x = neckX0; x <= neckX1; x += 2) {
+        neckTot++;
+        if (d[(y * probe + x) * 4 + 3] > 50) neckHits++;
+      }
+    }
+    const neckSupport = neckTot > 0 ? (neckHits / neckTot) : 0;
+    const neckBonus = neckSupport >= 0.45 ? 2.4 : (neckSupport >= 0.25 ? 0.9 : -1.4);
+    // 最上部寄りボーナス ＋ 首・肩連続支持ボーナス ＋ 肌色存在ボーナス ＋ 頭らしい幅ボーナス
+    const topBonus = (1 - Math.min(1, (cl.minY - minY) / Math.max(1, bodyH * 0.30))) * 1.8;
+    const widthRatio = clW / Math.max(1, bodyH);
+    const shapeBonus = (widthRatio >= 0.08 && widthRatio <= 0.34) ? 1.4 : (widthRatio < 0.06 ? -0.8 : 0.3);
+    const skinBonus = skinRatio >= 0.14 ? (1.6 + Math.min(1.8, skinRatio * 3.0)) : 0;
+    const areaBonus = Math.min(1.2, oCnt / 60);
+    const score = topBonus + neckBonus + shapeBonus + skinBonus + areaBonus;
+
+    if (score > bestScore) {
+      bestScore = score;
+      // 肌色ピクセルが十分にあれば肌色重心（＝髪を除いた正味の顔中心！）を優先採用！
+      const fx = sCnt >= 8 ? (sxSum / sCnt) : (oxSum / oCnt);
+      const fy = sCnt >= 8 ? (sySum / sCnt) : (oySum / oCnt);
+      const estR = Math.max(
+        52,
+        Math.min(138, Math.max(clW * 0.48, clH * 0.56, bodyH * 0.082) * scale)
+      );
+      bestHead = {
+        x: Math.round(fx * scale),
+        y: Math.round(fy * scale),
+        r: Math.round(estR),
+        detectedBy: sCnt >= 8 ? 'silhouette-skin' : 'silhouette'
+      };
+    }
+  }
+
+  if (bestHead) return bestHead;
+
+  // フォールバック（極端に細いシルエット等）
+  const fallbackCx = (minX + maxX) * 0.5;
+  const fallbackY = minY + Math.min(bodyH * 0.14, bodyW * 0.18);
   return {
-    x: Math.round(torsoCx * scale),
-    y: Math.round((headTopY + headBandH * 0.5) * scale),
-    r: 86,
+    x: Math.round(fallbackCx * scale),
+    y: Math.round(fallbackY * scale),
+    r: Math.round(Math.max(54, Math.min(128, bodyH * 0.09 * scale))),
     detectedBy: 'bbox'
   };
 }
 
-function compositeOnNeutralBg(sourceCanvas, outW, outH, sx = 0, sy = 0, sw = sourceCanvas.width, sh = sourceCanvas.height) {
+function compositeOnNeutralBg(sourceCanvas, outW, outH, sx = 0, sy = 0, sw = sourceCanvas.width, sh = sourceCanvas.height, rotateDeg = 0) {
   const cv = document.createElement('canvas');
   cv.width = outW;
   cv.height = outH;
@@ -396,73 +484,118 @@ function compositeOnNeutralBg(sourceCanvas, outW, outH, sx = 0, sy = 0, sw = sou
   ctx.fillRect(0, 0, outW, outH);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
+  if (Math.abs(rotateDeg) > 0.01) {
+    ctx.save();
+    ctx.translate(outW * 0.5, outH * 0.5);
+    ctx.rotate((rotateDeg * Math.PI) / 180);
+    ctx.drawImage(sourceCanvas, sx, sy, sw, sh, -outW * 0.5, -outH * 0.5, outW, outH);
+    ctx.restore();
+  } else {
+    ctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, outW, outH);
+  }
   return cv;
 }
 
 export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
   const srcForAI = originalCanvas || cutoutCanvas;
   const silSource = cutoutCanvas || originalCanvas;
-  if (!srcForAI) return { x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.24), r: 92, detectedBy: 'default' };
+  if (!srcForAI) return { x: WORK_SIZE / 2, y: Math.round(WORK_SIZE * 0.24), r: 78, detectedBy: 'default' };
+
+  const silEst = silSource ? estimateHeadFromSilhouette(silSource) : null;
+  const box = silSource ? findOpaqueBBox(silSource, 256) : null;
+  const hasBox = Boolean(box && box.cnt >= 20 && box.maxY > box.minY);
+  const toWork = hasBox ? (WORK_SIZE / box.probe) : 1;
+  const bx = hasBox ? box.minX * toWork : 0;
+  const by = hasBox ? box.minY * toWork : 0;
+  const bw = hasBox ? (box.maxX - box.minX) * toWork : WORK_SIZE;
+  const bh = hasBox ? (box.maxY - box.minY) * toWork : WORK_SIZE;
 
   try {
     const detector = await getFaceDetectorAI();
     const candidates = [];
 
-    const collectFromDetection = (res, mapX, mapY, mapScaleX, mapScaleY, bonusWeight = 1.0) => {
+    const collectFromDetection = (res, mapX, mapY, mapScaleX, mapScaleY, bonusWeight = 1.0, rotateDeg = 0) => {
       if (!res || !Array.isArray(res.detections)) return;
       for (const det of res.detections) {
         const bb = det.boundingBox;
-        if (!bb || bb.width < 12 || bb.height < 12) continue;
+        if (!bb || bb.width < 10 || bb.height < 10) continue;
         const score = (det.categories?.[0]?.score ?? 0.5) * bonusWeight;
-        const x = mapX + (bb.originX + bb.width * 0.5) * mapScaleX;
-        const y = mapY + (bb.originY + bb.height * 0.46) * mapScaleY;
+        let lx = bb.originX + bb.width * 0.5;
+        let ly = bb.originY + bb.height * 0.48;
+        if (Math.abs(rotateDeg) > 0.01) {
+          const rad = (-rotateDeg * Math.PI) / 180;
+          const dx = lx - 256;
+          const dy = ly - 256;
+          lx = 256 + dx * Math.cos(rad) - dy * Math.sin(rad);
+          ly = 256 + dx * Math.sin(rad) + dy * Math.cos(rad);
+        }
+        const x = mapX + lx * mapScaleX;
+        const y = mapY + ly * mapScaleY;
         const w = bb.width * mapScaleX;
         const h = bb.height * mapScaleY;
         if (x < 0 || x > WORK_SIZE || y < 0 || y > WORK_SIZE) continue;
         candidates.push({
           x: Math.round(x),
           y: Math.round(y),
-          r: Math.round(Math.max(46, Math.min(220, Math.max(w, h) * 0.62))),
+          r: Math.round(Math.max(44, Math.min(210, Math.max(w, h) * 0.58))),
           score
         });
       }
     };
 
-    // Pass 1（全身写真の本命！）: シルエットの上半分（頭〜胸）を約2.2倍拡大クロップしてBlazeFaceへ渡す！
-    // ※全身写真では顔が1024px中80〜120pxしかなく、全体渡しだと128x128縮小時に10px未満になって見落とす問題を根本解決！
-    if (silSource) {
-      const box = findOpaqueBBox(silSource, 256);
-      if (box.cnt >= 20 && box.maxY > box.minY) {
-        const toWork = WORK_SIZE / box.probe;
-        const bx = box.minX * toWork;
-        const by = box.minY * toWork;
-        const bw = (box.maxX - box.minX) * toWork;
-        const bh = (box.maxY - box.minY) * toWork;
-        // 顔・頭部を含む上側55%を正方形クロップ（余白付き）
-        const cropSide = Math.max(260, Math.min(WORK_SIZE, Math.max(bh * 0.56, bw * 0.62) + 80));
-        const cropX = Math.max(0, Math.min(WORK_SIZE - cropSide, bx + bw * 0.5 - cropSide * 0.5));
-        const cropY = Math.max(0, Math.min(WORK_SIZE - cropSide, by - 36));
-        const cropCv = compositeOnNeutralBg(srcForAI, 512, 512, cropX, cropY, cropSide, cropSide);
-        try {
-          const resCrop = detector.detect(cropCv);
-          collectFromDetection(resCrop, cropX, cropY, cropSide / 512, cropSide / 512, 1.15);
-        } finally {
-          cropCv.width = 0; cropCv.height = 0;
-        }
+    const runCropPass = (cx, cy, cropSide, weight, rotateDeg = 0) => {
+      const side = Math.max(220, Math.min(WORK_SIZE, Math.round(cropSide)));
+      const cropX = Math.max(0, Math.min(WORK_SIZE - side, Math.round(cx - side * 0.5)));
+      const cropY = Math.max(0, Math.min(WORK_SIZE - side, Math.round(cy - side * 0.42)));
+      const sx = (cropX / WORK_SIZE) * srcForAI.width;
+      const sy = (cropY / WORK_SIZE) * srcForAI.height;
+      const sw = (side / WORK_SIZE) * srcForAI.width;
+      const sh = (side / WORK_SIZE) * srcForAI.height;
+      const cropCv = compositeOnNeutralBg(srcForAI, 512, 512, sx, sy, sw, sh, rotateDeg);
+      try {
+        const resCrop = detector.detect(cropCv);
+        collectFromDetection(resCrop, cropX, cropY, side / 512, side / 512, weight, rotateDeg);
+      } finally {
+        cropCv.width = 0; cropCv.height = 0;
       }
+    };
+
+    // Pass 1A（本命！頭部推定クラスター中心の2.5倍クローズアップクロップ）：
+    // 横蹴り(POWER)・バンザイ・傾きポーズでも顔が画面端へ寄らず中央で大きく検出される！
+    if (silEst && hasBox) {
+      const tightSide = Math.max(250, Math.min(540, bh * 0.45));
+      runCropPass(silEst.x, silEst.y + tightSide * 0.08, tightSide, 1.22, 0);
+    }
+
+    // Pass 1B（ワイドポーズ保険）：横幅が大きいポーズ（横蹴り・大の字・飛び込み等）は左上・右上も重複クロップ！
+    if (hasBox && bw / Math.max(1, bh) > 0.60) {
+      const tileSide = Math.max(280, Math.min(560, bh * 0.50));
+      const upperY = by + tileSide * 0.36;
+      runCropPass(bx + bw * 0.28, upperY, tileSide, 1.15, 0);
+      runCropPass(bx + bw * 0.72, upperY, tileSide, 1.15, 0);
+    } else if (hasBox) {
+      // 通常ポーズの上半身クロップ
+      const upperSide = Math.max(260, Math.min(WORK_SIZE, Math.max(bh * 0.56, bw * 0.64) + 70));
+      runCropPass(bx + bw * 0.5, by + upperSide * 0.38, upperSide, 1.12, 0);
     }
 
     // Pass 2（アップ写真・全体フォールバック）: ニュートラル背景合成した全体画像でも検出
-    const fullCv = compositeOnNeutralBg(srcForAI, 512, 512, 0, 0, srcForAI.width, srcForAI.height);
+    const fullCv = compositeOnNeutralBg(srcForAI, 512, 512, 0, 0, srcForAI.width, srcForAI.height, 0);
     try {
       const resFull = detector.detect(fullCv);
-      collectFromDetection(resFull, 0, 0, WORK_SIZE / 512, WORK_SIZE / 512, 1.0);
+      collectFromDetection(resFull, 0, 0, WORK_SIZE / 512, WORK_SIZE / 512, 1.0, 0);
     } finally {
       fullCv.width = 0; fullCv.height = 0;
     }
 
-    // cutoutCanvas上で実際に不透明（人物本体上）に乗っている候補を最優先し、背景の誤検出を除外！
+    // Pass 3（首かしげ・斜め飛び込みポーズ救済）：0件のときだけ ±18° 回転して再探索！
+    if (candidates.length === 0 && silEst && hasBox) {
+      const rotSide = Math.max(280, Math.min(560, bh * 0.48));
+      runCropPass(silEst.x, silEst.y + rotSide * 0.06, rotSide, 1.05, -18);
+      runCropPass(silEst.x, silEst.y + rotSide * 0.06, rotSide, 1.05, 18);
+    }
+
+    // cutoutCanvas上で不透明（人物本体上）かつ上半身ゾーンに乗る候補を最優先し、手足・背景の誤検出を除外！
     if (candidates.length > 0) {
       const cutCtx = cutoutCanvas ? cutoutCanvas.getContext('2d') : null;
       let best = null;
@@ -470,12 +603,13 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
       for (const c of candidates) {
         let onPerson = 1.0;
         if (cutCtx) {
-          const sx = Math.max(0, Math.min(WORK_SIZE - 1, c.x));
-          const sy = Math.max(0, Math.min(WORK_SIZE - 1, c.y));
+          const sx = Math.max(0, Math.min(cutoutCanvas.width - 1, Math.round((c.x / WORK_SIZE) * cutoutCanvas.width)));
+          const sy = Math.max(0, Math.min(cutoutCanvas.height - 1, Math.round((c.y / WORK_SIZE) * cutoutCanvas.height)));
           const a = cutCtx.getImageData(sx, sy, 1, 1).data[3];
-          onPerson = a > 30 ? 1.5 : 0.35;
+          onPerson = a > 30 ? 1.55 : 0.30;
         }
-        const rank = c.score * onPerson;
+        const upperBonus = hasBox && c.y <= by + bh * 0.62 ? 1.25 : 0.72;
+        const rank = c.score * onPerson * upperBonus;
         if (rank > bestRank) {
           bestRank = rank;
           best = c;
@@ -488,7 +622,7 @@ export async function detectFaceRegionSmart(originalCanvas, cutoutCanvas) {
   } catch (err) {
     console.warn('[FaceDetector] detect failed, falling back to silhouette:', err);
   }
-  return estimateHeadFromSilhouette(silSource);
+  return silEst || estimateHeadFromSilhouette(silSource);
 }
 
 /**
@@ -1348,6 +1482,7 @@ export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borde
       }
     }
   }
+  let normTransform = null;
   if (maxX > minX && maxY > minY) {
     const bw = Math.min(size - minX, maxX - minX + step);
     const bh = Math.min(size - minY, maxY - minY + step);
@@ -1360,13 +1495,16 @@ export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borde
       const normScale = targetSpan / Math.max(1, maxSpan);
       const dw = bw * normScale;
       const dh = bh * normScale;
+      const dx = (size - dw) * 0.5;
+      const dy = (size - dh) * 0.5;
+      normTransform = { minX, minY, normScale, dx, dy, size };
       const tmp = document.createElement('canvas');
       tmp.width = size;
       tmp.height = size;
       const tctx = tmp.getContext('2d');
       tctx.imageSmoothingEnabled = true;
       tctx.imageSmoothingQuality = 'high';
-      tctx.drawImage(clean, minX, minY, bw, bh, (size - dw) * 0.5, (size - dh) * 0.5, dw, dh);
+      tctx.drawImage(clean, minX, minY, bw, bh, dx, dy, dw, dh);
       cctx.clearRect(0, 0, size, size);
       cctx.drawImage(tmp, 0, 0);
       tmp.width = 0;
@@ -1396,7 +1534,7 @@ export function addHighResStickerBorder(sourceCanvas, size = STICKER_SIZE, borde
     drawDilatedSilhouette(octx, clean, whitePx, '#ffffff', size);
   }
   octx.drawImage(clean, 0, 0);
-  return { out, clean };
+  return { out, clean, normTransform };
 }
 
 export function renderLiveBorderBackdrop(sourceCanvas, backdropCanvas, borderOpts = DEFAULT_BORDER_OPTS) {
@@ -1743,6 +1881,43 @@ function attachDecodedImageSwap(fighter, keyImg, keyCanvas, tempCanvas) {
   }
 }
 
+export function normalizeFaceBoxForSticker(rawFace, normTransform = null, cleanCanvas = null) {
+  let nx = null;
+  let ny = null;
+  let nr = null;
+  if (rawFace && typeof rawFace.x === 'number' && typeof rawFace.y === 'number') {
+    if (rawFace.normalized) {
+      nx = rawFace.x;
+      ny = rawFace.y;
+      nr = typeof rawFace.r === 'number' ? rawFace.r : 0.075;
+    } else {
+      nx = rawFace.x / WORK_SIZE;
+      ny = rawFace.y / WORK_SIZE;
+      nr = (typeof rawFace.r === 'number' ? rawFace.r : 78) / WORK_SIZE;
+    }
+    if (normTransform && normTransform.size > 0) {
+      const sz = normTransform.size;
+      nx = (normTransform.dx + (nx * sz - normTransform.minX) * normTransform.normScale) / sz;
+      ny = (normTransform.dy + (ny * sz - normTransform.minY) * normTransform.normScale) / sz;
+      nr = nr * normTransform.normScale;
+    }
+  } else if (cleanCanvas) {
+    const est = estimateHeadFromSilhouette(cleanCanvas);
+    if (est) {
+      nx = est.x / WORK_SIZE;
+      ny = est.y / WORK_SIZE;
+      nr = est.r / WORK_SIZE;
+    }
+  }
+  if (nx === null || ny === null) return null;
+  return {
+    x: Math.round(Math.max(0.05, Math.min(0.95, nx)) * 1000) / 1000,
+    y: Math.round(Math.max(0.05, Math.min(0.85, ny)) * 1000) / 1000,
+    r: Math.round(Math.max(0.045, Math.min(0.20, nr || 0.075)) * 1000) / 1000,
+    normalized: true
+  };
+}
+
 export function buildStickerAndStats(sourceCanvas, opts = {}) {
   const prefs = loadSavedStylePrefs();
   const borderOpts = opts.borderOpts || {
@@ -1750,7 +1925,8 @@ export function buildStickerAndStats(sourceCanvas, opts = {}) {
     outlineMode: prefs.outlineMode
   };
 
-  const { out, clean } = addHighResStickerBorder(sourceCanvas, STICKER_SIZE, borderOpts);
+  const { out, clean, normTransform } = addHighResStickerBorder(sourceCanvas, STICKER_SIZE, borderOpts);
+  const faceBox = normalizeFaceBoxForSticker(opts.faceBox || null, normTransform, clean);
   const dataUrl = out.toDataURL('image/png');
   const cleanDataUrl = clean.toDataURL('image/png');
   const analysis = analyzePoseStats(clean);
@@ -1792,6 +1968,7 @@ export function buildStickerAndStats(sourceCanvas, opts = {}) {
     statsVersion: STATS_VERSION,
     title,
     quips: sanitizeFighterQuips(opts.quips, Math.floor(Math.random() * 100)),
+    faceBox: faceBox || null,
     censorMeta: opts.censorMeta ? { ...opts.censorMeta } : null,
     allowShare: opts.allowShare !== false
   };
@@ -2063,7 +2240,8 @@ export async function generateStarterFighterAsync(index = 0) {
     const built = buildStickerAndStats(raw, {
       customTitle: entry.title,
       quips: entry.quips,
-      hurtSourceCanvas: hurtRaw
+      hurtSourceCanvas: hurtRaw,
+      faceBox: entry.bodyFace || null
     });
     releaseTempCanvas(raw);
     if (hurtRaw) releaseTempCanvas(hurtRaw);
@@ -2176,6 +2354,13 @@ export async function deserializeFighter(obj) {
     if (!autoTitle) autoTitle = analysis.autoTitle;
   }
 
+  let resolvedFaceBox = (obj.faceBox && typeof obj.faceBox === 'object' && typeof obj.faceBox.x === 'number')
+    ? { ...obj.faceBox, normalized: true }
+    : null;
+  if (!resolvedFaceBox && (cleanImg || img)) {
+    resolvedFaceBox = normalizeFaceBoxForSticker(null, null, cleanImg || img);
+  }
+
   const fighter = {
     id: obj.id || `f_${Date.now()}`,
     img,
@@ -2201,6 +2386,7 @@ export async function deserializeFighter(obj) {
     statsVersion: STATS_VERSION,
     title: autoTitle || 'マイキャラ',
     quips: sanitizeFighterQuips(obj.quips, (stats?.power || 60) + (stats?.spin || 60)),
+    faceBox: resolvedFaceBox,
     censorMeta: (obj.censorMeta && typeof obj.censorMeta === 'object') ? { ...obj.censorMeta } : null,
     allowShare: obj.allowShare !== false
   };

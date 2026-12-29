@@ -22,7 +22,7 @@
       ],
       "finishZoomProfile": {
         "zeroBounce": { "slowScale": 0.97, "angleScale": 0.98, "angleRad": 0.015, "minExitSpd": 0.35, "maxKoTimeMs": 2600 },
-        "oneBounce": { "enabled": true, "minStartSpd": 7.0, "slowScale": 0.94, "angleScale": 0.96, "angleRad": 0.032, "minExitSpd": 1.2, "minAngleExitSpd": 0.9, "maxKoTimeMs": 2300 },
+        "oneBounce": { "enabled": true, "minStartSpd": 7.5, "slowScale": 0.93, "angleScale": 0.955, "angleRad": 0.036, "minExitSpd": 1.5, "minAngleExitSpd": 1.1, "maxKoTimeMs": 2250 },
         "spPierce": { "slowScale": 0.98, "angleScale": 0.985, "angleRad": 0.014, "minExitSpd": 0.4, "maxKoTimeMs": 2600 }
       },
       "layers": [
@@ -98,10 +98,10 @@
         { "name": "stageId", "type": "string", "value": "stone" },
         { "name": "label", "type": "string", "value": "ゴツゴツ石の床" },
         { "name": "paletteKey", "type": "string", "value": "stone" },
-        { "name": "frictionAirMult", "type": "float", "value": 2.85 },
-        { "name": "restitutionMult", "type": "float", "value": 0.78 },
-        { "name": "shotSpeedMult", "type": "float", "value": 0.72 },
-        { "name": "spShotSpeedMult", "type": "float", "value": 0.84 },
+        { "name": "frictionAirMult", "type": "float", "value": 2.45 },
+        { "name": "restitutionMult", "type": "float", "value": 0.80 },
+        { "name": "shotSpeedMult", "type": "float", "value": 0.80 },
+        { "name": "spShotSpeedMult", "type": "float", "value": 0.88 },
         { "name": "surfaceTexture", "type": "string", "value": "stone" }
       ],
       "finishZoomProfile": {

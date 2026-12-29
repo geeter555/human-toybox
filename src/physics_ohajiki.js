@@ -53,8 +53,8 @@ const WALL_REPAIRED_COLOR = '#ff9f1c';
 const MAX_PULL_DIST = 124; // 100%発射基準レンジ（物理API＆既存テスト完全互換）
 const DRAG_MAX_DIST = 172; // 指・マウスの実引っ張り半径（+39%広域化でミリ単位の微調整を快適に！）
 const BASE_PULL_SCALE = 90; // 100%引っ張り時の基準出力レンジ（既存バランス完全互換）
-const MIN_PULL_DIST = 15;
-const CANCEL_PULL_DIST = 15;
+const MIN_PULL_DIST = 22;
+const CANCEL_PULL_DIST = 22; // スマホ指ブレ誤発射（ターン喪失→CPU連続に見える現象）を防ぎつつ0%からミリ微調整可能！
 const MAX_STAGE_ITEMS = 4; // フィールド同時出現アイテム上限（出現中でも追加出現！）
 const FIXED_DT = 1000 / 60;
 const CAT_FIGHTER = 0x0001;
@@ -315,6 +315,8 @@ export class OhajikiGame {
     this.readyLocked = true;
     this.koSequence = null;
     this.turn = this.initialStarter;
+    this.turnSeqId = 0; // 単調増加ターントークン（CPU遅延タイマー重複・連続ターンを構造的に根絶！）
+    this.lastTouchAt = 0; // スマホ touch→合成mouse 二重発火ガード
     this.simulLocalStep = 'p1'; // 同端末2Pの同時発射モード用（p1ロック → p2ロック → 同時発射）
     this.pendingShots = { p1: null, p2: null };
     this.cpuSimulTimer = null;
@@ -338,6 +340,7 @@ export class OhajikiGame {
     this._shakeLegacy = 0;
     this.hitStopUntil = 0;
     this.finishZoom = null; // スマブラ風 王手フィニッシュズーム演出
+    this.impactZoomPunch = null; // 強ヒット時の軽快スプリング・マイクロズームパンチ（爽快感アップ！）
     this.finishZoomTriggeredThisTurn = false; // 1ショット内でフィニッシュズームが2回以上重複発動するバグを完全防止
     this.finished = false;
 
@@ -1620,18 +1623,30 @@ export class OhajikiGame {
         }
 
         if (labels.includes('p1') && labels.includes('p2')) {
+          const spd1 = Matter.Body.getSpeed(this.p1);
+          const spd2 = Matter.Body.getSpeed(this.p2);
+          const relSpd = Math.hypot(
+            (this.p1.velocity.x || 0) - (this.p2.velocity.x || 0),
+            (this.p1.velocity.y || 0) - (this.p2.velocity.y || 0)
+          );
+          const p1IsSp = Boolean(this.p1.spActiveShot);
+          const p2IsSp = Boolean(this.p2.spActiveShot);
+          const anySpShot = p1IsSp || p2IsSp;
+
+          // ゆっくり接触＆低速多段ヒット完全防止：
+          // ・1撃目：標準/氷は relSpd<1.8（石床は高摩擦を考慮し<1.1）の超低速カスりではダメージ・吹っ飛び・コンボ一切ゼロ！
+          // ・2撃目以降：全ステージ共通で relSpd<4.5 の低速擦れ多段ヒットを完全遮断（高速壁リコシェ連続ヒットのみ許可）！
+          const firstHitMinRelSpd = this.stageTheme === 'stone' ? 1.1 : 1.8;
+          if (!anySpShot && this.comboHits === 0 && relSpd < firstHitMinRelSpd) return;
+          if (!anySpShot && this.comboHits >= 1 && relSpd < 4.5) return;
+          if (now - (this.lastFighterClash || 0) < 320) return;
+
           this.fighterTouchedDuringTurn = true;
-          if (now - (this.lastFighterClash || 0) < 220) return;
           this.lastFighterClash = now;
           this.comboHits++;
           // ルーレット回転拘束中に相手と激突した場合は即座に拘束解除＋1.2秒再吸着クールダウン（同フレーム再捕獲を完全防止！）
           if (this.p1.rouletteHold) { this.p1.rouletteHold = null; this.p1.lastRouletteAt = now; }
           if (this.p2.rouletteHold) { this.p2.rouletteHold = null; this.p2.lastRouletteAt = now; }
-
-          const spd1 = Matter.Body.getSpeed(this.p1);
-          const spd2 = Matter.Body.getSpeed(this.p2);
-          const p1IsSp = Boolean(this.p1.spActiveShot);
-          const p2IsSp = Boolean(this.p2.spActiveShot);
 
           let attacker = spd1 >= spd2 ? this.p1 : this.p2;
           // ターン制では現在ショット中のプレイヤーが常に攻撃側（2回目接触や跳ね返りで攻撃側の%が増えない！）
@@ -1646,6 +1661,11 @@ export class OhajikiGame {
           const minSpd = Math.min(spd1, spd2);
           const isSpHit = Boolean(attacker.spActiveShot);
           const spType = isSpHit ? (attacker.spType || getFighterSpProfile(attacker.fighter).id) : null;
+          // 低速カスり域の過大ダメージ＆吹っ飛びを抑え、通常の意図的ヒット（石床含む）は100%フル手応え！
+          const fullImpactRelSpd = this.stageTheme === 'stone' ? 2.6 : 4.2;
+          const speedImpactFactor = isSpHit
+            ? 1.0
+            : Math.min(1.0, Math.max(0.45, (relSpd - firstHitMinRelSpd * 0.7) / Math.max(1.2, fullImpactRelSpd - firstHitMinRelSpd * 0.7)));
 
           // R-3（SPIN最強：大回転ジャイアントスイング）
           // 接触した瞬間、0.62秒間グルグル振り回してから一番近い穴方向へ豪快ぶん投げ！
@@ -1712,7 +1732,7 @@ export class OhajikiGame {
           const hasArmor = (defender.armorTurns || 0) > 0;
           const armorMult = hasArmor ? 0.35 : 1.0;
           const multiHitDmgScale = isSpHit ? 1.0 : (this.comboHits <= 1 ? 1.0 : (this.comboHits === 2 ? 0.55 : 0.32));
-          const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg) * multiHitDmgScale * armorMult));
+          const dmgGain = Math.max(1, Math.round((isSpHit ? baseDmg + spBonusDmg : baseDmg * speedImpactFactor) * multiHitDmgScale * armorMult));
           defender.damage = Math.min(300, defender.damage + dmgGain);
           defender.dmgPopAt = now;
           // 仕様：自分から敵キャラへぶつかった攻撃側は%が増えない（ギミック被弾時は通常通り増加）
@@ -1774,7 +1794,9 @@ export class OhajikiGame {
           const maxCap = isSpHit ? 50.0 : (this.chaosMode === 'one_hit' ? 42.0 : 28.5);
           const spFlatRaw = isSpHit ? (spType === 'power' ? 12.0 : 9.5) : 0;
           const minSpFloorRaw = isSpHit ? (spType === 'power' ? 25.0 : 21.5) : 0;
-          const bonusKnockRaw = Math.min(maxCap, Math.max(minSpFloorRaw, 3.1 * powerWeightRatio * dmgMultRaw + spFlatRaw));
+          const multiHitKnockScale = isSpHit ? 1.0 : (this.comboHits <= 1 ? 1.0 : (this.comboHits === 2 ? 0.58 : 0.34));
+          const rawNormalKnock = 3.1 * powerWeightRatio * dmgMultRaw * speedImpactFactor * multiHitKnockScale;
+          const bonusKnockRaw = Math.min(maxCap, Math.max(minSpFloorRaw, (isSpHit ? 3.1 * powerWeightRatio * dmgMultRaw : rawNormalKnock) + spFlatRaw));
           const bonusKnock = bonusKnockRaw * armorMult;
 
           let nextDefVx;
@@ -1879,7 +1901,39 @@ export class OhajikiGame {
           const midX = (this.p1.position.x + this.p2.position.x) / 2;
           const midY = (this.p1.position.y + this.p2.position.y) / 2;
 
-          const isHeavySmash = isSpHit || impactSpd >= 15.0 || dmgGain >= 19 || defender.damage >= 85 || this.comboHits >= 2;
+          const isHeavySmash = isSpHit || relSpd >= 13.5 || dmgGain >= 19 || (defender.damage >= 85 && relSpd >= 8.0) || this.comboHits >= 2;
+          // スマブラ／モンスト風「芯を食った！」方向性スパーク＆軽快マイクロズームパンチ！
+          if (!isSpHit && relSpd >= 9.0) {
+            const smashAng = Math.atan2(ny, nx);
+            this.speedBursts.push({
+              x: midX,
+              y: midY,
+              angle: smashAng,
+              color: isHeavySmash ? '#ff5400' : '#ffe047',
+              subColor: '#ffffff',
+              mini: !isHeavySmash,
+              scale: isHeavySmash ? 1.15 : 0.85,
+              born: now,
+              dur: isHeavySmash ? 300 : 230
+            });
+            this.shockRings.push({
+              x: midX,
+              y: midY,
+              maxR: isHeavySmash ? 132 : 92,
+              color: isHeavySmash ? '#ff5400' : '#ffe047',
+              born: now,
+              dur: isHeavySmash ? 320 : 250
+            });
+          }
+          if (!this.finishZoom && (isSpHit || relSpd >= 11.5)) {
+            this.impactZoomPunch = {
+              x: midX,
+              y: midY,
+              born: now,
+              dur: isSpHit ? 210 : 170,
+              amp: isSpHit ? 0.062 : (isHeavySmash ? 0.044 : 0.028)
+            };
+          }
           // シンプル＆確実なフィニッシュズーム：
           // ターン制では「撃った本人が敵キャラを弾いた瞬間」のみ即時判定（自爆や障害物多段バウンドは対象外！）
           const isValidZoomStrike =
@@ -1892,6 +1946,7 @@ export class OhajikiGame {
               defender,
               isSpHit,
               isHeavySmash,
+              relSpd,
               midX,
               midY,
               impactAng: Math.atan2(ny, nx),
@@ -1900,14 +1955,15 @@ export class OhajikiGame {
               now
             };
           } else {
-            playSE(isHeavySmash ? 'hit_heavy' : 'hit', 1.0);
+            playSE(isHeavySmash ? 'hit_heavy' : 'hit', relSpd < 5.5 ? 0.72 : 1.0);
             if (isSpHit) {
-              this.hitStopUntil = now + 115;
-              this.shake = 23;
+              this.hitStopUntil = now + 130;
+              this.shake = 24;
               announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
             } else {
-              this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
-              this.shake = isHeavySmash ? 20 : 15;
+              const hsMs = isHeavySmash ? 102 : (relSpd >= 7.0 ? 72 : 38);
+              this.hitStopUntil = now + hsMs;
+              this.shake = isHeavySmash ? 22 : (relSpd >= 7.0 ? 15 : 8);
             }
           }
 
@@ -2052,7 +2108,7 @@ export class OhajikiGame {
     }
     this._pendingFinishZoomCheck = null;
     this._pendingSecondaryZoomBody = null;
-    const { attacker, defender, isSpHit, isHeavySmash, midX, midY, impactAng } = chk;
+    const { attacker, defender, isSpHit, isHeavySmash, relSpd = 10, midX, midY, impactAng } = chk;
     const realVx = defender.velocity.x;
     const realVy = defender.velocity.y;
     const isLethalKO = !this.finishZoomTriggeredThisTurn && this.predictDefenderRingOut(defender, realVx, realVy, attacker);
@@ -2060,17 +2116,18 @@ export class OhajikiGame {
       isLethalKO &&
       (!this.finishZoom || now - this.finishZoom.startAt > 1800);
 
-    playSE((isHeavySmash || isMatchPointBlow) ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : 1.0);
+    playSE((isHeavySmash || isMatchPointBlow) ? 'hit_heavy' : 'hit', isMatchPointBlow ? 0.42 : (relSpd < 5.5 ? 0.72 : 1.0));
 
     if (isMatchPointBlow) {
       this.triggerFinishZoomFX(midX, midY, impactAng, now, isSpHit ? '#ff0044' : '#ff2442', isSpHit);
     } else if (isSpHit) {
-      this.hitStopUntil = now + 115;
-      this.shake = 23;
+      this.hitStopUntil = now + 130;
+      this.shake = 24;
       announceAction('sp_hit', '必殺スマッシュ炸裂ゥ！', { minGapMs: 350 });
     } else {
-      this.hitStopUntil = now + (isHeavySmash ? 86 : 64);
-      this.shake = isHeavySmash ? 20 : 15;
+      const hsMs = isHeavySmash ? 102 : (relSpd >= 7.0 ? 72 : 38);
+      this.hitStopUntil = now + hsMs;
+      this.shake = isHeavySmash ? 22 : (relSpd >= 7.0 ? 15 : 8);
     }
   }
 
@@ -2838,7 +2895,7 @@ export class OhajikiGame {
       if (this.pendingShots.p1 && this.pendingShots.p2 && this.turn === 'simul_aim') {
         this.launchSimultaneousVolley();
       } else {
-        this.callbacks.onTurn(`${this.getPlayerDisplayTag(data.actor)} が狙いロック完了！`);
+        this.callbacks.onTurn?.(`${this.getPlayerDisplayTag(data.actor)} が狙いロック完了！`);
       }
       return;
     }
@@ -2873,7 +2930,7 @@ export class OhajikiGame {
       this.shotTimer = null;
       this.lastShooter = data.actor;
       this.notifySpUI();
-      this.callbacks.onTurn('激突だァ！！');
+      this.callbacks.onTurn?.('激突だァ！！');
     } else if (data.kind === 'sync_state') {
       this.applySyncSnapshot(data.snap);
     }
@@ -2909,9 +2966,16 @@ export class OhajikiGame {
   computeEffectivePull(clampedDist) {
     const ratio = Math.max(0, Math.min(1, clampedDist / MAX_PULL_DIST));
     if (ratio <= 0) return 0;
-    // 微調整〜フルパワーまで完全連続な2乗カーブ：
-    // わずかな引っ張り→数mmの精密移動、中引き→自在な距離コントロール、100%引き切り→既存と完全同一フルパワー(90)！
-    return 0.95 + Math.pow(ratio, 2.05) * (BASE_PULL_SCALE - 0.95);
+    // モンスト／スマブラ参考の2ゾーン爽快カーブ：
+    // 0〜22%＝数mmの精密微調整ゾーン ／ 22〜100%＝中引きからキレよく飛び出す爽快リニア寄りカーブ（100%は既存と完全同一90）！
+    const microCut = 0.22;
+    const microTop = 12.0;
+    if (ratio <= microCut) {
+      const t = ratio / microCut;
+      return 0.95 + Math.pow(t, 1.55) * (microTop - 0.95);
+    }
+    const t = (ratio - microCut) / (1 - microCut);
+    return microTop + Math.pow(t, 1.26) * (BASE_PULL_SCALE - microTop);
   }
 
   computeVelocityForShot(actor, dx, dy, clampedDist, useSp = false) {
@@ -3188,7 +3252,8 @@ export class OhajikiGame {
           // ・通常破壊(!heavyBreakでヒビ壁hp=1→0)や耐久残存時は、Matter.jsの現サブステップのpair.isSensor=falseにより
           //   実機でも1回跳ね返るため、必ず1バウンドとしてカウントする（詐欺ズーム完全防止！）
           w.simLastHitMs = simTimeMs;
-          const heavyThreshold = speedScale < 0.99 ? 15.2 : 14.0;
+          const baseHeavyThr = bounceCount >= 1 ? 16.5 : 14.0;
+          const heavyThreshold = speedScale < 0.99 ? (baseHeavyThr + 1.4) : baseHeavyThr;
           const heavyBreak = this.chaosMode === 'one_hit' || (simDef.damage >= 90 && spd >= heavyThreshold);
           w.simHp -= heavyBreak ? 2 : 1;
           if (w.simHp <= 0 && heavyBreak) {
@@ -3223,9 +3288,9 @@ export class OhajikiGame {
       }
       simStepIdx = step;
       simTimeMs = step * FIXED_DT;
-      if (atkOverlapProtected && simAtk && step >= 2) {
+      if (atkOverlapProtected && simAtk && (bounceCount > 0 || step >= 2)) {
         const sepDist = Math.hypot(simDef.position.x - simAtk.position.x, simDef.position.y - simAtk.position.y);
-        if (sepDist > 142 || step >= 10) {
+        if (bounceCount > 0 || sepDist > 142 || step >= 10) {
           atkOverlapProtected = false;
           simDef.parts.forEach((pt) => { pt.collisionFilter.group = 0; });
           simAtk.parts.forEach((pt) => { pt.collisionFilter.group = 0; });
@@ -3690,24 +3755,29 @@ export class OhajikiGame {
         this.addPopup('金剛アーマーON!!', actor.position.x, actor.position.y - 46, '#ffe047');
       }
     } else if (shot?.vel) {
-      // 追加A：通常ショット発射瞬間の軽快な足元ミニ衝撃輪＆後方スピード線！
+      // 通常ショット発射瞬間の弾力スナップ＋足元衝撃輪＋後方ジェット＆スピード線（爽快な弾き手応え！）
       const launchSpd = Math.hypot(shot.vel.x || 0, shot.vel.y || 0);
-      if (launchSpd >= 4.5) {
+      if (launchSpd >= 4.0) {
         const lNow = performance.now();
         const lAng = Math.atan2(shot.vel.y, shot.vel.x);
         const sideCol = actor === this.p1 ? '#00d2ff' : '#ff477e';
-        this.shockRings.push({ x: actor.position.x, y: actor.position.y, maxR: 54, color: sideCol, born: lNow, dur: 220 });
+        const isBigPull = launchSpd >= 18;
+        this.triggerJellySquash(actor, lAng + Math.PI * 0.5, 0.36 + Math.min(0.54, launchSpd * 0.022));
+        this.shockRings.push({ x: actor.position.x, y: actor.position.y, maxR: isBigPull ? 76 : 54, color: sideCol, born: lNow, dur: 240 });
         this.speedBursts.push({
           x: actor.position.x - Math.cos(lAng) * 26,
           y: actor.position.y - Math.sin(lAng) * 26,
           angle: lAng,
           color: sideCol,
           subColor: '#ffe047',
-          mini: true,
-          scale: 0.72,
+          mini: !isBigPull,
+          scale: isBigPull ? 0.92 : 0.72,
           born: lNow,
-          dur: 210
+          dur: 230
         });
+        if (isBigPull) {
+          this.spawnBurst(actor.position.x - Math.cos(lAng) * 18, actor.position.y - Math.sin(lAng) * 18, sideCol, 8);
+        }
       }
     }
     if (actor.bigTurns > 0) actor.bigTurns--;
@@ -3976,6 +4046,19 @@ export class OhajikiGame {
 
   fireFighter(actor, dx, dy, clampedDist) {
     const actorLabel = actor === this.p1 ? 'p1' : 'p2';
+    // 二重発射＆不正ターン発射を構造的に完全遮断！（CPU2連続ターン永久再発防止）
+    if (this.turnMode === 'turn') {
+      const allowed =
+        (actorLabel === 'p1' && this.turn === 'p1') ||
+        (actorLabel === 'p2' && (this.turn === 'p2' || this.turn === 'cpu_thinking'));
+      if (!allowed) return;
+    }
+    if (this.cpuTurnTimer) {
+      this.timers.clearTimeout(this.cpuTurnTimer);
+      this.cpuTurnTimer = null;
+    }
+    this.turnSeqId = (this.turnSeqId || 0) + 1;
+
     const useSp = Boolean(actor.spArmed && this.getSpRemainingUses(actor) > 0 && (actor.spGauge || 0) >= 100);
     const { vel, angVel } = this.computeVelocityForShot(actor, dx, dy, clampedDist, useSp);
 
@@ -3999,7 +4082,7 @@ export class OhajikiGame {
       if (this.pendingShots.p1 && this.pendingShots.p2) {
         this.launchSimultaneousVolley();
       } else {
-        this.callbacks.onTurn('発射ロック完了！相手のロックを待機中...');
+        this.callbacks.onTurn?.('発射ロック完了！相手のロックを待機中...');
       }
       return;
     }
@@ -4054,13 +4137,13 @@ export class OhajikiGame {
     }
     this.turn = actorLabel === 'p1' ? 'wait_p2' : 'wait_p1';
     this.notifySpUI();
-    this.callbacks.onTurn('バンパーと壁を使って吹き飛ばせ！');
+    this.callbacks.onTurn?.('バンパーと壁を使って吹き飛ばせ！');
   }
 
   launchSimultaneousVolley() {
     if (this.turn !== 'simul_aim') return;
     if (this.cpuSimulTimer) {
-      clearTimeout(this.cpuSimulTimer);
+      this.timers.clearTimeout(this.cpuSimulTimer);
       this.cpuSimulTimer = null;
     }
 
@@ -4103,7 +4186,7 @@ export class OhajikiGame {
     announceAction('shot', '発射ァ！', { minGapMs: 280 });
     this.turn = 'wait_simul';
     this.notifySpUI();
-    this.callbacks.onTurn('正面激突！！どっちが吹き飛ぶ！？');
+    this.callbacks.onTurn?.('正面激突！！どっちが吹き飛ぶ！？');
   }
 
   /**
@@ -4259,7 +4342,14 @@ export class OhajikiGame {
     };
 
     this.onDown = (e) => {
-      if (this.paused || this.readyLocked || this.finished || this.koSequence || this.coinToss || performance.now() < this.quickWavePauseUntil) return;
+      const nowDown = performance.now();
+      if (e.type === 'touchstart') {
+        this.lastTouchAt = nowDown;
+      } else if (e.type === 'mousedown') {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (nowDown - (this.lastTouchAt || 0) < 420) return;
+      }
+      if (this.paused || this.readyLocked || this.finished || this.koSequence || this.coinToss || nowDown < this.quickWavePauseUntil) return;
       if (this.turnMode === 'turn' && !this.isSettled()) return;
       const actor = this.controllableBody();
       if (!actor) return;
@@ -4455,14 +4545,14 @@ export class OhajikiGame {
     if (this.turnMode === 'simul') {
       if (this.isLocal2P) {
         const who = this.simulLocalStep === 'p1' ? this.p1Name : this.p2Name;
-        this.callbacks.onTurn(`ROUND ${this.currentRound}【同時発射】${who} が引っ張って狙いをロック！`);
+        this.callbacks.onTurn?.(`ROUND ${this.currentRound}【同時発射】${who} が引っ張って狙いをロック！`);
       } else {
-        this.callbacks.onTurn(`ROUND ${this.currentRound}【せーので同時発射！】画面のどこでも引いてロックしよう！`);
+        this.callbacks.onTurn?.(`ROUND ${this.currentRound}【せーので同時発射！】画面のどこでも引いてロックしよう！`);
       }
       return;
     }
     if (this.isLocal2P) {
-      this.callbacks.onTurn(
+      this.callbacks.onTurn?.(
         this.turn === 'p1'
           ? `ROUND ${this.currentRound}：${this.p1Name} のターン！画面どこでも引っ張って弾こう！`
           : `ROUND ${this.currentRound}：${this.p2Name} のターン！画面どこでも引っ張って弾こう！`
@@ -4470,9 +4560,9 @@ export class OhajikiGame {
       return;
     }
     if (this.turn === this.myLabel) {
-      this.callbacks.onTurn(`ROUND ${this.currentRound}：${this.getPlayerDisplayTag(this.myLabel)} のターン！画面どこでも引いて発射しよう！`);
+      this.callbacks.onTurn?.(`ROUND ${this.currentRound}：${this.getPlayerDisplayTag(this.myLabel)} のターン！画面どこでも引いて発射しよう！`);
     } else {
-      this.callbacks.onTurn(`${this.p2Name} がコースを狙っている...`);
+      this.callbacks.onTurn?.(`${this.p2Name} がコースを狙っている...`);
     }
   }
 
@@ -4521,6 +4611,42 @@ export class OhajikiGame {
     this.triggerTurnCutin(this.turn);
   }
 
+  /**
+   * ターン遷移の一元ステートマシン（コイントス後・通常ターン交代・ラウンド切替すべてここを通す！）
+   * 単調増加トークン(turnSeqId)とタイマー完全破棄により、CPUの2回連続ターンを構造的に100%根絶する！
+   */
+  enterTurn(nextTurn, { sendSync = false } = {}) {
+    if (this.cpuTurnTimer) {
+      this.timers.clearTimeout(this.cpuTurnTimer);
+      this.cpuTurnTimer = null;
+    }
+    if (this.cpuSimulTimer) {
+      this.timers.clearTimeout(this.cpuSimulTimer);
+      this.cpuSimulTimer = null;
+    }
+    this.turnSeqId = (this.turnSeqId || 0) + 1;
+    const mySeq = this.turnSeqId;
+
+    this.turn = nextTurn;
+    this.resetTurnShotTimer();
+    this.notifySpUI();
+    this.updateTurnBanner();
+    this.triggerTurnCutin(nextTurn);
+
+    if (sendSync && this.isOnline && this.lastShooter === this.myLabel) {
+      this.net.send({ kind: 'sync_state', snap: this.exportSyncSnapshot(nextTurn) });
+    }
+
+    if (nextTurn === 'p2' && !this.isOnline && !this.isLocal2P) {
+      this.turn = 'cpu_thinking';
+      this.cpuTurnTimer = this.timers.setTimeout(() => {
+        if (this.finished || !this.running || this.koSequence || this.coinToss) return;
+        if (this.turnSeqId !== mySeq || this.turn !== 'cpu_thinking') return;
+        this.computeSmartCpuShot(mySeq);
+      }, 1260);
+    }
+  }
+
   updateCoinToss(now) {
     const ct = this.coinToss;
     if (!ct) return;
@@ -4552,20 +4678,7 @@ export class OhajikiGame {
       const starter = ct.winner;
       this.coinToss = null;
       this.readyLocked = false;
-      this.turn = starter;
-      this.resetTurnShotTimer();
-      this.notifySpUI();
-      this.updateTurnBanner();
-      this.triggerTurnCutin(starter);
-
-      if (starter === 'p2' && !this.isOnline && !this.isLocal2P) {
-        this.turn = 'cpu_thinking';
-        if (this.cpuTurnTimer) this.timers.clearTimeout(this.cpuTurnTimer);
-        this.cpuTurnTimer = this.timers.setTimeout(() => {
-          if (this.finished || !this.running || this.koSequence || this.coinToss) return;
-          this.computeSmartCpuShot();
-        }, 1260);
-      }
+      this.enterTurn(starter);
     }
   }
 
@@ -4768,6 +4881,7 @@ export class OhajikiGame {
     if (this.turnCutin?.born) this.turnCutin.born += delta;
     if (this.sdWarningBanner?.born) this.sdWarningBanner.born += delta;
     if (this.finishZoom?.startAt) this.finishZoom.startAt += delta;
+    if (this.impactZoomPunch?.born) this.impactZoomPunch.born += delta;
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
       if (f.hurtUntil > 0) f.hurtUntil += delta;
@@ -4952,7 +5066,7 @@ export class OhajikiGame {
       this.cpuTurnTimer = null;
     }
     if (this.cpuSimulTimer) {
-      clearTimeout(this.cpuSimulTimer);
+      this.timers.clearTimeout(this.cpuSimulTimer);
       this.cpuSimulTimer = null;
     }
     this.p1Wins++;
@@ -5034,7 +5148,7 @@ export class OhajikiGame {
     this.turn = this.turnMode === 'simul' ? 'simul_aim' : 'p1';
     this.resetTurnShotTimer();
     this.notifySpUI();
-    this.callbacks.onTurn(`⚔️ ${this.p1Wins}人斬り達成！第${this.p1Wins + 1}の刺客「${this.p2Name}」を弾き飛ばせ！`);
+    this.callbacks.onTurn?.(`⚔️ ${this.p1Wins}人斬り達成！第${this.p1Wins + 1}の刺客「${this.p2Name}」を弾き飛ばせ！`);
   }
 
   triggerRoundDecision(fallenLabel, now) {
@@ -5058,7 +5172,7 @@ export class OhajikiGame {
       this.cpuTurnTimer = null;
     }
     if (this.cpuSimulTimer) {
-      clearTimeout(this.cpuSimulTimer);
+      this.timers.clearTimeout(this.cpuSimulTimer);
       this.cpuSimulTimer = null;
     }
 
@@ -5201,7 +5315,7 @@ export class OhajikiGame {
         const didWin = this.isLocal2P
           ? p1WonMatch
           : ((this.myLabel === 'p1' && p1WonMatch) || (this.myLabel === 'p2' && !p1WonMatch));
-        this.callbacks.onFinish(didWin ? 'YOU WIN!' : 'YOU LOSE...', didWin);
+        this.callbacks.onFinish?.(didWin ? 'YOU WIN!' : 'YOU LOSE...', didWin);
       }
       return;
     }
@@ -5317,26 +5431,12 @@ export class OhajikiGame {
 
     // ROUND X FIGHT!! が完全に消えたあと200msの間をおいてから次ラウンドのターン表示へ遷移！
     if (elapsed >= KO_TOTAL_SEQUENCE_MS + 200) {
-      const nextStarter = this.turnMode === 'simul' ? 'simul_aim' : seq.fallenLabel;
+      // 通常撃墜時は「落ちた側先攻」と「完全交互」が一致。自爆時のみ同一キャラの2回連続ターン（特にCPU自爆→CPU先攻）を確実に防ぐ！
+      const nextStarter = this.turnMode === 'simul'
+        ? 'simul_aim'
+        : (this.lastShooter === 'p1' ? 'p2' : (this.lastShooter === 'p2' ? 'p1' : seq.fallenLabel));
       this.koSequence = null;
-      this.turn = nextStarter;
-      this.resetTurnShotTimer();
-      this.notifySpUI();
-      this.updateTurnBanner();
-      this.triggerTurnCutin(nextStarter);
-
-      if (this.isOnline && this.lastShooter === this.myLabel) {
-        this.net.send({ kind: 'sync_state', snap: this.exportSyncSnapshot(nextStarter) });
-      }
-
-      if (nextStarter === 'p2' && !this.isOnline && !this.isLocal2P) {
-        this.turn = 'cpu_thinking';
-        if (this.cpuTurnTimer) this.timers.clearTimeout(this.cpuTurnTimer);
-        this.cpuTurnTimer = this.timers.setTimeout(() => {
-          if (this.finished || !this.running || this.koSequence) return;
-          this.computeSmartCpuShot();
-        }, 1260);
-      }
+      this.enterTurn(nextStarter, { sendSync: true });
     }
   }
 
@@ -5447,9 +5547,10 @@ export class OhajikiGame {
     return { dx: Math.cos(finalAng) * finalPull, dy: Math.sin(finalAng) * finalPull, pullDist: finalPull };
   }
 
-  computeSmartCpuShot() {
-    // 決着・リスポーン・自ターン外への遅延CPUタイマー誤発火を完全遮断！
+  computeSmartCpuShot(expectedSeqId = null) {
+    // 決着・リスポーン・自ターン外・旧トークンへの遅延CPUタイマー誤発火を完全遮断！
     if (this.turn !== 'cpu_thinking' || this.finished || this.koSequence || this.coinToss || this.readyLocked) return;
+    if (expectedSeqId !== null && expectedSeqId !== this.turnSeqId) return;
     const diff = this.cpuDifficulty || 'normal';
     const isR2Opening = this.currentRound >= 2 && this.roundTurnCount === 0;
     const spChance = diff === 'strong'
@@ -5647,24 +5748,7 @@ export class OhajikiGame {
         if (nextTurn === 'p2' && this.p2.armorTurns > 0) this.p2.armorTurns = 0;
       }
 
-      this.turn = nextTurn;
-      this.resetTurnShotTimer();
-      this.notifySpUI();
-      this.updateTurnBanner();
-      this.triggerTurnCutin(nextTurn);
-
-      if (this.isOnline && this.lastShooter === this.myLabel) {
-        this.net.send({ kind: 'sync_state', snap: this.exportSyncSnapshot(nextTurn) });
-      }
-
-      if (nextTurn === 'p2' && !this.isOnline && !this.isLocal2P) {
-        this.turn = 'cpu_thinking';
-        if (this.cpuTurnTimer) this.timers.clearTimeout(this.cpuTurnTimer);
-        this.cpuTurnTimer = this.timers.setTimeout(() => {
-          if (this.finished || !this.running || this.koSequence) return;
-          this.computeSmartCpuShot();
-        }, 1260);
-      }
+      this.enterTurn(nextTurn, { sendSync: true });
     }
   }
 
@@ -8197,6 +8281,25 @@ export class OhajikiGame {
         } else if (zElapsed > this.finishZoom.dur) {
           this.finishZoom = null;
         }
+      } else if (this.impactZoomPunch) {
+        // 強スマッシュ時の軽快マイクロズームパンチ（1.0→1.045→1.0のバネ戻り！）
+        const pElapsed = now - this.impactZoomPunch.born;
+        const pDur = this.impactZoomPunch.dur || 170;
+        if (pElapsed >= 0 && pElapsed < pDur) {
+          const t = pElapsed / pDur;
+          const env = t < 0.22 ? (t / 0.22) : Math.pow(1 - (t - 0.22) / 0.78, 1.8);
+          const zoomAmt = 1 + (this.impactZoomPunch.amp || 0.04) * env;
+          const fx = Math.max(200, Math.min(STAGE_SIZE - 200, this.impactZoomPunch.x));
+          const fy = Math.max(220, Math.min(STAGE_SIZE - 180, this.impactZoomPunch.y));
+          const pivotX = CENTER + (fx - CENTER) * 0.24 * env;
+          const pivotY = ARENA_Y + (fy - ARENA_Y) * 0.24 * env;
+          zoomState = { active: true, vibeX: 0, vibeY: 0, zoomAmt, pivotX, pivotY };
+          ctx.translate(CENTER, ARENA_Y);
+          ctx.scale(zoomAmt, zoomAmt);
+          ctx.translate(-pivotX, -pivotY);
+        } else if (pElapsed >= pDur) {
+          this.impactZoomPunch = null;
+        }
       }
 
       const appSt = getAppSettings();
@@ -8599,9 +8702,33 @@ export class OhajikiGame {
         // 太り化中（どすこい状態）：金色の枠は表示せず、人間そのものが横幅ドーンと太って見えるコミカル変形！
         const isFatBody = b.bigTurns > 0;
 
-        // ① 顔面ペシャンコ＆ビヨーン弾力変形 ＋ 被弾マンガ落書き（特大タンコブ・鼻血・ぐるぐる目）
+        // ① 顔面ペシャンコ＆ビヨーン弾力変形 ＋ 引っ張り中のパチンコ溜めスクワッシュ＆MAX微振動！
         ctx.save();
-        ctx.translate(b.position.x, b.position.y + dropOffsetY);
+        let dragJitterX = 0;
+        let dragJitterY = 0;
+        let dragStretchAng = 0;
+        let dragPullAmt = 0;
+        if (this.dragging && this.activeDragBody === b) {
+          const rdx = this.dragAnchor.x - this.dragPos.x;
+          const rdy = this.dragAnchor.y - this.dragPos.y;
+          const rdist = Math.hypot(rdx, rdy);
+          if (rdist >= CANCEL_PULL_DIST) {
+            dragPullAmt = Math.max(0, Math.min(1, (rdist - CANCEL_PULL_DIST) / Math.max(1, DRAG_MAX_DIST - CANCEL_PULL_DIST)));
+            dragStretchAng = Math.atan2(rdy, rdx);
+            if (dragPullAmt >= 0.90 && allowShake) {
+              const vibe = (dragPullAmt - 0.88) * 16;
+              dragJitterX = Math.sin(now * 0.14) * vibe;
+              dragJitterY = Math.cos(now * 0.19) * vibe;
+            }
+          }
+        }
+        ctx.translate(b.position.x + dragJitterX, b.position.y + dropOffsetY + dragJitterY);
+
+        if (dragPullAmt > 0.02) {
+          ctx.rotate(dragStretchAng);
+          ctx.scale(1 - dragPullAmt * 0.14, 1 + dragPullAmt * 0.13);
+          ctx.rotate(-dragStretchAng);
+        }
 
         const sqAge = now - (b.squashAt || 0);
         if (sqAge >= 0 && sqAge < 440) {

@@ -3395,7 +3395,7 @@ function renderGamePrepScreen() {
         banner.className = 'bridge-omakase-banner';
         banner.innerHTML = isFindclonePrep
           ? `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員から毎ラウンドランダムでお題出題＆全員で群衆に紛れ込みます！個別タップで最大5体ピックへ切替</span>`
-          : `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員が偏りなくランダム順で降ってきます！個別キャラをタップすると最大5体ピックへ切替できます</span>`;
+          : `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員から完全ランダム（同じキャラ連続あり）で降ってきます！個別キャラをタップすると最大5体ピックへ切替できます</span>`;
         slotsEl.appendChild(banner);
       } else {
         for (let s = 0; s < MAX_BRIDGE_PICK; s++) {
@@ -3747,6 +3747,14 @@ document.getElementById('deck-hurt-face-input')?.addEventListener('change', asyn
     bctx.imageSmoothingQuality = 'high';
     bctx.drawImage(bodySrc, 0, 0, WORK_SIZE, WORK_SIZE);
     const bodyFaceDet = await detectFaceRegionSmart(bodyWork, bodyWork);
+    if (bodyFaceDet && typeof bodyFaceDet.x === 'number') {
+      target.faceBox = {
+        x: Math.round((bodyFaceDet.x / WORK_SIZE) * 1000) / 1000,
+        y: Math.round((bodyFaceDet.y / WORK_SIZE) * 1000) / 1000,
+        r: Math.round(((bodyFaceDet.r || 78) / WORK_SIZE) * 1000) / 1000,
+        normalized: true
+      };
+    }
     const composed = composeBodyWithHurtFace(bodyWork, faceCanvas, bodyFaceDet);
     bodyWork.width = 0; bodyWork.height = 0;
     faceCanvas.width = 0; faceCanvas.height = 0;
@@ -5481,12 +5489,22 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
     ? bakeFaceCensorToNewCanvas(cutoutCanvas, faceCensorState)
     : cutoutCanvas;
 
+  // 全身キャラの顔座標(faceBox)を高精度検出し、GAME 05変装小物や後から変顔登録へ常時活用！
+  let detectedFaceForSave = null;
+  if (faceCensorState?.x && faceCensorState?.y && faceCensorState?.r && (faceCensorState.autoDetected || hasFaceCensor)) {
+    detectedFaceForSave = { x: faceCensorState.x, y: faceCensorState.y, r: faceCensorState.r };
+  } else {
+    try {
+      detectedFaceForSave = await detectFaceRegionSmart(originalPhotoCanvas || cutoutCanvas, cutoutCanvas);
+    } catch (_) {
+      detectedFaceForSave = null;
+    }
+  }
+
   let finalHurtSource = null;
   if (hurtFaceOnlySource) {
     // v14.9 顔だけ変顔仕様：元の全身ボディ(cutoutCanvas)の顔位置だけに変顔パーツを合成！
-    const bodyFaceDet = (faceCensorState?.x && faceCensorState?.y && faceCensorState?.r && faceCensorState.autoDetected)
-      ? { x: faceCensorState.x, y: faceCensorState.y, r: faceCensorState.r }
-      : await detectFaceRegionSmart(originalPhotoCanvas || cutoutCanvas, cutoutCanvas);
+    const bodyFaceDet = detectedFaceForSave || await detectFaceRegionSmart(originalPhotoCanvas || cutoutCanvas, cutoutCanvas);
     const composedHurt = composeBodyWithHurtFace(cutoutCanvas, hurtFaceOnlySource, bodyFaceDet);
     if (hasFaceCensor) {
       finalHurtSource = bakeFaceCensorToNewCanvas(composedHurt, {
@@ -5524,6 +5542,7 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
     allowShare: document.getElementById('chk-allow-share').checked,
     borderOpts: currentEditorBorderOpts(),
     quips: existingTarget?.quips || undefined,
+    faceBox: detectedFaceForSave || existingTarget?.faceBox || null,
     censorMeta: hasFaceCensor ? {
       mode: faceCensorState.mode,
       x: faceCensorState.x,
@@ -6084,10 +6103,30 @@ function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen, opts =
   const p1Label = (!isOnline || p2p.role === 'host') ? userNames.p1 : (p2p.remotePlayerName || 'ホスト1P');
   const p2Label = playMode === 'single' ? 'CPU' : (isOnline ? (p2p.role === 'host' ? (p2p.remotePlayerName || 'ゲスト2P') : userNames.p1) : userNames.p2);
 
+  const myAvatarUrl = loadProfileAvatarDataUrl();
+  const p1CustomAvatar = (!isOnline || p2p.role === 'host') ? myAvatarUrl : null;
+  const p2CustomAvatar = (isOnline && p2p.role === 'guest') ? myAvatarUrl : null;
+
   if (kickerEl) kickerEl.textContent = gpActive ? `GRAND PRIX ${gpStageIdx + 1}/${getActiveGpOrder().length}` : (info.num || 'NEXT BATTLE');
   if (titleEl) titleEl.textContent = info.title || 'HUMAN TOYBOX';
-  if (p1Img && p1F) applyFighterPreview(p1F, p1Img);
-  if (p2Img && p2F) applyFighterPreview(p2F, p2Img);
+  if (p1Img) {
+    if (p1CustomAvatar) {
+      p1Img.src = p1CustomAvatar;
+      p1Img.classList.add('is-profile-avatar');
+    } else {
+      p1Img.classList.remove('is-profile-avatar');
+      if (p1F) applyFighterPreview(p1F, p1Img);
+    }
+  }
+  if (p2Img) {
+    if (p2CustomAvatar) {
+      p2Img.src = p2CustomAvatar;
+      p2Img.classList.add('is-profile-avatar');
+    } else {
+      p2Img.classList.remove('is-profile-avatar');
+      if (p2F) applyFighterPreview(p2F, p2Img);
+    }
+  }
   if (p1Nm) p1Nm.textContent = p1Label;
   if (p2Nm) p2Nm.textContent = p2Label;
 

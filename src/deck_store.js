@@ -119,6 +119,8 @@ export async function saveDeck(deck) {
       starterPhotoVersion: f.starterPhotoVersion || 0,
       poseReason: f.poseReason || '',
       quips: f.quips || null,
+      faceBox: f.faceBox || null,
+      censorMeta: f.censorMeta || null,
       allowShare: f.allowShare !== false
     }));
     const db = await openDB();
@@ -151,6 +153,7 @@ export function exportDeckAsPack(deck) {
       starterPhotoVersion: f.starterPhotoVersion || 0,
       poseReason: f.poseReason || '',
       quips: f.quips || null,
+      faceBox: f.faceBox || null,
       allowShare: true
     }))
   };

@@ -832,8 +832,9 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   const otherCharIds = new Set(fakes.filter((c) => c.fakeType === 'other_char').map((c) => c.fighter?.id));
   const oldPoseCount = fakes.filter((c) => c.fakeType === 'upside_down' || c.fakeType === 'squished').length;
   const noMirror = !typesSeen.has('mirror');
+  const noPurple = !typesSeen.has('tint_purple');
   const hasNewPlans = typesSeen.has('disguise_party') && typesSeen.has('disguise_shades') &&
-    typesSeen.has('tint_mono') && typesSeen.has('tint_gold') && typesSeen.has('tint_purple') &&
+    typesSeen.has('tint_mono') && typesSeen.has('tint_gold') &&
     typesSeen.has('ghost_fade') && typesSeen.has('spin_top') && otherCharIds.size >= 2;
   const ratioBalanced = (oldPoseCount / Math.max(1, fakes.length)) <= 0.25;
 
@@ -853,9 +854,9 @@ console.log('=== GAME 04（カベ穴）＆ GAME 05（ニセモノさがし）自
   g.destroy();
 
   check(
-    'v15.5 GAME 05 ロスターシャッフル出題＋案1/3/5/6新バリエーション(旧<=25%)＋FOUND!勝者名＆HUD★+1演出OK',
-    all4PickedFairly && noMirror && hasNewPlans && ratioBalanced && scoreFxOk && foundNameOk && scorePauseShift && renderOk,
-    `fair=${all4PickedFairly}(seen=${seenTargets.size}), noMirror=${noMirror}, newPlans=${hasNewPlans}(others=${otherCharIds.size}), oldRatio=${(oldPoseCount/Math.max(1,fakes.length)).toFixed(2)}, scoreFx=${scoreFxOk}, foundName=${foundNameOk}, shift=${scorePauseShift}, render=${renderOk}`
+    'v15.5/v15.6 GAME 05 ロスターシャッフル出題＋案1/3(紫廃止)/5/6新バリエーション(旧<=25%)＋FOUND!勝者名＆HUD★+1演出OK',
+    all4PickedFairly && noMirror && noPurple && hasNewPlans && ratioBalanced && scoreFxOk && foundNameOk && scorePauseShift && renderOk,
+    `fair=${all4PickedFairly}(seen=${seenTargets.size}), noMirror=${noMirror}, noPurple=${noPurple}, newPlans=${hasNewPlans}(others=${otherCharIds.size}), oldRatio=${(oldPoseCount/Math.max(1,fakes.length)).toFixed(2)}, scoreFx=${scoreFxOk}, foundName=${foundNameOk}, shift=${scorePauseShift}, render=${renderOk}`
   );
 }
 

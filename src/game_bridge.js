@@ -405,20 +405,10 @@ export class KumitaisoBridgeGame {
     if (this.rosterPool.length === 0) {
       return ownerLabel === 'p1' ? this.p1Fighter : this.p2Fighter;
     }
-    if (this.deckBag.length === 0) {
-      this.deckBag = this.rosterPool.slice();
-      for (let i = this.deckBag.length - 1; i > 0; i--) {
-        const j = Math.floor((this.rng ? this.rng() : Math.random()) * (i + 1));
-        const tmp = this.deckBag[i];
-        this.deckBag[i] = this.deckBag[j];
-        this.deckBag[j] = tmp;
-      }
-      if (this.deckBag.length > 1 && this.deckBag[0]?.id === this.lastPickedId) {
-        const first = this.deckBag.shift();
-        this.deckBag.push(first);
-      }
-    }
-    const picked = this.deckBag.shift() || this.rosterPool[0];
+    // 完全ランダム選出（同じキャラが連続で降ることもあり／シード連動rngでオンライン同期は完全一致！）
+    const r = this.rng ? this.rng() : Math.random();
+    const idx = Math.max(0, Math.min(this.rosterPool.length - 1, Math.floor(r * this.rosterPool.length)));
+    const picked = this.rosterPool[idx] || this.rosterPool[0];
     this.lastPickedId = picked?.id || null;
     return picked;
   }

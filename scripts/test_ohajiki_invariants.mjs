@@ -1056,9 +1056,10 @@ test('引っ張り微調整カーブ：最小引っ張りで数mm〜数十pxの�
   Matter.Body.setPosition(g.p1, { x: startX, y: ARENA_Y });
   Matter.Body.setPosition(g.p2, { x: CENTER, y: ARENA_Y + 230 });
 
-  // 最小引っ張り（キャンセル直後: rawDist=18px → 極小移動！）
-  const microPull = g.mapDragDistToShotPull(18);
-  const microShot = g.computeVelocityForShot(g.p1, 18, 0, microPull, false);
+  // 最小引っ張り（キャンセル22px直後: rawDist=25px → 極小移動！18pxは誤タップキャンセル）
+  assert(g.mapDragDistToShotPull(18) === 0, '22px未満の誤タップがキャンセルされなかった');
+  const microPull = g.mapDragDistToShotPull(25);
+  const microShot = g.computeVelocityForShot(g.p1, 25, 0, microPull, false);
   g.applyShotToActor(g.p1, { ...microShot, spUsed: false });
   for (let f = 0; f < 90; f++) {
     virtualNowMs += FIXED_DT;
@@ -1494,19 +1495,106 @@ test('v12.30 ステージ別(standard/ice/stone)＆ケース別Finish Zoomプロ
           if (bType === 0) z0++; else if (bType === 1) z1++;
           if (!res.p2Out) {
             fakes++;
-            fakeList.push(`#${i}(b=${bType},dmg=${g.p2.damage})`);
+            const d2End = Math.round(Math.hypot(g.p2.position.x - CENTER, g.p2.position.y - ARENA_Y));
+            fakeList.push(`#${i}(b=${bType},dmg=${g.p2.damage},d2=${d2End},p1Out=${res.p1Out},c=${g.comboHits})`);
           }
         }
         g.destroy();
       }
       stageStats[st] = { kos, zooms, z0, z1, fakes };
       assert(fakes === 0, `[${st}] 100回ランダムで詐欺ズームが ${fakes} 件発生: ${fakeList.join(', ')}`);
-      assert(zooms >= 4, `[${st}] 100回ランダムでズーム発動が少なすぎる (${zooms})`);
+      assert(zooms >= 4, `[${st}] 100回ランダムでズーム発動が少なすぎる (zooms=${zooms}, kos=${kos}, z0=${z0}, z1=${z1})`);
     }
   } finally {
     Math.random = origMathRandom;
   }
   console.log(`    [v12.30 3ステージ計300回ストレス] standard=${JSON.stringify(stageStats.standard)} | ice=${JSON.stringify(stageStats.ice)} | stone=${JSON.stringify(stageStats.stone)}`);
+});
+
+// --- TEST 34 (v15.6): ゆっくり接触デッドゾーン＆低速多段ヒット根絶 ＋ 高速スマッシュ爽快マイクロズームパンチ ---
+test('v15.6 ゆっくり接触デッドゾーン(relSpd<2.2でダメージ0/多段0)＆高速直撃マイクロズームパンチ＆中引き爽快カーブ', () => {
+  // 1) 低速カスり接触（relSpd = 1.4）ではダメージもコンボも人工吹っ飛びも一切起きない！
+  virtualNowMs += 2600;
+  const gSlow = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  gSlow.p2.damage = 110;
+  gSlow.turn = 'wait_p2';
+  gSlow.activeShotTurnShooter = 'p1';
+  Matter.Body.setPosition(gSlow.p1, { x: CENTER - 96, y: ARENA_Y });
+  Matter.Body.setPosition(gSlow.p2, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setVelocity(gSlow.p1, { x: 1.4, y: 0 });
+  Matter.Body.setVelocity(gSlow.p2, { x: 0, y: 0 });
+  for (let i = 0; i < 60; i++) {
+    virtualNowMs += 1000 / 60;
+    Matter.Engine.update(gSlow.engine, 1000 / 60);
+  }
+  assert(gSlow.p2.damage === 110, `低速カスり(relSpd=1.4)なのにダメージが増加した (${gSlow.p2.damage}%)`);
+  assert(gSlow.comboHits === 0, `低速カスりなのにcomboHitsが加算された (${gSlow.comboHits})`);
+  assert(Matter.Body.getSpeed(gSlow.p2) < 3.0, `低速カスりなのに過大な人工吹っ飛びが発生した (spd=${Matter.Body.getSpeed(gSlow.p2).toFixed(2)})`);
+  gSlow.destroy();
+
+  // 2) 高速直撃（relSpd >= 14）ではしっかりダメージ＆マイクロズームパンチ発動！
+  virtualNowMs += 2600;
+  const gFast = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  gFast.turn = 'wait_p2';
+  gFast.activeShotTurnShooter = 'p1';
+  Matter.Body.setPosition(gFast.p1, { x: CENTER - 120, y: ARENA_Y });
+  Matter.Body.setPosition(gFast.p2, { x: CENTER, y: ARENA_Y });
+  Matter.Body.setVelocity(gFast.p1, { x: 18, y: 0 });
+  Matter.Body.setVelocity(gFast.p2, { x: 0, y: 0 });
+  for (let i = 0; i < 16; i++) {
+    virtualNowMs += 1000 / 60;
+    Matter.Engine.update(gFast.engine, 1000 / 60);
+    if (gFast.comboHits > 0) break;
+  }
+  assert(gFast.p2.damage >= 14, `高速直撃のダメージが低すぎる (${gFast.p2.damage}%)`);
+  assert(Boolean(gFast.impactZoomPunch), '高速直撃で爽快マイクロズームパンチが発動しなかった');
+  // 3) 2ゾーン爽快カーブ：50%中引きが旧24%より明確に軽快(35〜55%)、100%は90維持
+  const midPull = gFast.computeEffectivePull(62);
+  const fullPull = gFast.computeEffectivePull(124);
+  assert(midPull >= 30 && midPull <= 52, `中引き50%の出力が想定外 (${midPull.toFixed(1)})`);
+  assert(Math.abs(fullPull - 90) < 0.01, `100%引き切り出力が90からズレた (${fullPull})`);
+  gFast.destroy();
+});
+
+// --- TEST 35 (v15.6): CPU 2回連続ターン完全根絶（通常交代・CPU自爆ラウンドまたぎ・旧トークン遅延タイマー・不正ターン発射） ---
+test('v15.6 CPU 2回連続ターン完全根絶（通常交代・CPU自爆ラウンド切替・旧トークン・不正発射遮断）', () => {
+  virtualNowMs += 2600;
+  const g = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  g.targetWins = 3;
+  // 1) CPUが自爆落下したラウンド切替後、必ずP1が先攻になる（CPU 2回連続にならない！）
+  g.enterTurn('p2');
+  assert(g.turn === 'cpu_thinking', `CPUターンでcpu_thinkingにならなかった (${g.turn})`);
+  const staleSeq = g.turnSeqId;
+  // CPU発射（p2）
+  g.fireFighter(g.p2, 40, 0, 60);
+  assert(g.lastShooter === 'p2' && g.turn === 'wait_p1', `CPU発射後の状態が不正 (last=${g.lastShooter}, turn=${g.turn})`);
+  // 同じターンに不正なCPU二重発射を試みても完全拒否されること
+  const velBefore = { ...g.p2.velocity };
+  g.fireFighter(g.p2, -90, 0, 120);
+  assert(Math.abs(g.p2.velocity.x - velBefore.x) < 0.001, 'wait_p1中にCPUの二重発射が通ってしまった！');
+
+  // CPU自爆落下→次ラウンド遷移
+  Matter.Body.setPosition(g.p2, { x: CENTER + 500, y: ARENA_Y });
+  g.triggerRoundDecision('p2', virtualNowMs);
+  assert(Boolean(g.koSequence), 'KOシーケンスが開始されなかった');
+  // シーケンス完了まで時刻を進めて次ラウンドへ
+  virtualNowMs = g.koSequence.startAt + 4600;
+  g.updateKoAndRespawnSequence(virtualNowMs);
+  assert(g.turn === 'p1', `CPU自爆後の次ラウンドがCPU連続先攻になってしまった！(turn=${g.turn})`);
+
+  // 2) 旧ターントークンの遅延タイマーコールバックが来ても絶対発火しない
+  g.computeSmartCpuShot(staleSeq);
+  assert(g.turn === 'p1', `旧トークンによるCPU誤発射でターンが壊れた (turn=${g.turn})`);
+
+  // 3) P1がCPUを落とした通常KO時は「落ちた側先攻＝CPU(p2)」が従来どおり正しく維持される！
+  g.fireFighter(g.p1, 50, 0, 80);
+  assert(g.lastShooter === 'p1' && g.turn === 'wait_p2', 'P1発射後にwait_p2にならなかった');
+  Matter.Body.setPosition(g.p2, { x: CENTER + 500, y: ARENA_Y });
+  g.triggerRoundDecision('p2', virtualNowMs);
+  virtualNowMs = g.koSequence.startAt + 4600;
+  g.updateKoAndRespawnSequence(virtualNowMs);
+  assert(g.turn === 'cpu_thinking', `P1がCPUを落とした通常KO後にCPU先攻にならなかった (turn=${g.turn})`);
+  g.destroy();
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);

@@ -1108,6 +1108,11 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
   border: 3px solid #1c103b;
   flex: 0 0 auto;
 }
+.blt-fighter-chip img.is-profile-avatar {
+  object-fit: cover;
+  border-radius: 50%;
+  background: #ffffff;
+}
 .blt-fighter-chip span {
   display: block;
   width: 100%;

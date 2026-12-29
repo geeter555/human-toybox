@@ -177,7 +177,7 @@ export class FindCloneGame {
   }
 
   /**
-   * 案③ 色違いバリエーション3系統（purple / mono / gold）を iOS Safari 完全対応ピクセル処理でキャッシュ生成
+   * 案③ 色違いバリエーション2系統（mono / gold ※紫廃止）を iOS Safari 完全対応ピクセル処理でキャッシュ生成
    */
   getTintedSprite(src, variant) {
     if (!this.isDrawableReady(src)) return null;
@@ -205,17 +205,12 @@ export class FindCloneGame {
           d[i] = ctr;
           d[i + 1] = ctr;
           d[i + 2] = Math.min(255, ctr + 6);
-        } else if (variant === 'gold') {
+        } else {
           // ゴールデン銅像（温かな金属ゴールド）
           const lum = r * 0.299 + g * 0.587 + b * 0.114;
           d[i] = Math.min(255, Math.round(lum * 1.16 + 44));
           d[i + 1] = Math.min(255, Math.round(lum * 0.90 + 18));
           d[i + 2] = Math.max(0, Math.round(lum * 0.26));
-        } else {
-          // 紫〜マゼンタ反転（紫ニンジャ）
-          d[i] = Math.min(255, Math.round(b * 0.72 + r * 0.45 + 48));
-          d[i + 1] = Math.max(0, Math.round(g * 0.42 + b * 0.25));
-          d[i + 2] = Math.min(255, Math.round(r * 0.65 + g * 0.45 + 88));
         }
       }
       c.putImageData(imgData, 0, 0);
@@ -231,20 +226,20 @@ export class FindCloneGame {
   }
 
   /**
-   * 案① バラエティ変装オーバーレイ（パーティ帽＋サングラス＋ヒゲ ／ ピエロ鼻＋星サングラス）
-   * 顔座標(faceBox)があれば厳密フィット、無ければ上部中央へ自動配置するため全写真100%対応！
+   * 案① バラエティ変装オーバーレイ（パーティ帽＋サングラス＋ヒゲ ／ ピエロ鼻＋サングラス）
+   * 顔座標(faceBox)の半径に1:1で合わせ、おおよそ顔と同じ自然なサイズ感でフィット！
    */
   drawDisguiseAccessories(ctx, fighter, sz, fakeType) {
     let fx = 0;
-    let fy = -sz * 0.27;
-    let headR = sz * 0.13;
+    let fy = -sz * 0.30;
+    let faceR = sz * 0.075;
     const fb = fighter?.faceBox;
     if (fb && typeof fb.x === 'number' && typeof fb.y === 'number') {
       if (fb.normalized) {
         fx = (fb.x - 0.5) * sz;
         fy = (fb.y - 0.5) * sz;
-        if (typeof fb.r === 'number' && fb.r > 0.03 && fb.r < 0.35) {
-          headR = Math.max(sz * 0.10, Math.min(sz * 0.18, fb.r * sz * 1.1));
+        if (typeof fb.r === 'number' && fb.r > 0.03 && fb.r < 0.30) {
+          faceR = Math.max(sz * 0.056, Math.min(sz * 0.112, fb.r * sz));
         }
       }
     }
@@ -252,78 +247,78 @@ export class FindCloneGame {
     ctx.translate(fx, fy);
 
     if (fakeType === 'disguise_party') {
-      // パーティ三角帽（頭の上）
+      // パーティ三角帽（頭頂に自然な顔幅サイズで乗せる）
       ctx.fillStyle = '#ff477e';
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(0, -headR * 2.55);
-      ctx.lineTo(-headR * 0.92, -headR * 0.65);
-      ctx.lineTo(headR * 0.92, -headR * 0.65);
+      ctx.moveTo(0, -faceR * 2.15);
+      ctx.lineTo(-faceR * 0.72, -faceR * 0.78);
+      ctx.lineTo(faceR * 0.72, -faceR * 0.78);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       // 帽子の水玉＆ポンポン
       ctx.fillStyle = '#ffe047';
       ctx.beginPath();
-      ctx.arc(0, -headR * 2.65, headR * 0.30, 0, Math.PI * 2);
+      ctx.arc(0, -faceR * 2.22, faceR * 0.24, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(0, -headR * 1.35, headR * 0.18, 0, Math.PI * 2);
+      ctx.arc(0, -faceR * 1.32, faceR * 0.14, 0, Math.PI * 2);
       ctx.fill();
 
-      // 黒サングラス（ゴールド縁）
+      // 黒サングラス（顔幅にぴったり収まるサイズ）
       ctx.fillStyle = '#111827';
       ctx.strokeStyle = '#ffd23f';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(-headR * 1.05, -headR * 0.30, headR * 0.92, headR * 0.56, 3);
-      ctx.roundRect(headR * 0.13, -headR * 0.30, headR * 0.92, headR * 0.56, 3);
+      ctx.roundRect(-faceR * 0.94, -faceR * 0.32, faceR * 0.82, faceR * 0.48, 2.5);
+      ctx.roundRect(faceR * 0.12, -faceR * 0.32, faceR * 0.82, faceR * 0.48, 2.5);
       ctx.fill();
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-headR * 0.13, -headR * 0.05);
-      ctx.lineTo(headR * 0.13, -headR * 0.05);
+      ctx.moveTo(-faceR * 0.12, -faceR * 0.10);
+      ctx.lineTo(faceR * 0.12, -faceR * 0.10);
       ctx.stroke();
 
-      // カイゼルひげ
+      // カイゼルひげ（口元にコンパクト配置）
       ctx.fillStyle = '#432818';
       ctx.beginPath();
-      ctx.ellipse(-headR * 0.38, headR * 0.56, headR * 0.45, headR * 0.21, -0.18, 0, Math.PI * 2);
-      ctx.ellipse(headR * 0.38, headR * 0.56, headR * 0.45, headR * 0.21, 0.18, 0, Math.PI * 2);
+      ctx.ellipse(-faceR * 0.34, faceR * 0.42, faceR * 0.38, faceR * 0.16, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(faceR * 0.34, faceR * 0.42, faceR * 0.38, faceR * 0.16, 0.18, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // disguise_shades: ネオン枠サングラス＋赤いピエロ鼻＋ひげ（腕上げポーズでも顔位置にフィット！）
+      // disguise_shades: ネオン枠サングラス＋赤いピエロ鼻＋ちょびヒゲ（顔サイズ準拠！）
       ctx.fillStyle = '#1e1b4b';
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(-headR * 1.12, -headR * 0.54, headR * 0.98, headR * 0.60, 4);
-      ctx.roundRect(headR * 0.14, -headR * 0.54, headR * 0.98, headR * 0.60, 4);
+      ctx.roundRect(-faceR * 0.98, -faceR * 0.36, faceR * 0.86, faceR * 0.50, 3);
+      ctx.roundRect(faceR * 0.12, -faceR * 0.36, faceR * 0.86, faceR * 0.50, 3);
       ctx.fill();
       ctx.stroke();
       // レンズ光沢
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(-headR * 0.85, -headR * 0.40);
-      ctx.lineTo(-headR * 0.45, -headR * 0.08);
-      ctx.moveTo(headR * 0.40, -headR * 0.40);
-      ctx.lineTo(headR * 0.80, -headR * 0.08);
+      ctx.moveTo(-faceR * 0.74, -faceR * 0.24);
+      ctx.lineTo(-faceR * 0.42, 0);
+      ctx.moveTo(faceR * 0.36, -faceR * 0.24);
+      ctx.lineTo(faceR * 0.68, 0);
       ctx.stroke();
       // 真っ赤な丸いピエロ鼻
       ctx.fillStyle = '#ef4444';
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.arc(0, headR * 0.14, headR * 0.34, 0, Math.PI * 2);
+      ctx.arc(0, faceR * 0.18, faceR * 0.26, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       // ちょびヒゲ
       ctx.fillStyle = '#29170b';
       ctx.beginPath();
-      ctx.ellipse(-headR * 0.42, headR * 0.56, headR * 0.44, headR * 0.18, -0.15, 0, Math.PI * 2);
-      ctx.ellipse(headR * 0.42, headR * 0.56, headR * 0.44, headR * 0.18, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(-faceR * 0.34, faceR * 0.52, faceR * 0.36, faceR * 0.14, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(faceR * 0.34, faceR * 0.52, faceR * 0.36, faceR * 0.14, 0.15, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -379,7 +374,7 @@ export class FindCloneGame {
     const baseCount = this.crowdMode === 'chaos' ? 28 : 18;
     const decoyCount = Math.min(44, baseCount + this.roundNum * 5);
 
-    // 採用案1・3・5・6で83%を構成し、旧ポーズ変形（上下逆・つぶれ）は17%の控えめアクセントに調整！
+    // 採用案1・3（白黒/金※紫廃止）・5・6で83%を構成し、旧ポーズ変形（上下逆・つぶれ）は17%の控えめアクセントに調整！
     const fakeTypes = hasDistinctOthers
       ? [
         'disguise_party', // 案1：パーティ帽＋サングラス＋ヒゲ
@@ -392,7 +387,7 @@ export class FindCloneGame {
         'other_char',     // 案5
         'upside_down',    // 旧ポーズ変形（控えめ1/12）
         'spin_top',       // 案6：クルクル高速コマ回転
-        'tint_purple',    // 案3：紫ニンジャ
+        'disguise_party', // 案1（紫廃止分を人気の変装へ）
         'squished'        // 旧ポーズ変形（控えめ1/12）
       ]
       : [
@@ -403,7 +398,7 @@ export class FindCloneGame {
         'tint_gold',
         'upside_down',
         'spin_top',
-        'tint_purple',
+        'disguise_shades',
         'squished'
       ];
     const spdBase = this.crowdMode === 'chaos' ? 2.8 : 2.1;
@@ -486,10 +481,9 @@ export class FindCloneGame {
       this.realEntityP2 = null;
     }
 
-    // 色違い3種（purple / mono / gold）をラウンド開始時に1回だけプリレンダ（iOS対応＆60fps維持）
+    // 色違い2種（mono / gold ※紫廃止）をラウンド開始時に1回だけプリレンダ（iOS対応＆60fps維持）
     const tSrc = getFighterDrawable(this.targetFighter, false);
     if (tSrc) {
-      this.getTintedSprite(tSrc, 'purple');
       this.getTintedSprite(tSrc, 'mono');
       this.getTintedSprite(tSrc, 'gold');
     }
@@ -1854,7 +1848,6 @@ export class FindCloneGame {
       }
 
       const targetDrawable = getFighterDrawable(this.targetFighter, false);
-      const tintedPurple = this.getTintedSprite(targetDrawable, 'purple');
       const tintedMono = this.getTintedSprite(targetDrawable, 'mono');
       const tintedGold = this.getTintedSprite(targetDrawable, 'gold');
       const baseSz = this.isLocal2P ? 74 : 90;
@@ -1875,8 +1868,7 @@ export class FindCloneGame {
         ctx.globalAlpha = baseAlpha;
 
         let src = getFighterDrawable(c.fighter, false);
-        if (c.fakeType === 'tint_purple' && tintedPurple) src = tintedPurple;
-        else if (c.fakeType === 'tint_mono' && tintedMono) src = tintedMono;
+        if (c.fakeType === 'tint_mono' && tintedMono) src = tintedMono;
         else if (c.fakeType === 'tint_gold' && tintedGold) src = tintedGold;
         if (!this.isDrawableReady(src)) return;
 
@@ -1924,8 +1916,8 @@ export class FindCloneGame {
         }
 
         // 色覚サポートモード：色違い系に判別用破線リングを添える
-        if ((c.fakeType === 'tint_purple' || c.fakeType === 'tint_mono' || c.fakeType === 'tint_gold') && appSt.colorblindAssist) {
-          ctx.strokeStyle = c.fakeType === 'tint_gold' ? '#ca8a04' : (c.fakeType === 'tint_mono' ? '#475569' : '#7c3aed');
+        if ((c.fakeType === 'tint_mono' || c.fakeType === 'tint_gold') && appSt.colorblindAssist) {
+          ctx.strokeStyle = c.fakeType === 'tint_gold' ? '#ca8a04' : '#475569';
           ctx.lineWidth = 3;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
