@@ -712,8 +712,7 @@
           <!-- GAME 03 ぼこすかタイマンバトル用：カスタム技ポーズ登録（任意・未登録技は1枚写真から骨格自動変形） -->
           <div id="deck-action-poses-box" class="deck-action-poses-box">
             <div class="deck-action-poses-head">
-              <strong>格ゲー技ポーズ（任意・GAME 03用）</strong>
-              <small>未登録の技は1枚の写真から骨格自動変形します</small>
+              <strong>格ゲー技ポーズ（GAME 03）</strong>
             </div>
             <div class="deck-action-poses-grid">
               <div class="deck-act-slot" data-act="punch">
@@ -812,7 +811,7 @@
           <!-- 全ゲーム共通「一言吹き出し」自由入力ボックス -->
           <div class="deck-quips-box">
             <div class="deck-quips-head">
-              <strong>一言吹き出し設定（最大12文字・全ゲーム共通）</strong>
+              <strong>一言吹き出し（最大12文字）</strong>
             </div>
 
             <div class="quip-input-row">
@@ -865,7 +864,6 @@
             <span class="customize-link-badge badge-profile">NAME</span>
             <strong>プレイヤー名（最大6文字）</strong>
           </div>
-          <p class="player-sec-desc">試合中の上部HUD・コイントス・勝敗カードに表示されるあなたの名前です。</p>
           <div class="player-name-edit-row">
             <input type="text" id="profile-p1-username" class="uname-input player-name-input" maxlength="6" placeholder="プレイヤー1" />
             <button id="btn-profile-save-username" type="button" class="img-btn btn-orange player-name-save-btn"><span>決定</span></button>
@@ -878,7 +876,6 @@
             <span class="customize-link-badge badge-profile">AVATAR</span>
             <strong>プレイヤー画像</strong>
           </div>
-          <p class="player-sec-desc">選んだ写真をドラッグ＆拡大縮小で好きな位置に合わせて丸く切り取れます。未登録時は各試合の使用キャラ画像が表示されます。</p>
 
           <div class="player-avatar-summary">
             <img id="player-avatar-preview-img" class="profile-avatar-preview is-large" alt="プレイヤー画像プレビュー" draggable="false" />
@@ -898,7 +895,7 @@
           <!-- インタラクティブ丸型切り抜きエディタ（写真選択時に展開） -->
           <div id="player-crop-stage-wrap" class="player-crop-stage-wrap hidden">
             <div class="player-crop-head">
-              <strong>切り取る位置を調整（ドラッグで移動・スライダーで拡大縮小）</strong>
+              <strong>切り抜き位置を調整（ドラッグ＆拡大）</strong>
             </div>
             <div class="player-crop-canvas-frame">
               <canvas id="player-crop-canvas" width="280" height="280"></canvas>
@@ -932,13 +929,9 @@
 
       <div class="card-panel stamp-editor-panel has-ctx-help">
         <div class="ctx-panel-head">
-          <span class="ctx-panel-head-title">スタンプ設定（全4枠）</span>
+          <span class="ctx-panel-head-title">スタンプ設定（全4枠・最大8文字）</span>
         </div>
         <button type="button" class="ctx-help-btn" data-help-topic="stamps" title="対戦スタンプの使い方を見る" aria-label="対戦スタンプのヘルプ">?</button>
-        <div class="stamp-editor-lead">
-          <strong>バトル画面で押せる4つのスタンプを好きな文言・アイコンに編集できます！</strong>
-          <small>最大8文字まで入力OK。保存すると対戦画面とオンライン相手の画面にもそのまま表示されます。</small>
-        </div>
 
         <div id="stamp-editor-grid" class="stamp-editor-grid"></div>
 
@@ -966,7 +959,6 @@
       <div class="cutout-reedit-bar card-panel">
         <div class="reedit-bar-head">
           <strong id="cutout-edit-mode-badge" class="reedit-mode-pill">＋ 新規キャラ作成中</strong>
-          <small>作成済キャラをタップするとそのまま再編集できます</small>
         </div>
         <div id="cutout-existing-strip" class="cutout-existing-strip"></div>
       </div>
@@ -1016,20 +1008,9 @@
             </button>
           </div>
 
-          <div class="photo-okng-guide" data-cutout-tab="capture">
-            <div class="okng-col ok-col">
-              <strong>◎ OKな写真</strong>
-              <small>自分・許可済みの友達・自分のVTuber立ち絵／3Dアバター！</small>
-            </div>
-            <div class="okng-col ng-col">
-              <strong>✕ NGな写真</strong>
-              <small>芸能人・アニメ画像・無断撮影・名札や露出</small>
-            </div>
-          </div>
-
           <div id="cutout-error-banner" class="cutout-error-banner hidden" role="alert" data-cutout-tab="capture">
             <strong>写真を取り込めませんでした</strong>
-            <span id="cutout-error-msg">写真から人物が見つかりませんでした。明るい場所で全身が写った写真をもう一度取り込んでください！</span>
+            <span id="cutout-error-msg">明るい場所で全身が写った写真をもう一度取り込んでください。</span>
           </div>
 
           <div class="capture-btn-grid capture-btn-grid-2" data-cutout-tab="capture">
@@ -1043,15 +1024,14 @@
             </label>
           </div>
 
-          <!-- ムチャぶりお題ポーズガチャ（必ず1行に収まる設計＋バカお題36種！） -->
+          <!-- ムチャぶりお題ポーズガチャ -->
           <div class="tool-box pose-gacha-box" data-cutout-tab="capture">
             <div class="pose-gacha-head">
-              <span class="tool-box-title" style="border:none;padding:0;">ポーズに迷ったら！ムチャぶりお題ガチャ</span>
+              <span class="tool-box-title" style="border:none;padding:0;">ムチャぶりお題ガチャ</span>
               <button id="btn-spin-pose-gacha" class="mini-pill active-tool">お題を回す</button>
             </div>
             <div id="pose-gacha-result" class="pose-gacha-result">お題：『タンスの角に小指をぶつけた瞬間』</div>
             <div class="pose-gacha-sub">
-              <small>友達にこのお題を出して全力ポーズを撮らせよう！</small>
               <button id="btn-apply-gacha-name" class="mini-pill">このお題風の名前にする</button>
             </div>
           </div>
@@ -1131,8 +1111,7 @@
             </div>
           </div>
           <div class="photo-editor-nav-hint">
-            <span class="jp-k">PC：ホイール拡大／右ドラッグ・Spaceで移動</span>
-            <span class="jp-k">スマホ：2本指で拡大・移動</span>
+            <span class="jp-k">ホイール拡大 / 右ドラッグ移動 / 2本指ピンチ</span>
           </div>
         </div>
 
@@ -1149,7 +1128,7 @@
           <!-- タブ①：自動切抜 ＋ 手動ブラシ -->
           <div class="photo-editor-pane" data-editor-pane="cut">
             <div class="tool-box vtuber-ready-box">
-              <div class="tool-box-title">自動切り抜き<span class="jp-k">（実写・透過PNG・GB対応）</span></div>
+              <div class="tool-box-title">自動切り抜き</div>
               <div class="ai-mode-btns ai-mode-btns-4">
                 <button id="btn-ai-human" type="button" class="mini-pill active-tool">実写人物AI</button>
                 <button id="btn-ai-hd" type="button" class="mini-pill">二次元高精細AI</button>
@@ -1174,7 +1153,7 @@
             </div>
 
             <div class="tool-box">
-              <div class="tool-box-title">手動仕上げブラシ<span class="jp-k">（拡大して細かく修正！）</span></div>
+              <div class="tool-box-title">手動仕上げブラシ</div>
               <div class="brush-mode-row">
                 <button id="btn-mode-erase" type="button" class="mini-pill active-tool">消しゴム</button>
                 <button id="btn-mode-restore" type="button" class="mini-pill">復元ブラシ</button>
@@ -1235,7 +1214,6 @@
                   <input type="range" id="face-censor-angle" min="-75" max="75" value="0" />
                   <b id="face-censor-angle-val">0°</b>
                 </div>
-                <small class="face-drag-hint">キャンバス上の黄色い丸枠をドラッグして顔の位置へ合わせられます（保存時に画像へ直接焼き込まれます）。</small>
               </div>
             </div>
           </div>
@@ -1243,7 +1221,7 @@
           <!-- タブ③：取り込んだ写真のサイズ・回転・反転・中央フィット -->
           <div class="photo-editor-pane hidden" data-editor-pane="transform">
             <div class="tool-box">
-              <div class="tool-box-title">写真本体のサイズ・回転・反転</div>
+              <div class="tool-box-title">サイズ・回転・反転</div>
               <div class="slider-inline">
                 <span>キャラ倍率</span>
                 <input type="range" id="photo-scale-slider" min="80" max="125" value="100" />
@@ -1259,7 +1237,6 @@
                 <button id="btn-photo-auto-fit" type="button" class="mini-pill">中央フィット</button>
                 <button id="btn-photo-transform-reset" type="button" class="mini-pill danger-pill">リセット</button>
               </div>
-              <small class="face-drag-hint">少し遠い・斜めになった写真を微調整できます（極端な縮小や見切れは全ゲームの公平性のため自動補正されます）。</small>
             </div>
           </div>
         </div>
@@ -1656,8 +1633,11 @@
     <div id="settings-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="share-modal-card settings-modal-card">
         <div class="share-modal-head">
-          <strong class="settings-title-with-gear"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>ゲーム設定（自動保存）</span></strong>
-          <button id="btn-close-settings-modal" class="mini-pill danger-pill">閉じる ✕</button>
+          <strong class="settings-title-with-gear"><svg viewBox="0 0 24 24" class="gear-svg" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></svg><span>ゲーム設定</span></strong>
+          <div class="modal-head-actions">
+            <button type="button" class="ctx-help-btn modal-inline-help-btn" data-help-topic="settings" title="設定・アクセシビリティのヘルプを見る" aria-label="設定ヘルプ">?</button>
+            <button id="btn-close-settings-modal" class="mini-pill danger-pill">閉じる ✕</button>
+          </div>
         </div>
 
         <!-- バトル画面から設定を開いた時だけ一番上に表示される「試合を中止する」ボタン -->
@@ -1753,11 +1733,9 @@
           </div>
         </div>
 
-        <!-- ③ サウンド・素材クレジット表記（商用・実況配信安心仕様） -->
-        <div class="settings-group credits-group">
-          <div class="settings-group-head">
-            <span>サウンド・素材・ライセンスクレジット</span>
-          </div>
+        <!-- ③ サウンド・素材クレジット表記（折り畳み式で設定画面スッキリ！） -->
+        <details class="settings-group credits-group credits-accordion">
+          <summary class="credits-accordion-summary">サウンド・素材・ライセンスクレジット</summary>
           <ul class="credits-list">
             <li><b>BGM：</b>OpenTracks（旧 DOVA-SYNDROME）<br>「どうぶつ大運動会」MAKOOTO ／「たのしいパーティ」ゆーぎり ／「MATCH UP!!」マイマイシ ／「パズルDEポンっ！」motomuge ／「Do-Battle!!」チョコミント ／「Thinking time」HRK ／「Thinking Time」MFP</li>
             <li><b>効果音（SE）：</b>効果音ラボ（Sound Effect Lab） / WebAudio プロシージャル合成</li>
@@ -1766,7 +1744,7 @@
             <li><b>描画エンジン：</b>PixiJS v8 (Copyright © 2013-2025 Mathew Groves, Chad Engler / MIT License)</li>
             <li><b>物理演算：</b>Planck.js (Box2D / MIT), Matter.js (MIT)</li>
           </ul>
-        </div>
+        </details>
 
         <div class="settings-footer-btns">
           <button id="btn-settings-reset" class="mini-pill">初期値に戻す</button>
@@ -1785,9 +1763,11 @@
       <div class="share-modal-card ragdoll-layout-modal-card">
         <div class="share-modal-head">
           <strong id="ragdoll-layout-title">ぼこすかタイマンバトル ボタン配置カスタム</strong>
-          <button id="btn-close-ragdoll-layout" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+          <div class="modal-head-actions">
+            <button type="button" class="ctx-help-btn modal-inline-help-btn" data-help-topic="ragdoll_layout" title="ボタン配置カスタムのヘルプを見る" aria-label="ボタン配置カスタムヘルプ">?</button>
+            <button id="btn-close-ragdoll-layout" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+          </div>
         </div>
-        <p class="ragdoll-layout-lead">4つの丸ボタンをドラッグして好きな位置へ配置できます（自動保存）</p>
 
         <div class="ragdoll-layout-body">
           <div class="ragdoll-layout-preview-col">
@@ -1853,10 +1833,12 @@
     <div id="selfie-timer-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="share-modal-card selfie-modal-card">
         <div class="share-modal-head">
-          <strong>3秒タイマー全身撮影<span class="jp-k">（型枠なし）</span></strong>
-          <button id="btn-close-timer-cam" class="mini-pill danger-pill">閉じる ✕</button>
+          <strong>3秒タイマー全身撮影</strong>
+          <div class="modal-head-actions">
+            <button type="button" class="ctx-help-btn modal-inline-help-btn" data-help-topic="selfie_cam" title="3秒タイマー撮影・仮想カメラのヘルプを見る" aria-label="撮影ヘルプ">?</button>
+            <button id="btn-close-timer-cam" class="mini-pill danger-pill">閉じる ✕</button>
+          </div>
         </div>
-        <p class="selfie-sub-note">型枠なしのフリー撮影！PCの<strong>OBS仮想カメラ / VTube Studio</strong>を選んでVアバターもそのまま撮影できます！</p>
         <div class="selfie-device-bar">
           <select id="selfie-camera-select" class="mini-select selfie-cam-select" title="カメラ機器・仮想カメラを選択">
             <option value="">カメラ機器を自動選択中...</option>
@@ -1884,7 +1866,6 @@
           <strong id="customize-modal-title">カスタマイズメニュー</strong>
           <button id="btn-close-customize-modal" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
-        <p class="customize-modal-lead">編集したい項目をえらんでください</p>
         <div class="customize-link-grid">
           <button id="btn-custom-open-player" type="button" class="customize-link-card">
             <span class="customize-link-badge badge-profile">PLAYER</span>

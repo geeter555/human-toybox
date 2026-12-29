@@ -2063,6 +2063,63 @@ function escGuideHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function renderGuideTopicBodyHtml(topic, accent = '#0284c7', includeKicker = true) {
+  let html = includeKicker
+    ? `<div class="guide-v16-topic-kicker" style="--g-acc:${escGuideHtml(accent)}">■ ${escGuideHtml(topic.title)}</div>`
+    : '';
+  if (topic.headline) {
+    html += `<h3 class="guide-v16-pop-headline">${escGuideHtml(topic.headline)}</h3>`;
+  }
+  if (topic.image) {
+    html += `<div class="guide-v16-figure"><img src="${escGuideHtml(topic.image)}" alt="${escGuideHtml(topic.imageAlt || topic.title)}" loading="eager" /></div>`;
+  }
+  if (Array.isArray(topic.numbered) && topic.numbered.length > 0) {
+    html += `<ol class="hud-guide-list guide-v16-numbered">${topic.numbered.map(([ttl, desc], idx) => (
+      `<li><span class="hud-num-pill">${idx + 1}</span><div><strong>${escGuideHtml(ttl)}</strong><p>${escGuideHtml(desc)}</p></div></li>`
+    )).join('')}</ol>`;
+  }
+  if (topic.controls) {
+    const devTabs = [
+      ['touch', 'スマホ'],
+      ['mouse', 'マウス'],
+      ['key', 'キーボード']
+    ];
+    const activeDev = topic.controls[guideDeviceTab] ? guideDeviceTab : 'touch';
+    html += `<div class="guide-v16-ctrl-wrap">`;
+    html += `<div class="guide-v16-dev-tabs" role="tablist">${devTabs.map(([k, lbl]) => (
+      `<button type="button" class="guide-v16-dev-btn${activeDev === k ? ' active' : ''}" data-gdev="${k}">${lbl}</button>`
+    )).join('')}</div>`;
+    html += devTabs.map(([k]) => {
+      const rows = topic.controls[k] || [];
+      const diagramSvg = topic.ctrlGame ? `<div class="guide-v16-callout-box">${renderControlCalloutSvg(topic.ctrlGame, k)}</div>` : '';
+      const tableRows = rows.map(([keyLbl, actLbl]) => (
+        `<div class="guide-v16-ctrl-pair"><span class="guide-v16-ctrl-key">${escGuideHtml(keyLbl)}</span><span class="guide-v16-ctrl-act">${escGuideHtml(actLbl)}</span></div>`
+      )).join('');
+      return `<div class="guide-v16-dev-pane${activeDev === k ? '' : ' hidden'}" data-gdev-pane="${k}">${diagramSvg}<div class="guide-v16-ctrl-table">${tableRows}</div></div>`;
+    }).join('');
+    html += `</div>`;
+  }
+  if (Array.isArray(topic.itemGroups) && topic.itemGroups.length > 0) {
+    html += topic.itemGroups.map((grp) => `
+      <div class="guide-v16-item-group">
+        <div class="guide-v16-group-head" style="--g-acc:${escGuideHtml(grp.accent || accent)}">${escGuideHtml(grp.heading)}</div>
+        <div class="guide-v16-item-grid">${(grp.items || []).map((it) => `
+          <div class="guide-v16-item-card tone-${escGuideHtml(it.tone || 'slate')}">
+            <div class="guide-v16-item-thumb"><img src="${escGuideHtml(it.img)}" alt="${escGuideHtml(it.title)}" loading="eager" /></div>
+            <div class="guide-v16-item-copy"><strong>${escGuideHtml(it.title)}</strong><p>${escGuideHtml(it.text)}</p></div>
+          </div>
+        `).join('')}</div>
+      </div>
+    `).join('');
+  }
+  if (Array.isArray(topic.cards) && topic.cards.length > 0) {
+    html += `<div class="guide-v16-cards">${topic.cards.map((c) => (
+      `<div class="guide-v16-card tone-${escGuideHtml(c.tone || 'slate')}"><strong>${escGuideHtml(c.title)}</strong><p>${escGuideHtml(c.text)}</p></div>`
+    )).join('')}</div>`;
+  }
+  return html;
+}
+
 function renderGuideV16() {
   const indexEl = document.getElementById('guide-v16-index');
   const detailEl = document.getElementById('guide-v16-detail');
@@ -2079,59 +2136,7 @@ function renderGuideV16() {
       detailEl.classList.remove('hidden');
       backBtn?.classList.remove('hidden');
       if (headingEl) headingEl.textContent = cat.title;
-
-      let html = `<div class="guide-v16-topic-kicker" style="--g-acc:${escGuideHtml(cat.accent || '#0284c7')}">■ ${escGuideHtml(topic.title)}</div>`;
-      if (topic.headline) {
-        html += `<h3 class="guide-v16-pop-headline">${escGuideHtml(topic.headline)}</h3>`;
-      }
-      if (topic.image) {
-        html += `<div class="guide-v16-figure"><img src="${escGuideHtml(topic.image)}" alt="${escGuideHtml(topic.imageAlt || topic.title)}" loading="eager" /></div>`;
-      }
-      if (Array.isArray(topic.numbered) && topic.numbered.length > 0) {
-        html += `<ol class="hud-guide-list guide-v16-numbered">${topic.numbered.map(([ttl, desc], idx) => (
-          `<li><span class="hud-num-pill">${idx + 1}</span><div><strong>${escGuideHtml(ttl)}</strong><p>${escGuideHtml(desc)}</p></div></li>`
-        )).join('')}</ol>`;
-      }
-      if (topic.controls) {
-        const devTabs = [
-          ['touch', 'スマホ'],
-          ['mouse', 'マウス'],
-          ['key', 'キーボード']
-        ];
-        const activeDev = topic.controls[guideDeviceTab] ? guideDeviceTab : 'touch';
-        html += `<div class="guide-v16-ctrl-wrap">`;
-        html += `<div class="guide-v16-dev-tabs" role="tablist">${devTabs.map(([k, lbl]) => (
-          `<button type="button" class="guide-v16-dev-btn${activeDev === k ? ' active' : ''}" data-gdev="${k}">${lbl}</button>`
-        )).join('')}</div>`;
-        html += devTabs.map(([k]) => {
-          const rows = topic.controls[k] || [];
-          const diagramSvg = topic.ctrlGame ? `<div class="guide-v16-callout-box">${renderControlCalloutSvg(topic.ctrlGame, k)}</div>` : '';
-          const tableRows = rows.map(([keyLbl, actLbl]) => (
-            `<div class="guide-v16-ctrl-pair"><span class="guide-v16-ctrl-key">${escGuideHtml(keyLbl)}</span><span class="guide-v16-ctrl-act">${escGuideHtml(actLbl)}</span></div>`
-          )).join('');
-          return `<div class="guide-v16-dev-pane${activeDev === k ? '' : ' hidden'}" data-gdev-pane="${k}">${diagramSvg}<div class="guide-v16-ctrl-table">${tableRows}</div></div>`;
-        }).join('');
-        html += `</div>`;
-      }
-      if (Array.isArray(topic.itemGroups) && topic.itemGroups.length > 0) {
-        html += topic.itemGroups.map((grp) => `
-          <div class="guide-v16-item-group">
-            <div class="guide-v16-group-head" style="--g-acc:${escGuideHtml(grp.accent || cat.accent || '#0ea5e9')}">${escGuideHtml(grp.heading)}</div>
-            <div class="guide-v16-item-grid">${(grp.items || []).map((it) => `
-              <div class="guide-v16-item-card tone-${escGuideHtml(it.tone || 'slate')}">
-                <div class="guide-v16-item-thumb"><img src="${escGuideHtml(it.img)}" alt="${escGuideHtml(it.title)}" loading="eager" /></div>
-                <div class="guide-v16-item-copy"><strong>${escGuideHtml(it.title)}</strong><p>${escGuideHtml(it.text)}</p></div>
-              </div>
-            `).join('')}</div>
-          </div>
-        `).join('');
-      }
-      if (Array.isArray(topic.cards) && topic.cards.length > 0) {
-        html += `<div class="guide-v16-cards">${topic.cards.map((c) => (
-          `<div class="guide-v16-card tone-${escGuideHtml(c.tone || 'slate')}"><strong>${escGuideHtml(c.title)}</strong><p>${escGuideHtml(c.text)}</p></div>`
-        )).join('')}</div>`;
-      }
-      detailEl.innerHTML = html;
+      detailEl.innerHTML = renderGuideTopicBodyHtml(topic, cat.accent || '#0284c7', true);
       if (scrollEl) scrollEl.scrollTop = 0;
       return;
     }
@@ -2327,160 +2332,223 @@ document.getElementById('btn-back-title').addEventListener('click', () => {
 });
 
 // =========================================================
-// 各画面の枠右上「？」ヘルプマーク → マッチするガイド情報を即ポップアップ表示
+// 各画面・モーダルの「？」ヘルプマーク → v16.1遊び方ガイドと同一ソース＆図解エンジンで即表示！
 // =========================================================
-const CONTEXT_HELP_TOPICS = {
-  bridge_pick: {
-    title: '出場メンバー選出（タワー／ニセモノかくれんぼ共通）',
-    html: `
-      <p class="ctx-help-lead">
-        選んだ1〜5体（または「ALLおまかせ」全キャラ）が出場メンバーになります！<br>
-        <strong>タワーバトル</strong>では完全ランダム（同じキャラ連続あり）で降下し、<strong>ニセモノかくれんぼ</strong>では毎ラウンド重複なしシャッフルでお題が出題されます。
-      </p>
-      <div class="ctx-param-stack">
-        <div class="ctx-param-item">
-          <span class="param-pill pp-power">5体ピック</span>
-          <div><strong>好きなキャラを1〜5体えらぶ</strong><br>撮ったばかりのキャラや友達メンバーだけを選んで対戦！1体だけ選べば同じポーズだけの縛りプレイもできます。</div>
-        </div>
-        <div class="ctx-param-item">
-          <span class="param-pill pp-speed">おまかせ</span>
-          <div><strong>デッキ全員からランダム出現</strong><br>「ALLおまかせ」を選ぶと、マイキャラデッキに登録されている全キャラが試合に登場します。</div>
-        </div>
-        <div class="ctx-param-item">
-          <span class="param-pill pp-weight">物理＆見極め</span>
-          <div><strong>ポーズの形がそのまま面白さに直結！</strong><br>タワーでは実写シルエットの重心物理、ニセモノかくれんぼでは変装や別キャラ乱入のワチャワチャ感を楽しめます。</div>
-        </div>
-      </div>
-    `
-  },
-  player_profile: {
-    title: 'プレイヤー名＆プロフィール画像設定',
-    html: `
-      <ul class="ctx-help-list">
-        <li><strong>反映される場所：</strong><br>設定したプレイヤー名（最大6文字）と丸型プロフィール画像は、各ゲームの上部HUD・試合開始VS画面・先攻コイントス・勝敗カードに自動反映されます。</li>
-        <li><strong>丸型トリミング：</strong><br>写真を選ぶとドラッグ移動＆拡大スライダーで顔の位置をぴったり丸く切り取れます。未登録時は各試合の使用キャラが表示されます。</li>
-        <li><strong>安心のローカル保存：</strong><br>設定した画像はブラウザ内のみに保存され、外部サーバーへ送信されません。</li>
-      </ul>
-    `
-  },
-  online: {
-    title: 'オンライン対戦ルームについて',
-    html: `
-      <ul class="ctx-help-list">
-        <li><strong>現在パワーアップ準備中：</strong><br>より安定したリアルタイム同期オンライン対戦へ刷新準備中です。公開まではシングルCPU対戦・同じ端末での2P対戦をお楽しみください！</li>
-        <li><strong>配信者セーフモード：</strong><br>ONにしておくと、オンライン合流時の相手キャラを最初は黒シルエットで保護表示し、意図しない画像の映り込みを防ぎます。</li>
-      </ul>
-    `
-  },
-  params: {
-    title: 'キャラパラメータの意味と試合への効き方',
-    html: `
-      <p class="ctx-help-lead">
-        切り抜いた写真の<strong>ポーズの輪郭・面積・広がり・縦横比</strong>から、<br class="pc-br">4つの能力値（各最大100／<strong>合計270pt固定</strong>のトレードオフ型）が自動計算されます。
-      </p>
-      <div class="ctx-param-stack">
-        <div class="ctx-param-item">
-          <span class="param-pill pp-weight">WEIGHT</span>
-          <div><strong>重さ・踏ん張り</strong><br>四股踏み・しゃがみ等で上昇。相手にぶつけられても吹っ飛びにくい！</div>
-        </div>
-        <div class="ctx-param-item">
-          <span class="param-pill pp-power">POWER</span>
-          <div><strong>吹き飛ばし力</strong><br>肩幅が広い・仁王立ち等で上昇。激突時のダメージ％とノックバック増加！</div>
-        </div>
-        <div class="ctx-param-item">
-          <span class="param-pill pp-speed">SPEED</span>
-          <div><strong>初速・伸び</strong><br>直立・スリムな縦長ポーズで上昇。ショット初速が速く減速しにくい！</div>
-        </div>
-        <div class="ctx-param-item">
-          <span class="param-pill pp-spin">ROLL</span>
-          <div><strong>回転力・暴れ性能</strong><br>大の字・片足上げ等で上昇。相手を回したりタワーで手足が引っかかりやすい！</div>
-        </div>
-      </div>
-    `
-  },
-  deck_pack: {
-    title: '配信パック保存・読み込みの使い方',
-    html: `
-      <p class="ctx-help-lead">
-        登録したマイキャラ一式（最大16体）を、<br class="pc-br">別端末への引っ越しや友達・視聴者へまとめて共有できる機能です。
-      </p>
-      <div class="ctx-flow-diagram">
-        <span class="ctx-flow-step">① 配信パック保存<small>.json書き出し</small></span>
-        <span class="ctx-flow-arrow">→</span>
-        <span class="ctx-flow-step">② ファイル送信<small>LINE / Discord等</small></span>
-        <span class="ctx-flow-arrow">→</span>
-        <span class="ctx-flow-step">③ パック読込<small>デッキへ一括追加!</small></span>
-      </div>
-      <div class="ctx-help-tip-box">
-        <strong>保存場所の安心設計</strong>
-        <p>キャラデータはすべてブラウザ内（ローカル保存）のみに保存され、外部サーバーへ勝手に送信されることはありません。</p>
-      </div>
-    `
-  },
-  deck_detail: {
-    title: '変顔写真の効果・キャラ詳細の使い方',
-    html: `
-      <ul class="ctx-help-list">
-        <li><strong>変顔（顔だけ登録）の効果：</strong><br>変顔写真を登録するとAIが顔だけを切り抜いて元の全身ポーズへ合成！各ゲームの被弾・激突・落下KO時に<strong>元の体のまま顔だけ変顔へ変化</strong>します（未登録時は自動マンガ変顔）。</li>
-        <li><strong>登録変顔を見る／変更：</strong><br>キャラ右上のボタンから通常顔と変顔を見比べたり、顔だけの変顔写真を後から差し替えられます。</li>
-        <li><strong>一言吹き出し設定：</strong><br>「攻撃・成功」「被弾・ミス」「KO・負け」の3枠を、全ゲーム共通で最大12文字まで自由に設定できます。</li>
-      </ul>
-    `
-  },
-  cutout: {
-    title: 'キャラ作成・再編集ガイド',
-    html: `
-      <ul class="ctx-help-list">
-        <li><strong>既存キャラの再編集：</strong><br>上部の作成済キャラ一覧をタップすると、名前・切り抜き・顔隠し・変顔を何度でもやり直せます！</li>
-        <li><strong>詳細編集スタジオ：</strong><br>写真取り込み後に「詳細編集」を押すと大画面スタジオが開き、拡大縮小して細かい切り抜き・顔モザイク・サイズ回転ができます。</li>
-        <li><strong>変顔（顔だけ登録・任意）：</strong><br>顔の写真を登録するとAIが顔だけを切り抜き、試合中の強打・落下KO時に元のポーズのまま顔だけ変顔へ変化します！</li>
-      </ul>
-    `
-  },
-  photo_editor: {
-    title: '切抜・顔隠しスタジオ 操作ガイド',
-    html: `
-      <ul class="ctx-help-list">
-        <li><strong>拡大・縮小＆移動：</strong><br>PCはマウスホイール（右ドラッグ／Spaceドラッグで移動）、スマホは2本指ピンチで最大400%まで拡大・移動できます。「移動」ボタンONでも左ドラッグ移動OK！</li>
-        <li><strong>4種の自動切抜＋手動ブラシ：</strong><br>実写人物AI・二次元高精細AI・透過PNGそのまま・GB単色透過をワンタップ切替！消し残しは拡大して消しゴム・復元ブラシで仕上げられます。</li>
-        <li><strong>顔隠し（ピクセル焼き込み保護）：</strong><br>AI自動顔検出＋5スタイル（モザイク・黒目線・グラサン・お面）。保存時に画像へ直接焼き込むため素顔データは外に出ません。</li>
-        <li><strong>サイズ・回転タブ：</strong><br>キャラ本体の拡大縮小・傾き調整・左右反転・中央フィットができます。</li>
-      </ul>
-    `
-  },
-  stamps: {
-    title: '対戦スタンプ編集＆バトルでの使い方',
-    html: `
-      <ul class="ctx-help-list">
-        <li><strong>全4枠を自由カスタム：</strong><br>16種のカラフルSVGアイコンと好きな文言（最大8文字）を自由に組み合わせ！</li>
-        <li><strong>バトル中の使い方：</strong><br>対戦画面下のスタンプを押すと、設定した文言が吹き出しとして画面に出ます。</li>
-        <li><strong>自動保存：</strong><br>保存ボタンを押すとブラウザへ保存され、次回プレイ時もそのまま使えます。</li>
-      </ul>
-    `
-  }
+const GAME_KEY_TO_GUIDE_CAT = {
+  ohajiki: 'game01',
+  bridge: 'game02',
+  ragdoll: 'game03',
+  wallhole: 'game04',
+  findclone: 'game05',
+  grandprix: 'grandprix'
 };
+
+function findGuideTopic(catId, topicId) {
+  const cat = GUIDE_CATEGORIES.find((c) => c.id === catId);
+  const topic = cat?.topics?.find((t) => t.id === topicId);
+  return { cat, topic };
+}
+
+let activeCtxGuideCatId = null;
+
+function buildContextHelpTopic(topicKey) {
+  if (topicKey === 'prep_game') {
+    return buildPrepGameHelpContent();
+  }
+  if (topicKey === 'params') {
+    activeCtxGuideCatId = 'params';
+    const { cat, topic } = findGuideTopic('params', 'params_overview');
+    return {
+      title: '能力値とタイプ',
+      html: `<div class="guide-v16-detail">${renderGuideTopicBodyHtml(topic, cat?.accent || '#f59e0b', false)}</div>`
+    };
+  }
+  if (topicKey === 'bridge_pick') {
+    activeCtxGuideCatId = selectedGame === 'findclone' ? 'game05' : 'game02';
+    return {
+      title: '出場メンバー選出',
+      html: `<div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">最大5体ピック or ALLおまかせで出陣!!</h3>
+        <div class="guide-v16-figure"><img src="/assets/guide/ref_prep_rules.jpg" alt="準備画面メンバー選出" loading="eager" /></div>
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-amber"><strong>5体自由ピック</strong><p>好きなキャラを1〜5体選択！1体だけ選べば同じポーズ縛りプレイも楽しめます。</p></div>
+          <div class="guide-v16-card tone-sky"><strong>ALLおまかせ（全キャラ）</strong><p>マイキャラデッキ登録済みの全キャラが出場対象になります。</p></div>
+          <div class="guide-v16-card tone-orange"><strong>タワーバトルでの挙動</strong><p>選んだメンバーから完全ランダム（同じキャラ連続あり）で交互に降下します。</p></div>
+          <div class="guide-v16-card tone-emerald"><strong>ニセモノかくれんぼでの挙動</strong><p>選んだメンバーから毎ラウンド重複なしシャッフルでお題が出題されます。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'deck_pack') {
+    activeCtxGuideCatId = 'customize';
+    return {
+      title: '配信パック保存・読み込み',
+      html: `<div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">登録キャラ一式をワンタップで引越し＆共有!!</h3>
+        <div class="guide-v16-figure"><img src="/assets/guide/ref_deck_poses.jpg" alt="マイキャラデッキと配信パックボタン" loading="eager" /></div>
+        <div class="ctx-flow-diagram">
+          <span class="ctx-flow-step">① 配信パック保存<small>.json書き出し</small></span>
+          <span class="ctx-flow-arrow">→</span>
+          <span class="ctx-flow-step">② ファイル送信<small>LINE / Discord等</small></span>
+          <span class="ctx-flow-arrow">→</span>
+          <span class="ctx-flow-step">③ パック読込<small>デッキへ一括追加!</small></span>
+        </div>
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-emerald"><strong>完全ローカル保存で安心</strong><p>キャラデータはすべてブラウザ内のみに保存され、外部サーバーへ勝手に送信されません。</p></div>
+          <div class="guide-v16-card tone-sky"><strong>最大16体まとめて共有</strong><p>変顔・6技ポーズ・一言吹き出しも含めて丸ごとパック化できます。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'deck_detail') {
+    activeCtxGuideCatId = 'customize';
+    const { cat, topic } = findGuideTopic('customize', 'cust_hurt_poses');
+    return {
+      title: 'キャラ詳細・変顔＆6技ポーズ',
+      html: `<div class="guide-v16-detail">
+        ${renderGuideTopicBodyHtml(topic, cat?.accent || '#3b82f6', false)}
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-amber"><strong>未登録の技は自動変形</strong><p>6技ポーズを登録しなくても、1枚の全身写真から骨格自動変形でしっかり動きます。</p></div>
+          <div class="guide-v16-card tone-sky"><strong>一言吹き出し（最大12文字）</strong><p>「攻撃・成功」「被弾・ミス」「KO・負け」の3枠を全ゲーム共通で設定できます。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'player_profile') {
+    activeCtxGuideCatId = 'customize';
+    return {
+      title: 'プレイヤー名＆丸型プロフィール画像',
+      html: `<div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">名前＆丸型アイコンが全バトルへ自動反映!!</h3>
+        <div class="guide-v16-figure"><img src="/assets/guide/ref_profile_stamps.jpg" alt="プレイヤー設定画面" loading="eager" /></div>
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-sky"><strong>反映される場所</strong><p>名前（最大6文字）と丸型画像は、試合中HUD・試合開始VS画面・先攻コイントス・勝敗カードに表示されます。</p></div>
+          <div class="guide-v16-card tone-amber"><strong>ドラッグ＆拡大で丸く切り抜き</strong><p>写真を選ぶとドラッグ移動＆スライダー拡大で顔位置を自由に調整可能。未登録時は使用キャラを表示します。</p></div>
+          <div class="guide-v16-card tone-emerald"><strong>安心のローカル保存</strong><p>画像はブラウザ内のみに保存され、外部サーバーへ一切送信されません。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'stamps') {
+    activeCtxGuideCatId = 'customize';
+    return {
+      title: '対戦スタンプ編集',
+      html: `<div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">全4枠のアイコン＆セリフを自由カスタム!!</h3>
+        <div class="guide-v16-figure"><img src="/assets/guide/ref_profile_stamps.jpg" alt="対戦スタンプ編集画面" loading="eager" /></div>
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-orange"><strong>16種アイコン×最大8文字</strong><p>お気に入りのアイコンとセリフを組み合わせて保存すると、すべてのゲームで即使えます。</p></div>
+          <div class="guide-v16-card tone-sky"><strong>バトル中の見え方</strong><p>試合中はすっきりアイコンのみ表示され、押した瞬間に吹き出しでセリフが飛び出します！</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'cutout') {
+    activeCtxGuideCatId = 'customize';
+    const { cat, topic } = findGuideTopic('customize', 'cust_cutout');
+    return {
+      title: 'キャラ作成・AI切り抜きガイド',
+      html: `<div class="guide-v16-detail">
+        ${renderGuideTopicBodyHtml(topic, cat?.accent || '#3b82f6', false)}
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-emerald"><strong>◎ OKな写真</strong><p>自分・許可済みの友達・自分のVTuber立ち絵／3Dアバターの全身写真！</p></div>
+          <div class="guide-v16-card tone-pink"><strong>✕ NGな写真</strong><p>芸能人・アニメ画像・無断撮影・名札や過度な露出のある写真は禁止です。</p></div>
+          <div class="guide-v16-card tone-amber"><strong>作成済キャラの再編集＆お題ガチャ</strong><p>画面上部の登録済みキャラをタップすれば何度でも再編集OK。ポーズに迷ったらお題ガチャを回そう！</p></div>
+          <div class="guide-v16-card tone-purple"><strong>変顔（顔だけ登録・任意）</strong><p>写真を選ぶとAIが顔部分だけを自動切り抜きし、被弾やKO時だけ元のポーズのまま顔が変顔に変わります。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'photo_editor') {
+    activeCtxGuideCatId = 'safety';
+    return {
+      title: '詳細編集スタジオ 操作ガイド',
+      html: `<div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">最大400%拡大で切り抜き＆478点AI顔隠し!!</h3>
+        <div class="guide-v16-figure"><img src="/assets/guide/diag_face_ai_flow.jpg" alt="切り抜き・478点AI顔隠しフロー" loading="eager" /></div>
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-sky"><strong>拡大・縮小＆移動</strong><p>PC：マウスホイール拡大／右ドラッグ・Space移動。スマホ：2本指ピンチ拡大移動。「移動」ボタンONでも左ドラッグOK！</p></div>
+          <div class="guide-v16-card tone-emerald"><strong>4種自動切り抜き＋手動ブラシ</strong><p>実写AI・二次元高精細AI・透過PNGそのまま・GB透過を切替可能。消しゴム・復元・モザイク筆（丸/四角/棒）で微調整！</p></div>
+          <div class="guide-v16-card tone-amber"><strong>顔隠し（ピクセル焼き込み保護）</strong><p>黄色枠ドラッグで位置微調整可。保存時に画像ピクセルへ直接焼き込むため素顔データは一切残りません。</p></div>
+          <div class="guide-v16-card tone-purple"><strong>サイズ・回転・反転</strong><p>キャラ倍率（80〜125%）・傾き（±45°）・左右反転・中央フィットでポーズをベスト角度に仕上げられます。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'online') {
+    activeCtxGuideCatId = 'safety';
+    const { cat, topic } = findGuideTopic('safety', 'safe_privacy');
+    return {
+      title: 'オンライン対戦・セーフモード',
+      html: `<div class="guide-v16-detail">
+        ${renderGuideTopicBodyHtml(topic, cat?.accent || '#10b981', false)}
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-sky"><strong>現在パワーアップ準備中</strong><p>リアルタイム同期の本格オンライン対戦へ刷新準備中です。公開までシングルCPU戦＆同じ端末2P対戦をお楽しみください！</p></div>
+          <div class="guide-v16-card tone-slate"><strong>配信・画像ガイドライン</strong><p>オンライン時はあなたのキャラ画像・名前・セリフが相手画面へ表示されます（利用規約遵守）。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'settings') {
+    activeCtxGuideCatId = 'settings';
+    const { cat, topic } = findGuideTopic('settings', 'set_audio_battle');
+    const acc = findGuideTopic('settings', 'set_accessibility').topic;
+    return {
+      title: 'ゲーム設定・アクセシビリティ',
+      html: `<div class="guide-v16-detail">
+        ${renderGuideTopicBodyHtml(topic, cat?.accent || '#64748b', false)}
+        <div class="guide-v16-cards">${(acc?.cards || []).map((c) => (
+          `<div class="guide-v16-card tone-${escGuideHtml(c.tone || 'slate')}"><strong>${escGuideHtml(c.title)}</strong><p>${escGuideHtml(c.text)}</p></div>`
+        )).join('')}</div>
+      </div>`
+    };
+  }
+  if (topicKey === 'ragdoll_layout') {
+    activeCtxGuideCatId = 'game03';
+    return {
+      title: 'タイマンバトル ボタン配置カスタム',
+      html: `<div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">4つの透過丸ボタンを親指ベスト位置へ!!</h3>
+        <div class="guide-v16-figure"><img src="/assets/guide/ref_ragdoll_layout.jpg" alt="ボタン配置カスタム画面" loading="eager" /></div>
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-pink"><strong>自由ドラッグ＆3種プリセット</strong><p>プレビュー上の守・弱・強・SPをドラッグ移動！標準／右利き集中／左利き反転のワンタップ切替も用意しています。</p></div>
+          <div class="guide-v16-card tone-sky"><strong>大きさ＆透過濃さ調整</strong><p>スライダーでボタンサイズ（70〜135%）と透過度（35〜95%）を自動保存カスタマイズできます。</p></div>
+        </div>
+      </div>`
+    };
+  }
+  if (topicKey === 'selfie_cam') {
+    activeCtxGuideCatId = 'customize';
+    return {
+      title: '3秒タイマー全身撮影ガイド',
+      html: `<div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">型枠なしフリー撮影＆VTuber仮想カメラ対応!!</h3>
+        <div class="guide-v16-cards">
+          <div class="guide-v16-card tone-amber"><strong>3秒カウントで離れて全身ポーズ</strong><p>スマホを立てかけてシャッターを押すと3秒後に撮影！型枠がないのでどんな大の字・ジャンプも自由に撮れます。</p></div>
+          <div class="guide-v16-card tone-sky"><strong>OBS仮想カメラ / VTube Studio対応</strong><p>カメラ機器プルダウンから仮想カメラを選べば、VTuber・3Dアバターもそのまま撮影して参戦できます！</p></div>
+        </div>
+      </div>`
+    };
+  }
+  activeCtxGuideCatId = null;
+  return buildContextHelpTopic('params');
+}
 
 function buildPrepGameHelpContent() {
   const inBattle = document.body.classList.contains('in-battle-mode');
   const effectiveGame = (inBattle && activeBattleStageMode) ? activeBattleStageMode : selectedGame;
   const info = GAME_INFO[effectiveGame] || GAME_INFO.ohajiki;
-  const ruleHtml = (info.ruleLines && info.ruleLines.length)
-    ? `<ul class="ctx-rule-bullets">${info.ruleLines.map((line) => `<li>${line}</li>`).join('')}</ul>`
-    : `<p>${info.rule}</p>`;
-  const controlsHtml = (info.controls || [])
-    .map((c) => `
-      <div class="ctrl-item-illustrated ctx-ctrl-card">
-        <div class="ctrl-illus-box">${c.svg || ''}</div>
-        <div class="ctrl-text-col">
-          <span class="ctrl-key">${c.key}</span>
-          <span class="ctrl-desc-txt">${c.desc}</span>
-        </div>
-      </div>
-    `)
-    .join('');
-  const tipsHtml = (info.tips && info.tips.length)
-    ? info.tips.map((t) => `<li>${t}</li>`).join('')
-    : `<li>${info.tip || ''}</li>`;
+  const catId = GAME_KEY_TO_GUIDE_CAT[effectiveGame] || 'game01';
+  activeCtxGuideCatId = catId;
+  const cat = GUIDE_CATEGORIES.find((c) => c.id === catId);
+  const topics = cat?.topics || [];
+
+  // タブ並び：操作方法を先頭にして最速アクセス！（バトル中も準備画面も1タップで図解へ）
+  const orderedTopics = [
+    ...topics.filter((t) => t.controls),
+    ...topics.filter((t) => !t.controls)
+  ];
+
   const allRuleOptions = [...(info.ruleOptions || []), COMMON_CPU_DIFF_RULE_OPTION];
   const ruleOptionsHtml = allRuleOptions
     .map((grp) => `
@@ -2493,51 +2561,42 @@ function buildPrepGameHelpContent() {
     `)
     .join('');
 
-  const hudGuideHtml = info.hudGuide
-    ? `
-      <div class="ctx-help-section">
-        <div class="ctx-help-sec-label">バトル画面の見方（番号解説）</div>
-        <div class="hud-guide-figure">
-          <img src="${info.hudGuide.img}" alt="${info.title} 画面の見方" loading="lazy" />
-        </div>
-        <ol class="hud-guide-list">
-          ${info.hudGuide.items.map(([label, desc], i) => `<li><span class="hud-num-pill">${i + 1}</span><div><strong>${label}</strong><p>${desc}</p></div></li>`).join('')}
-        </ol>
-      </div>
-    `
-    : '';
+  const tabItems = orderedTopics.map((t) => ({
+    key: t.id,
+    label: t.title
+      .replace('バトル画面の見方', '画面の見方')
+      .replace('BANK HIT! ＆ 壁破壊・落下予測', 'BANK・予測')
+      .replace('アイテム＆罠ギミック', 'アイテム＆罠')
+      .replace('ステージ・ルール＆サドンデス', 'ステージ・ルール')
+      .replace('台座・ルール＆ランダム選出', '台座・ルール')
+      .replace('3すくみ・技＆受身TECH!', '3すくみ・技')
+      .replace('6技ポーズ・ボタン配置・設定', '配置・アリーナ')
+      .replace('障害物一覧＆コース・ライフ', '障害物一覧')
+      .replace('ニセモノ図鑑＆メンバー選出', 'ニセモノ図鑑'),
+    html: `<div class="guide-v16-detail">${renderGuideTopicBodyHtml(t, cat?.accent || '#0ea5e9', false)}</div>`
+  }));
 
-  return {
-    title: `${info.title}｜操作方法・ルール説明`,
+  tabItems.push({
+    key: '__rule_options__',
+    label: '設定オプション',
     html: `
-      <div class="ctx-help-game-hero">
-        <img src="${info.img}" alt="${info.title}" class="ctx-help-game-thumb" />
-        <div class="ctx-help-game-rule">
-          <div class="game-title-2row">
-            <span class="ctx-help-game-badge">${info.num}</span>
-            <strong class="ctx-help-game-name">${info.title}</strong>
-          </div>
-          ${ruleHtml}
-        </div>
-      </div>
-
-      ${hudGuideHtml}
-
-      <div class="ctx-help-section">
-        <div class="ctx-help-sec-label">操作方法（図解）</div>
-        <div class="mp-controls-list">${controlsHtml}</div>
-      </div>
-
-      <div class="ctx-help-section">
-        <div class="ctx-help-sec-label">ルール・設定オプション説明</div>
+      <div class="guide-v16-detail">
+        <h3 class="guide-v16-pop-headline">ルール・設定オプション説明</h3>
         <div class="ctx-rule-opts-grid">${ruleOptionsHtml}</div>
       </div>
-
-      <div class="ctx-help-tip-box">
-        <strong>攻略のコツ・重要ポイント</strong>
-        <ul class="ctx-help-tip-list">${tipsHtml}</ul>
-      </div>
     `
+  });
+
+  const tabsNav = `<div class="ctx-v16-tabs" role="tablist">${tabItems.map((it, idx) => (
+    `<button type="button" class="ctx-v16-tab${idx === 0 ? ' active' : ''}" data-ctx-tab="${escGuideHtml(it.key)}">${escGuideHtml(it.label)}</button>`
+  )).join('')}</div>`;
+  const tabPanes = tabItems.map((it, idx) => (
+    `<div class="ctx-v16-pane${idx === 0 ? '' : ' hidden'}" data-ctx-pane="${escGuideHtml(it.key)}">${it.html}</div>`
+  )).join('');
+
+  return {
+    title: `${info.num} ${info.title}`,
+    html: `${tabsNav}${tabPanes}`
   };
 }
 
@@ -2546,9 +2605,7 @@ function openContextHelp(topicKey) {
   const titleEl = document.getElementById('ctx-help-title');
   const bodyEl = document.getElementById('ctx-help-body');
   if (!modal || !titleEl || !bodyEl) return;
-  const data = topicKey === 'prep_game'
-    ? buildPrepGameHelpContent()
-    : (CONTEXT_HELP_TOPICS[topicKey] || CONTEXT_HELP_TOPICS.params);
+  const data = buildContextHelpTopic(topicKey);
   titleEl.textContent = data.title;
   bodyEl.innerHTML = data.html;
   closeAllAccordions(modal);
@@ -2575,11 +2632,34 @@ document.querySelectorAll('.ctx-help-btn').forEach((btn) => {
 });
 document.getElementById('btn-close-ctx-help')?.addEventListener('click', closeContextHelp);
 document.getElementById('context-help-modal')?.addEventListener('click', (e) => {
-  if (e.target.id === 'context-help-modal') closeContextHelp();
+  if (e.target.id === 'context-help-modal') {
+    closeContextHelp();
+    return;
+  }
+  const tabBtn = e.target.closest?.('[data-ctx-tab]');
+  if (tabBtn) {
+    const key = tabBtn.dataset.ctxTab;
+    const body = document.getElementById('ctx-help-body');
+    body?.querySelectorAll('.ctx-v16-tab').forEach((b) => b.classList.toggle('active', b.dataset.ctxTab === key));
+    body?.querySelectorAll('.ctx-v16-pane').forEach((p) => p.classList.toggle('hidden', p.dataset.ctxPane !== key));
+    if (body) body.scrollTop = 0;
+    playSE('cursor', 0.55);
+    return;
+  }
+  const devBtn = e.target.closest?.('[data-gdev]');
+  if (devBtn) {
+    const nextDev = devBtn.dataset.gdev || 'touch';
+    guideDeviceTab = nextDev;
+    const body = document.getElementById('ctx-help-body');
+    body?.querySelectorAll('.guide-v16-dev-btn').forEach((b) => b.classList.toggle('active', b.dataset.gdev === nextDev));
+    body?.querySelectorAll('.guide-v16-dev-pane').forEach((p) => p.classList.toggle('hidden', p.dataset.gdevPane !== nextDev));
+    playSE('cursor', 0.55);
+  }
 });
 document.getElementById('btn-ctx-help-open-guide')?.addEventListener('click', () => {
+  const targetCat = activeCtxGuideCatId;
   closeContextHelp();
-  openGuideModal();
+  openGuideModal(targetCat);
 });
 
 function setPlayMode(mode) {
@@ -3432,9 +3512,8 @@ function renderGamePrepScreen() {
   document.getElementById('prep-game-img').src = info.img;
   const prepRuleEl = document.getElementById('prep-rule-text');
   if (prepRuleEl) {
-    prepRuleEl.innerHTML = (info.ruleLines && info.ruleLines.length)
-      ? `<ul class="prep-rule-bullets">${info.ruleLines.map((line) => `<li>${line}</li>`).join('')}</ul>`
-      : info.rule;
+    // 画面をすっきり保つため1行要約のみ表示（詳細なルール・図解・操作方法は枠右上「？」へ集約）
+    prepRuleEl.textContent = info.rule;
   }
   const prepTipEl = document.getElementById('prep-tip-text');
   if (prepTipEl) prepTipEl.textContent = info.tip;

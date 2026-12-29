@@ -1946,6 +1946,90 @@ body.ohajiki-battle-active .ohajiki-stamp-dock .emote-stamp-btn {
     font-size: 0.69rem;
   }
 }
+
+/* =====================================================================
+   v16.3 全画面「？」文脈ヘルプ v16.1図解統一 ＆ モーダル内インライン「？」・すっきりUI
+   ===================================================================== */
+#guide-modal {
+  z-index: 112;
+}
+.modal-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ctx-help-btn.modal-inline-help-btn {
+  position: static;
+  top: auto;
+  right: auto;
+  width: 32px;
+  height: 32px;
+  font-size: 0.92rem;
+  box-shadow: 0 2px 0 #1c103b;
+}
+#context-help-modal .share-modal-card.ctx-help-card {
+  width: min(880px, 94vw);
+  max-width: 880px;
+}
+.ctx-v16-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.ctx-v16-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 2.5px solid #1c103b;
+  background: #f1f5f9;
+  color: #1c103b;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ctx-v16-tab.active {
+  background: linear-gradient(180deg, #ffe047 0%, #ff9f1c 100%);
+  box-shadow: 0 3px 0 #1c103b;
+}
+.ctx-v16-pane.hidden {
+  display: none;
+}
+.credits-accordion-summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.credits-accordion-summary::after {
+  content: '▶';
+  font-size: 0.72rem;
+  color: #64748b;
+}
+.credits-accordion[open] > .credits-accordion-summary::after {
+  content: '▼';
+}
+.credits-accordion[open] > .credits-list {
+  margin-top: 8px;
+}
+@media (max-width: 819px) {
+  #context-help-modal .share-modal-card.ctx-help-card {
+    width: min(96vw, 540px);
+    max-width: 540px;
+  }
+  .ctx-v16-tab {
+    font-size: 0.72rem;
+    padding: 7px 8px;
+  }
+}
 .whatis-game-mini {
   background: #f5fbff;
   border: 2.5px solid #1c103b;
