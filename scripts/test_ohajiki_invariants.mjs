@@ -205,6 +205,15 @@ function stepGameFrame(game, nowMs) {
         Matter.Body.setVelocity(f, f._pendingPostStepVel);
         f._pendingPostStepVel = null;
       }
+      if (f._pendingBankBoost) {
+        const bSpd = Matter.Body.getSpeed(f);
+        if (bSpd > 0.5) {
+          const targetSpd = Math.max(bSpd, Math.min(f._pendingBankBoost.maxCap, bSpd * f._pendingBankBoost.mult));
+          const sc = targetSpd / bSpd;
+          Matter.Body.setVelocity(f, { x: f.velocity.x * sc, y: f.velocity.y * sc });
+        }
+        f._pendingBankBoost = null;
+      }
       if (typeof f._capReboundSpeed === 'number') {
         const curSpd = Matter.Body.getSpeed(f);
         if (curSpd > f._capReboundSpeed && curSpd > 0.01) {
@@ -1595,6 +1604,62 @@ test('v15.6 CPU 2回連続ターン完全根絶（通常交代・CPU自爆ラウ
   g.updateKoAndRespawnSequence(virtualNowMs);
   assert(g.turn === 'cpu_thinking', `P1がCPUを落とした通常KO後にCPU先攻にならなかった (turn=${g.turn})`);
   g.destroy();
+});
+
+// --- TEST 36 (v15.7): 軽めピンボール再加速×BANK HIT!報酬＆ガイド完全同期（壁破壊両立・防御側非適用） ---
+test('v15.7 軽めピンボール再加速×BANK HIT!報酬＆ガイド完全同期（無傷/ヒビ壁両立・星バンパー・防御側非適用）', () => {
+  // 1) 倍率ルール検証：無傷壁/バンパー(1.06/1.10)、ミニ柱/角ポール(1.04/1.06)、ヒビ壁(1.00)
+  virtualNowMs += 2600;
+  const g = createTestGame(F_POWER, F_WEIGHT, { clearObstacles: true });
+  assert(g.getBankBoostMult('wall_intact', 1) === 1.06 && g.getBankBoostMult('wall_intact', 2) === 1.10, '無傷壁のBANK倍率が不正');
+  assert(g.getBankBoostMult('bumper', 1) === 1.06 && g.getBankBoostMult('bumper', 2) === 1.10, 'バンパーのBANK倍率が不正');
+  assert(g.getBankBoostMult('mini_pillar', 1) === 1.04 && g.getBankBoostMult('corner_post', 2) === 1.06, '柱/角ポールのBANK倍率が不正');
+  assert(g.getBankBoostMult('wall_cracked', 1) === 1.0 && g.getBankBoostMult('wall_cracked', 2) === 1.0, 'ヒビ壁で暴走加速が掛かってしまっている');
+
+  // 2) 無傷壁へのバンクショット：ガイドが isBankBounce=true & bankHitsOpp=true を予測し、実機でも BANK HIT!（SP+4ボーナス＆高ダメージ）が発動！
+  Matter.Body.setPosition(g.p1, { x: CENTER + 180, y: ARENA_Y + 130 });
+  Matter.Body.setPosition(g.p2, { x: CENTER + 160, y: ARENA_Y - 120 });
+  // 右壁(x = CENTER + WALL_RADIUS)の中間(y = ARENA_Y + 5)を狙って1バウンドでp2へ！
+  const aimDx = (CENTER + 415) - g.p1.position.x;
+  const aimDy = (ARENA_Y + 5) - g.p1.position.y;
+  const traj = g.simulateShotTrajectory(g.p1, aimDx, aimDy, 118, false, true);
+  assert(traj.bounced && traj.isBankBounce, `壁反射ショットなのにガイドが isBankBounce を検知できなかった (bounced=${traj.bounced}, hit=${traj.hitLabel})`);
+
+  // 実機発射して壁反射→turnBankBounces >= 1 かつ 敵命中で BANK HIT! ダメージ＆SPボーナスを確認
+  g.turn = 'p1';
+  g.fireFighter(g.p1, aimDx, aimDy, 118);
+  let sawBankBounce = false;
+  let bankHitDmg = 0;
+  let bankSpGain = 0;
+  for (let f = 0; f < 90; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(g, virtualNowMs);
+    if (g.turnBankBounces >= 1) sawBankBounce = true;
+    if (g.comboHits >= 1 && bankHitDmg === 0) {
+      bankHitDmg = g.p2.damage;
+      bankSpGain = g.p1.spGauge;
+    }
+  }
+  assert(sawBankBounce, '無傷壁へのバンクショットで turnBankBounces が加算されなかった');
+  assert(bankHitDmg >= 16, `BANK HIT! の敵ダメージが低すぎる (${bankHitDmg}%)`);
+  assert(bankSpGain >= 10, `BANK HIT! の攻撃側SPボーナス(+4)が加算されていない (sp=${bankSpGain})`);
+
+  // 3) 防御側（吹き飛ばされた相手）が壁に当たっても BANK 再加速は絶対に発動しない！
+  virtualNowMs += 2600;
+  const gDef = createTestGame(F_POWER, F_SPEED, { clearObstacles: true });
+  gDef.turn = 'wait_p2';
+  gDef.activeShotTurnShooter = 'p1';
+  gDef.fighterTouchedDuringTurn = true;
+  Matter.Body.setPosition(gDef.p1, { x: CENTER - 200, y: ARENA_Y });
+  Matter.Body.setPosition(gDef.p2, { x: CENTER + 340, y: ARENA_Y });
+  Matter.Body.setVelocity(gDef.p2, { x: 14, y: 0 });
+  for (let f = 0; f < 25; f++) {
+    virtualNowMs += FIXED_DT;
+    stepGameFrame(gDef, virtualNowMs);
+  }
+  assert(gDef.turnBankBounces === 0, `防御側の壁衝突で turnBankBounces が誤加算された (${gDef.turnBankBounces})`);
+  g.destroy();
+  gDef.destroy();
 });
 
 console.log(`\n結果: ${passed} PASS / ${failed} FAIL`);
