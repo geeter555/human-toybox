@@ -1893,6 +1893,29 @@
       </div>
     </div>
 
+    <!-- マイキャラデッキ：16体満杯時「入れ替えるキャラを選んで上書き」モーダル (#deck-replace-modal) -->
+    <div id="deck-replace-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-replace-title">
+      <div class="share-modal-card deck-replace-card">
+        <div class="share-modal-head">
+          <strong id="deck-replace-title">入れ替えるキャラを選ぼう（最大16体）</strong>
+          <button id="btn-close-deck-replace" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <div id="deck-replace-incoming" class="deck-replace-incoming">
+          <img id="deck-replace-incoming-img" class="deck-replace-incoming-img hidden" alt="新キャラ" draggable="false" />
+          <div class="deck-replace-incoming-copy">
+            <strong id="deck-replace-desc">デッキがいっぱいです。入れ替えるキャラを1体選んでください。</strong>
+            <span id="deck-replace-progress" class="deck-replace-progress">選択中：0 / 1体</span>
+          </div>
+        </div>
+        <div id="deck-replace-grid" class="deck-replace-grid"></div>
+        <button id="btn-deck-replace-fill-only" type="button" class="mini-pill deck-replace-fill-btn hidden">空き枠分だけ追加する</button>
+        <div class="deck-replace-actions">
+          <button id="btn-deck-replace-cancel" type="button" class="mini-pill">キャンセル</button>
+          <button id="btn-deck-replace-confirm" type="button" class="img-btn btn-orange deck-replace-confirm-btn" disabled><span id="deck-replace-confirm-label">入れ替えて保存！</span></button>
+        </div>
+      </div>
+    </div>
+
     <!-- マイキャラデッキ：「キャラをカスタマイズ」統合モーダル (#deck-customize-modal) -->
     <div id="deck-customize-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deck-customize-modal-title">
       <div class="share-modal-card deck-customize-card">

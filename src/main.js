@@ -52,7 +52,7 @@ import {
   loadSavedStylePrefs,
   saveStylePrefs
 } from './cutout.js';
-import { loadSavedDeck, saveDeck, exportDeckAsPack, importPackIntoDeck } from './deck_store.js';
+import { loadSavedDeck, saveDeck, exportDeckAsPack, parsePackFileToFighters, MAX_DECK_SIZE } from './deck_store.js';
 import { P2PRoomManager, loadBlockedList, clearBlockedList } from './p2p_online.js';
 import {
   drawQrToCanvas,
@@ -1483,7 +1483,9 @@ const CANCEL_BTN_IDS = new Set([
   'btn-close-deck-customize',
   'btn-close-deck-confirm',
   'btn-deck-confirm-cancel',
-  'btn-hurt-clear-deck'
+  'btn-hurt-clear-deck',
+  'btn-close-deck-replace',
+  'btn-deck-replace-cancel'
 ]);
 
 // click側で専用SE(confirm/confirm_big/buzz等)を1回だけ鳴らすボタンはpointerdown側のSEを抑止して二重鳴りを完全防止
@@ -1493,7 +1495,9 @@ const SELF_SE_BTN_IDS = new Set([
   'btn-deck-save',
   'btn-deck-revert',
   'btn-detail-delete',
-  'btn-deck-confirm-ok'
+  'btn-deck-confirm-ok',
+  'btn-deck-replace-confirm',
+  'btn-deck-replace-fill-only'
 ]);
 
 function attachSpringButtons() {
@@ -1699,7 +1703,7 @@ const p2p = new P2PRoomManager({
       'share-modal', 'settings-modal', 'guide-modal', 'context-help-modal',
       'ragdoll-layout-editor-modal', 'quit-match-confirm-modal', 'customize-modal',
       'what-is-game-modal', 'selfie-timer-modal', 'fourkoma-modal',
-      'hurt-choice-modal', 'deck-rename-modal', 'deck-customize-modal', 'deck-confirm-modal'
+      'hurt-choice-modal', 'deck-rename-modal', 'deck-customize-modal', 'deck-confirm-modal', 'deck-replace-modal'
     ].forEach((mid) => document.getElementById(mid)?.classList.add('hidden'));
     playMode = 'multi';
     selectedGame = mode;
@@ -4257,6 +4261,183 @@ document.getElementById('btn-deck-confirm-ok')?.addEventListener('click', async 
   if (cb) await cb();
 });
 
+// =========================================================
+// 16体満杯時「入れ替えるキャラを選んで上書き」モーダル (#deck-replace-modal)
+// =========================================================
+let deckReplaceState = null; // { incomingFighters, needCount, freeSlots, selectedIndices: Set<number>, onResolved }
+
+function closeDeckReplaceModal() {
+  deckReplaceState = null;
+  document.getElementById('deck-replace-modal')?.classList.add('hidden');
+}
+
+function renderDeckReplaceModalUI() {
+  const st = deckReplaceState;
+  if (!st) return;
+  const grid = document.getElementById('deck-replace-grid');
+  const progEl = document.getElementById('deck-replace-progress');
+  const confirmBtn = document.getElementById('btn-deck-replace-confirm');
+  const confirmLbl = document.getElementById('deck-replace-confirm-label');
+  const pickedCount = st.selectedIndices.size;
+  const ready = pickedCount === st.needCount;
+
+  if (progEl) {
+    progEl.textContent = `選択中：${pickedCount} / ${st.needCount}体`;
+    progEl.classList.toggle('is-ready', ready);
+  }
+  if (confirmBtn) confirmBtn.disabled = !ready;
+  if (confirmLbl) {
+    confirmLbl.textContent = st.incomingFighters.length === 1
+      ? '入れ替えて保存'
+      : `${st.needCount}体を入替保存`;
+  }
+  if (!grid) return;
+  grid.innerHTML = '';
+  deck.forEach((f, idx) => {
+    const selected = st.selectedIndices.has(idx);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `deck-replace-slot${selected ? ' is-selected' : ''}`;
+    btn.dataset.idx = String(idx);
+    const img = document.createElement('img');
+    img.alt = f.title;
+    img.draggable = false;
+    applyFighterPreview(f, img);
+    const sm = document.createElement('small');
+    sm.textContent = f.title;
+    btn.appendChild(img);
+    btn.appendChild(sm);
+    if (selected) {
+      const badge = document.createElement('span');
+      badge.className = 'replace-check-badge';
+      badge.textContent = '入替';
+      btn.appendChild(badge);
+    }
+    btn.addEventListener('click', () => {
+      if (!deckReplaceState) return;
+      if (deckReplaceState.needCount === 1) {
+        deckReplaceState.selectedIndices.clear();
+        deckReplaceState.selectedIndices.add(idx);
+        playSE('cursor', 0.78);
+      } else if (deckReplaceState.selectedIndices.has(idx)) {
+        deckReplaceState.selectedIndices.delete(idx);
+        playSE('cursor', 0.68);
+      } else if (deckReplaceState.selectedIndices.size < deckReplaceState.needCount) {
+        deckReplaceState.selectedIndices.add(idx);
+        playSE('cursor', 0.78);
+      } else {
+        playSE('buzz', 0.62);
+        showShareToast(`入れ替えるキャラは${deckReplaceState.needCount}体まで選べます（解除してから選び直せます）`);
+        return;
+      }
+      renderDeckReplaceModalUI();
+    });
+    grid.appendChild(btn);
+  });
+}
+
+function openDeckReplaceModal({ incomingFighters = [], onResolved = null }) {
+  const list = incomingFighters.slice(0, MAX_DECK_SIZE);
+  if (!list.length) return;
+  const freeSlots = Math.max(0, MAX_DECK_SIZE - deck.length);
+  const needCount = Math.max(1, Math.min(deck.length, list.length - freeSlots));
+  deckReplaceState = {
+    incomingFighters: list,
+    needCount,
+    freeSlots,
+    selectedIndices: new Set(),
+    onResolved
+  };
+
+  const titleEl = document.getElementById('deck-replace-title');
+  const descEl = document.getElementById('deck-replace-desc');
+  const imgEl = document.getElementById('deck-replace-incoming-img');
+  const fillBtn = document.getElementById('btn-deck-replace-fill-only');
+
+  if (list.length === 1) {
+    const f = list[0];
+    if (titleEl) titleEl.textContent = '入れ替えるキャラを選ぼう（最大16体）';
+    if (descEl) descEl.textContent = `デッキがいっぱいです。新キャラ「${f.title}」と入れ替えるキャラを1体選んでください。`;
+    if (imgEl) {
+      imgEl.classList.remove('hidden');
+      applyFighterPreview(f, imgEl);
+    }
+    if (fillBtn) fillBtn.classList.add('hidden');
+  } else {
+    if (titleEl) titleEl.textContent = 'パック読込：入れ替えるキャラを選ぼう';
+    if (descEl) {
+      descEl.textContent = freeSlots > 0
+        ? `パック${list.length}体を追加すると${needCount}体オーバーします。入れ替える既存キャラを${needCount}体選んでください（残り${freeSlots}体は空き枠へ追加）。`
+        : `デッキが16体満杯です。パック${list.length}体と入れ替える既存キャラを${needCount}体選んでください。`;
+    }
+    if (imgEl) {
+      imgEl.classList.remove('hidden');
+      applyFighterPreview(list[0], imgEl);
+    }
+    if (fillBtn) {
+      fillBtn.classList.toggle('hidden', freeSlots <= 0);
+      fillBtn.textContent = `既存キャラを残して空き枠の${freeSlots}体だけ追加する`;
+    }
+  }
+
+  renderDeckReplaceModalUI();
+  document.getElementById('deck-replace-modal')?.classList.remove('hidden');
+}
+
+document.getElementById('btn-close-deck-replace')?.addEventListener('click', closeDeckReplaceModal);
+document.getElementById('btn-deck-replace-cancel')?.addEventListener('click', closeDeckReplaceModal);
+document.getElementById('deck-replace-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'deck-replace-modal') closeDeckReplaceModal();
+});
+document.getElementById('btn-deck-replace-fill-only')?.addEventListener('click', async () => {
+  const st = deckReplaceState;
+  if (!st || st.freeSlots <= 0) return;
+  const toAdd = st.incomingFighters.slice(0, st.freeSlots);
+  const cb = st.onResolved;
+  closeDeckReplaceModal();
+  for (let i = toAdd.length - 1; i >= 0; i--) {
+    deck.unshift(toAdd[i]);
+  }
+  p1Idx = 0;
+  detailIdx = 0;
+  await saveDeck(deck);
+  playSE('confirm_big', 0.88);
+  if (cb) cb({ mode: 'fill-only', addedCount: toAdd.length, replacedNames: [], firstIdx: 0 });
+});
+document.getElementById('btn-deck-replace-confirm')?.addEventListener('click', async () => {
+  const st = deckReplaceState;
+  if (!st || st.selectedIndices.size !== st.needCount) return;
+  const picked = Array.from(st.selectedIndices).sort((a, b) => a - b);
+  const incoming = st.incomingFighters;
+  const freeSlots = st.freeSlots;
+  const cb = st.onResolved;
+  closeDeckReplaceModal();
+
+  const replacedNames = [];
+  // 1) 選択された既存スロットを新キャラで上書き
+  picked.forEach((slotIdx, i) => {
+    const oldF = deck[slotIdx];
+    if (oldF) {
+      replacedNames.push(oldF.title);
+      deckSavedSnapshots.delete(oldF.id);
+      deckDirtyIds.delete(oldF.id);
+    }
+    deck[slotIdx] = incoming[i];
+  });
+  // 2) パック複数読込で空き枠がある場合は残りの新キャラを先頭へ追加
+  const extraCount = Math.min(freeSlots, Math.max(0, incoming.length - picked.length));
+  for (let j = picked.length + extraCount - 1; j >= picked.length; j--) {
+    deck.unshift(incoming[j]);
+  }
+  const firstIdx = extraCount > 0 ? 0 : picked[0];
+  detailIdx = firstIdx;
+  p1Idx = firstIdx;
+  showingHurtPreview = false;
+  await saveDeck(deck);
+  playSE('confirm_big', 0.88);
+  if (cb) cb({ mode: 'replace', addedCount: picked.length + extraCount, replacedNames, firstIdx });
+});
+
 function renderFullDeckScreen() {
   document.getElementById('btn-deck-return-game')?.classList.toggle('hidden', returnScreenFromDeck !== 'screen-game-prep');
   if (detailIdx >= deck.length) detailIdx = 0;
@@ -5049,14 +5230,49 @@ document.getElementById('btn-detail-delete').addEventListener('click', () => {
 
 document.getElementById('btn-export-deck').addEventListener('click', () => exportDeckAsPack(deck));
 document.getElementById('pack-import-input').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
+  const inputEl = e.target;
+  const file = inputEl.files?.[0];
+  inputEl.value = '';
   if (!file) return;
-  deck = await importPackIntoDeck(file, deck);
-  detailIdx = 0;
-  p1Idx = 0;
-  renderFullDeckScreen();
-  updateLobbyCounts();
-  alert('配布パックのキャラたちをデッキに追加しました！');
+  try {
+    const incoming = await parsePackFileToFighters(file);
+    if (!incoming.length) {
+      playSE('buzz', 0.72);
+      showShareToast('パック内に読み込めるキャラが見つかりませんでした。');
+      return;
+    }
+    const cappedIncoming = incoming.slice(0, MAX_DECK_SIZE);
+    if (deck.length + cappedIncoming.length <= MAX_DECK_SIZE) {
+      for (let i = cappedIncoming.length - 1; i >= 0; i--) {
+        deck.unshift(cappedIncoming[i]);
+      }
+      detailIdx = 0;
+      p1Idx = 0;
+      showingHurtPreview = false;
+      await saveDeck(deck);
+      renderFullDeckScreen();
+      updateLobbyCounts();
+      playSE('confirm_big', 0.88);
+      showShareToast(`配布パックから${cappedIncoming.length}体のキャラをデッキに追加しました！`);
+      return;
+    }
+    openDeckReplaceModal({
+      incomingFighters: cappedIncoming,
+      onResolved: ({ mode, addedCount, replacedNames }) => {
+        renderFullDeckScreen();
+        updateLobbyCounts();
+        if (mode === 'fill-only') {
+          showShareToast(`空き枠へ配布パックから${addedCount}体を追加しました！`);
+        } else {
+          showShareToast(`${replacedNames.length}体と入れ替えて計${addedCount}体をデッキへ読み込みました！`);
+        }
+      }
+    });
+  } catch (err) {
+    console.warn('[PackImport]', err);
+    playSE('buzz', 0.78);
+    showShareToast('パックファイルの読み込みに失敗しました。');
+  }
 });
 
 // =========================================================
@@ -6955,25 +7171,38 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
     finalHurtSource.width = 0; finalHurtSource.height = 0;
   }
 
+  const finishCutoutSaveFlow = () => {
+    if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+    updateLobbyCounts();
+    showScreen(returnScreenFromCutout);
+    if (returnScreenFromCutout === 'screen-game-prep') renderGamePrepScreen();
+    if (returnScreenFromCutout === 'screen-deck') renderFullDeckScreen();
+  };
+
   if (existingIdx >= 0) {
     deck[existingIdx] = created;
     p1Idx = existingIdx;
     detailIdx = existingIdx;
+    await saveDeck(deck);
     showShareToast(`「${created.title}」の変更を上書き保存しました！`);
+    finishCutoutSaveFlow();
+  } else if (deck.length >= MAX_DECK_SIZE) {
+    openDeckReplaceModal({
+      incomingFighters: [created],
+      onResolved: ({ replacedNames }) => {
+        const oldName = replacedNames[0] || '選択キャラ';
+        showShareToast(`「${oldName}」と入れ替えて「${created.title}」を登録しました！`);
+        finishCutoutSaveFlow();
+      }
+    });
   } else {
     deck.unshift(created);
-    if (deck.length > 16) deck.pop();
     p1Idx = 0;
     detailIdx = 0;
+    await saveDeck(deck);
     showShareToast(`「${created.title}」をマイキャラデッキに登録しました！`);
+    finishCutoutSaveFlow();
   }
-  await saveDeck(deck);
-
-  if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
-  updateLobbyCounts();
-  showScreen(returnScreenFromCutout);
-  if (returnScreenFromCutout === 'screen-game-prep') renderGamePrepScreen();
-  if (returnScreenFromCutout === 'screen-deck') renderFullDeckScreen();
 }
 
 document.getElementById('btn-save-fighter').addEventListener('click', () => saveCutoutFighterToDeck(false));
@@ -7239,12 +7468,23 @@ document.getElementById('btn-join-room').addEventListener('click', () => {
 });
 document.getElementById('btn-steal-fighter').addEventListener('click', async () => {
   if (!p2p.remoteFighter || p2p.remoteFighter.allowShare === false) return;
-  deck.unshift(p2p.remoteFighter);
-  if (deck.length > 16) deck.pop();
+  const incoming = p2p.remoteFighter;
+  if (deck.length >= MAX_DECK_SIZE) {
+    openDeckReplaceModal({
+      incomingFighters: [incoming],
+      onResolved: ({ replacedNames }) => {
+        updateLobbyCounts();
+        speakFastBrowserVoice('図鑑にゲット！');
+        showShareToast(`「${replacedNames[0] || '選択キャラ'}」と入れ替えて「${incoming.title}」を保存しました！`);
+      }
+    });
+    return;
+  }
+  deck.unshift(incoming);
   await saveDeck(deck);
   updateLobbyCounts();
   speakFastBrowserVoice('図鑑にゲット！');
-  alert(`「${p2p.remoteFighter.title}」をデッキに保存しました！`);
+  showShareToast(`「${incoming.title}」をデッキに保存しました！`);
 });
 document.getElementById('btn-block-remote').addEventListener('click', () => {
   openDeckConfirmModal({

@@ -168,14 +168,25 @@ export function exportDeckAsPack(deck) {
   }, 1000);
 }
 
-export async function importPackIntoDeck(file, currentDeck) {
+export const MAX_DECK_SIZE = 16;
+
+export async function parsePackFileToFighters(file) {
   const text = await file.text();
   const parsed = JSON.parse(text);
   const incoming = Array.isArray(parsed.fighters) ? parsed.fighters : (parsed.dataUrl ? [parsed] : []);
-  const next = [...currentDeck];
+  const out = [];
   for (const item of incoming) {
-    if (next.length >= 16) break;
-    next.unshift(await deserializeFighter(item));
+    out.push(await deserializeFighter(item));
+  }
+  return out;
+}
+
+export async function importPackIntoDeck(file, currentDeck) {
+  const incoming = await parsePackFileToFighters(file);
+  const next = [...currentDeck];
+  for (const fighter of incoming) {
+    if (next.length >= MAX_DECK_SIZE) break;
+    next.unshift(fighter);
   }
   await saveDeck(next);
   return next;

@@ -1753,3 +1753,164 @@ img.is-loading-preview {
   min-height: 44px;
   white-space: nowrap;
 }
+
+/* =========================================================================
+   v17.10 16体満杯時「入れ替えるキャラを選んで上書き」モーダル (#deck-replace-modal)
+   ========================================================================= */
+#deck-replace-modal { z-index: 105; }
+
+.deck-replace-card {
+  width: min(95vw, 560px);
+  max-height: 90dvh;
+  display: grid;
+  gap: 10px;
+  overflow: hidden;
+}
+.deck-replace-incoming {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff9e6;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+.deck-replace-incoming-img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 2px solid #1c103b;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+.deck-replace-incoming-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.deck-replace-incoming-copy strong {
+  font-size: 0.79rem;
+  font-weight: 900;
+  color: #1c103b;
+  line-height: 1.38;
+}
+.deck-replace-progress {
+  display: inline-block;
+  width: fit-content;
+  background: #eef6ff;
+  border: 2px solid #1c103b;
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #1c103b;
+}
+.deck-replace-progress.is-ready {
+  background: #dcfce7;
+  color: #14532d;
+}
+.deck-replace-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 46dvh;
+  overflow-y: auto;
+  padding: 8px 4px 6px;
+}
+.deck-replace-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 5px;
+  background: #ffffff;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.1s ease;
+  font-family: inherit;
+  min-width: 0;
+}
+.deck-replace-slot:hover {
+  background: #f5fbff;
+}
+.deck-replace-slot.is-selected {
+  background: #ffe4ec;
+  border-color: #e0115f;
+  outline: 2.5px solid #e0115f;
+  outline-offset: -1px;
+  transform: translateY(-2px);
+}
+.deck-replace-slot img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  display: block;
+}
+.deck-replace-slot small {
+  width: 100%;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #1c103b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.deck-replace-slot .replace-check-badge {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  background: #e0115f;
+  color: #ffffff;
+  border: 2px solid #1c103b;
+  border-radius: 999px;
+  font-size: 0.60rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  line-height: 1.15;
+}
+.deck-replace-fill-btn {
+  width: 100%;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+.deck-replace-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: 10px;
+  align-items: center;
+}
+.deck-replace-confirm-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 8px;
+  white-space: nowrap;
+  font-size: clamp(0.74rem, 3.2vw, 0.86rem);
+}
+.deck-replace-confirm-btn:disabled {
+  opacity: 0.42;
+  filter: grayscale(0.45);
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .deck-replace-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .deck-replace-slot img {
+    width: 50px;
+    height: 50px;
+  }
+  .deck-replace-confirm-btn {
+    font-size: clamp(0.72rem, 3.2vw, 0.82rem);
+  }
+}
