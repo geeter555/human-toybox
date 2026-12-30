@@ -4,6 +4,8 @@ import { t } from './i18n.js';
 const ROOM_PREFIX = 'nb2026v2-room-';
 const BLOCKLIST_STORAGE_KEY = 'nb_blocked_users_v35';
 const RELAY_URL_STORAGE_KEY = 'htb_relay_ws_url';
+// Cloudflare Workers Free Plan + SQLite Durable Objects 本番中継URL（WebSocket Hibernation対応）
+export const DEFAULT_RELAY_WS_URL = 'wss://human-toybox-relay.geeter555yon.workers.dev/ws';
 const HEARTBEAT_MS = 25000;
 const RECONNECT_MAX_ATTEMPTS = 3;
 
@@ -23,7 +25,7 @@ function makeClientId() {
 
 /**
  * Cloudflare Workers + Durable Objects WebSocket中継URLを解決
- * 優先順: URL ?relay=ws(s)://... ＞ 環境変数 VITE_RELAY_WS_URL ＞ localStorage ＞ 未設定(null→PeerJSフォールバック)
+ * 優先順: URL ?relay=ws(s)://... ＞ 環境変数 VITE_RELAY_WS_URL ＞ localStorage ＞ 本番既定URL
  */
 export function resolveRelayWsUrl() {
   try {
@@ -42,7 +44,7 @@ export function resolveRelayWsUrl() {
       if (saved && /^wss?:\/\//i.test(saved)) return saved;
     }
   } catch (_) {}
-  return null;
+  return DEFAULT_RELAY_WS_URL;
 }
 
 export function loadBlockedList() {

@@ -546,6 +546,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
 
   const wsClientOk =
     p2pSrc.includes('resolveRelayWsUrl') &&
+    p2pSrc.includes('wss://human-toybox-relay.geeter555yon.workers.dev/ws') &&
     p2pSrc.includes('openWebSocketRelay') &&
     p2pSrc.includes("import('peerjs')") &&
     !p2pSrc.includes("import Peer from 'peerjs'") &&
