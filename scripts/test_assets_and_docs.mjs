@@ -679,10 +679,16 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     !mainJs.includes("const isLocal2P = playMode === 'multi' && !isOnline;") &&
     indexHtml.includes('<strong>オンライン対戦</strong>');
 
+  const no4KomaAndNeutralFrontUi =
+    !/(?:爆笑4コマ|4-Panel Manga)/.test([indexHtml, privacyHtml, guideData, i18nSrc].join('\n')) &&
+    !/(?:配信者セーフモード|配信セーフモード|配信パック保存|友達・視聴者と)/.test(indexHtml) &&
+    indexHtml.includes('キャラパック保存') &&
+    indexHtml.includes('初回シルエット保護');
+
   check(
-    'v20.4/v20.5 オンライン ホスト専権＆シングル/オンライン2本柱統一（同端末2P・旧準備中表記一掃）完備',
-    serverGuardOk && clientProtocolOk && uiAndLogicOk && legacyLocal2PAndComingSoonGone,
-    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}, twoModeClean=${legacyLocal2PAndComingSoonGone}`
+    'v20.4〜v20.6 オンライン ホスト専権・2本柱統一・4コマ整理＆表UI一般向け中立化完備',
+    serverGuardOk && clientProtocolOk && uiAndLogicOk && legacyLocal2PAndComingSoonGone && no4KomaAndNeutralFrontUi,
+    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}, twoModeClean=${legacyLocal2PAndComingSoonGone}, neutralUi=${no4KomaAndNeutralFrontUi}`
   );
 }
 

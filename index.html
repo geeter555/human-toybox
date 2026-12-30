@@ -143,7 +143,7 @@
             </button>
           </div>
         </div>
-        <p class="title-note title-bottom-legal"><a href="/privacy.html" target="_blank">利用規約・配信ガイドライン・プライバシー</a></p>
+        <p class="title-note title-bottom-legal"><a href="/privacy.html" target="_blank">利用規約・プライバシーポリシー</a></p>
       </div>
     </section>
 
@@ -243,14 +243,14 @@
             <i class="gi-icon gi-tab" style="--gi:url('/assets/icons/friends.svg')" aria-hidden="true"></i>
             <div class="tab-txt">
               <strong>オンライン対戦</strong>
-              <small>4桁ルームで友達・視聴者と対戦</small>
+              <small>4桁ルームで離れた友達と対戦</small>
             </div>
           </button>
         </div>
 
         <!-- オンライン対戦選択時のみ開くステータスバー -->
         <div id="multi-subbar" class="multi-subbar hidden">
-          <span id="multi-room-status" class="multi-status-dot">ワンタップ招待リンクや4桁番号で離れた友達・視聴者とオンライン対戦！</span>
+          <span id="multi-room-status" class="multi-status-dot">ワンタップ招待リンクや4桁番号で離れた友達とオンライン対戦！</span>
           <div class="multi-action-btns">
             <button id="btn-lobby-oneclick-room" class="img-btn btn-orange">
               <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/link.svg')" aria-hidden="true"></i>
@@ -655,7 +655,7 @@
     </section>
 
     <!-- =================================================================
-         デッキ一覧（キャラ図鑑・管理・白フチ変更・配信パック共有）画面 (#screen-deck)
+         デッキ一覧（キャラ図鑑・管理・白フチ変更・キャラパック共有）画面 (#screen-deck)
          ================================================================= -->
     <section id="screen-deck" class="screen">
       <header class="top-bar deck-top-bar">
@@ -672,11 +672,11 @@
       <div class="deck-manager-layout">
         <!-- 左：全キャラ一覧グリッド -->
         <div class="card-panel has-ctx-help">
-          <button type="button" class="ctx-help-btn" data-help-topic="deck_pack" title="配信パック保存・読込の使い方を見る" aria-label="配信パックのヘルプ">?</button>
+          <button type="button" class="ctx-help-btn" data-help-topic="deck_pack" title="キャラパック保存・読込の使い方を見る" aria-label="キャラパックのヘルプ">?</button>
           <div class="deck-panel-head">
             <strong>登録済みキャラ（最大16体）</strong>
             <div class="pack-mini-btns">
-              <button id="btn-export-deck" class="mini-pill">配信パック保存</button>
+              <button id="btn-export-deck" class="mini-pill">キャラパック保存</button>
               <label class="mini-pill" style="cursor:pointer;">
                 <input type="file" id="pack-import-input" accept=".json" hidden />
                 <span>パック読込</span>
@@ -1228,18 +1228,10 @@
 
       <div class="online-single-wrap card-panel has-ctx-help">
         <button type="button" class="ctx-help-btn" data-help-topic="online" title="オンライン対戦ルームの使い方を見る" aria-label="オンライン対戦ヘルプ">?</button>
-        <h3>離れた友達・視聴者とワンタップ招待でオンライン対戦！</h3>
+        <h3>離れた友達とワンタップ招待でオンライン対戦！</h3>
 
         <div class="stream-consent-banner">
-          <strong>ルーム参加・配信同意：</strong>オンラインルームではあなたのキャラ画像・ネーム・一言セリフが相手の画面に表示され、実況配信やSNS記念画像に映る場合があります（<a href="/privacy.html" target="_blank">利用規約・画像ガイドライン</a>）。
-        </div>
-
-        <div class="streamer-safe-bar">
-          <div class="safe-bar-left">
-            <strong>配信者セーフモード（初回シルエット保護）</strong>
-            <small>初期ON：合流した相手を最初は安全な「？シルエット」で保護表示し、手元確認→ワンタップで実写解禁できます！</small>
-          </div>
-          <button id="btn-toggle-safe-mode" class="mini-pill">セーフモード: ON (保護中)</button>
+          <strong>ご利用にあたって：</strong>オンライン対戦ではキャラ画像・名前・セリフが相手の画面に表示されます（<a href="/privacy.html" target="_blank">利用規約・画像ガイドライン</a>）。
         </div>
 
         <div class="room-box">
@@ -1670,7 +1662,7 @@
           </div>
         </div>
 
-        <!-- ② 表示・操作・配信セーフ設定（2列グリッドで右ボタン完全整列！） -->
+        <!-- ② 表示・操作・初回シルエット保護設定（2列グリッドで右ボタン完全整列！） -->
         <div class="settings-group settings-toggle-list">
           <div class="settings-group-head">
             <span>表示・サポート・安全設定</span>
@@ -1705,8 +1697,8 @@
           </div>
           <div class="settings-inline-toggle">
             <div class="settings-toggle-copy">
-              <strong>配信セーフモード</strong>
-              <small>相手の写真をシルエット保護</small>
+              <strong>初回シルエット保護</strong>
+              <small>初見の相手キャラをシルエット表示</small>
             </div>
             <button id="btn-settings-safemode" class="mini-pill settings-toggle-btn">OFF</button>
           </div>
@@ -2186,8 +2178,8 @@
               <p>478点AI顔隠しをピクセル焼き込み！写真は外部サーバー送信ゼロで安心。</p>
             </div>
             <div class="whatis-point-card is-pink">
-              <strong>変顔・スタンプ・爆笑4コマ</strong>
-              <p>顔だけ変顔切替や対戦スタンプ、決着後の勝敗カード＆爆笑4コマ保存に対応！</p>
+              <strong>変顔・スタンプ・勝敗カード</strong>
+              <p>顔だけ変顔切替や対戦スタンプ、決着後の勝敗カード画像保存に対応！</p>
             </div>
           </div>
         </div>
@@ -2213,23 +2205,6 @@
             <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/book.svg')" aria-hidden="true"></i>
             <span>遊び方ガイド全体を見る</span>
           </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 爆笑4コマハイライト・プレビュー＆シェアモーダル (#fourkoma-modal) -->
-    <div id="fourkoma-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fourkoma-modal-title">
-      <div class="share-modal-card fourkoma-modal-card">
-        <div class="share-modal-head">
-          <strong id="fourkoma-modal-title">試合の爆笑4コマハイライト</strong>
-          <button id="btn-close-fourkoma-modal" class="mini-pill danger-pill">閉じる ✕</button>
-        </div>
-        <div class="fourkoma-preview-wrap">
-          <img id="fourkoma-preview-img" class="fourkoma-preview-img" alt="爆笑4コマハイライト画像" />
-        </div>
-        <div class="fourkoma-action-row">
-          <button id="btn-fourkoma-share" type="button" class="img-btn btn-orange"><span>シェアする</span></button>
-          <button id="btn-fourkoma-download" type="button" class="img-btn btn-green"><span>画像を保存</span></button>
         </div>
       </div>
     </div>

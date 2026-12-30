@@ -1937,8 +1937,8 @@ const p2p = new P2PRoomManager({
           `Waiting in Room [${p2p.roomCode}]! Share the invite link!`
         )
         : t(
-          'ワンタップ招待リンクや4桁番号で離れた友達・視聴者とオンライン対戦！',
-          'Battle friends & viewers online with a 1-tap invite link or 4-digit room!'
+          'ワンタップ招待リンクや4桁番号で離れた友達とオンライン対戦！',
+          'Battle friends online with a 1-tap invite link or 4-digit room!'
         );
   },
   onRoomCodeReady: () => {
@@ -2134,9 +2134,9 @@ document.querySelectorAll('.gp-course-btn').forEach((btn) => {
   });
 });
 
-document.getElementById('btn-toggle-safe-mode').addEventListener('click', () => {
+document.getElementById('btn-toggle-safe-mode')?.addEventListener('click', () => {
   setStreamerSafeMode(!streamerSafeMode);
-  showShareToast(streamerSafeMode ? '🛡️ 配信者セーフモードをONにしました（相手をシルエット保護）' : '配信者セーフモードをOFFにしました');
+  showShareToast(streamerSafeMode ? t('初回シルエット保護をONにしました', 'First-Join Silhouette Protection ON') : t('初回シルエット保護をOFFにしました', 'First-Join Silhouette Protection OFF'));
 });
 document.getElementById('btn-settings-safemode').addEventListener('click', () => {
   setStreamerSafeMode(!streamerSafeMode);
@@ -2896,12 +2896,12 @@ function buildContextHelpTopic(topicKey) {
   if (topicKey === 'deck_pack') {
     activeCtxGuideCatId = 'customize';
     return {
-      title: '配信パック保存・読み込み',
+      title: 'キャラパック保存・読み込み',
       html: `<div class="guide-v16-detail">
         <h3 class="guide-v16-pop-headline">登録キャラ一式をワンタップで引越し＆共有!!</h3>
-        <div class="guide-v16-figure"><img src="/assets/guide/ref_deck_poses.jpg" alt="マイキャラデッキと配信パックボタン" loading="eager" /></div>
+        <div class="guide-v16-figure"><img src="/assets/guide/ref_deck_poses.jpg" alt="マイキャラデッキとキャラパックボタン" loading="eager" /></div>
         <div class="ctx-flow-diagram">
-          <span class="ctx-flow-step">① 配信パック保存<small>.json書き出し</small></span>
+          <span class="ctx-flow-step">① キャラパック保存<small>.json書き出し</small></span>
           <span class="ctx-flow-arrow">→</span>
           <span class="ctx-flow-step">② ファイル送信<small>LINE / Discord等</small></span>
           <span class="ctx-flow-arrow">→</span>
@@ -2993,12 +2993,12 @@ function buildContextHelpTopic(topicKey) {
     activeCtxGuideCatId = 'safety';
     const { cat, topic } = findGuideTopic('safety', 'safe_privacy');
     return {
-      title: 'オンライン対戦・ホスト権限・セーフモード',
+      title: 'オンライン対戦・安全機能',
       html: `<div class="guide-v16-detail">
         <div class="guide-v16-cards">
-          <div class="guide-v16-card tone-purple"><strong>4桁ルーム＆ワンタップ0秒合流</strong><p>ホスト（1P）がルームを作って招待リンク・QRコード・4桁番号を共有するだけで、ログイン不要で離れた友達や視聴者と全5種目のオンライン対戦ができます。</p></div>
+          <div class="guide-v16-card tone-purple"><strong>4桁ルーム＆ワンタップ0秒合流</strong><p>ホスト（1P）がルームを作って招待リンク・QRコード・4桁番号を共有するだけで、ログイン不要で離れた友達と全5種目のオンライン対戦ができます。</p></div>
           <div class="guide-v16-card tone-sky"><strong>ホスト（1P）専権＆ゲスト（2P）準備OK</strong><p>種目・ルール選択とバトル開始は部屋を作ったホスト（1P）のみが行えます。ゲスト（2P）はホストの設定をリアルタイムで見ながらキャラを選び、「準備OK！」ボタンを押して待機します。</p></div>
-          <div class="guide-v16-card tone-slate"><strong>配信・画像ガイドライン</strong><p>オンライン時はあなたのキャラ画像・名前・セリフが相手画面へ表示されます。初回合流は安全な「？シルエット保護」が標準ONです（利用規約遵守）。</p></div>
+          <div class="guide-v16-card tone-slate"><strong>初回シルエット保護（設定でON/OFF）</strong><p>合流直後は相手キャラを安全な「？シルエット」で表示します（設定画面からON/OFF切替可）。確認後にワンタップで実写表示へ切り替えられます。</p></div>
         </div>
         ${renderGuideTopicBodyHtml(topic, cat?.accent || '#10b981', false)}
       </div>`
@@ -8541,9 +8541,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     onRagdollSpState: (ragSp) => {
       syncRagdollSpBtnUI(ragSp);
     },
-    onHighlight: (kind, caption, intensity = 1) => {
-      fourKomaRecorder.capture(canvas, kind, caption, intensity);
-    },
+    onHighlight: () => {},
     onFinish: (_rawTitle, didWin) => {
       if (fourKomaPeriodicTimer) {
         clearInterval(fourKomaPeriodicTimer);
@@ -8624,12 +8622,6 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         syncSafeModeUI();
         updateToyboxWaitingRoomUI();
       }
-
-      // Finalize 4-koma panels right at match end
-      fourKomaRecorder.ensureAllPanelsFilled(
-        canvas,
-        finalWin ? `④ 決着!! ${p1DisplayName} の勝利！` : `④ 決着!! ${p2DisplayName} の勝利！`
-      );
 
       // Update personal bests & streak
       const recRes = recordMatchOutcome(stageMode, finalWin, {
@@ -8803,12 +8795,6 @@ function startReadyGoSequence(stageMode) {
       : '<div class="ready-cutin-card is-fight"><span>GO!!</span></div>';
     playSE('gong_start', 0.94);
     gsap.fromTo(cutin, { scale: 1.32, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.28, ease: 'back.out(1.8)' });
-
-    const goAt = performance.now();
-    fourKomaPeriodicTimer = setInterval(() => {
-      if (!activeGame || battleModalPaused) return;
-      fourKomaRecorder.capturePeriodicIfNeeded(canvas, performance.now() - goAt);
-    }, 1000);
   }, readyDelayMs);
 
   readyPausableTimers.setTimeout(() => {
