@@ -12,9 +12,13 @@ const ALLOWED_RELAY_TYPES = new Set([
   'hello_fighter',
   'update_name',
   'lobby_poke',
+  'sync_lobby_state',
+  'guest_ready',
   'start_match',
   'game_action'
 ]);
+const HOST_ONLY_RELAY_TYPES = new Set(['start_match', 'sync_lobby_state']);
+const GUEST_ONLY_RELAY_TYPES = new Set(['guest_ready']);
 const RATE_WINDOW_MS = 1000;
 const RATE_MAX_MSGS = 45;
 
@@ -196,6 +200,8 @@ export class RoomRelayDO extends DurableObject {
     let senderMeta = null;
     try { senderMeta = ws.deserializeAttachment(); } catch (_) {}
     if (!senderMeta || (senderMeta.role !== 'host' && senderMeta.role !== 'guest')) return;
+    if (HOST_ONLY_RELAY_TYPES.has(msg.type) && senderMeta.role !== 'host') return;
+    if (GUEST_ONLY_RELAY_TYPES.has(msg.type) && senderMeta.role !== 'guest') return;
 
     const envelope = JSON.stringify({
       ...msg,

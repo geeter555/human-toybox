@@ -201,7 +201,16 @@ export class P2PRoomManager {
       this.cb.onRemoteNameChanged?.(this.remotePlayerName);
     } else if (msg.type === 'lobby_poke') {
       this.cb.onRemotePoke?.(msg.text || '', msg.icon || '🔥');
+    } else if (msg.type === 'sync_lobby_state') {
+      if (this.role !== 'guest') return;
+      if (msg.state && typeof msg.state === 'object') {
+        this.cb.onRemoteLobbyState?.(msg.state);
+      }
+    } else if (msg.type === 'guest_ready') {
+      if (this.role !== 'host') return;
+      this.cb.onRemoteGuestReady?.(Boolean(msg.ready));
     } else if (msg.type === 'start_match') {
+      if (this.role !== 'guest') return;
       const resolvedSizeMode = (msg.sizeMode === 'mini' || msg.sizeMode === 'big' || msg.sizeMode === 'normal')
         ? msg.sizeMode
         : (msg.bigEveryone ? 'big' : 'normal');
@@ -564,7 +573,18 @@ export class P2PRoomManager {
     });
   }
 
+  sendLobbyState(state) {
+    if (this.role !== 'host' || !state || typeof state !== 'object') return;
+    this.sendRaw({ type: 'sync_lobby_state', state });
+  }
+
+  sendGuestReady(ready) {
+    if (this.role !== 'guest') return;
+    this.sendRaw({ type: 'guest_ready', ready: Boolean(ready) });
+  }
+
   sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = false, chaosMode = 'standard', gpCourse = '3', stageTheme = 'standard', sizeMode = 'normal', extraRules = null) {
+    if (this.role !== 'host') return;
     const resolvedSize = (sizeMode === 'mini' || sizeMode === 'big') ? sizeMode : 'normal';
     this.sendRaw({
       type: 'start_match',

@@ -14,9 +14,13 @@ const ALLOWED_RELAY_TYPES = new Set([
   'hello_fighter',
   'update_name',
   'lobby_poke',
+  'sync_lobby_state',
+  'guest_ready',
   'start_match',
   'game_action'
 ]);
+const HOST_ONLY_RELAY_TYPES = new Set(['start_match', 'sync_lobby_state']);
+const GUEST_ONLY_RELAY_TYPES = new Set(['guest_ready']);
 
 // Minimal RFC 6455 text/close frame encoder & decoder
 function encodeWsFrame(payloadBuf, opcode = 0x1) {
@@ -248,6 +252,8 @@ server.on('upgrade', (req, socket) => {
         return;
       }
       if (!ALLOWED_RELAY_TYPES.has(msg.type)) return;
+      if (HOST_ONLY_RELAY_TYPES.has(msg.type) && role !== 'host') return;
+      if (GUEST_ONLY_RELAY_TYPES.has(msg.type) && role !== 'guest') return;
       const target = room[otherRole];
       if (target) {
         sendJson(target.socket, { ...msg, _fromRole: role, _fromClientId: clientId });

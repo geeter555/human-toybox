@@ -114,6 +114,8 @@ let lastFourKomaCanvas = null;
 let fourKomaPeriodicTimer = null;
 let matchStartedAt = 0;
 let lastLaunchWasRematch = false;
+let onlineGuestReady = false;
+let suppressLobbyStateBroadcast = false;
 const NEXT_GAME_CYCLE = ['ohajiki', 'bridge', 'ragdoll', 'wallhole', 'findclone'];
 
 // Mario Party Style Game Definitions（全種目用ビジュアル図解SVG）
@@ -1194,6 +1196,196 @@ function syncRuleButtonsUI() {
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
+  syncOnlineRoleControlsUI();
+  if (!suppressLobbyStateBroadcast && isOnlineHost()) {
+    broadcastHostLobbyState();
+  }
+}
+
+function isOnlineHost() {
+  return Boolean(playMode === 'multi' && p2p?.isOnline() && p2p.role === 'host');
+}
+
+function isOnlineGuest() {
+  return Boolean(playMode === 'multi' && p2p?.isOnline() && p2p.role === 'guest');
+}
+
+function buildCurrentLobbyStatePayload(screenHint = null) {
+  const activeScreen = screenHint || (
+    document.getElementById('screen-game-prep')?.classList.contains('active')
+      ? 'prep'
+      : document.getElementById('screen-online')?.classList.contains('active')
+        ? 'online'
+        : 'lobby'
+  );
+  return {
+    screen: activeScreen,
+    selectedGame,
+    ohajikiTargetWins,
+    ohajikiGimmickDensity,
+    ohajikiStageTheme,
+    ohajikiSizeMode,
+    gpCourseMode,
+    ragdollTargetWins,
+    ragdollStageMode,
+    bridgeStageMode,
+    bridgeSizeMode,
+    bridgeWindMode,
+    bridgeTurnSec,
+    wallholeWalls,
+    wallholeCourse,
+    wallholeLives,
+    findcloneTargetWins
+  };
+}
+
+function broadcastHostLobbyState(screenHint = null) {
+  if (!isOnlineHost()) return;
+  p2p.sendLobbyState(buildCurrentLobbyStatePayload(screenHint));
+}
+
+const GUEST_LOCKED_RULE_SELECTOR = [
+  '#btn-tier-normal',
+  '.gp-course-btn',
+  '.win-opt-btn',
+  '.density-opt-btn',
+  '.stage-opt-btn',
+  '.bigmode-opt-btn',
+  '#btn-bridge-reset-std',
+  '.bridge-stage-opt',
+  '.bridge-size-opt',
+  '.bridge-wind-opt',
+  '.bridge-time-opt',
+  '#btn-ragdoll-reset-std',
+  '.rag-wins-opt',
+  '.rag-stage-opt',
+  '#btn-wallhole-reset-std',
+  '.wh-course-opt',
+  '.wh-lives-opt',
+  '#btn-findclone-reset-std',
+  '.fc-wins-opt'
+].join(', ');
+
+function syncOnlineRoleControlsUI() {
+  const guest = isOnlineGuest();
+  const host = isOnlineHost();
+  const rulePanel = document.querySelector('#screen-game-prep .mp-rule-panel');
+  const readonlyBanner = document.getElementById('prep-rule-readonly-banner');
+  const readyPill = document.getElementById('prep-online-ready-pill');
+  const launchBtn = document.getElementById('btn-launch-match');
+  const launchTxt = document.getElementById('btn-launch-match-txt');
+  const mobBtn = document.getElementById('btn-launch-match-mobile');
+  const mobTxt = document.getElementById('btn-launch-match-mobile-txt');
+  const lobbyGrid = document.querySelector('.lobby-games-grid');
+
+  if (rulePanel) {
+    rulePanel.classList.toggle('is-guest-readonly', guest);
+    rulePanel.querySelectorAll(GUEST_LOCKED_RULE_SELECTOR).forEach((btn) => {
+      btn.disabled = guest;
+    });
+  }
+  if (readonlyBanner) {
+    readonlyBanner.classList.toggle('hidden', !guest);
+    readonlyBanner.textContent = t(
+      'ホスト（1P）が種目・ルールを設定中（閲覧専用）',
+      'Host (1P) controls game & rules (View Only)'
+    );
+  }
+  if (lobbyGrid) {
+    lobbyGrid.classList.toggle('is-guest-locked', guest);
+  }
+
+  if (readyPill) {
+    if (host) {
+      readyPill.classList.remove('hidden');
+      readyPill.classList.toggle('is-ready', onlineGuestReady);
+      readyPill.textContent = onlineGuestReady
+        ? t('相手（2P）が準備OK!! いつでもバトル開始できます', 'Opponent (2P) is READY!! Start anytime!')
+        : t('相手（2P）がキャラ選択中…（このまま開始もOK）', 'Opponent (2P) is picking a fighter... (You can start anytime)');
+    } else if (guest) {
+      readyPill.classList.remove('hidden');
+      readyPill.classList.toggle('is-ready', onlineGuestReady);
+      readyPill.textContent = onlineGuestReady
+        ? t('準備OK!! ホスト（1P）の開始を待っています…', 'READY!! Waiting for Host (1P) to start...')
+        : t('キャラを選んで「準備OK！」を押してホストを待とう', 'Pick your fighter and tap READY! for the Host');
+    } else {
+      readyPill.classList.add('hidden');
+      readyPill.classList.remove('is-ready');
+    }
+  }
+
+  const syncLaunchBtn = (btn, txtEl, isMobile) => {
+    if (!btn || !txtEl) return;
+    if (guest) {
+      btn.classList.toggle('btn-green', onlineGuestReady);
+      btn.classList.toggle('btn-orange', !onlineGuestReady);
+      txtEl.textContent = onlineGuestReady
+        ? t('準備OK!!（解除する）', 'READY!! (Cancel)')
+        : t('準備OK！にする', 'READY!');
+    } else {
+      btn.classList.remove('btn-green');
+      btn.classList.add('btn-orange');
+      txtEl.textContent = isMobile
+        ? t('この設定でバトル開始！', 'START BATTLE!')
+        : t('バトル開始！', 'START BATTLE!');
+    }
+  };
+  syncLaunchBtn(launchBtn, launchTxt, false);
+  syncLaunchBtn(mobBtn, mobTxt, true);
+
+  const koWaitNote = document.getElementById('ko-guest-wait-note');
+  if (koWaitNote) {
+    koWaitNote.textContent = t('ホスト（1P）の次の操作を待っています…', 'Waiting for Host (1P)...');
+    koWaitNote.classList.toggle('hidden', !guest);
+  }
+}
+
+function applyRemoteLobbyState(st) {
+  if (!st || typeof st !== 'object' || !isOnlineGuest()) return;
+  const prevGame = selectedGame;
+  if (st.selectedGame && GAME_INFO[st.selectedGame]) {
+    selectedGame = st.selectedGame;
+  }
+  if (st.ohajikiTargetWins) ohajikiTargetWins = Math.max(1, Math.min(5, Number(st.ohajikiTargetWins) || 3));
+  if (st.ohajikiGimmickDensity && GIMMICK_PRESETS[st.ohajikiGimmickDensity]) ohajikiGimmickDensity = st.ohajikiGimmickDensity;
+  if (st.ohajikiStageTheme) ohajikiStageTheme = (st.ohajikiStageTheme === 'ice' || st.ohajikiStageTheme === 'stone') ? st.ohajikiStageTheme : 'standard';
+  if (st.ohajikiSizeMode) ohajikiSizeMode = (st.ohajikiSizeMode === 'mini' || st.ohajikiSizeMode === 'big') ? st.ohajikiSizeMode : 'normal';
+  if (st.gpCourseMode === '3' || st.gpCourseMode === '5') gpCourseMode = st.gpCourseMode;
+  if (st.ragdollTargetWins) ragdollTargetWins = Math.max(1, Math.min(3, Number(st.ragdollTargetWins) || 2));
+  if (st.ragdollStageMode) ragdollStageMode = st.ragdollStageMode === 'ice' ? 'ice' : 'standard';
+  if (st.bridgeStageMode) bridgeStageMode = ['narrow', 'seesaw'].includes(st.bridgeStageMode) ? st.bridgeStageMode : 'standard';
+  if (st.bridgeSizeMode) bridgeSizeMode = ['mini', 'big'].includes(st.bridgeSizeMode) ? st.bridgeSizeMode : 'normal';
+  if (st.bridgeWindMode) bridgeWindMode = ['late', 'always'].includes(st.bridgeWindMode) ? st.bridgeWindMode : 'off';
+  if (st.bridgeTurnSec !== undefined) bridgeTurnSec = [0, 20, 30].includes(Number(st.bridgeTurnSec)) ? Number(st.bridgeTurnSec) : 20;
+  if (st.wallholeWalls) wallholeWalls = Math.max(4, Math.min(8, Number(st.wallholeWalls) || 6));
+  if (st.wallholeCourse) wallholeCourse = ['silhouette', 'action'].includes(st.wallholeCourse) ? st.wallholeCourse : 'mix';
+  if (st.wallholeLives) wallholeLives = [1, 3, 5].includes(Number(st.wallholeLives)) ? Number(st.wallholeLives) : 3;
+  if (st.findcloneTargetWins) findcloneTargetWins = Math.max(2, Math.min(5, Number(st.findcloneTargetWins) || 3));
+
+  if (prevGame !== selectedGame && onlineGuestReady) {
+    onlineGuestReady = false;
+    p2p.sendGuestReady(false);
+  }
+
+  suppressLobbyStateBroadcast = true;
+  try {
+    const inPassiveScreen =
+      document.getElementById('screen-lobby')?.classList.contains('active') ||
+      document.getElementById('screen-online')?.classList.contains('active') ||
+      document.getElementById('screen-game-prep')?.classList.contains('active');
+    if (st.screen === 'prep' && inPassiveScreen) {
+      if (!document.getElementById('screen-game-prep')?.classList.contains('active')) {
+        showScreen('screen-game-prep');
+      }
+      renderGamePrepScreen();
+    } else if (document.getElementById('screen-game-prep')?.classList.contains('active')) {
+      renderGamePrepScreen();
+    } else {
+      syncRuleButtonsUI();
+    }
+  } finally {
+    suppressLobbyStateBroadcast = false;
+  }
 }
 
 function syncSettingsModalUI() {
@@ -1267,8 +1459,19 @@ function syncSafeModeUI() {
     if (!isMaskedNow && peekThumb) peekThumb.classList.add('hidden');
     if (noteEl && rf) {
       noteEl.textContent = isMaskedNow
-        ? '🛡️ セーフモード保護中：現在は安全な「？シルエット」で表示中です（このまま対戦も可能！）'
-        : 'オンライン合流完了！ロビーまたは遊び画面からスタートすると同時に対戦が始まります';
+        ? t(
+          '🛡️ セーフモード保護中：現在は安全な「？シルエット」で表示中です（このまま対戦も可能！）',
+          '🛡️ Safe Mode ON: opponent shown as safe silhouette (you can battle as-is!)'
+        )
+        : p2p.role === 'guest'
+          ? t(
+            'オンライン合流完了！ホスト（1P）が種目・ルールを選びます。準備画面でキャラを選んで待とう！',
+            'Connected! Host (1P) picks game & rules — choose your fighter and tap READY!'
+          )
+          : t(
+            'オンライン合流完了！ロビーまたは準備画面から種目・ルールを選んでスタートできます',
+            'Connected! Pick any game & rules from Lobby or Prep to start together!'
+          );
     }
   }
   if (rf) {
@@ -1715,10 +1918,24 @@ const p2p = new P2PRoomManager({
     document.getElementById('p2p-status-box').textContent = msg;
     syncOnlineShareLabels();
     document.getElementById('multi-room-status').textContent = p2p.isOnline()
-      ? `オンライン合流完了！（ルーム ${p2p.roomCode} / 相手: ${p2p.remoteFighter?.title || '接続済'}）`
+      ? (p2p.role === 'guest'
+        ? t(
+          `オンライン合流完了！（ルーム ${p2p.roomCode} / ホスト1Pが種目を選択します）`,
+          `Connected! (Room ${p2p.roomCode} / Host 1P picks the game)`
+        )
+        : t(
+          `オンライン合流完了！（ルーム ${p2p.roomCode} / 相手: ${p2p.remoteFighter?.title || '接続済'}）`,
+          `Connected! (Room ${p2p.roomCode} / Rival: ${p2p.remoteFighter?.title || 'Online'})`
+        ))
       : p2p.roomCode
-        ? `ルーム【${p2p.roomCode}】待機中！招待リンクを友達に送ろう`
-        : 'マルチ設定：ワンボタン招待リンクで友達が0秒で自動合流！';
+        ? t(
+          `ルーム【${p2p.roomCode}】待機中！招待リンクを友達に送ろう`,
+          `Waiting in Room [${p2p.roomCode}]! Share the invite link!`
+        )
+        : t(
+          'マルチ設定：ワンボタン招待リンクで友達が0秒で自動合流！',
+          'Multi: 1-tap invite link for instant 4-digit online rooms!'
+        );
   },
   onRoomCodeReady: () => {
     syncOnlineShareLabels();
@@ -1732,6 +1949,7 @@ const p2p = new P2PRoomManager({
     document.getElementById('remote-fighter-name').textContent = `${dispName}（${rf.title}）`;
     document.getElementById('btn-steal-fighter').style.display = rf.allowShare !== false ? 'inline-block' : 'none';
     document.getElementById('multi-room-status').textContent = `オンライン合流完了！（相手: ${dispName} / ${rf.title}）`;
+    onlineGuestReady = false;
     document.getElementById('share-modal').classList.add('hidden');
     trackAnalyticsEvent('online_room_action', { action: 'matched', lang: getLang() });
     syncSafeModeUI();
@@ -1743,6 +1961,20 @@ const p2p = new P2PRoomManager({
         : `${dispName}（${rf.title}）がルームに合流しました！`
     );
     renderGamePrepScreen();
+    if (isOnlineHost()) {
+      broadcastHostLobbyState();
+    }
+  },
+  onRemoteLobbyState: (st) => {
+    applyRemoteLobbyState(st);
+  },
+  onRemoteGuestReady: (ready) => {
+    onlineGuestReady = Boolean(ready);
+    syncOnlineRoleControlsUI();
+    if (onlineGuestReady) {
+      playSE('pop', 0.78);
+      showShareToast(t('相手（2P）が準備OKになりました！', 'Opponent (2P) is READY!'));
+    }
   },
   onRemotePoke: (text, icon) => {
     const p2Act = document.getElementById('toybox-p2-actor');
@@ -1796,12 +2028,16 @@ const p2p = new P2PRoomManager({
       findcloneCrowd = 'normal';
     }
     if (remoteSeed) currentMatchSeed = Number(remoteSeed) || 123456;
-    syncRuleButtonsUI();
+    onlineGuestReady = false;
+    suppressLobbyStateBroadcast = true;
+    try { syncRuleButtonsUI(); } finally { suppressLobbyStateBroadcast = false; }
     startModeOrGP(mode, true, currentMatchSeed);
   },
   onDisconnected: () => {
+    onlineGuestReady = false;
     document.getElementById('remote-fighter-box').classList.add('hidden');
     syncOnlineShareLabels();
+    syncOnlineRoleControlsUI();
     renderGamePrepScreen();
   }
 });
@@ -1874,6 +2110,7 @@ document.getElementById('btn-settings-colorblind')?.addEventListener('click', ()
 
 
 document.getElementById('btn-tier-normal')?.addEventListener('click', () => {
+  if (isOnlineGuest()) return;
   // 「ふつうに遊ぶ」を押すたびに標準仕様ルール（★3勝 / 標準土俵 / 通常サイズ / 罠8個）へリセット！
   ohajikiStyleTier = 'normal';
   ohajikiChaosMode = 'standard';
@@ -1887,6 +2124,7 @@ document.getElementById('btn-tier-normal')?.addEventListener('click', () => {
 
 document.querySelectorAll('.gp-course-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     gpCourseMode = btn.dataset.gpcourse === '5' ? '5' : '3';
     syncRuleButtonsUI();
   });
@@ -2979,10 +3217,27 @@ document.querySelectorAll('.lobby-game-card').forEach((card) => {
     if (hint) setLobbyDogSpeech(hint);
   });
   card.addEventListener('click', () => {
+    if (isOnlineGuest()) {
+      playSE('pop', 0.72);
+      showScreen('screen-game-prep');
+      renderGamePrepScreen();
+      showShareToast(t(
+        'ホスト（1P）が種目・ルールを選びます！準備画面でキャラを選んで待とう',
+        'Host (1P) selects the game & rules! Pick your fighter on the prep screen.'
+      ));
+      return;
+    }
+    const prevGame = selectedGame;
     selectedGame = card.dataset.game;
     editingSlot = 'p1';
+    if (isOnlineHost() && prevGame !== selectedGame) {
+      onlineGuestReady = false;
+    }
     showScreen('screen-game-prep');
     renderGamePrepScreen();
+    if (isOnlineHost()) {
+      broadcastHostLobbyState('prep');
+    }
   });
 });
 
@@ -3575,6 +3830,7 @@ document.getElementById('btn-stamps-reset').addEventListener('click', () => {
 // =========================================================
 document.querySelectorAll('.win-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     ohajikiTargetWins = Math.max(1, Math.min(5, Number(btn.dataset.wins) || 3));
     syncRuleButtonsUI();
   });
@@ -3582,6 +3838,7 @@ document.querySelectorAll('.win-opt-btn').forEach((btn) => {
 
 document.querySelectorAll('.density-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const d = btn.dataset.density;
     if (!GIMMICK_PRESETS[d]) return;
     ohajikiGimmickDensity = d;
@@ -3591,6 +3848,7 @@ document.querySelectorAll('.density-opt-btn').forEach((btn) => {
 
 document.querySelectorAll('.stage-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const st = btn.dataset.stage;
     ohajikiStageTheme = (st === 'ice' || st === 'stone') ? st : 'standard';
     syncRuleButtonsUI();
@@ -3599,6 +3857,7 @@ document.querySelectorAll('.stage-opt-btn').forEach((btn) => {
 
 document.querySelectorAll('.bigmode-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const sz = btn.dataset.sizemode;
     ohajikiSizeMode = (sz === 'mini' || sz === 'big') ? sz : 'normal';
     syncRuleButtonsUI();
@@ -3616,6 +3875,7 @@ document.querySelectorAll('.cpu-diff-opt-btn').forEach((btn) => {
 
 // タワーバトルルール選択イベント
 document.getElementById('btn-bridge-reset-std')?.addEventListener('click', () => {
+  if (isOnlineGuest()) return;
   bridgeStageMode = 'standard';
   bridgeSizeMode = 'normal';
   bridgeWindMode = 'off';
@@ -3624,6 +3884,7 @@ document.getElementById('btn-bridge-reset-std')?.addEventListener('click', () =>
 });
 document.querySelectorAll('.bridge-stage-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const v = btn.dataset.bstage;
     bridgeStageMode = (v === 'narrow' || v === 'seesaw') ? v : 'standard';
     syncRuleButtonsUI();
@@ -3631,6 +3892,7 @@ document.querySelectorAll('.bridge-stage-opt').forEach((btn) => {
 });
 document.querySelectorAll('.bridge-size-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const v = btn.dataset.bsize;
     bridgeSizeMode = (v === 'mini' || v === 'big') ? v : 'normal';
     syncRuleButtonsUI();
@@ -3638,6 +3900,7 @@ document.querySelectorAll('.bridge-size-opt').forEach((btn) => {
 });
 document.querySelectorAll('.bridge-wind-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const v = btn.dataset.bwind;
     bridgeWindMode = (v === 'always' || v === 'late') ? v : 'off';
     syncRuleButtonsUI();
@@ -3645,6 +3908,7 @@ document.querySelectorAll('.bridge-wind-opt').forEach((btn) => {
 });
 document.querySelectorAll('.bridge-time-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const v = Number(btn.dataset.btime);
     bridgeTurnSec = (v === 30 || v === 0) ? v : 20;
     syncRuleButtonsUI();
@@ -3653,18 +3917,21 @@ document.querySelectorAll('.bridge-time-opt').forEach((btn) => {
 
 // GAME 03 ぼこすかタイマンバトルルール選択イベント
 document.getElementById('btn-ragdoll-reset-std')?.addEventListener('click', () => {
+  if (isOnlineGuest()) return;
   ragdollTargetWins = 2;
   ragdollStageMode = 'standard';
   syncRuleButtonsUI();
 });
 document.querySelectorAll('.rag-wins-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     ragdollTargetWins = Math.max(1, Math.min(3, Number(btn.dataset.rwins) || 2));
     syncRuleButtonsUI();
   });
 });
 document.querySelectorAll('.rag-stage-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const v = btn.dataset.rstage;
     ragdollStageMode = v === 'ice' ? 'ice' : 'standard';
     syncRuleButtonsUI();
@@ -3673,12 +3940,14 @@ document.querySelectorAll('.rag-stage-opt').forEach((btn) => {
 
 // GAME 04 カベ穴ルール選択イベント（v14.2: 出題コース＆ライフ数）
 document.getElementById('btn-wallhole-reset-std')?.addEventListener('click', () => {
+  if (isOnlineGuest()) return;
   wallholeCourse = 'mix';
   wallholeLives = 3;
   syncRuleButtonsUI();
 });
 document.querySelectorAll('.wh-course-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const v = btn.dataset.whcourse;
     wallholeCourse = (v === 'silhouette' || v === 'action') ? v : 'mix';
     syncRuleButtonsUI();
@@ -3686,6 +3955,7 @@ document.querySelectorAll('.wh-course-opt').forEach((btn) => {
 });
 document.querySelectorAll('.wh-lives-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     const lv = Number(btn.dataset.whlives);
     wallholeLives = [1, 3, 5].includes(lv) ? lv : 3;
     syncRuleButtonsUI();
@@ -3694,12 +3964,14 @@ document.querySelectorAll('.wh-lives-opt').forEach((btn) => {
 
 // GAME 05 ぞろぞろニセモノかくれんぼルール選択イベント（カオス大群は今後アップデート予定のため一時廃止）
 document.getElementById('btn-findclone-reset-std')?.addEventListener('click', () => {
+  if (isOnlineGuest()) return;
   findcloneTargetWins = 3;
   findcloneCrowd = 'normal';
   syncRuleButtonsUI();
 });
 document.querySelectorAll('.fc-wins-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (isOnlineGuest()) return;
     findcloneTargetWins = Math.max(2, Math.min(5, Number(btn.dataset.fcwins) || 3));
     syncRuleButtonsUI();
   });
@@ -3944,7 +4216,7 @@ function renderGamePrepScreen() {
 
   const isBridgePrep = selectedGame === 'bridge';
   const isFindclonePrep = selectedGame === 'findclone';
-  const isRosterPrep = isBridgePrep || isFindclonePrep;
+  const isRosterPrep = !isOnline && (isBridgePrep || isFindclonePrep);
   const vsHeaderTitle = document.getElementById('prep-vs-header-title');
   const slotTabsWrap = document.getElementById('prep-slot-tabs');
   const matchupStageEl = document.getElementById('prep-matchup-stage');
@@ -4141,6 +4413,10 @@ function renderGamePrepScreen() {
       if (editingSlot === 'p1') {
         p1Idx = nextIdx;
         if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+        if (isOnlineGuest() && onlineGuestReady) {
+          onlineGuestReady = false;
+          p2p.sendGuestReady(false);
+        }
       } else {
         p2Idx = nextIdx;
       }
@@ -4171,6 +4447,10 @@ function renderGamePrepScreen() {
       if (editingSlot === 'p1') {
         p1Idx = idx;
         if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+        if (isOnlineGuest() && onlineGuestReady) {
+          onlineGuestReady = false;
+          p2p.sendGuestReady(false);
+        }
       } else {
         p2Idx = idx;
       }
@@ -4190,6 +4470,9 @@ document.getElementById('matchup-box-p2').addEventListener('click', () => {
 document.getElementById('btn-prep-back').addEventListener('click', () => {
   updateLobbyCounts();
   showScreen('screen-lobby');
+  if (isOnlineHost()) {
+    broadcastHostLobbyState('lobby');
+  }
 });
 
 document.getElementById('btn-prep-make-new').addEventListener('click', () => {
@@ -7968,6 +8251,11 @@ function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen, opts =
 
 function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQuickRematch = false) {
   if (battleLaunchAnimating) return;
+  if (!triggeredRemotely && isOnlineGuest()) {
+    showShareToast(t('ホスト（1P）がバトルを開始します！「準備OK！」を押して待とう', 'Host (1P) starts the match! Tap READY! and wait.'));
+    return;
+  }
+  onlineGuestReady = false;
   lastLaunchWasRematch = Boolean(isQuickRematch);
   currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
   if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
@@ -8333,27 +8621,29 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
       syncLobbyRecordBadges();
 
       const revealResultOverlay = () => {
+        const guestLockedResult = isOnlineGuest();
         if (gpActive) {
           if (!gpIsFinalStage) {
             koSub.textContent = `GP 第${gpStageIdx + 1}/${gpTotalStages}戦終了（現在 ${gpWins}勝）`;
             koSub.classList.remove('hidden');
             applyWinLoseStyle(finalWin);
-            document.getElementById('btn-next-gp').classList.remove('hidden');
+            document.getElementById('btn-next-gp').classList.toggle('hidden', guestLockedResult);
             document.getElementById('btn-rematch').classList.add('hidden');
             document.getElementById('btn-next-random-game')?.classList.add('hidden');
           } else {
             koSub.textContent = `GP 最終結果: ${gpTotalStages}戦中 ${gpWins}勝！`;
             koSub.classList.remove('hidden');
             applyWinLoseStyle(finalWin);
-            document.getElementById('btn-rematch').classList.remove('hidden');
-            document.getElementById('btn-next-random-game')?.classList.remove('hidden');
+            document.getElementById('btn-rematch').classList.toggle('hidden', guestLockedResult);
+            document.getElementById('btn-next-random-game')?.classList.toggle('hidden', guestLockedResult);
           }
         } else {
           koSub.classList.add('hidden');
           applyWinLoseStyle(finalWin);
-          document.getElementById('btn-rematch').classList.remove('hidden');
-          document.getElementById('btn-next-random-game')?.classList.remove('hidden');
+          document.getElementById('btn-rematch').classList.toggle('hidden', guestLockedResult);
+          document.getElementById('btn-next-random-game')?.classList.toggle('hidden', guestLockedResult);
         }
+        syncOnlineRoleControlsUI();
 
         if (koRecBadge) {
           if (recRes.isNewRecord && recRes.headline) {
@@ -8512,25 +8802,65 @@ function startReadyGoSequence(stageMode) {
   }, fadeOutDelayMs);
 }
 
-document.getElementById('btn-launch-match').addEventListener('click', () => startModeOrGP(selectedGame, false, null, false));
-document.getElementById('btn-launch-match-mobile')?.addEventListener('click', () => startModeOrGP(selectedGame, false, null, false));
+function handleLaunchOrGuestReadyClick() {
+  if (isOnlineGuest()) {
+    onlineGuestReady = !onlineGuestReady;
+    p2p.sendGuestReady(onlineGuestReady);
+    playSE(onlineGuestReady ? 'confirm' : 'cancel', 0.82);
+    syncOnlineRoleControlsUI();
+    showShareToast(
+      onlineGuestReady
+        ? t('準備OK！をホストへ送りました', 'Sent READY! status to Host')
+        : t('準備OKを解除しました', 'Canceled READY status')
+    );
+    return;
+  }
+  startModeOrGP(selectedGame, false, null, false);
+}
+document.getElementById('btn-launch-match').addEventListener('click', handleLaunchOrGuestReadyClick);
+document.getElementById('btn-launch-match-mobile')?.addEventListener('click', handleLaunchOrGuestReadyClick);
 document.getElementById('btn-next-gp').addEventListener('click', () => {
+  if (isOnlineGuest()) return;
   const order = getActiveGpOrder();
   if (!gpActive || battleLaunchAnimating || gpStageIdx + 1 >= order.length) return;
   gpStageIdx++;
   lastLaunchWasRematch = false;
   try { window.screen?.orientation?.unlock?.(); } catch (_) {}
   const nextStage = order[gpStageIdx];
+  if (isOnlineHost()) {
+    p2p.sendStartMatch(
+      nextStage, ohajikiTargetWins, currentMatchSeed + gpStageIdx * 101, ohajikiGimmickDensity, 'turn', false,
+      ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiSizeMode,
+      {
+        ragdollTargetWins,
+        ragdollStageMode,
+        bridgeStageMode,
+        bridgeSizeMode,
+        bridgeWindMode,
+        bridgeTurnSec,
+        wallholeWalls,
+        wallholeSpeed,
+        wallholeCourse,
+        wallholeLives,
+        findcloneTargetWins,
+        findcloneCrowd: 'normal'
+      }
+    );
+  }
   playBattleLaunchTransition(
     nextStage,
     () => launchSingleStage(nextStage, true),
     () => startReadyGoSequence(nextStage)
   );
 });
-document.getElementById('btn-rematch').addEventListener('click', () => startModeOrGP(selectedGame, false, null, true));
+document.getElementById('btn-rematch').addEventListener('click', () => {
+  if (isOnlineGuest()) return;
+  startModeOrGP(selectedGame, false, null, true);
+});
 
 // 🎲 Seamless Next-Game switcher right from Result screen (keeps fighters & P2P room!)
 document.getElementById('btn-next-random-game')?.addEventListener('click', () => {
+  if (isOnlineGuest()) return;
   playSE('confirm_big', 0.86);
   const curIdx = NEXT_GAME_CYCLE.indexOf(selectedGame);
   const nextGame = NEXT_GAME_CYCLE[(curIdx + 1) % NEXT_GAME_CYCLE.length];
@@ -8678,6 +9008,9 @@ function exitBattleToPrep() {
   }
   showScreen('screen-game-prep');
   renderGamePrepScreen();
+  if (isOnlineHost()) {
+    broadcastHostLobbyState('prep');
+  }
 }
 
 document.getElementById('btn-back-prep').addEventListener('click', exitBattleToPrep);
@@ -9126,6 +9459,7 @@ window.addEventListener('blur', () => {
     syncSettingsModalUI();
     syncSafeModeUI();
     syncOnlineShareLabels();
+    syncOnlineRoleControlsUI();
     updateLobbyCounts();
     if (document.getElementById('screen-game-prep')?.classList.contains('active')) {
       renderGamePrepScreen();

@@ -369,6 +369,7 @@
           <div class="ctx-panel-head">
             <span class="ctx-panel-head-title">ルール・設定</span>
           </div>
+          <div id="prep-rule-readonly-banner" class="prep-online-readonly-banner hidden">ホスト（1P）が種目・ルールを設定中（閲覧専用）</div>
           <button type="button" class="ctx-help-btn" data-help-topic="prep_game" title="この種目の詳しい遊び方を見る" aria-label="この種目の詳しい遊び方ヘルプ">?</button>
           <div class="mp-preview-frame">
             <img id="prep-game-img" src="/assets/cards/card_ohajiki.jpg" alt="ゲームプレビュー" />
@@ -636,9 +637,10 @@
             <div id="prep-deck-grid" class="prep-deck-grid"></div>
           </div>
 
+          <div id="prep-online-ready-pill" class="prep-online-ready-pill hidden">相手がキャラ選択中…</div>
           <button id="btn-launch-match" class="img-btn btn-orange btn-large mp-start-btn">
             <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i>
-            <span>バトル開始！</span>
+            <span id="btn-launch-match-txt">バトル開始！</span>
           </button>
         </div>
       </div>
@@ -647,7 +649,7 @@
       <div class="prep-mobile-sticky-cta">
         <button id="btn-launch-match-mobile" class="img-btn btn-orange prep-sticky-start-btn">
           <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i>
-          <span>この設定でバトル開始！</span>
+          <span id="btn-launch-match-mobile-txt">この設定でバトル開始！</span>
         </button>
       </div>
     </section>
@@ -1409,6 +1411,7 @@
               </div>
             </div>
             <div id="ko-funny-award" class="ko-funny-award hidden">🏆 本日のバラエティMVP称号</div>
+            <div id="ko-guest-wait-note" class="ko-guest-wait-note hidden">ホスト（1P）の次の操作を待っています…</div>
             <div class="ko-btn-row">
               <button id="btn-next-gp" class="img-btn btn-gold hidden"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/crown.svg')" aria-hidden="true"></i><span>次の種目へ進む</span></button>
               <button id="btn-rematch" class="img-btn btn-orange"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i><span>もう1回！</span></button>

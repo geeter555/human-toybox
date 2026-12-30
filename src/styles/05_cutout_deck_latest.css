@@ -1914,3 +1914,62 @@ img.is-loading-preview {
     font-size: clamp(0.72rem, 3.2vw, 0.82rem);
   }
 }
+
+/* =========================================================
+   オンライン ホスト専権・ゲスト閲覧専用＆準備OKステータスUI
+   ========================================================= */
+.prep-online-readonly-banner {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid #1c103b;
+  background: #f3ecff;
+  color: #3f1d7a;
+  font-size: clamp(0.72rem, 2.7vw, 0.82rem);
+  font-weight: 900;
+  line-height: 1.35;
+  text-align: center;
+}
+.mp-rule-panel.is-guest-readonly .mini-pill:disabled {
+  cursor: default;
+  opacity: 0.48;
+  pointer-events: none;
+}
+.mp-rule-panel.is-guest-readonly .mini-pill.active-tool:disabled {
+  opacity: 1;
+  filter: none;
+}
+.prep-online-ready-pill {
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 2.5px solid #1c103b;
+  background: #eef6ff;
+  color: #1c103b;
+  font-size: clamp(0.75rem, 2.9vw, 0.86rem);
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.35;
+  box-shadow: 0 2px 0 rgba(28, 16, 59, 0.14);
+}
+.prep-online-ready-pill.is-ready {
+  background: #e6ffef;
+  border-color: #16a34a;
+  color: #065f46;
+}
+.ko-guest-wait-note {
+  margin: 0 0 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #1c103b;
+  background: #f3ecff;
+  color: #3f1d7a;
+  font-size: clamp(0.76rem, 3vw, 0.88rem);
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.3;
+}
+.lobby-games-grid.is-guest-locked .lobby-game-card {
+  opacity: 0.82;
+}

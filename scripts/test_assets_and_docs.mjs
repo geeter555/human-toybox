@@ -636,6 +636,47 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 20 (v20.4): オンライン対戦ホスト専権（サーバー側ロール制限・リアルタイムルール同期・ゲスト準備OK合図）
+{
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'workers', 'room-relay', 'src', 'index.js'), 'utf8');
+  const localRelaySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'local_relay_server.mjs'), 'utf8');
+  const p2pSrc = fs.readFileSync(path.join(ROOT, 'src', 'p2p_online.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const guideData = fs.readFileSync(path.join(ROOT, 'src', 'guide_data.js'), 'utf8');
+
+  const serverGuardOk =
+    workerSrc.includes("'sync_lobby_state'") &&
+    workerSrc.includes("'guest_ready'") &&
+    workerSrc.includes('HOST_ONLY_RELAY_TYPES') &&
+    workerSrc.includes('GUEST_ONLY_RELAY_TYPES') &&
+    localRelaySrc.includes('HOST_ONLY_RELAY_TYPES') &&
+    localRelaySrc.includes('GUEST_ONLY_RELAY_TYPES');
+
+  const clientProtocolOk =
+    p2pSrc.includes('sendLobbyState(') &&
+    p2pSrc.includes('sendGuestReady(') &&
+    p2pSrc.includes("if (this.role !== 'host') return;") &&
+    p2pSrc.includes("if (this.role !== 'guest') return;");
+
+  const uiAndLogicOk =
+    indexHtml.includes('id="prep-rule-readonly-banner"') &&
+    indexHtml.includes('id="prep-online-ready-pill"') &&
+    indexHtml.includes('id="ko-guest-wait-note"') &&
+    mainJs.includes('function isOnlineHost()') &&
+    mainJs.includes('function isOnlineGuest()') &&
+    mainJs.includes('function syncOnlineRoleControlsUI()') &&
+    mainJs.includes('function applyRemoteLobbyState(') &&
+    mainJs.includes('function handleLaunchOrGuestReadyClick()') &&
+    !guideData.includes('オンライン対戦はいつ遊べる？');
+
+  check(
+    'v20.4 オンライン ホスト専権（サーバー/クライアント二重ガード・リアルタイムルール同期・ゲスト準備OK）完備',
+    serverGuardOk && clientProtocolOk && uiAndLogicOk,
+    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
