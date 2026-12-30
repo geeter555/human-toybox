@@ -2,7 +2,7 @@
 // Tiled (mapeditor.org) 互換 JSON ステージローダー（A3）
 // =========================================================================
 // Tiled 標準の map / properties / objectgroup 構造をそのまま読み込み、
-// おはじきスマッシュ・ぐらぐらタワーバトルへ安全な設定オブジェクトを供給する。
+// おはじきスマッシュ・ぐらぐらバランスタワーへ安全な設定オブジェクトを供給する。
 // 新ステージを追加する際は JSON へマップを足すだけで物理パラメータ・配置を拡張可能。
 
 import ohajikiStagesBundle from './stages/ohajiki_stages.json' with { type: 'json' };

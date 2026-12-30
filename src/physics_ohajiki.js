@@ -523,7 +523,7 @@ export class OhajikiGame {
         label
       });
     } else {
-      // タワーバトル共通の「64x64 滑らか凹輪郭＋3D厚み・人体質量分布」で高精度剛体を生成！
+      // バランスタワー共通の「64x64 滑らか凹輪郭＋3D厚み・人体質量分布」で高精度剛体を生成！
       // 脇・股・手足の凹凸と「胴体ヘビー／手足ライト」の重心・慣性モーメントがそのままおはじき挙動に活きる！
       const drawable = getFighterDrawable(fighter, false);
       const profile = extractSmoothHumanColliders(drawable);
@@ -8391,7 +8391,7 @@ export class OhajikiGame {
       this.turnCutin = null;
       return;
     }
-    // タワーバトルと完全統一（帯色・フォント・1P/2P配色・濃紺フチ・フェード演出）
+    // バランスタワーと完全統一（帯色・フォント・1P/2P配色・濃紺フチ・フェード演出）
     const p = elapsed / this.turnCutin.dur;
     const alpha = p < 0.18 ? p / 0.18 : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
     const isP1 = this.turnCutin.label === 'p1';

@@ -1,5 +1,5 @@
 /**
- * ぐらぐらタワーバトル（GAME 02）物理・袋シャッフル・シーソー・直列演出 自動回帰テスト
+ * ぐらぐらバランスタワー（GAME 02）物理・袋シャッフル・シーソー・直列演出 自動回帰テスト
  *
  * 実コード（src/game_bridge.js の KumitaisoBridgeGame 本番クラス＋Planck.js Box2D）を
  * Node.js 上で直接実行し、改修時のデグレードを自動検出します。
@@ -167,7 +167,7 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-console.log('=== ぐらぐらタワーバトル 物理・袋シャッフル・直列演出 自動回帰テスト ===');
+console.log('=== ぐらぐらバランスタワー 物理・袋シャッフル・直列演出 自動回帰テスト ===');
 
 test('1体ピック時：選択した1体のみが全ターン確実に降ってくる', () => {
   const onlyF3 = [ROSTER_5[2]];

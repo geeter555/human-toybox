@@ -18,7 +18,7 @@
 - `index.html` / `src/style.css`: 全画面構成（タイトル、ロビー、準備、図鑑、切り抜き、オンライン、バトル）
 - `src/main.js`: 画面遷移、ゲーム起動、ルール設定、決着オーバーレイ制御
 - `src/physics_ohajiki.js`: GAME 01 おはじきスマッシュ（カオスモード・ギミック含む）
-- `src/game_bridge.js`: GAME 02 ぐらぐらタワーバトル
+- `src/game_bridge.js`: GAME 02 ぐらぐらバランスタワー
 - `src/game_ragdoll.js`: GAME 03 ぼこすかタイマンバトル
 - `src/game_wallhole.js`: GAME 04 ドキドキしょうがいパニック
 - `src/game_findclone.js`: GAME 05 ぞろぞろニセモノかくれんぼ

@@ -304,7 +304,7 @@ const GAME_INFO = {
   },
   bridge: {
     num: 'GAME 02',
-    title: 'ぐらぐらタワーバトル',
+    title: 'ぐらぐらバランスタワー',
     voiceKey: 'prep_bridge',
     img: '/assets/cards/card_bridge.jpg',
     rule: '台座の上に交互にキャラを回転＆スライド投下してどこまでも高く積み上げろ！タワーが伸びると上空へカメラ追従！先に落下エリアへキャラを落とした方が負け！',
@@ -495,7 +495,7 @@ const GAME_INFO = {
     ],
     tips: [
       '<strong>変装小物＆色違いを見抜け：</strong>パーティ帽・サングラス・ヒゲの変装や、白黒/金・おばけ半透過など細かい違いを瞬時に見極めよう！',
-      '<strong>出場ロスターを自由選出：</strong>タワーバトル同様に1〜5体ピックまたは「ALLおまかせ」で毎ラウンド重複なしシャッフル出題を楽しめます！'
+      '<strong>出場ロスターを自由選出：</strong>バランスタワー同様に1〜5体ピックまたは「ALLおまかせ」で毎ラウンド重複なしシャッフル出題を楽しめます！'
     ],
     ruleOptions: [
       {
@@ -571,7 +571,7 @@ let ohajikiCpuDifficulty = (() => {
 })();
 let gpCourseMode = '3';
 
-// GAME 02 実写人間タワーバトル設定
+// GAME 02 実写バランスタワー設定
 let bridgeStageMode = 'standard'; // 'standard' | 'narrow' | 'seesaw'
 const MAX_BRIDGE_PICK = 5;
 let bridgePickMode = 'custom'; // 'custom'（最大5体自由ピック） | 'omakase'（デッキ全キャラランダム）
@@ -617,7 +617,7 @@ let wallholeLives = 3; // 1 | 3 | 5
 // GAME 05 ぞろぞろニセモノかくれんぼ設定
 let findcloneTargetWins = 3; // 2 | 3 | 5
 let findcloneCrowd = 'normal'; // 今後アップデート予定のため 'normal' 固定
-let findclonePickMode = 'omakase'; // 'omakase' | 'custom'（タワーバトルと同じ選出仕様）
+let findclonePickMode = 'omakase'; // 'omakase' | 'custom'（バランスタワーと同じ選出仕様）
 let findclonePickedIds = [];
 
 function syncFindclonePickedIds() {
@@ -1144,7 +1144,7 @@ function syncRuleButtonsUI() {
     b.classList.toggle('active-tool', b.dataset.cpudiff === ohajikiCpuDifficulty);
   });
 
-  // タワーバトル設定UIの同期
+  // バランスタワー設定UIの同期
   const cpuDiffChipSuffix = playMode === 'single'
     ? ` / CPU:${ohajikiCpuDifficulty === 'weak' ? 'よわい' : (ohajikiCpuDifficulty === 'strong' ? 'つよい' : 'ふつう')}`
     : '';
@@ -2517,7 +2517,7 @@ document.getElementById('btn-settings-reset').addEventListener('click', () => {
   showShareToast('初期値に戻しました！（「設定を保存して閉じる」で確定）');
 });
 
-// v16.0 ロマサガRS風 3段階ドリルダウン「遊び方ガイド・ヘルプ」状態＆描画
+// v16.0 3段階ドリルダウン「遊び方ガイド・ヘルプ」状態＆描画
 let guideOpenCatId = null;
 let guideActiveCatId = null;
 let guideActiveTopicId = null;
@@ -2887,7 +2887,7 @@ function buildContextHelpTopic(topicKey) {
         <div class="guide-v16-cards">
           <div class="guide-v16-card tone-amber"><strong>5体自由ピック</strong><p>好きなキャラを1〜5体選択！1体だけ選べば同じポーズ縛りプレイも楽しめます。</p></div>
           <div class="guide-v16-card tone-sky"><strong>ALLおまかせ（全キャラ）</strong><p>マイキャラデッキ登録済みの全キャラが出場対象になります。</p></div>
-          <div class="guide-v16-card tone-orange"><strong>タワーバトルでの挙動</strong><p>選んだメンバーから完全ランダム（同じキャラ連続あり）で交互に降下します。</p></div>
+          <div class="guide-v16-card tone-orange"><strong>バランスタワーでの挙動</strong><p>選んだメンバーから完全ランダム（同じキャラ連続あり）で交互に降下します。</p></div>
           <div class="guide-v16-card tone-emerald"><strong>ニセモノかくれんぼでの挙動</strong><p>選んだメンバーから毎ラウンド重複なしシャッフルでお題が出題されます。</p></div>
         </div>
       </div>`
@@ -3209,7 +3209,7 @@ function updateLobbyCounts() {
 
 const LOBBY_DOG_HINTS = {
   ohajiki: 'おはじきスマッシュ！ラウンド先取戦で大激突！',
-  bridge: 'ぐらぐらタワーバトル！ポーズキャラを交互に回転投下して積み上げろ！',
+  bridge: 'ぐらぐらバランスタワー！ポーズキャラを交互に回転投下して積み上げろ！',
   ragdoll: 'ぼこすかタイマンバトル！弱・強・持続ガードとタイプ別必殺技でK.O.せよ！',
   wallhole: 'ドキドキしょうがいパニック！迫るカベ穴・ハードル・サメをかわし続けろ！',
   findclone: 'ぞろぞろニセモノかくれんぼ！大群衆から本物1体だけを早押し捕獲！',
@@ -3844,7 +3844,7 @@ document.getElementById('btn-stamps-reset').addEventListener('click', () => {
 });
 
 // =========================================================
-// ③ 各遊び専用画面（マリオパーティ風ルール＆ストック選択＆人間選択）
+// ③ 各遊び専用画面（ルール＆ストック選択＆キャラ選択）
 // =========================================================
 document.querySelectorAll('.win-opt-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -3891,7 +3891,7 @@ document.querySelectorAll('.cpu-diff-opt-btn').forEach((btn) => {
   });
 });
 
-// タワーバトルルール選択イベント
+// バランスタワールール選択イベント
 document.getElementById('btn-bridge-reset-std')?.addEventListener('click', () => {
   if (isOnlineGuest()) return;
   bridgeStageMode = 'standard';
@@ -4265,7 +4265,7 @@ function renderGamePrepScreen() {
   }
   if (prepHelpBtn) {
     prepHelpBtn.dataset.helpTopic = isBridgePrep ? 'bridge_pick' : 'params';
-    prepHelpBtn.title = isBridgePrep ? 'タワーバトルのキャラ選択・ポーズ物理の説明を見る' : 'キャラパラメータの意味を見る';
+    prepHelpBtn.title = isBridgePrep ? 'バランスタワーのキャラ選択・ポーズ物理の説明を見る' : 'キャラパラメータの意味を見る';
   }
 
   const grid = document.getElementById('prep-deck-grid');
@@ -8377,7 +8377,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   document.getElementById('wallhole-controls').classList.toggle('hidden', stageMode !== 'wallhole');
   document.getElementById('battle-stamp-dock')?.classList.toggle('hidden', !showSharedStamps);
   if (stageMode === 'wallhole') {
-    // しょうがいパニックはタワーバトルと同じ画面左横の透過スタンプ位置へ配置（CSS制御のためインライン座標はクリア）
+    // しょうがいパニックはバランスタワーと同じ画面左横の透過スタンプ位置へ配置（CSS制御のためインライン座標はクリア）
     updateTowerStampFabLayout({ visible: true, leftPx: null, bottomPx: null });
   } else {
     updateTowerStampFabLayout({ visible: stageMode === 'ragdoll', leftPx: 0, bottomPx: 8 });
@@ -8675,7 +8675,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
           }
         }
 
-        // B-10: Overcooked 2 × Hi-Fi RUSH風 紙ステッカー2行スコア帯を最新スタッツで更新！
+        // B-10: 紙ステッカー2行スコア帯を最新スタッツで更新！
         const scoreRibbon = document.getElementById('ko-score-ribbon');
         const scoreMain = document.getElementById('ko-score-main');
         const scoreStat = document.getElementById('ko-score-stat');

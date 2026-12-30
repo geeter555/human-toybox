@@ -100,7 +100,7 @@ export function renderControlCalloutSvg(gameId, devKey) {
     }
   }
 
-  // ================= GAME 02 ぐらぐらタワーバトル =================
+  // ================= GAME 02 ぐらぐらバランスタワー =================
   else if (gameId === 'bridge') {
     if (devKey === 'touch') {
       content = phoneFrameVertical(`

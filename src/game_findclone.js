@@ -50,7 +50,7 @@ export class FindCloneGame {
     this.targetWins = Math.max(2, Math.min(5, Number(opts.findcloneTargetWins) || 3));
     this.crowdMode = opts.findcloneCrowd === 'chaos' ? 'chaos' : 'normal';
 
-    // タワーバトルと統一したロスター選出プール（おまかせ全キャラ or 1〜5体自由ピック）
+    // バランスタワーと統一したロスター選出プール（おまかせ全キャラ or 1〜5体自由ピック）
     const rawPool = Array.isArray(opts.rosterPool) && opts.rosterPool.length > 0
       ? opts.rosterPool.filter(Boolean)
       : [p1Fighter, p2Fighter].filter(Boolean);
@@ -130,7 +130,7 @@ export class FindCloneGame {
   }
 
   /**
-   * タワーバトル式シャッフルバッグ選出：ロスター全員が偏りなくランダムにお題へ選ばれる（連続同一回避）
+   * シャッフルバッグ選出：ロスター全員が偏りなくランダムにお題へ選ばれる（連続同一回避）
    */
   pickNextTargetFighter() {
     if (this.roster.length === 0) return this.p1Fighter;
@@ -370,7 +370,7 @@ export class FindCloneGame {
     this.crowd = [];
     this.roundWinnerText = '';
 
-    // タワーバトルと同じシャッフル選出でロスターからお題キャラをランダム決定！
+    // バランスタワーと同じシャッフル選出でロスターからお題キャラをランダム決定！
     this.targetFighter = this.pickNextTargetFighter();
     const otherPool = this.roster.filter((f) => f && f.id !== this.targetFighter?.id);
     const hasDistinctOthers = otherPool.length > 0;

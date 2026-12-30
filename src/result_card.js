@@ -290,7 +290,7 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillStyle = '#9be7ff';
   const defaultSubLabel =
     summary.stageMode === 'bridge'
-      ? t(`最高 ${Number(summary.maxHeightMeters || 0).toFixed(1)}m タワーバトル`, `Peak ${Number(summary.maxHeightMeters || 0).toFixed(1)}m Tower Battle`)
+      ? t(`最高 ${Number(summary.maxHeightMeters || 0).toFixed(1)}m バランスタワー`, `Peak ${Number(summary.maxHeightMeters || 0).toFixed(1)}m Wobble Tower`)
       : summary.stageMode === 'wallhole'
         ? t(`全${summary.targetWins || 6}枚 カベ穴チャレンジ`, `${summary.targetWins || 6}-Wall Obstacle Run`)
         : summary.stageMode === 'grandprix'

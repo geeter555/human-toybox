@@ -35,7 +35,7 @@ const CLIPS = {
   slash_next: '次の刺客が来るゾォ！',
   slash_milestone: 'スゲェェ！大記録達成だァ！',
 
-  // GAME 02 ぐらぐらタワーバトル
+  // GAME 02 ぐらぐらバランスタワー
   bridge_drop: '投下ァ！',
   bridge_finish: 'フィニッシュゥ！決着だァ！',
 

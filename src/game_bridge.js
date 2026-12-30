@@ -212,7 +212,7 @@ export class KumitaisoBridgeGame {
     this.pointerStartCursorX = WORLD_CENTER_X;
     this.pointerMoved = false;
 
-    // Planck.js (Box2D) ワールド：本家どうぶつタワーバトルと同系の高精度剛体ソルバー！
+    // Planck.js (Box2D) ワールド：高精度2D剛体ソルバーで実写輪郭の引っかかりを再現！
     this.world = new World(Vec2(0, 12.2));
     this.setupPedestal();
     this.bindCollisionEvents();
@@ -1314,7 +1314,7 @@ export class KumitaisoBridgeGame {
     const curM = this.getCurrentTowerHeightMeters();
     if (curM > this.peakHeightM) this.peakHeightM = curM;
 
-    // タワーバトルのBGMテンポは常に一定（1.0x）で安定再生する
+    // バランスタワーのBGMテンポは常に一定（1.0x）で安定再生する
     setBgmIntensity('normal');
     const settledCount = this.waitingSettle ? Math.max(0, this.stackedHumans.length - 1) : this.stackedHumans.length;
     if (this.bestStackCount > 0 && !this.bestRecordBeaten && settledCount > this.bestStackCount) {

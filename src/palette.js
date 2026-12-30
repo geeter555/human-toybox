@@ -71,7 +71,7 @@ export const TOYBOX_PALETTE = Object.freeze({
     }
   },
 
-  // ぐらぐらタワーバトル 台座パレット
+  // ぐらぐらバランスタワー 台座パレット
   towerPedestals: {
     standard: {
       top: '#ffe047',

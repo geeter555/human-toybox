@@ -57,7 +57,7 @@
          ================================================================= -->
     <section id="screen-title" class="screen active">
       <div class="title-stage">
-        <!-- B-5: Overcooked 2風 おもちゃ箱・昼バラエティお祭りガーランド装飾（紐曲線と全10旗の接点を数学計算で完全一致！） -->
+        <!-- B-5: おもちゃ箱・昼バラエティお祭りガーランド装飾（紐曲線と全10旗の接点を数学計算で完全一致！） -->
         <svg class="title-bunting-garland" viewBox="0 0 1200 72" preserveAspectRatio="none" aria-hidden="true">
           <polygon points="48,11.9 108,17.9 78,48" fill="#ff477e" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
           <polygon points="156,21.7 216,25 186,56" fill="#ffe047" stroke="#1c103b" stroke-width="2.6" stroke-linejoin="round" />
@@ -281,12 +281,12 @@
 
         <button class="lobby-game-card" data-game="bridge">
           <div class="card-thumb-wrap">
-            <img src="/assets/cards/card_bridge.jpg" alt="ぐらぐらタワーバトル" />
+            <img src="/assets/cards/card_bridge.jpg" alt="ぐらぐらバランスタワー" />
             <span class="card-number">GAME 02</span>
             <span class="card-record-pill hidden" data-rec-game="bridge"></span>
           </div>
           <div class="card-body">
-            <strong>ぐらぐらタワーバトル</strong>
+            <strong>ぐらぐらバランスタワー</strong>
             <small>交互に回転投下して積み上げろ！<wbr>手足を引っかけて崩した方が負け！</small>
             <div class="card-meta-pills"><span class="card-meta-pill">1-2P</span><span class="card-meta-pill pill-time">約2分</span><span class="card-meta-pill pill-genre">物理タワー</span></div>
           </div>
@@ -347,7 +347,7 @@
     </section>
 
     <!-- =================================================================
-         ③ 各遊び専用画面 (#screen-game-prep) ※マリオパーティ風ルール解説＋キャラ選択！
+         ③ 各遊び専用画面 (#screen-game-prep) ※ルール解説＋キャラ選択！
          ================================================================= -->
     <section id="screen-game-prep" class="screen">
       <header class="top-bar">
@@ -364,7 +364,7 @@
       </div>
 
       <div class="mp-prep-layout">
-        <!-- 左パネル：マリオパーティ風「あそびかた＆操作ガイド」 -->
+        <!-- 左パネル：「あそびかた＆操作ガイド」 -->
         <div class="card-panel mp-rule-panel has-ctx-help">
           <div class="ctx-panel-head">
             <span class="ctx-panel-head-title">ルール・設定</span>
@@ -430,9 +430,9 @@
             </details>
           </div>
 
-          <!-- タワーバトル専用：ふつうに遊ぶリセット ＋ 詳細ルール折りたたみ -->
+          <!-- バランスタワー専用：ふつうに遊ぶリセット ＋ 詳細ルール折りたたみ -->
           <div id="bridge-rule-picker" class="mp-info-block hidden">
-            <div class="mp-label">タワーバトル設定</div>
+            <div class="mp-label">バランスタワー設定</div>
             <div class="bridge-quick-bar">
               <button id="btn-bridge-reset-std" class="mini-pill active-tool" type="button">ふつうに遊ぶ（標準ルールに戻す）</button>
             </div>
@@ -579,7 +579,7 @@
             </div>
           </div>
 
-          <!-- タワーバトル／ぞろぞろニセモノかくれんぼ共通：出場メンバー選出（最大5体自由ピック ／ おまかせ全キャラ） -->
+          <!-- バランスタワー／ぞろぞろニセモノかくれんぼ共通：出場メンバー選出（最大5体自由ピック ／ おまかせ全キャラ） -->
           <div id="bridge-roster-stage" class="bridge-roster-stage hidden">
             <div class="bridge-roster-head">
               <strong id="bridge-roster-status">4 / 5体 選択中</strong>
@@ -1339,7 +1339,7 @@
             <span id="hot-commentary-text" class="hot-commentary-text">うおおお!! 魂の激突だァァ!!</span>
           </div>
 
-          <!-- GAME 2 タワーバトル専用：左下ワンボタン展開スタンプ（案A・ミニマップ同様の透過処理） -->
+          <!-- GAME 2 バランスタワー専用：左下ワンボタン展開スタンプ（案A・ミニマップ同様の透過処理） -->
           <div id="tower-stamp-fab-wrap" class="tower-stamp-fab-wrap hidden">
             <div id="tower-stamp-tray" class="tower-stamp-tray hidden" aria-label="リアクションスタンプ">
               <button class="mini-pill emote-stamp-btn" data-icon="thumb-up" data-text="ナイス!"></button>
@@ -1373,7 +1373,7 @@
             <div class="ko-freeze-stamp">完</div>
           </div>
 
-          <!-- ⑦-b 全ゲーム共通：決着「FINISH!!」アニメーションオーバーレイ（タワーバトルと完全統一！） -->
+          <!-- ⑦-b 全ゲーム共通：決着「FINISH!!」アニメーションオーバーレイ（全種目統一） -->
           <div id="universal-finish-overlay" class="universal-finish-overlay hidden" aria-hidden="true">
             <div class="ufo-band">
               <div class="ufo-ring"></div>
@@ -1388,7 +1388,7 @@
             <div id="ko-sub" class="ko-sub hidden"></div>
             <div id="ko-new-record" class="ko-new-record hidden">NEW RECORD!!</div>
             <div id="ko-text" class="ko-title is-win">YOU WIN!</div>
-            <!-- B-10: Overcooked 2 × Hi-Fi RUSH風 紙ステッカー2行スコア帯 -->
+            <!-- B-10: 紙ステッカー2行スコア帯 -->
             <div id="ko-score-ribbon" class="ko-score-ribbon hidden">
               <div id="ko-score-main" class="ko-score-main">プレイヤー1 3 - 1 CPU</div>
               <div id="ko-score-stat" class="ko-score-stat">試合時間 0:45</div>
@@ -1428,7 +1428,7 @@
           </div>
         </div>
 
-        <!-- GAME 2: ぐらぐらタワーバトル 2段エルゴノミクス操作ドック（左右移動はドラッグ操作・ボタンは投下＋15°回転のみ！） -->
+        <!-- GAME 2: ぐらぐらバランスタワー 2段エルゴノミクス操作ドック（左右移動はドラッグ操作・ボタンは投下＋15°回転のみ！） -->
         <div id="bridge-controls" class="bridge-controls-dock hidden">
           <div class="bridge-drop-row">
             <button id="btn-tower-drop" class="img-btn btn-orange bridge-drop-btn"><span>キャラを投下！ ▼</span></button>
@@ -1513,7 +1513,7 @@
     </section>
 
     <!-- =================================================================
-         遊び方ガイド＆総合ヘルプセンター (#guide-modal) ※ロマサガRS風 3段階ドリルダウン
+         遊び方ガイド＆総合ヘルプセンター (#guide-modal) 3段階ドリルダウン
          大カテゴリ一覧（番号なし・全12） → プルダウン小項目一覧 → 1トピック集中リッチ図解詳細
          ================================================================= -->
     <div id="guide-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-heading">
@@ -2119,10 +2119,10 @@
               <small>引っ張り物理×壁破壊×BANK HIT!</small>
             </div>
             <div class="whatis-game-mini">
-              <img src="/assets/cards/card_bridge.jpg" alt="GAME 02 ぐらぐらタワーバトル" />
+              <img src="/assets/cards/card_bridge.jpg" alt="GAME 02 ぐらぐらバランスタワー" />
               <div class="whatis-game-meta">
                 <span class="whatis-game-code">GAME 02</span>
-                <strong>ぐらぐらタワーバトル</strong>
+                <strong>ぐらぐらバランスタワー</strong>
               </div>
               <small>15°回転＆重心物理で高く積め！</small>
             </div>

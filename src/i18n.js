@@ -91,7 +91,7 @@ export const UI_EN_EXACT = {
   '約2分': '~2 min',
   '物理おはじき': 'Physics Sling',
 
-  'ぐらぐらタワーバトル': 'Wobble Tower',
+  'ぐらぐらバランスタワー': 'Wobble Tower',
   '交互に回転投下して積み上げろ！': 'Rotate & stack poses in turns! ',
   '手足を引っかけて崩した方が負け！': 'Hook limbs — topple it & lose!',
   '物理タワー': 'Physics Stack',
@@ -164,7 +164,7 @@ export const UI_EN_EXACT = {
   '普通（8個）': 'Mid (8)',
   '多（12個）': 'High (12)',
 
-  'タワーバトル設定': 'Wobble Tower Rules',
+  'バランスタワー設定': 'Wobble Tower Rules',
   '台座ステージ選択': 'Pedestal',
   '標準台座': 'Standard',
   '極細台座': 'Narrow',
@@ -608,7 +608,7 @@ export function translateDynamicText(str) {
   // 共通トークン置換
   const pairs = [
     ['おはじきスマッシュ', 'Ohajiki Smash'],
-    ['ぐらぐらタワーバトル', 'Wobble Tower'],
+    ['ぐらぐらバランスタワー', 'Wobble Tower'],
     ['ぼこすかタイマンバトル', 'Slapstick 1v1'],
     ['ドキドキしょうがいパニック', 'Panic Obstacle Run'],
     ['ぞろぞろニセモノかくれんぼ', 'Clone Hide & Seek'],

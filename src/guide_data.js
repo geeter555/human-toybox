@@ -1,4 +1,4 @@
-// HUMAN TOYBOX 遊び方ガイド・ヘルプ（v16.1 ロマサガRS風 3段階ドリルダウン＋個別実物素材図鑑＋コールアウト操作図解）
+// HUMAN TOYBOX 遊び方ガイド・ヘルプ（v16.1 3段階ドリルダウン＋個別実物素材図鑑＋コールアウト操作図解）
 // 12大カテゴリ（全見出し1行・番号なし） → プルダウン小項目一覧 → 1トピック集中リッチ詳細ページ
 
 export const GUIDE_CATEGORIES = [
@@ -195,7 +195,7 @@ export const GUIDE_CATEGORIES = [
   },
   {
     id: 'game02',
-    title: 'GAME 02 ぐらぐらタワーバトル',
+    title: 'GAME 02 ぐらぐらバランスタワー',
     accent: '#f97316',
     topics: [
       {
@@ -203,7 +203,7 @@ export const GUIDE_CATEGORIES = [
         title: 'バトル画面の見方',
         headline: '重心マークと着地ガイドを見極めろ!!',
         image: '/assets/guide/hud_bridge.jpg',
-        imageAlt: 'GAME 02 ぐらぐらタワーバトル バトル画面表示',
+        imageAlt: 'GAME 02 ぐらぐらバランスタワー バトル画面表示',
         numbered: [
           ['プレイヤーHUD＆操作中表示', '「▶ 操作中」が淡く点滅している側が現在の手番です（コイントス完了後に先攻決定）。'],
           ['積み上げ数・到達高さ＆持ち時間', '現在積まれている体数と高さ(m)、残り持ち時間タイマー（残り5秒は赤警告）を表示。'],
@@ -492,7 +492,7 @@ export const GUIDE_CATEGORIES = [
         image: '/assets/cards/card_gp.jpg',
         imageAlt: 'PARTY GP H-1グランプリ 表彰ステージ',
         cards: [
-          { title: '厳選3種目ツアー', text: 'おはじきスマッシュ → ぐらぐらタワーバトル → ぞろぞろニセモノかくれんぼ の3種目をテンポよく連戦！', tone: 'amber' },
+          { title: '厳選3種目ツアー', text: 'おはじきスマッシュ → ぐらぐらバランスタワー → ぞろぞろニセモノかくれんぼ の3種目をテンポよく連戦！', tone: 'amber' },
           { title: '全5種目フル制覇ツアー', text: 'GAME 01〜05の全5ゲームをぶっ通しで戦い、最多勝利者が総合チャンピオンに輝きます！', tone: 'pink' },
           { title: 'バランス型キャラが有利！', text: '種目ごとに活きるポーズが違うため、どの競技でもクセなく戦えるポーズや、得意種目で確実に1勝を拾う戦略がカギ！', tone: 'sky' }
         ]

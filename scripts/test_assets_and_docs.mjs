@@ -78,7 +78,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   ].filter((f) => fs.existsSync(f));
 
   const legacyHits = [];
-  const legacyRe = /真顔ハリセン大乱闘|タイマンボコスカ/;
+  const legacyRe = /真顔ハリセン大乱闘|タイマンボコスカ|ぐらぐらタワーバトル|3D脳カベ/;
   for (const file of docFiles) {
     const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
     lines.forEach((line, idx) => {
@@ -88,7 +88,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     });
   }
   check(
-    '旧名称（真顔ハリセン大乱闘／タイマンボコスカ）がコード・HTML・ドキュメントに残存していないこと',
+    '旧名称（真顔ハリセン大乱闘／タイマンボコスカ／ぐらぐらタワーバトル／3D脳カベ）が残存していないこと',
     legacyHits.length === 0,
     legacyHits.slice(0, 10).join(', ')
   );
