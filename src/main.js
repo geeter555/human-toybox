@@ -1210,7 +1210,13 @@ function isOnlineGuest() {
   return Boolean(playMode === 'multi' && p2p?.isOnline() && p2p.role === 'guest');
 }
 
-function buildCurrentLobbyStatePayload(screenHint = null) {
+function isLiveOnlineSession() {
+  return Boolean(playMode === 'multi' && p2p?.isOnline());
+}
+
+let suppressDisconnectBattleRedirect = false;
+
+function buildCurrentLobbyStatePayload(screenHint = null, extra = null) {
   const activeScreen = screenHint || (
     document.getElementById('screen-game-prep')?.classList.contains('active')
       ? 'prep'
@@ -1235,13 +1241,14 @@ function buildCurrentLobbyStatePayload(screenHint = null) {
     wallholeWalls,
     wallholeCourse,
     wallholeLives,
-    findcloneTargetWins
+    findcloneTargetWins,
+    ...(extra && typeof extra === 'object' ? extra : {})
   };
 }
 
-function broadcastHostLobbyState(screenHint = null) {
+function broadcastHostLobbyState(screenHint = null, extra = null) {
   if (!isOnlineHost()) return;
-  p2p.sendLobbyState(buildCurrentLobbyStatePayload(screenHint));
+  p2p.sendLobbyState(buildCurrentLobbyStatePayload(screenHint, extra));
 }
 
 const GUEST_LOCKED_RULE_SELECTOR = [
@@ -1373,11 +1380,18 @@ function applyRemoteLobbyState(st) {
 
   suppressLobbyStateBroadcast = true;
   try {
+    const inBattleScreen = Boolean(document.getElementById('screen-battle')?.classList.contains('active'));
     const inPassiveScreen =
       document.getElementById('screen-lobby')?.classList.contains('active') ||
       document.getElementById('screen-online')?.classList.contains('active') ||
       document.getElementById('screen-game-prep')?.classList.contains('active');
-    if (st.screen === 'prep' && inPassiveScreen) {
+    if (st.screen === 'prep' && inBattleScreen) {
+      exitBattleToPrep({ fromHostSync: true });
+      if (st.abortedMidMatch) {
+        playSE('cancel', 0.72);
+        showShareToast(t('ホスト（1P）が試合を中止し、準備画面へ戻りました', 'Host (1P) ended the match and returned to Prep.'));
+      }
+    } else if (st.screen === 'prep' && inPassiveScreen) {
       if (!document.getElementById('screen-game-prep')?.classList.contains('active')) {
         showScreen('screen-game-prep');
       }
@@ -1402,6 +1416,7 @@ function syncSettingsModalUI() {
     muteBtn.classList.toggle('danger-pill', st.masterMuted);
   }
   syncLanguageToggleButtons();
+  syncBattleQuitControlsUI();
 
   const setVolSlider = (sliderId, valId, val) => {
     const sl = document.getElementById(sliderId);
@@ -1565,9 +1580,27 @@ let appBackgroundPaused = false;
 let activeBattleStageMode = null;
 let activeFinishTimeline = null;
 
+function syncBattleQuitControlsUI() {
+  const quitBtnSpan = document.querySelector('#btn-settings-quit-match span');
+  const confirmMsgEl = document.querySelector('#quit-match-confirm-modal .quit-confirm-msg');
+  if (isOnlineGuest()) {
+    if (quitBtnSpan) quitBtnSpan.textContent = t('ルームから退出する', 'Leave Online Room');
+    if (confirmMsgEl) confirmMsgEl.textContent = t('対戦を抜けて、オンラインルームから退出しますか？', 'Leave the match and exit the online room?');
+  } else if (isOnlineHost()) {
+    if (quitBtnSpan) quitBtnSpan.textContent = t('試合を中止する', 'Abort Match');
+    if (confirmMsgEl) confirmMsgEl.textContent = t('試合を中止して、2人とも準備画面に戻りますか？', 'End the match and return both players to Prep?');
+  } else {
+    if (quitBtnSpan) quitBtnSpan.textContent = t('試合を中止する', 'Quit Match');
+    if (confirmMsgEl) confirmMsgEl.textContent = t('試合を中止して準備画面に戻りますか？', 'Quit match and return to prep screen?');
+  }
+}
+
 function syncBattlePauseState() {
-  const shouldPause = isBattleBlockingModalOpen() || (appBackgroundPaused && document.body.classList.contains('in-battle-mode'));
-  // TODO: 本格オンライン対戦実装時は、オンライン対戦中のみポーズ可否をリアルタイム同期仕様へ分岐させる
+  // オンライン対戦中は相手画面との同期ズレ防止のためローカル一時停止を行わず裏で進行継続する
+  const shouldPause = !isLiveOnlineSession() && (
+    isBattleBlockingModalOpen() ||
+    (appBackgroundPaused && document.body.classList.contains('in-battle-mode'))
+  );
   if (shouldPause === battleModalPaused) {
     activeGame?.setPaused?.(shouldPause);
     return;
@@ -1621,6 +1654,7 @@ function openSettingsModal() {
     lang: getLang()
   };
   syncSettingsModalUI();
+  syncBattleQuitControlsUI();
   syncUsernameInputsUI();
   const modal = document.getElementById('settings-modal');
   closeAllAccordions(modal);
@@ -2042,6 +2076,26 @@ const p2p = new P2PRoomManager({
     document.getElementById('remote-fighter-box').classList.add('hidden');
     syncOnlineShareLabels();
     syncOnlineRoleControlsUI();
+    if (!suppressDisconnectBattleRedirect && playMode === 'multi' && document.getElementById('screen-battle')?.classList.contains('active')) {
+      teardownActiveBattleSession();
+      if (p2p.role === 'host' && p2p.roomCode) {
+        updateToyboxWaitingRoomUI();
+        syncSafeModeUI();
+        showScreen('screen-online');
+        playSE('cancel', 0.75);
+        showShareToast(t('相手（2P）がルームから退出したため、待機ルームへ戻りました', 'Opponent (2P) left the room. Returned to waiting room.'));
+      } else {
+        p2p.disconnect(true);
+        syncOnlineShareLabels();
+        syncOnlineRoleControlsUI();
+        updateToyboxWaitingRoomUI();
+        syncSafeModeUI();
+        showScreen('screen-online');
+        playSE('cancel', 0.75);
+        showShareToast(t('相手との通信が切断されたため、対戦を終了しました', 'Opponent disconnected. Match ended.'));
+      }
+      return;
+    }
     renderGamePrepScreen();
   }
 });
@@ -9010,8 +9064,9 @@ document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
     }
   });
 });
-function exitBattleToPrep() {
+function teardownActiveBattleSession() {
   clearReadyTimers();
+  settingsSnapshotBeforeOpen = null;
   gpActive = false;
   gpStageIdx = 0;
   gpWins = 0;
@@ -9019,6 +9074,15 @@ function exitBattleToPrep() {
   setBgmIntensity('normal');
   battleShaderFX.clear();
   updateTowerStampFabLayout({ visible: false });
+  [
+    'ko-overlay',
+    'battle-launch-transition',
+    'settings-modal',
+    'quit-match-confirm-modal',
+    'context-help-modal',
+    'guide-modal',
+    'ragdoll-layout-editor-modal'
+  ].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
   try {
     window.screen?.orientation?.unlock?.();
   } catch (_) { /* ignore */ }
@@ -9026,15 +9090,38 @@ function exitBattleToPrep() {
     activeGame.destroy();
     activeGame = null;
   }
+}
+
+function exitBattleToPrep(opts = {}) {
+  teardownActiveBattleSession();
   showScreen('screen-game-prep');
   renderGamePrepScreen();
-  if (isOnlineHost()) {
-    broadcastHostLobbyState('prep');
+  if (!opts?.fromHostSync && isOnlineHost()) {
+    broadcastHostLobbyState('prep', { abortedMidMatch: Boolean(opts?.abortedMidMatch) });
   }
 }
 
-document.getElementById('btn-back-prep').addEventListener('click', exitBattleToPrep);
+function leaveOnlineRoomFromBattle() {
+  suppressDisconnectBattleRedirect = true;
+  try {
+    p2p.disconnect();
+  } finally {
+    suppressDisconnectBattleRedirect = false;
+  }
+  teardownActiveBattleSession();
+  onlineGuestReady = false;
+  document.getElementById('remote-fighter-box')?.classList.add('hidden');
+  syncOnlineShareLabels();
+  syncOnlineRoleControlsUI();
+  updateLobbyCounts();
+  showScreen('screen-lobby');
+  playSE('cancel', 0.75);
+  showShareToast(t('オンラインルームから退出しました', 'Left the online room.'));
+}
+
+document.getElementById('btn-back-prep').addEventListener('click', () => exitBattleToPrep());
 document.getElementById('btn-settings-quit-match')?.addEventListener('click', () => {
+  syncBattleQuitControlsUI();
   document.getElementById('quit-match-confirm-modal')?.classList.remove('hidden');
   syncBattlePauseState();
 });
@@ -9049,7 +9136,11 @@ document.getElementById('btn-confirm-quit-no')?.addEventListener('click', () => 
 document.getElementById('btn-confirm-quit-yes')?.addEventListener('click', () => {
   document.getElementById('quit-match-confirm-modal')?.classList.add('hidden');
   document.getElementById('settings-modal')?.classList.add('hidden');
-  exitBattleToPrep();
+  if (isOnlineGuest()) {
+    leaveOnlineRoomFromBattle();
+    return;
+  }
+  exitBattleToPrep({ abortedMidMatch: true });
 });
 document.getElementById('quit-match-confirm-modal')?.addEventListener('click', (e) => {
   if (e.target.id === 'quit-match-confirm-modal') {
@@ -9517,6 +9608,7 @@ window.addEventListener('blur', () => {
   applyRagdollLayoutToDom(loadRagdollLayout());
   syncOnlineShareLabels();
   syncSettingsModalUI();
+  syncBattleQuitControlsUI();
   syncUsernameInputsUI();
   syncProfileAvatarUI();
   syncBattleStampButtonsUI();

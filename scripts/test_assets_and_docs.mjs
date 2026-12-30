@@ -685,10 +685,21 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     indexHtml.includes('キャラパック保存') &&
     indexHtml.includes('初回シルエット保護');
 
+  const onlineBattleMenuAndAbortOk =
+    mainJs.includes('function isLiveOnlineSession()') &&
+    mainJs.includes('const shouldPause = !isLiveOnlineSession() && (') &&
+    mainJs.includes('function syncBattleQuitControlsUI()') &&
+    mainJs.includes('function teardownActiveBattleSession()') &&
+    mainJs.includes('function leaveOnlineRoomFromBattle()') &&
+    mainJs.includes("if (st.screen === 'prep' && inBattleScreen)") &&
+    mainJs.includes('ルームから退出する') &&
+    guideData.includes('オンライン対戦中は同期維持のため試合を止めずに') &&
+    !mainJs.includes('TODO: 本格オンライン対戦実装時は、オンライン対戦中のみポーズ可否');
+
   check(
-    'v20.4〜v20.6 オンライン ホスト専権・2本柱統一・4コマ整理＆表UI一般向け中立化完備',
-    serverGuardOk && clientProtocolOk && uiAndLogicOk && legacyLocal2PAndComingSoonGone && no4KomaAndNeutralFrontUi,
-    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}, twoModeClean=${legacyLocal2PAndComingSoonGone}, neutralUi=${no4KomaAndNeutralFrontUi}`
+    'v20.4〜v20.8 オンライン ホスト専権・バトル中非停止＆ホスト全員準備戻し／ゲスト退出・表UI中立化完備',
+    serverGuardOk && clientProtocolOk && uiAndLogicOk && legacyLocal2PAndComingSoonGone && no4KomaAndNeutralFrontUi && onlineBattleMenuAndAbortOk,
+    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}, twoModeClean=${legacyLocal2PAndComingSoonGone}, neutralUi=${no4KomaAndNeutralFrontUi}, battleAbort=${onlineBattleMenuAndAbortOk}`
   );
 }
 

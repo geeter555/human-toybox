@@ -442,11 +442,16 @@ export const UI_EN_EXACT = {
   'チーン…': 'Oof...',
   '完': 'FIN',
   '試合を中止して準備画面に戻りますか？': 'Quit match and return to prep screen?',
+  '試合を中止して、2人とも準備画面に戻りますか？': 'End the match and return both players to Prep?',
+  '対戦を抜けて、オンラインルームから退出しますか？': 'Leave the match and exit the online room?',
 
   // Settings Modal
   'ゲーム設定': 'Game Settings',
   '言語 / Language': 'Language / 言語',
   '試合を中止する': 'Quit Match',
+  'ルームから退出する': 'Leave Online Room',
+  'バトル中の設定メニュー': 'In-Match Settings Menu',
+  'シングルプレイ中は右上の「設定（⚙）」を開くと試合が自動で一時停止！オンライン対戦中は同期維持のため試合を止めずに音量調整や1行ガイド確認ができ、ホストは試合中止（全員準備画面へ）、ゲストはルーム退出が行えます。': 'In Single-Player, opening Settings (⚙) pauses the match! In Online matches, gameplay continues in real time to stay synced while you adjust audio or check controls; Host can abort to Prep for both players, and Guest can leave the room.',
   'サウンド設定': 'Sound Settings',
   'サウンド ON': 'Sound ON',
   'サウンド OFF': 'Sound OFF',
