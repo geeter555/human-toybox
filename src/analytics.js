@@ -61,6 +61,7 @@ const firedSessionOnce = new Set();
 const recentEventTimes = new Map();
 
 let initialized = false;
+let externalScriptsAllowed = false;
 let umamiWebsiteId = '';
 let umamiScriptSrc = DEFAULT_UMAMI_SCRIPT_SRC;
 let cfBeaconToken = '';
@@ -216,6 +217,7 @@ export function initAnalytics(opts = {}) {
     location.protocol === 'file:'
   );
   const allowExternal = Boolean(opts.forceExternal) || !isLocalHost;
+  externalScriptsAllowed = allowExternal;
 
   if (allowExternal && umamiWebsiteId) {
     injectScriptOnce('htb-umami-script', {
@@ -281,7 +283,7 @@ export function trackAnalyticsEvent(eventName, props = {}) {
     }
   }
 
-  if (umamiWebsiteId) {
+  if (externalScriptsAllowed && umamiWebsiteId) {
     if (pendingQueue.length >= MAX_PENDING_QUEUE) pendingQueue.shift();
     pendingQueue.push(sanitized);
     scheduleFlushPoll();
@@ -309,6 +311,7 @@ export function __resetAnalyticsForTest() {
   firedSessionOnce.clear();
   recentEventTimes.clear();
   initialized = false;
+  externalScriptsAllowed = false;
   umamiWebsiteId = '';
   cfBeaconToken = '';
 }

@@ -713,6 +713,48 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 21) nightly/2026-12-31 コールドスタート防御・オンライン見出し余白・EN翻訳＆中立表現・解析タイマー抑制
+// -------------------------------------------------------------------------
+{
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const cssBattle = fs.readFileSync(path.join(ROOT, 'src', 'styles', '03_battle_fullbleed_ui.css'), 'utf8');
+  const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'i18n.js'), 'utf8');
+  const analyticsSrc = fs.readFileSync(path.join(ROOT, 'src', 'analytics.js'), 'utf8');
+
+  const onlineTitlePadOk = cssBattle.includes('.online-single-wrap.has-ctx-help > h3');
+  const coldStartBattleGuardOk =
+    mainJs.includes('const preP1 = (!preIsOnline || p2p.role === \'host\') ? getP1Fighter() : getP2Fighter();') &&
+    mainJs.includes('if (!preP1 || !preP2)');
+  const waitingRoomSafeAndEnOk =
+    mainJs.includes('t(`${userNames.p1}（タップでつつく！）`') &&
+    mainJs.includes("t('友達の合流を待機中...', 'Waiting for a friend...')") &&
+    !mainJs.includes('セーフモードにより？シルエットで保護表示中') &&
+    mainJs.includes('初回シルエット保護により？表示中') &&
+    mainJs.includes("t('設定を保存しました！', 'Settings saved!')") &&
+    mainJs.includes("t('入替', 'Swap')");
+  const i18nPunctuationOk =
+    i18nSrc.includes("'ご利用にあたって：': 'Online Notice: '") &&
+    i18nSrc.includes("'）。': ').'") &&
+    i18nSrc.includes("'読み込み中...': 'Loading...'");
+  const analyticsLocalTimerGuardOk =
+    analyticsSrc.includes('externalScriptsAllowed') &&
+    analyticsSrc.includes('if (externalScriptsAllowed && umamiWebsiteId)');
+  const cssGames = fs.readFileSync(path.join(ROOT, 'src', 'styles', '04_games_hud_controls.css'), 'utf8');
+  const cssDeck = fs.readFileSync(path.join(ROOT, 'src', 'styles', '05_cutout_deck_latest.css'), 'utf8');
+  const visualOverlapPolishOk =
+    cssGames.includes('grid-template-columns: repeat(2, 38px) !important;') &&
+    cssDeck.includes('body[data-lang="en"] .deck-cust-pose-row') &&
+    i18nSrc.includes("'詳細編集': 'Edit'") &&
+    i18nSrc.includes('\\u3000-\\u303f');
+
+  check(
+    'nightly/2026-12-31 コールドスタート防御・オンラインh3非干渉・EN翻訳＆中立表現・localhost解析タイマー抑止・横画面スタンプ2x2非干渉',
+    onlineTitlePadOk && coldStartBattleGuardOk && waitingRoomSafeAndEnOk && i18nPunctuationOk && analyticsLocalTimerGuardOk && visualOverlapPolishOk,
+    `onlinePad=${onlineTitlePadOk}, coldGuard=${coldStartBattleGuardOk}, enWaitRoom=${waitingRoomSafeAndEnOk}, i18nPunct=${i18nPunctuationOk}, analyticsGuard=${analyticsLocalTimerGuardOk}, visualPolish=${visualOverlapPolishOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

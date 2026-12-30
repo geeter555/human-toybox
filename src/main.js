@@ -1520,8 +1520,11 @@ function updateToyboxWaitingRoomUI() {
   const f1 = getP1Fighter();
   const p1Img = document.getElementById('toybox-p1-img');
   const p1Lbl = document.getElementById('toybox-p1-label');
-  if (f1 && p1Img) applyFighterPreview(f1, p1Img);
-  if (p1Lbl) p1Lbl.textContent = `${userNames.p1}（タップでつつく！）`;
+  if (p1Img) {
+    if (f1) applyFighterPreview(f1, p1Img);
+    else p1Img.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E";
+  }
+  if (p1Lbl) p1Lbl.textContent = t(`${userNames.p1}（タップでつつく！）`, `${userNames.p1} (Tap to poke!)`);
 
   const p2Actor = document.getElementById('toybox-p2-actor');
   const p2Img = document.getElementById('toybox-p2-img');
@@ -1531,13 +1534,13 @@ function updateToyboxWaitingRoomUI() {
     applyFighterPreview(p2p.remoteFighter, p2Img);
     if (p2Lbl) {
       p2Lbl.textContent = p2p.remoteFighter.isSilhouetteMasked
-        ? `${p2p.remotePlayerName}（？シルエット保護中）`
-        : `${p2p.remotePlayerName}（${p2p.remoteFighter.title}）`;
+        ? t(`${p2p.remotePlayerName}（？シルエット保護中）`, `${p2p.remotePlayerName} (Protected "?")`)
+        : `${p2p.remotePlayerName} (${p2p.remoteFighter.title})`;
     }
   } else {
     p2Actor?.classList.add('is-waiting');
     if (p2Img) p2Img.src = '/assets/ui/mc_referee.png';
-    if (p2Lbl) p2Lbl.textContent = '友達の合流を待機中...';
+    if (p2Lbl) p2Lbl.textContent = t('友達の合流を待機中...', 'Waiting for a friend...');
   }
 }
 
@@ -1910,8 +1913,8 @@ function syncOnlineShareLabels() {
     if (prepInviteBtn) {
       prepInviteBtn.classList.add('is-coming-soon');
       const sp = prepInviteBtn.querySelector('span');
-      if (sp) sp.textContent = 'オンライン対戦（準備中）';
-      else prepInviteBtn.textContent = 'オンライン対戦（準備中）';
+      if (sp) sp.textContent = t('オンライン対戦（準備中）', 'Online Match (Soon)');
+      else prepInviteBtn.textContent = t('オンライン対戦（準備中）', 'Online Match (Soon)');
     }
     const statusEl = document.getElementById('multi-room-status');
     if (statusEl) statusEl.textContent = t('オンライン対戦は準備中です（シングルCPU戦をお楽しみください）', 'Online mode is coming soon (Enjoy Solo CPU battles!)');
@@ -1983,10 +1986,13 @@ const p2p = new P2PRoomManager({
     rf._hostApprovedRealPhoto = !streamerSafeMode;
     document.getElementById('remote-fighter-box').classList.remove('hidden');
     applyFighterPreview(rf, document.getElementById('remote-fighter-img'));
-    const dispName = rName || p2p.remotePlayerName || 'ゲスト2P';
-    document.getElementById('remote-fighter-name').textContent = `${dispName}（${rf.title}）`;
+    const dispName = rName || p2p.remotePlayerName || t('ゲスト2P', 'Guest 2P');
+    document.getElementById('remote-fighter-name').textContent = t(`${dispName}（${rf.title}）`, `${dispName} (${rf.title})`);
     document.getElementById('btn-steal-fighter').style.display = rf.allowShare !== false ? 'inline-block' : 'none';
-    document.getElementById('multi-room-status').textContent = `オンライン合流完了！（相手: ${dispName} / ${rf.title}）`;
+    document.getElementById('multi-room-status').textContent = t(
+      `オンライン合流完了！（相手: ${dispName} / ${rf.title}）`,
+      `Connected! (Opponent: ${dispName} / ${rf.title})`
+    );
     onlineGuestReady = false;
     document.getElementById('share-modal').classList.add('hidden');
     trackAnalyticsEvent('online_room_action', { action: 'matched', lang: getLang() });
@@ -1995,8 +2001,8 @@ const p2p = new P2PRoomManager({
     playSE('confirm_big', 0.85);
     showShareToast(
       streamerSafeMode
-        ? `${dispName}が合流！（セーフモードにより？シルエットで保護表示中）`
-        : `${dispName}（${rf.title}）がルームに合流しました！`
+        ? t(`${dispName}が合流！（初回シルエット保護により？表示中）`, `${dispName} joined! (Protected as "?" silhouette)`)
+        : t(`${dispName}（${rf.title}）がルームに合流しました！`, `${dispName} (${rf.title}) joined the room!`)
     );
     renderGamePrepScreen();
     if (isOnlineHost()) {
@@ -2112,7 +2118,7 @@ document.getElementById('btn-close-settings-modal').addEventListener('click', ()
 });
 document.getElementById('btn-settings-done').addEventListener('click', () => {
   closeSettingsModal(true);
-  showShareToast('設定を保存しました！');
+  showShareToast(t('設定を保存しました！', 'Settings saved!'));
 });
 document.getElementById('settings-modal').addEventListener('click', (e) => {
   if (e.target.id === 'settings-modal') {
@@ -2217,7 +2223,7 @@ document.getElementById('btn-approve-remote-photo').addEventListener('click', ()
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
   renderGamePrepScreen();
-  showShareToast('✅ 相手の実写画像の表示を解禁しました！');
+  showShareToast(t('✅ 相手の実写画像の表示を解禁しました！', '✅ Opponent photo revealed!'));
 });
 
 document.getElementById('btn-force-sample-remote').addEventListener('click', async () => {
@@ -2230,7 +2236,7 @@ document.getElementById('btn-force-sample-remote').addEventListener('click', asy
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
   renderGamePrepScreen();
-  showShareToast('🔄 相手キャラの見た目を健全な初期サンプルキャラに差し替えました！');
+  showShareToast(t('🔄 相手キャラの見た目を健全な初期サンプルキャラに差し替えました！', '🔄 Replaced opponent appearance with a starter sample!'));
 });
 
 document.getElementById('toybox-p1-actor').addEventListener('click', () => {
@@ -4724,14 +4730,14 @@ function renderDeckReplaceModalUI() {
   const ready = pickedCount === st.needCount;
 
   if (progEl) {
-    progEl.textContent = `選択中：${pickedCount} / ${st.needCount}体`;
+    progEl.textContent = t(`選択中：${pickedCount} / ${st.needCount}体`, `Selected: ${pickedCount} / ${st.needCount}`);
     progEl.classList.toggle('is-ready', ready);
   }
   if (confirmBtn) confirmBtn.disabled = !ready;
   if (confirmLbl) {
     confirmLbl.textContent = st.incomingFighters.length === 1
-      ? '入れ替えて保存'
-      : `${st.needCount}体を入替保存`;
+      ? t('入れ替えて保存', 'Replace & Save')
+      : t(`${st.needCount}体を入替保存`, `Replace ${st.needCount}`);
   }
   if (!grid) return;
   grid.innerHTML = '';
@@ -4752,7 +4758,7 @@ function renderDeckReplaceModalUI() {
     if (selected) {
       const badge = document.createElement('span');
       badge.className = 'replace-check-badge';
-      badge.textContent = '入替';
+      badge.textContent = t('入替', 'Swap');
       btn.appendChild(badge);
     }
     btn.addEventListener('click', () => {
@@ -4769,7 +4775,10 @@ function renderDeckReplaceModalUI() {
         playSE('cursor', 0.78);
       } else {
         playSE('buzz', 0.62);
-        showShareToast(`入れ替えるキャラは${deckReplaceState.needCount}体まで選べます（解除してから選び直せます）`);
+        showShareToast(t(
+          `入れ替えるキャラは${deckReplaceState.needCount}体まで選べます（解除してから選び直せます）`,
+          `Select up to ${deckReplaceState.needCount} fighter(s) to replace.`
+        ));
         return;
       }
       renderDeckReplaceModalUI();
@@ -4798,19 +4807,28 @@ function openDeckReplaceModal({ incomingFighters = [], onResolved = null }) {
 
   if (list.length === 1) {
     const f = list[0];
-    if (titleEl) titleEl.textContent = '入れ替えるキャラを選ぼう（最大16体）';
-    if (descEl) descEl.textContent = `デッキがいっぱいです。新キャラ「${f.title}」と入れ替えるキャラを1体選んでください。`;
+    if (titleEl) titleEl.textContent = t('入れ替えるキャラを選ぼう（最大16体）', 'Choose Fighter to Replace (Max 16)');
+    if (descEl) descEl.textContent = t(
+      `デッキがいっぱいです。新キャラ「${f.title}」と入れ替えるキャラを1体選んでください。`,
+      `Deck is full. Pick 1 fighter to replace with "${f.title}".`
+    );
     if (imgEl) {
       imgEl.classList.remove('hidden');
       applyFighterPreview(f, imgEl);
     }
     if (fillBtn) fillBtn.classList.add('hidden');
   } else {
-    if (titleEl) titleEl.textContent = 'パック読込：入れ替えるキャラを選ぼう';
+    if (titleEl) titleEl.textContent = t('パック読込：入れ替えるキャラを選ぼう', 'Pack Import: Choose Fighters to Replace');
     if (descEl) {
       descEl.textContent = freeSlots > 0
-        ? `パック${list.length}体を追加すると${needCount}体オーバーします。入れ替える既存キャラを${needCount}体選んでください（残り${freeSlots}体は空き枠へ追加）。`
-        : `デッキが16体満杯です。パック${list.length}体と入れ替える既存キャラを${needCount}体選んでください。`;
+        ? t(
+          `パック${list.length}体を追加すると${needCount}体オーバーします。入れ替える既存キャラを${needCount}体選んでください（残り${freeSlots}体は空き枠へ追加）。`,
+          `Importing ${list.length} fighters exceeds deck limit by ${needCount}. Pick ${needCount} to replace (${freeSlots} go into free slots).`
+        )
+        : t(
+          `デッキが16体満杯です。パック${list.length}体と入れ替える既存キャラを${needCount}体選んでください。`,
+          `Deck is full (16). Pick ${needCount} fighter(s) to replace with the ${list.length} imported fighters.`
+        );
     }
     if (imgEl) {
       imgEl.classList.remove('hidden');
@@ -4818,7 +4836,10 @@ function openDeckReplaceModal({ incomingFighters = [], onResolved = null }) {
     }
     if (fillBtn) {
       fillBtn.classList.toggle('hidden', freeSlots <= 0);
-      fillBtn.textContent = `既存キャラを残して空き枠の${freeSlots}体だけ追加する`;
+      fillBtn.textContent = t(
+        `既存キャラを残して空き枠の${freeSlots}体だけ追加する`,
+        `Keep existing & add ${freeSlots} to free slots only`
+      );
     }
   }
 
@@ -5236,7 +5257,7 @@ function openDeckCustomizeModal() {
   const target = deck[detailIdx];
   if (!target) return;
   const titleEl = document.getElementById('deck-customize-modal-title');
-  if (titleEl) titleEl.textContent = `「${target.title}」をカスタマイズ`;
+  if (titleEl) titleEl.textContent = t(`「${target.title}」をカスタマイズ`, `Customize "${target.title}"`);
   const hasHurt = Boolean(target.hurtDataUrl || target.hurtImg || target.hurtCanvas);
   const hurtEditBtn = document.getElementById('btn-hurt-edit-deck');
   if (hurtEditBtn) hurtEditBtn.disabled = !hasHurt;
@@ -5731,9 +5752,9 @@ document.getElementById('pack-import-input').addEventListener('change', async (e
         updateLobbyCounts();
         trackAnalyticsEvent('streamer_pack_action', { action: 'import', count: addedCount, lang: getLang() });
         if (mode === 'fill-only') {
-          showShareToast(`空き枠へ配布パックから${addedCount}体を追加しました！`);
+          showShareToast(t(`空き枠へ配布パックから${addedCount}体を追加しました！`, `Added ${addedCount} fighter(s) into empty slots!`));
         } else {
-          showShareToast(`${replacedNames.length}体と入れ替えて計${addedCount}体をデッキへ読み込みました！`);
+          showShareToast(t(`${replacedNames.length}体と入れ替えて計${addedCount}体をデッキへ読み込みました！`, `Replaced ${replacedNames.length} and imported ${addedCount} fighter(s)!`));
         }
       }
     });
@@ -7682,8 +7703,8 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
     openDeckReplaceModal({
       incomingFighters: [created],
       onResolved: ({ replacedNames }) => {
-        const oldName = replacedNames[0] || '選択キャラ';
-        showShareToast(`「${oldName}」と入れ替えて「${created.title}」を登録しました！`);
+        const oldName = replacedNames[0] || t('選択キャラ', 'selected fighter');
+        showShareToast(t(`「${oldName}」と入れ替えて「${created.title}」を登録しました！`, `Replaced "${oldName}" with "${created.title}"!`));
         finishCutoutSaveFlow();
       }
     });
@@ -7991,7 +8012,7 @@ document.getElementById('btn-steal-fighter').addEventListener('click', async () 
       onResolved: ({ replacedNames }) => {
         updateLobbyCounts();
         speakFastBrowserVoice('図鑑にゲット！');
-        showShareToast(`「${replacedNames[0] || '選択キャラ'}」と入れ替えて「${incoming.title}」を保存しました！`);
+        showShareToast(t(`「${replacedNames[0] || '選択キャラ'}」と入れ替えて「${incoming.title}」を保存しました！`, `Replaced "${replacedNames[0] || 'selected fighter'}" with "${incoming.title}"!`));
       }
     });
     return;
@@ -8323,6 +8344,13 @@ function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen, opts =
 
 function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQuickRematch = false) {
   if (battleLaunchAnimating) return;
+  const preIsOnline = playMode === 'multi' && p2p.isOnline();
+  const preP1 = (!preIsOnline || p2p.role === 'host') ? getP1Fighter() : getP2Fighter();
+  const preP2 = (!preIsOnline || p2p.role === 'host') ? getP2Fighter() : getP1Fighter();
+  if (!preP1 || !preP2) {
+    showShareToast(t('キャラデータを準備中です…少しだけ待ってください', 'Loading fighter data... Please wait a moment.'));
+    return;
+  }
   if (!triggeredRemotely && playMode === 'multi' && !p2p.isOnline()) {
     returnScreenFromOnline = 'screen-game-prep';
     updateToyboxWaitingRoomUI();

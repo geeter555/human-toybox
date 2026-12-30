@@ -676,8 +676,9 @@ body.ohajiki-battle-active .ready-cutin {
 .has-ctx-help > .mp-vs-header,
 .has-ctx-help > .deck-panel-head,
 .has-ctx-help > .fighter-header,
-.has-ctx-help > .stamp-editor-lead {
-  padding-right: 40px;
+.has-ctx-help > .stamp-editor-lead,
+.online-single-wrap.has-ctx-help > h3 {
+  padding-right: 42px;
 }
 .ctx-help-btn {
   position: absolute;
@@ -787,6 +788,7 @@ body.ohajiki-battle-active .ready-cutin {
   .has-ctx-help > .deck-panel-head,
   .has-ctx-help > .fighter-header,
   .has-ctx-help > .stamp-editor-lead,
+  .online-single-wrap.has-ctx-help > h3,
   .ctx-panel-head {
     padding-right: 36px;
   }

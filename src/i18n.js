@@ -247,7 +247,7 @@ export const UI_EN_EXACT = {
   '変更を保存': 'Save Changes',
   'キャラ削除': 'Delete Fighter',
   '全身を編集': 'Edit Full Body',
-  '詳細編集': 'Edit Studio',
+  '詳細編集': 'Edit',
   '再撮影': 'Retake',
   '写真を選択': 'Choose Photo',
   '変顔を編集': 'Edit Funny Face',
@@ -380,8 +380,10 @@ export const UI_EN_EXACT = {
   // Online Room & Share Modal
   'マルチプレイ：ワンボタン招待 ＆ 4桁ルーム通信': 'Multiplayer: 1-Tap Invite & 4-Digit Room',
   '離れた友達とワンタップ招待でオンライン対戦！': 'Battle friends online with a 1-tap invite!',
-  'ご利用にあたって：': 'Online Notice:',
+  'ご利用にあたって：': 'Online Notice: ',
   'オンライン対戦ではキャラ画像・名前・セリフが相手の画面に表示されます（': 'In online rooms, your fighter image, name & quips are shown to your opponent (',
+  '）。': ').',
+  '読み込み中...': 'Loading...',
   '利用規約・画像ガイドライン': 'Terms & Image Guidelines',
   '初期ON：合流した相手を最初は安全な「？シルエット」で保護表示し、手元確認→ワンタップで実写解禁できます！': 'ON by default: New guests appear as a safe "?" silhouette until you preview & reveal!',
   'セーフモード: ON (保護中)': 'Safe Mode: ON (Protected)',
@@ -398,6 +400,7 @@ export const UI_EN_EXACT = {
   '番号で参加（2P）': 'Join by Code (2P)',
   '🎪 触れる控え室（キャラをタップしてつつくと跳ねて喋るぞ！）': '🎪 Interactive Waiting Room (Tap fighters to poke!)',
   '相手とリアルタイム連動': 'Synced Live',
+  '友達の合流を待機中...': 'Waiting for a friend...',
   '相手を待機中...': 'Waiting for opponent...',
   '相手のキャラ': 'Opponent',
   'オンライン合流完了！ロビーまたは遊び画面からスタートすると同時に対戦が始まります': 'Connected! Start any game from Lobby or Prep to begin together!',
@@ -677,8 +680,8 @@ function translateTextNode(node) {
   const cur = node.nodeValue;
   if (!cur || !cur.trim()) return;
   if (!originalTextMap.has(node)) {
-    // 日本語を含むノードのみ対象として記憶
-    if (!/[\u3040-\u30ff\u4e00-\u9faf]/.test(cur)) return;
+    // 日本語（かな・漢字・全角記号）を含むノードのみ対象として記憶
+    if (!/[\u3000-\u303f\u3040-\u30ff\u4e00-\u9faf\uff00-\uffef]/.test(cur)) return;
     originalTextMap.set(node, cur);
   }
   const ja = originalTextMap.get(node);

@@ -1528,6 +1528,14 @@ img.is-loading-preview {
     gap: 6px;
     padding: 5px 6px;
   }
+  body[data-lang="en"] .deck-cust-pose-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 5px;
+  }
+  body[data-lang="en"] .deck-cust-pose-row .deck-act-badge {
+    font-size: 0.62rem;
+    padding: 3px 3px;
+  }
   .deck-cust-pose-btns .mini-pill {
     font-size: clamp(0.56rem, 2.35vw, 0.68rem);
     padding: 4px 2px;

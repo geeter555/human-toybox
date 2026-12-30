@@ -209,7 +209,12 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillText('👑 WINNER!!', winTxtCx, 553);
   ctx.font = '400 24px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${winName}（${winFighter?.title || 'マイキャラ'}）`, winTxtCx, 584, winAvatar.img ? 228 : 276);
+  ctx.fillText(
+    isEn()
+      ? `${winName} (${winFighter?.title || 'My Fighter'})`
+      : `${winName}（${winFighter?.title || 'マイキャラ'}）`,
+    winTxtCx, 584, winAvatar.img ? 228 : 276
+  );
 
   // 4. Right Showcase: LOSER Flying Hurt-Face Cutout + Dizzy Stars!
   const loseX = 915, loseY = 360;
@@ -261,7 +266,12 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillText(loseTagByMode[summary.stageMode] || 'DEFEAT...', loseTxtCx, 552);
   ctx.font = '400 22px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${loseName}（${loseFighter?.title || '相手キャラ'}）`, loseTxtCx, 583, loseAvatar.img ? 210 : 258);
+  ctx.fillText(
+    isEn()
+      ? `${loseName} (${loseFighter?.title || 'Opponent'})`
+      : `${loseName}（${loseFighter?.title || '相手キャラ'}）`,
+    loseTxtCx, 583, loseAvatar.img ? 210 : 258
+  );
 
   // 5. Center Scoreboard Plaque
   ctx.fillStyle = 'rgba(28, 16, 59, 0.95)';
