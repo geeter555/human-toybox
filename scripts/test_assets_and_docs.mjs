@@ -670,10 +670,19 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes('function handleLaunchOrGuestReadyClick()') &&
     !guideData.includes('オンライン対戦はいつ遊べる？');
 
+  const enHtml = fs.readFileSync(path.join(ROOT, 'public', 'en', 'index.html'), 'utf8');
+  const privacyHtml = fs.readFileSync(path.join(ROOT, 'public', 'privacy.html'), 'utf8');
+  const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'i18n.js'), 'utf8');
+  const combinedUiTexts = [indexHtml, enHtml, privacyHtml, mainJs, guideData, i18nSrc, p2pSrc].join('\n');
+  const legacyLocal2PAndComingSoonGone =
+    !/(?:同じ端末|スマホ1台|Local 2P|同端末2P|現在パワーアップ準備中|この端末で2P)/.test(combinedUiTexts) &&
+    !mainJs.includes("const isLocal2P = playMode === 'multi' && !isOnline;") &&
+    indexHtml.includes('<strong>オンライン対戦</strong>');
+
   check(
-    'v20.4 オンライン ホスト専権（サーバー/クライアント二重ガード・リアルタイムルール同期・ゲスト準備OK）完備',
-    serverGuardOk && clientProtocolOk && uiAndLogicOk,
-    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}`
+    'v20.4/v20.5 オンライン ホスト専権＆シングル/オンライン2本柱統一（同端末2P・旧準備中表記一掃）完備',
+    serverGuardOk && clientProtocolOk && uiAndLogicOk && legacyLocal2PAndComingSoonGone,
+    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}, twoModeClean=${legacyLocal2PAndComingSoonGone}`
   );
 }
 

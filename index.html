@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>HUMAN TOYBOX（ヒューマントイボックス）｜実写ポーズ切り抜きパーティ大乱闘！</title>
-  <meta name="description" content="スマホで撮った全身ポーズ写真の輪郭がそのまま物理当たり判定と能力値に！AI 2秒自動切り抜き・顔隠し安心・登録不要で1人CPU戦・スマホ1台2P対戦・4桁ルームオンライン対戦できる全5種目の無料パーティゲーム！" />
+  <meta name="description" content="スマホで撮った全身ポーズ写真の輪郭がそのまま物理当たり判定と能力値に！AI 2秒自動切り抜き・顔隠し安心・登録不要で1人CPU戦＆4桁ルームオンライン対戦できる全5種目の無料パーティゲーム！" />
   <meta name="theme-color" content="#ff9f1c" />
 
   <!-- Open Graph / LINE・Discord・Facebook リッチカード設定 -->
@@ -13,7 +13,7 @@
   <meta property="og:locale" content="ja_JP" />
   <meta property="og:url" content="https://human-toybox.pages.dev/" />
   <meta property="og:title" content="HUMAN TOYBOX｜実写ポーズ切り抜きパーティ大乱闘！" />
-  <meta property="og:description" content="お前の全力ポーズが最強の武器になる！写真を2秒でAI切り抜き＆物理演算で激突。アプリ不要・無料で1人CPU戦・2P対戦・4桁ルームオンライン対戦できる全5種目パーティゲーム！" />
+  <meta property="og:description" content="お前の全力ポーズが最強の武器になる！写真を2秒でAI切り抜き＆物理演算で激突。アプリ不要・無料で1人CPU戦＆4桁ルームオンライン対戦できる全5種目パーティゲーム！" />
   <meta property="og:image" content="https://human-toybox.pages.dev/ogp.jpg?v=30" />
   <meta property="og:image:secure_url" content="https://human-toybox.pages.dev/ogp.jpg?v=30" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -24,7 +24,7 @@
   <!-- X (Twitter) 大型サマリーカード設定 -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="HUMAN TOYBOX｜実写ポーズ切り抜きパーティ大乱闘！" />
-  <meta name="twitter:description" content="スマホで撮った全身ポーズ写真がそのまま物理演算で激突！アプリ不要・無料で1人CPU戦・2P対戦・4桁ルームオンライン対戦できる全5種目の爆笑パーティゲーム！" />
+  <meta name="twitter:description" content="スマホで撮った全身ポーズ写真がそのまま物理演算で激突！アプリ不要・無料で1人CPU戦＆4桁ルームオンライン対戦できる全5種目の爆笑パーティゲーム！" />
   <meta name="twitter:image" content="https://human-toybox.pages.dev/ogp.jpg?v=30" />
   <meta name="twitter:image:alt" content="HUMAN TOYBOX（ヒューマントイボックス） - 実写ポーズ切り抜きパーティ大乱闘" />
 
@@ -242,15 +242,15 @@
           <button id="tab-multi" class="playmode-tab" data-playmode="multi">
             <i class="gi-icon gi-tab" style="--gi:url('/assets/icons/friends.svg')" aria-hidden="true"></i>
             <div class="tab-txt">
-              <strong>マルチプレイ<span class="jp-k">（2P対戦）</span></strong>
-              <small>この端末で2P対戦<span class="pc-br"> ／ </span><br class="sp-br"><span class="jp-k">オンライン対戦</span></small>
+              <strong>オンライン対戦</strong>
+              <small>4桁ルームで友達・視聴者と対戦</small>
             </div>
           </button>
         </div>
 
-        <!-- マルチプレイ選択時のみ開くステータスバー -->
+        <!-- オンライン対戦選択時のみ開くステータスバー -->
         <div id="multi-subbar" class="multi-subbar hidden">
-          <span id="multi-room-status" class="multi-status-dot">同じ端末で2P対戦、または4桁ルームで離れた友達とオンライン対戦！</span>
+          <span id="multi-room-status" class="multi-status-dot">ワンタップ招待リンクや4桁番号で離れた友達・視聴者とオンライン対戦！</span>
           <div class="multi-action-btns">
             <button id="btn-lobby-oneclick-room" class="img-btn btn-orange">
               <i class="gi-icon gi-gold" style="--gi:url('/assets/icons/link.svg')" aria-hidden="true"></i>
@@ -1223,7 +1223,7 @@
     <section id="screen-online" class="screen">
       <header class="top-bar">
         <button id="btn-close-online" class="img-btn btn-pink"><span>ロビーへ戻る</span></button>
-        <div class="brand-badge">マルチプレイ：ワンボタン招待 ＆ 4桁ルーム通信</div>
+        <div class="brand-badge">オンライン対戦：ワンボタン招待 ＆ 4桁ルーム</div>
       </header>
 
       <div class="online-single-wrap card-panel has-ctx-help">
@@ -1280,7 +1280,7 @@
           </div>
         </div>
 
-        <div id="p2p-status-box" class="status-callout">未接続（同じ端末での2P対戦、またはワンボタン招待でオンライン対戦）</div>
+        <div id="p2p-status-box" class="status-callout">未接続（ワンボタン招待でルームを作るか、4桁番号で参加してね）</div>
 
         <div class="toybox-waiting-room">
           <div class="toybox-head">
@@ -1308,7 +1308,7 @@
           <img id="remote-fighter-img" class="remote-fighter-img" alt="相手のキャラ" draggable="false" />
           <div class="remote-meta">
             <strong id="remote-fighter-name">相手のキャラ</strong>
-            <small id="remote-safe-status-note">オンライン合流完了！ロビーまたは遊び画面からスタートすると同時に対戦が始まります</small>
+            <small id="remote-safe-status-note">オンライン合流完了！ホスト（1P）が種目・ルールを選んでバトル開始できます</small>
 
             <div id="safe-approval-bar" class="safe-approval-bar hidden">
               <button id="btn-peek-remote-photo" class="mini-pill">👁 手元で小さく確認</button>
@@ -2070,7 +2070,7 @@
         </div>
 
         <div class="whatis-hero-box">
-          <span class="whatis-hero-pill">登録不要・無料 ／ 1人CPU＆同端末2P対戦</span>
+          <span class="whatis-hero-pill">登録不要・無料 ／ 1人CPU＆4桁オンライン対戦</span>
           <h3>撮った全身ポーズ写真が、<br class="sp-br">そのまま5大ゲームで大暴れ!!</h3>
           <p>AIが2秒で自動切り抜き＆能力値化！初期キャラ4体入りなので写真なしでも0秒で遊べます。</p>
         </div>
@@ -2179,7 +2179,7 @@
             </div>
             <div class="whatis-point-card is-sky">
               <strong>初期4体で0秒プレイ</strong>
-              <p>全6技ポーズ＆変顔登録済の4体入り！写真なしですぐCPU戦＆2P対戦OK。</p>
+              <p>全6技ポーズ＆変顔登録済の4体入り！写真なしですぐCPU戦＆オンライン対戦OK。</p>
             </div>
             <div class="whatis-point-card is-emerald">
               <strong>顔隠し焼き込み＆ローカル完結</strong>

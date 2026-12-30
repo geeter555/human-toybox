@@ -151,8 +151,8 @@ export class P2PRoomManager {
     this.reconnectAttempts = 0;
     if (!silent) {
       this.cb.onStatus(t(
-        '未接続（同じ端末での2P対戦、またはワンボタン招待でオンライン対戦）',
-        'Offline (Play Local 2P or create an online room)'
+        '未接続（ワンボタン招待でルームを作るか、4桁番号で参加してね）',
+        'Offline (Create a room or enter a 4-digit code to battle online)'
       ));
       this.cb.onDisconnected?.();
     }

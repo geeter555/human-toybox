@@ -361,7 +361,7 @@
         <section id="online-ja" class="sec-card">
           <h2>2. 4桁ルームオンライン対戦・配信パック書き出しについて</h2>
           <ul>
-            <li>本ゲームでは「シングルプレイ（CPU対戦）」「ローカル2P対戦（同じ端末）」に加え、Cloudflare Workers + Durable Objects を用いた<strong>4桁ルームのオンライン対戦</strong>をご利用いただけます。</li>
+            <li>本ゲームでは「シングルプレイ（CPU対戦）」および Cloudflare Workers + Durable Objects を用いた<strong>4桁ルームのオンライン対戦</strong>（部屋を作成したホスト1Pが種目・ルール選択と開始を担当）をご利用いただけます。</li>
             <li>オンライン対戦中は、対戦相手と合流した同一ルーム内でのみ、選択中のキャラクター画像（顔隠し焼き込み済）・プレイヤー名・一言セリフ・操作アクションが中継されます。<strong>中継サーバーはこれらを対戦中の一時転送のみに使用し、データベース等へ永続保存しません。</strong></li>
             <li>オンライン対戦時は「配信セーフモード（初回シルエット保護）」が既定でONになっており、同意なく相手画像が表示されることを防ぎます。またマイキャラ保存時に「相手の図鑑保存を許可」をOFFにすることも可能です。</li>
             <li>マイキャラデッキ一覧の「配信パック保存（.json）」は、お客様ご自身の操作によって端末内へファイルを書き出す機能です。書き出される画像にも顔隠し焼き込みが適用された安全な状態のみが含まれます。</li>
@@ -474,7 +474,7 @@
         <section id="online-en" class="sec-card">
           <h2>2. Online 4-Digit Room Relay &amp; Streamer Packs</h2>
           <ul>
-            <li>In addition to Solo CPU and Local 2P modes, the Game offers <strong>4-digit room online matches</strong> powered by Cloudflare Workers + Durable Objects.</li>
+            <li>In addition to Solo CPU mode, the Game offers <strong>4-digit room online matches</strong> powered by Cloudflare Workers + Durable Objects (where the Host 1P selects the game &amp; rules and starts matches).</li>
             <li>During an active room session, your selected fighter image (with any burn-in mask applied), display name, quips, and match actions are relayed solely to your matched opponent. <strong>The relay server forwards data transiently in memory and does not persist user images or chat/quips to any database.</strong></li>
             <li>Streamer Safe Mode (first-join silhouette protection) is enabled by default for online rooms. You can also disable "Allow online opponents to save this fighter" per character.</li>
             <li>"Export Pack (.json)" writes a local file on your device containing only safe, mask-baked fighter images.</li>

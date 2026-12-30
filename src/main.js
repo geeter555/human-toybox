@@ -1316,7 +1316,11 @@ function syncOnlineRoleControlsUI() {
 
   const syncLaunchBtn = (btn, txtEl, isMobile) => {
     if (!btn || !txtEl) return;
-    if (guest) {
+    if (playMode === 'multi' && !p2p.isOnline()) {
+      btn.classList.remove('btn-green');
+      btn.classList.add('btn-orange');
+      txtEl.textContent = t('オンラインルームで合流する', 'Open Online Room');
+    } else if (guest) {
       btn.classList.toggle('btn-green', onlineGuestReady);
       btn.classList.toggle('btn-orange', !onlineGuestReady);
       txtEl.textContent = onlineGuestReady
@@ -1859,8 +1863,8 @@ const ONLINE_COMING_SOON = !resolveRelayWsUrl();
 
 function showOnlineComingSoonToast() {
   showShareToast(t(
-    'オンライン対戦は現在パワーアップ準備中です！全5種目の完成後に公開予定！',
-    'Real-time Online mode is being upgraded and coming soon!'
+    'オンライン中継サーバーへ接続できません。時間をおいてお試しください。',
+    'Online relay server is currently unavailable. Please try again later.'
   ));
 }
 
@@ -1876,7 +1880,7 @@ function syncOnlineShareLabels() {
       else prepInviteBtn.textContent = 'オンライン対戦（準備中）';
     }
     const statusEl = document.getElementById('multi-room-status');
-    if (statusEl) statusEl.textContent = '同じ端末で2P対戦が遊べます！（オンライン対戦は現在パワーアップ準備中）';
+    if (statusEl) statusEl.textContent = t('オンライン対戦は準備中です（シングルCPU戦をお楽しみください）', 'Online mode is coming soon (Enjoy Solo CPU battles!)');
     return;
   }
   document.getElementById('btn-open-online-modal')?.classList.remove('hidden');
@@ -1891,15 +1895,15 @@ function syncOnlineShareLabels() {
   const lobbyShareTxt = document.getElementById('lobby-oneclick-room-txt');
   if (lobbyShareTxt) {
     lobbyShareTxt.textContent = code
-      ? `ルーム【${code}】招待リンクを送る 🔗`
-      : 'ワンボタンでルーム招待を送る！';
+      ? t(`ルーム【${code}】招待リンクを送る`, `Share Room [${code}] Invite`)
+      : t('ワンボタンでルーム招待を送る！', '1-Tap Room Invite!');
   }
 
   const prepInviteBtn = document.getElementById('btn-prep-quick-invite');
   if (prepInviteBtn) {
     prepInviteBtn.textContent = code
-      ? `ルーム【${code}】招待を送る 🔗`
-      : 'この遊びに友達を招待 🔗';
+      ? t(`ルーム【${code}】招待を送る`, `Share Room [${code}] Invite`)
+      : t('この遊びに友達を招待', 'Invite Friend to Play');
   }
 
   const card = document.getElementById('active-room-share-card');
@@ -1933,8 +1937,8 @@ const p2p = new P2PRoomManager({
           `Waiting in Room [${p2p.roomCode}]! Share the invite link!`
         )
         : t(
-          'マルチ設定：ワンボタン招待リンクで友達が0秒で自動合流！',
-          'Multi: 1-tap invite link for instant 4-digit online rooms!'
+          'ワンタップ招待リンクや4桁番号で離れた友達・視聴者とオンライン対戦！',
+          'Battle friends & viewers online with a 1-tap invite link or 4-digit room!'
         );
   },
   onRoomCodeReady: () => {
@@ -2989,13 +2993,14 @@ function buildContextHelpTopic(topicKey) {
     activeCtxGuideCatId = 'safety';
     const { cat, topic } = findGuideTopic('safety', 'safe_privacy');
     return {
-      title: 'オンライン対戦・セーフモード',
+      title: 'オンライン対戦・ホスト権限・セーフモード',
       html: `<div class="guide-v16-detail">
-        ${renderGuideTopicBodyHtml(topic, cat?.accent || '#10b981', false)}
         <div class="guide-v16-cards">
-          <div class="guide-v16-card tone-sky"><strong>現在パワーアップ準備中</strong><p>リアルタイム同期の本格オンライン対戦へ刷新準備中です。公開までシングルCPU戦＆同じ端末2P対戦をお楽しみください！</p></div>
-          <div class="guide-v16-card tone-slate"><strong>配信・画像ガイドライン</strong><p>オンライン時はあなたのキャラ画像・名前・セリフが相手画面へ表示されます（利用規約遵守）。</p></div>
+          <div class="guide-v16-card tone-purple"><strong>4桁ルーム＆ワンタップ0秒合流</strong><p>ホスト（1P）がルームを作って招待リンク・QRコード・4桁番号を共有するだけで、ログイン不要で離れた友達や視聴者と全5種目のオンライン対戦ができます。</p></div>
+          <div class="guide-v16-card tone-sky"><strong>ホスト（1P）専権＆ゲスト（2P）準備OK</strong><p>種目・ルール選択とバトル開始は部屋を作ったホスト（1P）のみが行えます。ゲスト（2P）はホストの設定をリアルタイムで見ながらキャラを選び、「準備OK！」ボタンを押して待機します。</p></div>
+          <div class="guide-v16-card tone-slate"><strong>配信・画像ガイドライン</strong><p>オンライン時はあなたのキャラ画像・名前・セリフが相手画面へ表示されます。初回合流は安全な「？シルエット保護」が標準ONです（利用規約遵守）。</p></div>
         </div>
+        ${renderGuideTopicBodyHtml(topic, cat?.accent || '#10b981', false)}
       </div>`
     };
   }
@@ -3217,6 +3222,19 @@ document.querySelectorAll('.lobby-game-card').forEach((card) => {
     if (hint) setLobbyDogSpeech(hint);
   });
   card.addEventListener('click', () => {
+    if (playMode === 'multi' && !p2p.isOnline()) {
+      selectedGame = card.dataset.game;
+      returnScreenFromOnline = 'screen-lobby';
+      syncOnlineShareLabels();
+      updateToyboxWaitingRoomUI();
+      syncSafeModeUI();
+      showScreen('screen-online');
+      showShareToast(t(
+        'オンライン対戦はまずルームを作るか、4桁番号で合流しよう！',
+        'Create a room or enter a 4-digit code to battle online!'
+      ));
+      return;
+    }
     if (isOnlineGuest()) {
       playSE('pop', 0.72);
       showScreen('screen-game-prep');
@@ -4122,8 +4140,8 @@ function renderGamePrepScreen() {
     playMode === 'single'
       ? t('シングル（VS CPU）', 'Single (VS CPU)')
       : isOnline
-        ? t(`マルチ（ルーム ${p2p.roomCode}）`, `Multi (Room ${p2p.roomCode})`)
-        : t('マルチ（この端末で2P対戦）', 'Multi (Local 2P)');
+        ? t(`オンライン（ルーム ${p2p.roomCode}）`, `Online (Room ${p2p.roomCode})`)
+        : t('オンライン（未接続）', 'Online (Not Connected)');
 
   const onlineBtn = document.getElementById('btn-prep-online');
   onlineBtn?.classList.toggle('hidden', ONLINE_COMING_SOON || playMode !== 'multi');
@@ -4194,21 +4212,21 @@ function renderGamePrepScreen() {
   syncStreamerCounterUI();
   syncSafeModeUI();
   updateToyboxWaitingRoomUI();
-  const isLocal2P = playMode === 'multi' && !isOnline;
+  const isLocal2P = false;
   const p2TagEl = document.getElementById('prep-p2-tag');
   const p2InputEl = document.getElementById('prep-p2-username');
-  p2InputEl.classList.toggle('hidden', !isLocal2P);
-  p2TagEl.classList.toggle('hidden', isLocal2P);
+  p2InputEl.classList.toggle('hidden', true);
+  p2TagEl.classList.toggle('hidden', false);
   p2TagEl.textContent = playMode === 'single'
     ? 'CPU'
-    : `${p2p.remotePlayerName || 'ゲスト2P'}`;
+    : (isOnline ? `${p2p.remotePlayerName || 'ゲスト2P'}` : t('相手待機中', 'Waiting'));
 
   const tabP1 = document.getElementById('slot-tab-p1');
   const tabP2 = document.getElementById('slot-tab-p2');
-  if (isOnline) editingSlot = 'p1';
+  if (playMode !== 'single') editingSlot = 'p1';
   tabP1.textContent = t('あなた', 'You');
-  tabP2.style.display = isOnline ? 'none' : 'block';
-  tabP2.textContent = playMode === 'single' ? 'CPU' : (userNames.p2 || '2P');
+  tabP2.style.display = playMode === 'single' ? 'block' : 'none';
+  tabP2.textContent = 'CPU';
   tabP1.classList.toggle('active', editingSlot === 'p1');
   tabP2.classList.toggle('active', editingSlot === 'p2');
   document.getElementById('matchup-box-p1').classList.toggle('active-slot', editingSlot === 'p1');
@@ -8251,6 +8269,14 @@ function playBattleLaunchTransition(stageMode, onSwapScreen, onFullyOpen, opts =
 
 function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQuickRematch = false) {
   if (battleLaunchAnimating) return;
+  if (!triggeredRemotely && playMode === 'multi' && !p2p.isOnline()) {
+    returnScreenFromOnline = 'screen-game-prep';
+    updateToyboxWaitingRoomUI();
+    syncSafeModeUI();
+    showScreen('screen-online');
+    showShareToast(t('オンライン対戦にはルーム合流が必要です！', 'Join an online room to start a match!'));
+    return;
+  }
   if (!triggeredRemotely && isOnlineGuest()) {
     showShareToast(t('ホスト（1P）がバトルを開始します！「準備OK！」を押して待とう', 'Host (1P) starts the match! Tap READY! and wait.'));
     return;
@@ -8364,7 +8390,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
 
   const canvas = document.getElementById('battle-canvas');
   const isOnline = playMode === 'multi' && p2p.isOnline();
-  const isLocal2P = playMode === 'multi' && !isOnline;
+  const isLocal2P = false;
 
   const p1F = (!isOnline || p2p.role === 'host') ? getP1Fighter() : getP2Fighter();
   const p2F = (!isOnline || p2p.role === 'host') ? getP2Fighter() : getP1Fighter();
@@ -8803,6 +8829,14 @@ function startReadyGoSequence(stageMode) {
 }
 
 function handleLaunchOrGuestReadyClick() {
+  if (playMode === 'multi' && !p2p.isOnline()) {
+    returnScreenFromOnline = 'screen-game-prep';
+    updateToyboxWaitingRoomUI();
+    syncSafeModeUI();
+    showScreen('screen-online');
+    showShareToast(t('まずはルームを作るか、4桁番号で参加しよう！', 'Create a room or enter a 4-digit code to join!'));
+    return;
+  }
   if (isOnlineGuest()) {
     onlineGuestReady = !onlineGuestReady;
     p2p.sendGuestReady(onlineGuestReady);
@@ -8977,7 +9011,7 @@ document.querySelectorAll('.emote-stamp-btn').forEach((btn) => {
     e.stopPropagation();
     if (!activeGame?.triggerEmote) return;
     const isOnline = playMode === 'multi' && p2p.isOnline();
-    const isLocal2P = playMode === 'multi' && !isOnline;
+    const isLocal2P = false;
     let actor = 'p1';
     if (isOnline) {
       actor = p2p.role === 'host' ? 'p1' : 'p2';
