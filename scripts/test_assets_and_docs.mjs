@@ -701,6 +701,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     fs.existsSync(path.join(ROOT, 'public', 'sitemap.xml')) &&
     fs.readFileSync(path.join(ROOT, 'public', 'robots.txt'), 'utf8').includes('Sitemap: https://human-toybox.pages.dev/sitemap.xml') &&
     fs.readFileSync(path.join(ROOT, 'public', 'sitemap.xml'), 'utf8').includes('https://human-toybox.pages.dev/en/') &&
+    indexHtml.includes('name="google-site-verification" content="xfjBNV9RKLo568UGlxHV2m3TD0zzJ9ZvfUYZhw27VsI"') &&
     indexHtml.includes('"@type": "VideoGame"') &&
     indexHtml.includes('"ヒューマントイボックス"') &&
     enHtml.includes('"@type": "VideoGame"');
