@@ -696,10 +696,19 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     guideData.includes('オンライン対戦中は同期維持のため試合を止めずに') &&
     !mainJs.includes('TODO: 本格オンライン対戦実装時は、オンライン対戦中のみポーズ可否');
 
+  const seoDiscoverabilityOk =
+    fs.existsSync(path.join(ROOT, 'public', 'robots.txt')) &&
+    fs.existsSync(path.join(ROOT, 'public', 'sitemap.xml')) &&
+    fs.readFileSync(path.join(ROOT, 'public', 'robots.txt'), 'utf8').includes('Sitemap: https://human-toybox.pages.dev/sitemap.xml') &&
+    fs.readFileSync(path.join(ROOT, 'public', 'sitemap.xml'), 'utf8').includes('https://human-toybox.pages.dev/en/') &&
+    indexHtml.includes('"@type": "VideoGame"') &&
+    indexHtml.includes('"ヒューマントイボックス"') &&
+    enHtml.includes('"@type": "VideoGame"');
+
   check(
-    'v20.4〜v20.8 オンライン ホスト専権・バトル中非停止＆ホスト全員準備戻し／ゲスト退出・表UI中立化完備',
-    serverGuardOk && clientProtocolOk && uiAndLogicOk && legacyLocal2PAndComingSoonGone && no4KomaAndNeutralFrontUi && onlineBattleMenuAndAbortOk,
-    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}, twoModeClean=${legacyLocal2PAndComingSoonGone}, neutralUi=${no4KomaAndNeutralFrontUi}, battleAbort=${onlineBattleMenuAndAbortOk}`
+    'v20.4〜v20.9 オンライン ホスト専権・バトル中非停止＆離脱分岐・表UI中立化・SEO検索基盤(robots/sitemap/JSON-LD)完備',
+    serverGuardOk && clientProtocolOk && uiAndLogicOk && legacyLocal2PAndComingSoonGone && no4KomaAndNeutralFrontUi && onlineBattleMenuAndAbortOk && seoDiscoverabilityOk,
+    `serverGuard=${serverGuardOk}, clientProto=${clientProtocolOk}, uiLogic=${uiAndLogicOk}, twoModeClean=${legacyLocal2PAndComingSoonGone}, neutralUi=${no4KomaAndNeutralFrontUi}, battleAbort=${onlineBattleMenuAndAbortOk}, seo=${seoDiscoverabilityOk}`
   );
 }
 
