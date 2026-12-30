@@ -63,6 +63,7 @@ export const UI_EN_EXACT = {
   'ゲームスタート！': 'START GAME!',
   'なにするゲーム？？': 'HOW IT WORKS?',
   '利用規約・プライバシーポリシー': 'Terms & Privacy Policy',
+  '利用規約・配信ガイドライン・プライバシー': 'Terms, Streaming Guidelines & Privacy',
   'スマホを横向きに持ち替えよう！': 'Rotate your phone horizontally!',
 
   // Lobby
@@ -749,6 +750,16 @@ export function applyDomTranslations(root = (typeof document !== 'undefined' ? d
   for (const el of allEls) {
     if (el.closest('[data-i18n-ignore="1"]')) continue;
     translateElementAttrs(el);
+  }
+
+  // privacy.html リンクを現在言語（?lang=en / JA）へ同期
+  const legalLinks = root.querySelectorAll ? root.querySelectorAll('a[href^="/privacy.html"]') : [];
+  for (const a of legalLinks) {
+    const rawHref = a.getAttribute('href') || '/privacy.html';
+    const hashIdx = rawHref.indexOf('#');
+    const hashPart = hashIdx >= 0 ? rawHref.slice(hashIdx) : '';
+    const nextHref = currentLang === 'en' ? `/privacy.html?lang=en${hashPart}` : `/privacy.html${hashPart}`;
+    if (a.getAttribute('href') !== nextHref) a.setAttribute('href', nextHref);
   }
 
   syncLanguageToggleButtons();

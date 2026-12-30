@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>利用規約・プライバシーポリシー・画像ガイドライン | HUMAN TOYBOX</title>
+  <title>利用規約・配信ガイドライン・プライバシーポリシー | HUMAN TOYBOX</title>
+  <meta name="description" content="HUMAN TOYBOX（ヒューマントイボックス）の利用規約・実況配信＆収益化ガイドライン・プライバシーポリシー・画像ガイドライン。" />
   <style>
     :root {
       --ink: #1c103b;
@@ -12,10 +13,12 @@
       --gold: #ffe047;
       --orange: #ff9f1c;
       --sky: #f2faff;
+      --mint: #16a34a;
+      --blue: #0088cc;
     }
     * { box-sizing: border-box; }
     body {
-      font-family: 'M PLUS Rounded 1c', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      font-family: 'M PLUS Rounded 1c', 'Hiragino Kaku Gothic ProN', 'Meiryo', system-ui, -apple-system, sans-serif;
       margin: 0;
       padding: 20px 14px 52px;
       line-height: 1.72;
@@ -24,7 +27,7 @@
       min-height: 100vh;
     }
     .wrap {
-      max-width: 860px;
+      max-width: 880px;
       margin: 0 auto;
     }
     .hero-bar {
@@ -42,6 +45,7 @@
     .hero-title-group {
       display: grid;
       gap: 4px;
+      min-width: 0;
     }
     .hero-badge {
       display: inline-block;
@@ -56,10 +60,33 @@
     }
     .hero-bar h1 {
       margin: 0;
-      font-size: clamp(1.12rem, 3.2vw, 1.48rem);
+      font-size: clamp(1.06rem, 3.1vw, 1.44rem);
       line-height: 1.3;
       color: #ffffff;
     }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lang-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.84rem;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 2.5px solid var(--gold);
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lang-btn:hover { background: #fff9db; }
     .back-btn {
       display: inline-flex;
       align-items: center;
@@ -68,8 +95,8 @@
       color: var(--ink);
       text-decoration: none;
       font-weight: 900;
-      font-size: 0.88rem;
-      padding: 9px 16px;
+      font-size: 0.86rem;
+      padding: 8px 15px;
       border-radius: 999px;
       border: 2.5px solid #ffffff;
       box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
@@ -93,10 +120,29 @@
       font-size: 0.92rem;
       color: var(--sub);
     }
+    .quick-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .quick-nav a {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #f5f9ff;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    .quick-nav a:hover { background: #fff3b0; }
 
     .promise-box {
       background: #ebfff4;
-      border: 3px solid #16a34a;
+      border: 3px solid var(--mint);
       border-radius: 16px;
       padding: 14px 16px;
       display: grid;
@@ -111,11 +157,50 @@
       padding: 0;
       list-style: none;
       display: grid;
-      gap: 4px;
+      gap: 5px;
       font-size: 0.88rem;
       font-weight: 700;
       color: var(--ink);
     }
+
+    .stream-banner {
+      background: linear-gradient(135deg, #fff6d6 0%, #fff0f7 100%);
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 15px 17px;
+      display: grid;
+      gap: 8px;
+    }
+    .stream-banner h2 {
+      margin: 0;
+      font-size: 1.06rem;
+      color: #b80038;
+      line-height: 1.35;
+    }
+    .stream-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .stream-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      font-weight: 900;
+      font-size: 0.78rem;
+      color: var(--ink);
+    }
+    .stream-banner ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: var(--sub);
+    }
+    .stream-banner li { margin-bottom: 5px; }
+    .stream-banner li:last-child { margin-bottom: 0; }
 
     .ok-ng-grid {
       display: grid;
@@ -141,7 +226,6 @@
     .sec-card {
       background: #fafdff;
       border: 2.5px solid var(--ink);
-      border-left: 7px solid var(--accent);
       border-radius: 14px;
       padding: 14px 16px;
       display: grid;
@@ -174,13 +258,18 @@
       color: #5b4d82;
     }
 
+    .lang-view { display: grid; gap: 18px; }
+    .lang-view[hidden] { display: none !important; }
+
     @media (max-width: 640px) {
       body { padding: 12px 10px 40px; }
       .hero-bar { padding: 14px 14px; }
       .card { padding: 16px 14px 22px; gap: 14px; }
+      .lang-view { gap: 14px; }
       .ok-ng-grid { grid-template-columns: 1fr; gap: 10px; }
-      .sec-card { padding: 12px 13px; }
-      .back-btn { font-size: 0.82rem; padding: 7px 14px; }
+      .sec-card, .stream-banner { padding: 12px 13px; }
+      .stream-pill { font-size: 0.74rem; padding: 3px 9px; }
+      .back-btn, .lang-btn { font-size: 0.8rem; padding: 7px 12px; }
     }
   </style>
 </head>
@@ -189,100 +278,309 @@
     <header class="hero-bar">
       <div class="hero-title-group">
         <span class="hero-badge">HUMAN TOYBOX Ver.1.0</span>
-        <h1>利用規約・プライバシーポリシー・画像ガイドライン</h1>
+        <h1 id="doc-main-title">利用規約・配信ガイドライン・プライバシーポリシー</h1>
       </div>
-      <a class="back-btn" href="/" onclick="if (window.opener) { window.close(); return false; }">← ゲームへ戻る</a>
+      <div class="hero-actions">
+        <button id="btn-doc-lang" class="lang-btn" type="button" aria-label="Switch language">EN</button>
+        <a id="btn-doc-back" class="back-btn" href="/" onclick="if (window.opener) { window.close(); return false; }">← ゲームへ戻る</a>
+      </div>
     </header>
 
     <main class="card">
-      <p class="lead">『HUMAN TOYBOX（ヒューマントイボックス）』（以下「本ゲーム」）は、撮った全身ポーズ写真をAI自動切り抜きして物理演算で戦わせるパーティゲームです。すべてのプレイヤー・実況配信者・視聴者が安心して楽しめるよう、以下の内容をご確認・ご同意のうえご利用ください。</p>
+      <!-- ==================== JAPANESE ==================== -->
+      <div id="view-ja" class="lang-view">
+        <p class="lead">『HUMAN TOYBOX（ヒューマントイボックス）』（以下「本ゲーム」）は、全身ポーズ写真やVTuber立ち絵をAI自動切り抜きして物理演算で戦わせる無料パーティゲームです。すべてのプレイヤー・実況配信者・視聴者が安心して楽しめるよう、以下の内容をご確認・ご同意のうえご利用ください。</p>
 
-      <section class="promise-box" aria-label="安心の3大お約束">
-        <strong>安心の3大お約束（要点サマリー）</strong>
-        <ul class="promise-list">
-          <li>① 写真・AI切り抜き・AI顔検出はすべてお使いの端末（ブラウザ）内で完結し、外部サーバーへ保存・送信されません。</li>
-          <li>② 顔隠しモザイクは保存時に画像ピクセルへ直接焼き込むため、素顔データがアプリ内や書き出しファイルに残りません。</li>
-          <li>③ 個人・法人を問わずゲーム実況配信・勝敗カード＆爆笑4コマのSNS投稿を大歓迎しています！</li>
-        </ul>
-      </section>
+        <nav class="quick-nav" aria-label="目次">
+          <a href="#streaming-ja">配信・収益化ガイドライン</a>
+          <a href="#images-ja">OK / NG画像</a>
+          <a href="#privacy-ja">ローカルAI＆プライバシー</a>
+          <a href="#online-ja">4桁ルームオンライン</a>
+          <a href="#analytics-ja">アクセス解析</a>
+        </nav>
 
-      <section class="ok-ng-grid" aria-label="利用可能な画像と禁止画像">
-        <div class="ok-box">
-          <strong>◎ 使ってOKな画像</strong>
-          <ul>
-            <li>あなた自身が自由な発想で撮影した全身ポーズ・変顔写真</li>
-            <li>本ゲームでの使用について本人から直接許可を得た家族・友人の写真</li>
-            <li>ご自身のVTuber立ち絵・透過PNG・オリジナルイラスト</li>
-            <li>ご自身のペットや自作の立体物・ぬいぐるみ等の写真</li>
-            <li>本ゲームに最初から収録されている初期プリセットキャラ4体</li>
+        <section class="promise-box" aria-label="安心の4大お約束">
+          <strong>安心の4大お約束（要点サマリー）</strong>
+          <ul class="promise-list">
+            <li>① 写真のAI切り抜き・3段AI顔検出・不適切画像（NSFW）チェックはすべてお使いの端末（ブラウザ）内で完結し、外部サーバーへ保存されません。</li>
+            <li>② 顔隠しモザイクは保存時に画像ピクセルへ直接焼き込むため、素顔データがアプリ内や書き出しファイルに残りません。</li>
+            <li>③ 個人・法人・VTuberを問わず、実況配信・切り抜き・収益化・SNSシェアを事前連絡不要で大歓迎しています！</li>
+            <li>④ アクセス解析はCookieレス方式のみを使用し、写真・プレイヤー名・キャラ名・4桁ルーム番号などの個人情報は一切送信しません。</li>
           </ul>
-        </div>
-        <div class="ng-box">
-          <strong>✕ 使ってはいけないNG画像</strong>
+        </section>
+
+        <section id="streaming-ja" class="stream-banner" aria-label="実況配信・動画投稿・収益化ガイドライン">
+          <h2>実況配信・動画投稿・切り抜き・収益化ガイドライン</h2>
+          <div class="stream-pills">
+            <span class="stream-pill">個人・法人・VTuber OK</span>
+            <span class="stream-pill">収益化・スパチャ OK</span>
+            <span class="stream-pill">切り抜き・ショート動画 OK</span>
+            <span class="stream-pill">事前連絡・許諾申請 不要</span>
+          </div>
           <ul>
-            <li>芸能人・有名人・インフルエンサー等の無断写真（肖像権・パブリシティ権侵害）</li>
-            <li>アニメ・漫画・他社ゲーム・映画等の画像やSNSの無断転載（著作権侵害）</li>
-            <li>許可を得ていない他人や背景の通行人が写り込んだ写真</li>
-            <li>過度な露出・性的表現・暴力・差別的表現など公序良俗に反する画像</li>
-            <li>本名の名札・学生証・住所・車のナンバー等の個人情報が判読できる画像</li>
+            <li>YouTube・Twitch・ニコニコ・TikTok・X（旧Twitter）等のあらゆる配信・動画プラットフォームでの実況配信、アーカイブ公開、ショート動画・切り抜き投稿、勝敗カード／爆笑4コマのSNS投稿を歓迎しています。</li>
+            <li>広告収益、スーパーチャット、メンバーシップ、投げ銭など各プラットフォーム公式の収益化機能も、個人・法人を問わず自由にご利用いただけます（公序良俗に反する利用や第三者の権利侵害を除く）。</li>
+            <li><strong>クレジット・URL記載（任意・大歓迎）</strong>：概要欄にゲーム名「HUMAN TOYBOX」やURL（<code>https://human-toybox.pages.dev/</code>）、ハッシュタグ <code>#HUMANTOYBOX</code> を添えていただけると開発者が喜びます。</li>
+            <li><strong>視聴者参加型配信向けの安全機能</strong>：4桁ルームオンライン対戦では、初見相手の画像を黒塗りシルエットで守る<strong>「配信セーフモード（初回シルエット保護）」が初期設定でON</strong>になっています。安全確認後に個別解除でき、問題時はワンタップで通報・ブロック可能です。さらに「配信パック保存（.json）」で、リスナーと安全に自作キャラ集を共有できます。</li>
           </ul>
-        </div>
-      </section>
+        </section>
 
-      <section class="sec-card">
-        <h2>1. 写真データの端末内ローカル処理と保存範囲（プライバシー）</h2>
-        <ul>
-          <li>カメラ撮影・ファイル選択された画像のAI人物切り抜き、3段ハイブリッドAI顔検出（FaceDetector／PoseLandmarker／478点FaceLandmarker）、顔だけ変顔合成は、すべてお客様の端末（ブラウザ）内のみで実行されます。</li>
-          <li>「顔隠し（モザイク・黒目線・サングラス・ニコニコお面）」を設定した場合、キャラクター保存時に画像ピクセル自体へ直接焼き込まれるため、元の素顔画像データは保持されません。</li>
-          <li>作成したキャラクター・カスタム6技ポーズ・変顔・プロフィール画像・プレイヤー名・対戦スタンプ・戦績・各種設定は、お使いのブラウザ内ストレージ（IndexedDB／LocalStorage）にのみ保存されます。</li>
-        </ul>
-      </section>
+        <section id="images-ja" class="ok-ng-grid" aria-label="利用可能な画像と禁止画像">
+          <div class="ok-box">
+            <strong>◎ 使ってOKな画像</strong>
+            <ul>
+              <li>あなた自身が自由な発想で撮影した全身ポーズ・変顔写真</li>
+              <li>本ゲームでの使用について本人から直接許可を得た家族・友人の写真</li>
+              <li>ご自身のVTuber立ち絵・透過PNG・オリジナルイラスト</li>
+              <li>ご自身のペットや自作の立体物・ぬいぐるみ等の写真</li>
+              <li>本ゲームに最初から収録されている初期プリセットキャラ4体</li>
+            </ul>
+          </div>
+          <div class="ng-box">
+            <strong>✕ 使ってはいけないNG画像</strong>
+            <ul>
+              <li>芸能人・有名人・インフルエンサー等の無断写真（肖像権・パブリシティ権侵害）</li>
+              <li>アニメ・漫画・他社ゲーム・映画等の画像やSNSの無断転載（著作権侵害）</li>
+              <li>許可を得ていない他人や背景の通行人が写り込んだ写真</li>
+              <li>過度な露出・性的表現・暴力・差別的表現など公序良俗に反する画像</li>
+              <li>本名の名札・学生証・住所・車のナンバー等の個人情報が判読できる画像</li>
+            </ul>
+          </div>
+        </section>
 
-      <section class="sec-card">
-        <h2>2. 配信パック書き出し・今後のオンライン対戦機能について</h2>
-        <ul>
-          <li>マイキャラデッキ一覧の「配信パック保存（.json）」は、お客様ご自身の操作によって端末内へファイルを書き出す機能です。書き出される画像にも顔隠し焼き込みが適用された安全な状態のみが含まれます。</li>
-          <li>現在のバージョン（Ver.1.0）では「シングルプレイ（CPU対戦）」および「マルチプレイ（同じ端末で2P対戦）」をお楽しみいただけます。リアルタイム同期による本格オンライン対戦機能は今後のアップデートで公開予定であり、公開時には通信範囲および安全保護措置を本規約へ改めて明記します。</li>
-        </ul>
-      </section>
+        <section id="privacy-ja" class="sec-card">
+          <h2>1. 写真データの端末内ローカル処理・AI安全チェック・保存範囲</h2>
+          <ul>
+            <li>カメラ撮影・ファイル選択された画像のAI人物切り抜き、3段ハイブリッドAI顔検出（FaceDetector／PoseLandmarker／478点FaceLandmarker）、変顔合成は、すべてお客様の端末（ブラウザ）内のみで実行されます。</li>
+            <li>不適切な性的画像（NSFW）の誤登録・配信事故を防ぐため、画像読み込み時に端末内のみで動作する軽量AI安全チェックを実行します（VTuber透過PNG立ち絵の誤検知を抑える専用調整を含みます）。判定結果は端末内で完結し、画像が外部サーバーへ送信されることはありません。</li>
+            <li>「顔隠し（モザイク・黒目線・サングラス・ニコニコお面）」を設定した場合、キャラクター保存時に画像ピクセル自体へ直接焼き込まれるため、元の素顔画像データは保持されません。</li>
+            <li>作成したキャラクター・カスタム6技ポーズ・変顔・プロフィール画像・プレイヤー名・対戦スタンプ・戦績・各種設定は、お使いのブラウザ内ストレージ（IndexedDB／LocalStorage）にのみ保存されます。</li>
+          </ul>
+        </section>
 
-      <section class="sec-card">
-        <h2>3. 肖像権・著作権および利用者責任</h2>
-        <ul>
-          <li>本ゲームに取り込む画像・入力するキャラ名・プレイヤー名・一言セリフ・対戦スタンプ文言について、利用者は第三者の肖像権、パブリシティ権、プライバシー権、著作権、商標権その他の権利を侵害していないことを保証するものとします。</li>
-          <li>万一、無断使用等に起因して第三者との間で紛争・損害が生じた場合、当該画像を登録・使用・投稿した利用者自身の責任において解決するものとし、開発者は一切の責任を負いません。</li>
-        </ul>
-      </section>
+        <section id="online-ja" class="sec-card">
+          <h2>2. 4桁ルームオンライン対戦・配信パック書き出しについて</h2>
+          <ul>
+            <li>本ゲームでは「シングルプレイ（CPU対戦）」「ローカル2P対戦（同じ端末）」に加え、Cloudflare Workers + Durable Objects を用いた<strong>4桁ルームのオンライン対戦</strong>をご利用いただけます。</li>
+            <li>オンライン対戦中は、対戦相手と合流した同一ルーム内でのみ、選択中のキャラクター画像（顔隠し焼き込み済）・プレイヤー名・一言セリフ・操作アクションが中継されます。<strong>中継サーバーはこれらを対戦中の一時転送のみに使用し、データベース等へ永続保存しません。</strong></li>
+            <li>オンライン対戦時は「配信セーフモード（初回シルエット保護）」が既定でONになっており、同意なく相手画像が表示されることを防ぎます。またマイキャラ保存時に「相手の図鑑保存を許可」をOFFにすることも可能です。</li>
+            <li>マイキャラデッキ一覧の「配信パック保存（.json）」は、お客様ご自身の操作によって端末内へファイルを書き出す機能です。書き出される画像にも顔隠し焼き込みが適用された安全な状態のみが含まれます。</li>
+          </ul>
+        </section>
 
-      <section class="sec-card">
-        <h2>4. 実況配信・SNS投稿・配信者セーフモード</h2>
-        <ul>
-          <li>本ゲームは個人・法人・収益化チャンネルを問わず、ゲーム実況配信、動画投稿、ならびにゲーム内で生成した「勝敗カード」「爆笑4コマハイライト」のSNS共有を歓迎しています（公序良俗に反する利用や第三者の権利侵害を除く）。</li>
-          <li>配信時の安全対策として、設定画面に相手キャラクターを黒塗りシルエットで保護表示できる<strong>「配信セーフモード」</strong>および<strong>「ブロック管理」</strong>機能を搭載しています。</li>
-        </ul>
-      </section>
+        <section class="sec-card">
+          <h2>3. 肖像権・著作権および利用者責任</h2>
+          <ul>
+            <li>本ゲームに取り込む画像・入力するキャラ名・プレイヤー名・一言セリフ・対戦スタンプ文言について、利用者は第三者の肖像権、パブリシティ権、プライバシー権、著作権、商標権その他の権利を侵害していないことを保証するものとします。</li>
+            <li>万一、無断使用等に起因して第三者との間で紛争・損害が生じた場合、当該画像を登録・使用・投稿した利用者自身の責任において解決するものとし、開発者は一切の責任を負いません。</li>
+          </ul>
+        </section>
 
-      <section class="sec-card">
-        <h2>5. 外部リソースの読み込みおよびPWAキャッシュについて</h2>
-        <ul>
-          <li>本ゲームは動作に必要なWebフォント（Google Fonts）およびローカル実行用AIモデルファイル（CDN）をブラウザから読み込むことがありますが、お客様の顔写真・マイキャラ・設定データを外部サーバーへ送信することはありません。</li>
-          <li>PWA（ホーム画面追加）による高速起動のため、ブラウザのService Workerキャッシュを使用します。保存データおよびキャッシュは、お使いのブラウザの設定画面からいつでも削除できます。</li>
-        </ul>
-      </section>
+        <section id="analytics-ja" class="sec-card">
+          <h2>4. Cookieレス・アクセス解析、外部リソースおよびPWAキャッシュ</h2>
+          <ul>
+            <li>本ゲームの品質向上・種目バランス改善・エラー把握のため、<strong>Cookieを一切使用しないプライバシー配慮型アクセス解析（Cloudflare Web Analytics および Umami Cloud）</strong>を利用する場合があります。</li>
+            <li>アクセス解析で扱うのは、ページ到達数、流入元ドメイン、言語設定、端末種別（PC/スマホ）、遊ばれた種目・モード・試合完了などの<strong>個人を特定しない統計情報のみ</strong>です。写真データ・プレイヤー名・キャラ名・4桁ルーム番号・IPアドレス等の個人識別情報は一切収集・送信しません。</li>
+            <li>本ゲームは動作に必要なWebフォント（Google Fonts）およびローカル実行用AIモデルファイル等をブラウザから読み込むことがありますが、お客様の顔写真・マイキャラ・設定データを外部サーバーへ送信することはありません。</li>
+            <li>PWA（ホーム画面追加）による高速起動のため、ブラウザのService Workerキャッシュを使用します。保存データおよびキャッシュは、お使いのブラウザの設定画面からいつでも削除できます。</li>
+          </ul>
+        </section>
 
-      <section class="sec-card">
-        <h2>6. 免責事項・規約の変更</h2>
-        <ul>
-          <li>開発者は、本ゲームの動作保証、特定端末での完全互換性、ならびにブラウザデータ消去・端末故障等による保存データ消失について一切の責任を負いません。大事なキャラは「配信パック保存」でバックアップしておくことをおすすめします。</li>
-          <li>本規約およびプライバシーポリシーは、機能追加や法令対応等に伴い予告なく改定することがあります。改定後の内容は本ページに掲載した時点から効力を生じます。</li>
-        </ul>
-      </section>
+        <section class="sec-card">
+          <h2>5. 免責事項・規約の変更</h2>
+          <ul>
+            <li>開発者は、本ゲームの動作保証、特定端末での完全互換性、オンライン中継サーバーの常時無停止稼働、ならびにブラウザデータ消去・端末故障等による保存データ消失について一切の責任を負いません。大事なキャラは「配信パック保存」でバックアップしておくことをおすすめします。</li>
+            <li>本規約・配信ガイドラインおよびプライバシーポリシーは、機能追加や法令対応等に伴い予告なく改定することがあります。改定後の内容は本ページに掲載した時点から効力を生じます。</li>
+          </ul>
+        </section>
 
-      <footer class="doc-footer">
-        <span>HUMAN TOYBOX（ヒューマントイボックス）</span>
-        <span>制定・最終改定：Ver.1.0 リリース版</span>
-      </footer>
+        <footer class="doc-footer">
+          <span>HUMAN TOYBOX（ヒューマントイボックス）</span>
+          <span>最終改定：Ver.1.0（オンライン対戦＆配信ガイドライン対応版）</span>
+        </footer>
+      </div>
+
+      <!-- ==================== ENGLISH ==================== -->
+      <div id="view-en" class="lang-view" hidden>
+        <p class="lead"><strong>HUMAN TOYBOX — Cutout Photo Physics Party!</strong> ("the Game") is a free browser physics party game where your full-body photos or VTuber avatars become physics fighters via local AI cutout. Please review and agree to the following terms, streaming guidelines, and privacy policy before playing.</p>
+
+        <nav class="quick-nav" aria-label="Contents">
+          <a href="#streaming-en">Streaming &amp; Monetization</a>
+          <a href="#images-en">Allowed / Prohibited Images</a>
+          <a href="#privacy-en">Local AI &amp; Privacy</a>
+          <a href="#online-en">Online 4-Digit Rooms</a>
+          <a href="#analytics-en">Cookieless Analytics</a>
+        </nav>
+
+        <section class="promise-box" aria-label="4 Core Safety Promises">
+          <strong>Our 4 Core Safety Promises (Summary)</strong>
+          <ul class="promise-list">
+            <li>1. AI background removal, 3-stage face detection, and NSFW safety checks run 100% locally in your browser — photos are never stored on our servers.</li>
+            <li>2. Burn-in face privacy masks (mosaic, censor bar, sunglasses, emoji mask) overwrite pixels directly when saved, leaving no raw face data behind.</li>
+            <li>3. Streaming, clips, shorts, and monetization by individuals, agencies, and VTubers are 100% welcome with no prior permission required!</li>
+            <li>4. Analytics are strictly cookieless — we never collect or transmit photos, player names, fighter names, 4-digit room codes, or personal identifiers.</li>
+          </ul>
+        </section>
+
+        <section id="streaming-en" class="stream-banner" aria-label="Streaming, Video & Monetization Guidelines">
+          <h2>Streaming, Video, Clips &amp; Monetization Guidelines</h2>
+          <div class="stream-pills">
+            <span class="stream-pill">Solo, Agency &amp; VTubers OK</span>
+            <span class="stream-pill">Monetization &amp; Super Chats OK</span>
+            <span class="stream-pill">Clips &amp; Shorts OK</span>
+            <span class="stream-pill">No Prior Permission Needed</span>
+          </div>
+          <ul>
+            <li>You are warmly welcome to livestream, upload VODs, create Shorts/TikToks/clips, and share Result Cards &amp; 4-Panel Manga highlights on YouTube, Twitch, TikTok, X (Twitter), Discord, or any other platform.</li>
+            <li>Both individual creators and corporate/agency channels (including VTubers) may freely monetize streams and videos using official platform features (ad revenue, Super Chats, memberships, Bits/tips), provided content respects applicable laws and third-party rights.</li>
+            <li><strong>Optional Credit (Appreciated!)</strong>: Mentioning "HUMAN TOYBOX", linking <code>https://human-toybox.pages.dev/en/</code>, or tagging <code>#HumanToybox</code> is completely optional, though deeply appreciated!</li>
+            <li><strong>Built-In Viewer-Battle Safety</strong>: In 4-digit online rooms, <strong>Streamer Safe Mode (First-Join Silhouette Protection) is ON by default</strong> so unknown guests appear as safe silhouettes until you approve. You can report/block with one tap, and share curated fighter sets safely via Export Pack (<code>.json</code>).</li>
+          </ul>
+        </section>
+
+        <section id="images-en" class="ok-ng-grid" aria-label="Allowed and Prohibited Images">
+          <div class="ok-box">
+            <strong>OK to Use</strong>
+            <ul>
+              <li>Full-body pose and funny-face photos you took yourself</li>
+              <li>Photos of family or friends with their direct permission</li>
+              <li>Your own VTuber PNG models, transparent sprites, or original artwork</li>
+              <li>Photos of your own pets, plushies, or handmade figures</li>
+              <li>The 4 built-in starter preset fighters included with the Game</li>
+            </ul>
+          </div>
+          <div class="ng-box">
+            <strong>Not Allowed</strong>
+            <ul>
+              <li>Photos of celebrities or others without permission (publicity/portrait rights)</li>
+              <li>Copyrighted anime, manga, movie, or third-party game assets without rights</li>
+              <li>Photos showing unconsented bystanders in the background</li>
+              <li>Explicit sexual, violent, hateful, or otherwise unlawful imagery</li>
+              <li>Images exposing personal info (name tags, student IDs, addresses, license plates)</li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="privacy-en" class="sec-card">
+          <h2>1. Local On-Device AI Processing, NSFW Guard &amp; Storage</h2>
+          <ul>
+            <li>AI human cutout, 3-stage hybrid face detection (FaceDetector / PoseLandmarker / 478-point FaceLandmarker), and funny-face head compositing all run strictly inside your browser.</li>
+            <li>To help prevent accidental explicit uploads or stream incidents, an on-device lightweight AI safety check scans imported photos locally (with calibrated thresholds for transparent VTuber PNGs). Neither images nor scores are uploaded to external servers.</li>
+            <li>When a face privacy mask is enabled, it is burned directly into the saved image pixels so unmasked facial data is not retained in the deck or exported packs.</li>
+            <li>Fighters, custom 6-move poses, funny faces, avatars, names, stamps, records, and settings are stored solely in your browser's local storage (IndexedDB / LocalStorage).</li>
+          </ul>
+        </section>
+
+        <section id="online-en" class="sec-card">
+          <h2>2. Online 4-Digit Room Relay &amp; Streamer Packs</h2>
+          <ul>
+            <li>In addition to Solo CPU and Local 2P modes, the Game offers <strong>4-digit room online matches</strong> powered by Cloudflare Workers + Durable Objects.</li>
+            <li>During an active room session, your selected fighter image (with any burn-in mask applied), display name, quips, and match actions are relayed solely to your matched opponent. <strong>The relay server forwards data transiently in memory and does not persist user images or chat/quips to any database.</strong></li>
+            <li>Streamer Safe Mode (first-join silhouette protection) is enabled by default for online rooms. You can also disable "Allow online opponents to save this fighter" per character.</li>
+            <li>"Export Pack (.json)" writes a local file on your device containing only safe, mask-baked fighter images.</li>
+          </ul>
+        </section>
+
+        <section class="sec-card">
+          <h2>3. Portrait Rights, Copyright &amp; User Responsibility</h2>
+          <ul>
+            <li>You confirm that any images, fighter names, player names, quips, or stamps you load or enter do not infringe any third party's portrait rights, publicity rights, privacy rights, copyrights, or trademarks.</li>
+            <li>You are solely responsible for resolving any third-party disputes or claims arising from content you import, use, or share; the developer assumes no liability.</li>
+          </ul>
+        </section>
+
+        <section id="analytics-en" class="sec-card">
+          <h2>4. Cookieless Analytics, External Resources &amp; PWA Cache</h2>
+          <ul>
+            <li>To improve game balance, performance, and stability, the Game may use <strong>privacy-first, cookieless analytics (Cloudflare Web Analytics and Umami Cloud)</strong>.</li>
+            <li>Only aggregated, non-identifying metrics are measured — such as page visits, referrer domain, language, device type (mobile/desktop), and which minigames/modes are played. <strong>No cookies, IP addresses, photos, player names, fighter names, or 4-digit room codes are ever collected or transmitted.</strong></li>
+            <li>The browser may fetch web fonts (Google Fonts) and client-side AI model files for local execution, without sending any user photos or saved deck data to external servers.</li>
+            <li>A Service Worker cache is used for fast PWA loading. You may clear all local game data and caches at any time through your browser settings.</li>
+          </ul>
+        </section>
+
+        <section class="sec-card">
+          <h2>5. Disclaimer &amp; Policy Updates</h2>
+          <ul>
+            <li>The Game is provided "as is" without warranties of uninterrupted online relay availability, device compatibility, or protection against browser data loss. Please back up favorite fighters using "Export Pack".</li>
+            <li>These terms, streaming guidelines, and privacy policy may be updated without prior notice and take effect once posted on this page.</li>
+          </ul>
+        </section>
+
+        <footer class="doc-footer">
+          <span>HUMAN TOYBOX — Cutout Photo Physics Party!</span>
+          <span>Last Updated: Ver.1.0 (Online Rooms &amp; Streaming Guidelines Edition)</span>
+        </footer>
+      </div>
     </main>
   </div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'htb_lang_v1';
+      function detectInitialLang() {
+        try {
+          var q = new URLSearchParams(window.location.search).get('lang');
+          if (q === 'en' || q === 'ja') return q;
+        } catch (_) {}
+        try {
+          var saved = localStorage.getItem(STORAGE_KEY);
+          if (saved === 'en' || saved === 'ja') return saved;
+        } catch (_) {}
+        var nav = (navigator.language || 'ja').toLowerCase();
+        return nav.startsWith('ja') ? 'ja' : 'en';
+      }
+
+      var curLang = detectInitialLang();
+      var viewJa = document.getElementById('view-ja');
+      var viewEn = document.getElementById('view-en');
+      var titleEl = document.getElementById('doc-main-title');
+      var langBtn = document.getElementById('btn-doc-lang');
+      var backBtn = document.getElementById('btn-doc-back');
+
+      function applyLang(lang) {
+        curLang = lang === 'en' ? 'en' : 'ja';
+        document.documentElement.lang = curLang;
+        if (viewJa) viewJa.hidden = curLang !== 'ja';
+        if (viewEn) viewEn.hidden = curLang !== 'en';
+        if (curLang === 'en') {
+          document.title = 'Terms, Streaming Guidelines & Privacy Policy | HUMAN TOYBOX';
+          if (titleEl) titleEl.textContent = 'Terms, Streaming Guidelines & Privacy Policy';
+          if (langBtn) {
+            langBtn.textContent = '日本語';
+            langBtn.title = '日本語に切替';
+          }
+          if (backBtn) {
+            backBtn.textContent = '← Back to Game';
+            backBtn.setAttribute('href', '/?lang=en');
+          }
+        } else {
+          document.title = '利用規約・配信ガイドライン・プライバシーポリシー | HUMAN TOYBOX';
+          if (titleEl) titleEl.textContent = '利用規約・配信ガイドライン・プライバシーポリシー';
+          if (langBtn) {
+            langBtn.textContent = 'EN';
+            langBtn.title = 'Switch to English';
+          }
+          if (backBtn) {
+            backBtn.textContent = '← ゲームへ戻る';
+            backBtn.setAttribute('href', '/');
+          }
+        }
+      }
+
+      applyLang(curLang);
+      // #streaming 汎用ハッシュは現在言語の配信ガイドライン節へ自動誘導
+      if (window.location.hash === '#streaming') {
+        var target = document.getElementById(curLang === 'en' ? 'streaming-en' : 'streaming-ja');
+        if (target) setTimeout(function () { target.scrollIntoView({ behavior: 'smooth' }); }, 60);
+      }
+
+      if (langBtn) {
+        langBtn.addEventListener('click', function () {
+          applyLang(curLang === 'en' ? 'ja' : 'en');
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

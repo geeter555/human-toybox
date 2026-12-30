@@ -100,6 +100,14 @@ import { PausableTimers } from './game_core.js';
 import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
 import { loadRecords, recordMatchOutcome, getLobbyRecordLabel } from './records_store.js';
 import { FourKomaRecorder, downloadCanvasPng, shareCanvasImageNative } from './highlight_4koma.js';
+import {
+  initAnalytics,
+  trackAnalyticsEvent,
+  bucketDurationSec,
+  detectDeviceCategory,
+  detectStandalonePwa,
+  extractSafeReferrerHost
+} from './analytics.js';
 
 const fourKomaRecorder = new FourKomaRecorder();
 let lastFourKomaCanvas = null;
@@ -1476,6 +1484,11 @@ function showScreen(id) {
       setBgmTrack('lobby');
     }
   }
+  if (id === 'screen-lobby') {
+    trackAnalyticsEvent('lobby_enter', { lang: getLang() });
+  } else if (id === 'screen-cutout') {
+    trackAnalyticsEvent('cutout_open', { lang: getLang() });
+  }
 }
 
 const BIG_CONFIRM_IDS = new Set([
@@ -1720,6 +1733,7 @@ const p2p = new P2PRoomManager({
     document.getElementById('btn-steal-fighter').style.display = rf.allowShare !== false ? 'inline-block' : 'none';
     document.getElementById('multi-room-status').textContent = `オンライン合流完了！（相手: ${dispName} / ${rf.title}）`;
     document.getElementById('share-modal').classList.add('hidden');
+    trackAnalyticsEvent('online_room_action', { action: 'matched', lang: getLang() });
     syncSafeModeUI();
     updateToyboxWaitingRoomUI();
     playSE('confirm_big', 0.85);
@@ -5307,7 +5321,10 @@ document.getElementById('btn-detail-delete').addEventListener('click', () => {
   });
 });
 
-document.getElementById('btn-export-deck').addEventListener('click', () => exportDeckAsPack(deck));
+document.getElementById('btn-export-deck').addEventListener('click', () => {
+  trackAnalyticsEvent('streamer_pack_action', { action: 'export', count: deck.length, lang: getLang() });
+  exportDeckAsPack(deck);
+});
 document.getElementById('pack-import-input').addEventListener('change', async (e) => {
   const inputEl = e.target;
   const file = inputEl.files?.[0];
@@ -5347,6 +5364,7 @@ document.getElementById('pack-import-input').addEventListener('change', async (e
       await saveDeck(deck);
       renderFullDeckScreen();
       updateLobbyCounts();
+      trackAnalyticsEvent('streamer_pack_action', { action: 'import', count: cappedIncoming.length, lang: getLang() });
       playSE('confirm_big', 0.88);
       showShareToast(`配布パックから${cappedIncoming.length}体のキャラをデッキに追加しました！`);
       return;
@@ -5356,6 +5374,7 @@ document.getElementById('pack-import-input').addEventListener('change', async (e
       onResolved: ({ mode, addedCount, replacedNames }) => {
         renderFullDeckScreen();
         updateLobbyCounts();
+        trackAnalyticsEvent('streamer_pack_action', { action: 'import', count: addedCount, lang: getLang() });
         if (mode === 'fill-only') {
           showShareToast(`空き枠へ配布パックから${addedCount}体を追加しました！`);
         } else {
@@ -7283,6 +7302,13 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
   }
 
   const finishCutoutSaveFlow = () => {
+    trackAnalyticsEvent('cutout_save', {
+      is_new: existingIdx < 0,
+      has_hurt_face: Boolean(finalHurtSource),
+      has_censor: Boolean(hasFaceCensor),
+      fighter_type: String(created.spType || created.type || 'balance').toLowerCase(),
+      lang: getLang()
+    });
     if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
     updateLobbyCounts();
     showScreen(returnScreenFromCutout);
@@ -7335,6 +7361,7 @@ function ensureActiveHostRoom() {
   }
   if (!p2p.roomCode) {
     p2p.createRoom(getP1Fighter(), userNames.p1);
+    trackAnalyticsEvent('online_room_action', { action: 'create', lang: getLang() });
   }
   syncOnlineShareLabels();
   return p2p.roomCode;
@@ -7502,19 +7529,23 @@ document.getElementById('tab-share-game').addEventListener('click', async () => 
   showShareToast('ゲームURLに切り替え＆コピーしました！');
 });
 document.getElementById('btn-modal-native-share').addEventListener('click', () => {
+  trackAnalyticsEvent('result_share', { action: `modal_native_${shareModalMode}`, game: shareGameHint || selectedGame, lang: getLang() });
   invokeNativeShareFromButton(getActiveSharePayload());
 });
 document.getElementById('btn-modal-line-share').addEventListener('click', () => {
   const payload = getActiveSharePayload();
+  trackAnalyticsEvent('result_share', { action: `modal_line_${shareModalMode}`, game: shareGameHint || selectedGame, lang: getLang() });
   window.open(buildLineShareUrl(payload.message, payload.url), '_blank', 'noopener');
 });
 document.getElementById('btn-modal-discord-copy').addEventListener('click', async () => {
   const payload = getActiveSharePayload();
+  trackAnalyticsEvent('result_share', { action: `modal_discord_${shareModalMode}`, game: shareGameHint || selectedGame, lang: getLang() });
   await copyTextToClipboard(buildDiscordCopyBlock(payload.message, payload.url));
   showShareToast('Discord用の招待文＋カード対応URLをコピーしました！そのまま貼り付けられます');
 });
 document.getElementById('btn-modal-x-share').addEventListener('click', () => {
   const payload = getActiveSharePayload();
+  trackAnalyticsEvent('result_share', { action: `modal_x_${shareModalMode}`, game: shareGameHint || selectedGame, lang: getLang() });
   window.open(buildXShareUrl(payload.message, payload.url, getLang()), '_blank', 'noopener');
 });
 document.getElementById('btn-modal-copy-url').addEventListener('click', async () => {
@@ -7594,6 +7625,7 @@ document.getElementById('btn-join-room').addEventListener('click', () => {
   document.getElementById('tab-multi').classList.add('active');
   document.getElementById('multi-subbar').classList.remove('hidden');
   p2p.joinRoom(document.getElementById('room-code-input').value, getP1Fighter(), userNames.p1);
+  trackAnalyticsEvent('online_room_action', { action: 'join', lang: getLang() });
 });
 document.getElementById('btn-steal-fighter').addEventListener('click', async () => {
   if (!p2p.remoteFighter || p2p.remoteFighter.allowShare === false) return;
@@ -8049,6 +8081,17 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   const p1F = (!isOnline || p2p.role === 'host') ? getP1Fighter() : getP2Fighter();
   const p2F = (!isOnline || p2p.role === 'host') ? getP2Fighter() : getP1Fighter();
 
+  const matchModeTag = gpActive ? 'gp' : (isOnline ? 'online' : (isLocal2P ? 'local2p' : 'cpu'));
+  const usesCustomFighter = Boolean(
+    (p1F && !p1F.starterPhotoVersion) || (isLocal2P && p2F && !p2F.starterPhotoVersion)
+  );
+  trackAnalyticsEvent('match_start', {
+    game: stageMode,
+    mode: matchModeTag,
+    custom_fighter: usesCustomFighter,
+    lang: getLang()
+  });
+
   const netBridge = isOnline
     ? { role: p2p.role, send: (payload) => p2p.sendGameAction(payload) }
     : null;
@@ -8280,6 +8323,12 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         maxKmh: lastFinishedSummary?.maxKmh || 0,
         stackCount: lastFinishedSummary?.stackCount || 0,
         wallsPassed: lastFinishedSummary?.wallsPassed || 0
+      });
+      trackAnalyticsEvent('match_finish', {
+        game: stageMode,
+        mode: matchModeTag,
+        duration_bucket: bucketDurationSec(matchDurationSec),
+        lang: getLang()
       });
       syncLobbyRecordBadges();
 
@@ -8520,11 +8569,13 @@ document.getElementById('fourkoma-modal')?.addEventListener('click', (e) => {
 });
 document.getElementById('btn-fourkoma-download')?.addEventListener('click', async () => {
   if (!lastFourKomaCanvas) return;
+  trackAnalyticsEvent('result_share', { action: '4koma_download', game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
   const ok = await downloadCanvasPng(lastFourKomaCanvas, `human_toybox_4koma_${Date.now()}.png`);
   if (ok) showShareToast('爆笑4コマ画像を保存しました！友達に送ろう！');
 });
 document.getElementById('btn-fourkoma-share')?.addEventListener('click', async () => {
   if (!lastFourKomaCanvas) return;
+  trackAnalyticsEvent('result_share', { action: '4koma_share', game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
   const shared = await shareCanvasImageNative(
     lastFourKomaCanvas,
     '『HUMAN TOYBOX』の爆笑4コマハイライト！実写ポーズ大乱闘 https://human-toybox.pages.dev/'
@@ -8565,6 +8616,7 @@ document.querySelectorAll('.cutout-mtab').forEach((btn) => {
 
 document.getElementById('btn-save-result-card').addEventListener('click', async () => {
   if (!lastFinishedSummary) return;
+  trackAnalyticsEvent('result_share', { action: 'result_card_download', game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
   const ok = await generateAndDownloadResultCard({
     ...lastFinishedSummary,
     p1AvatarImg: lastFinishedSummary?.p1AvatarImg ?? null,
@@ -9050,6 +9102,15 @@ window.addEventListener('blur', () => {
   // Step 1-B: 初期表示から確定言語をDOMへ即時適用（英語環境で日本語がチラつかない）
   applyDomTranslations();
 
+  // Step 2: Cookieレス・アクセス解析初期化＆初回タイトル到達計測
+  initAnalytics();
+  trackAnalyticsEvent('title_view', {
+    lang: getLang(),
+    device: detectDeviceCategory(),
+    pwa: detectStandalonePwa(),
+    ref_host: extractSafeReferrerHost()
+  });
+
   // タイトル画面＆設定モーダルの言語切替ボタン連動
   document.getElementById('btn-title-lang')?.addEventListener('click', () => {
     setLang(isEn() ? 'ja' : 'en');
@@ -9060,7 +9121,8 @@ window.addEventListener('blur', () => {
   document.getElementById('btn-lang-en')?.addEventListener('click', () => {
     setLang('en');
   });
-  onLangChange(() => {
+  onLangChange((nextLang) => {
+    trackAnalyticsEvent('lang_switch', { to_lang: nextLang });
     syncSettingsModalUI();
     syncSafeModeUI();
     syncOnlineShareLabels();
@@ -9136,6 +9198,7 @@ window.addEventListener('blur', () => {
     }
 
     p2p.joinRoom(invitedRoom, getP1Fighter(), userNames.p1);
+    trackAnalyticsEvent('online_room_action', { action: 'join_invite', lang: getLang() });
     showShareToast(`招待リンクからルーム【${invitedRoom}】へ自動合流中...！`);
   }
 

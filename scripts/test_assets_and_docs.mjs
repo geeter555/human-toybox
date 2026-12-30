@@ -564,6 +564,73 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 19 (Step 2): Cookieレスアクセス解析（PII遮断・セッション重複抑止・Workers非依存）＆日英配信ガイドライン・OGP整合
+{
+  const analytics = await import('../src/analytics.js');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const privacyHtml = fs.readFileSync(path.join(ROOT, 'public', 'privacy.html'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const enHtml = fs.readFileSync(path.join(ROOT, 'public', 'en', 'index.html'), 'utf8');
+
+  analytics.__resetAnalyticsForTest();
+  // 許可外イベント・PIIキー・日本語自由入力の物理遮断を検証
+  const blockedUnknown = analytics.sanitizeAnalyticsPayload('custom_secret_event', { lang: 'ja' }) === null;
+  const cleaned = analytics.sanitizeAnalyticsPayload('match_start', {
+    game: 'ohajiki',
+    mode: 'online',
+    lang: 'EN',
+    custom_fighter: true,
+    playerName: '山田太郎',
+    fighterName: '最強キャラ',
+    roomCode: '1234',
+    imageData: 'data:image/png;base64,AAA'
+  });
+  const piiStripped =
+    cleaned !== null &&
+    cleaned.props.game === 'ohajiki' &&
+    cleaned.props.mode === 'online' &&
+    cleaned.props.lang === 'en' &&
+    cleaned.props.custom_fighter === true &&
+    !('playerName' in cleaned.props) &&
+    !('fighterName' in cleaned.props) &&
+    !('roomCode' in cleaned.props) &&
+    !('imageData' in cleaned.props);
+
+  // セッション1回限定イベントの重複抑止検証
+  analytics.initAnalytics({ umamiWebsiteId: '' });
+  const firstLobby = analytics.trackAnalyticsEvent('lobby_enter', { lang: 'ja' });
+  const secondLobby = analytics.trackAnalyticsEvent('lobby_enter', { lang: 'ja' });
+  const onceGuardOk = firstLobby === true && secondLobby === false && analytics.getAnalyticsHistory().length === 1;
+  analytics.__resetAnalyticsForTest();
+
+  const funnelWiredOk =
+    mainJs.includes("trackAnalyticsEvent('title_view'") &&
+    mainJs.includes("trackAnalyticsEvent('lobby_enter'") &&
+    mainJs.includes("trackAnalyticsEvent('cutout_save'") &&
+    mainJs.includes("trackAnalyticsEvent('match_start'") &&
+    mainJs.includes("trackAnalyticsEvent('match_finish'") &&
+    mainJs.includes("trackAnalyticsEvent('result_share'") &&
+    mainJs.includes("trackAnalyticsEvent('online_room_action'") &&
+    mainJs.includes("trackAnalyticsEvent('streamer_pack_action'");
+
+  const privacyAndOgpUpdated =
+    privacyHtml.includes('id="view-ja"') &&
+    privacyHtml.includes('id="view-en"') &&
+    privacyHtml.includes('id="streaming-ja"') &&
+    privacyHtml.includes('id="streaming-en"') &&
+    privacyHtml.includes('Cloudflare Workers + Durable Objects') &&
+    privacyHtml.includes('Umami Cloud') &&
+    !privacyHtml.includes('本格オンライン対戦機能は今後のアップデートで公開予定') &&
+    indexHtml.includes('4桁ルームオンライン対戦') &&
+    enHtml.includes('Online 4-Digit Rooms');
+
+  check(
+    'Step 2 Cookieレス解析（PII遮断・重複抑止・全ファネル）＆日英配信ガイドライン・OGPオンライン反映完備',
+    blockedUnknown && piiStripped && onceGuardOk && funnelWiredOk && privacyAndOgpUpdated,
+    `blockedUnknown=${blockedUnknown}, piiStripped=${piiStripped}, onceGuard=${onceGuardOk}, funnelWired=${funnelWiredOk}, docsUpdated=${privacyAndOgpUpdated}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
