@@ -17,7 +17,11 @@
 ### 実現したいビジョン
 - **コアコンセプト**: 実写の全身ポーズ写真（＋顔だけ変顔・格ゲー6技ポーズ）がそのまま物理演算で暴れる、明るくポップな昼バラエティ風2Dパーティバカゲー **『HUMAN TOYBOX』**。
 - **到達目標**: 将来の**売り切りアプリ販売**を見据えた商用リッチ品質（統一感のあるビジュアル・爽快な手触り・初見でも迷わない直感的操作・ストレスゼロのUI）。
-- **中長期ロードマップ**: 全ゲームの土台完成後に、カオスモード復活・ステージテーマ刷新・本格リアルタイムオンライン対戦（Cloudflare Workers+DO 等）・100人斬り乱入・レート戦＆ランキング・遊び方ガイド総仕上げへ段階拡張。
+- **中長期ロードマップ**: Step 1（NSFW対策・日英2言語・Workers+DO 4桁ルームオンライン）完了 → Step 2（Web無料公開・アクセス解析・認知拡大・配信者導線・早期収益化準備）→ Step 3（大型アップデート＆Steam有料完全版／アプリ展開）。
+- **今後の大型アップデート案（ユーザーメモ）**:
+  - **カオスモード追加**（クリア困難なルール／カオスな展開になるモード）
+  - **各ゲーム 追加ステージ／追加ルール**
+  - **新ゲームの追加**（第1弾目玉候補「顔面福笑い」ほか）
 
 ### 心構え・性格の癖・フィードバック傾向（提案・実装時の羅針盤）
 - **根拠と論理、2手3手先を重視**: 推測で進めることを嫌い、明確な一次根拠・数式・影響範囲の先読み・再発防止の仕組み化を求める。
@@ -110,8 +114,9 @@
 
 > 夜間定時作業では「毎回同じ既解決項目を調べる」のではなく、以下の未開拓領域・進化テーマを日替わり／優先順に深掘りし、消化したものはセクション3へ移動させること。
 
-1. **ストア公開・本格オンライン対戦（全5ゲーム完成後に着手・ユーザー方針確定）**:
-   - 全5ゲームの PixiJS v8 刷新＆昼バラエティビジュアル統一が完了！ユーザーと方針整理のうえ、Capacitor 7（`android/`・`ios/` 生成・`@capacitor/app`・`Info.plist`）や Cloudflare Workers + Durable Objects オンライン対戦、遊び方ガイド総仕上げ、カオスモード復活等の次フェーズへ進む。
+1. **Step 2〜3 展開＆大型アップデート構想（ユーザー方針）**:
+   - Step 2：Web無料公開・Cookieレス2層アクセス解析・SNS＆15秒ショート認知拡大・配信者導線・早期収益化準備。
+   - 今後の大型アップデート案：①**カオスモード追加**（クリア困難なルール／カオスな展開）、②**各ゲーム 追加ステージ／追加ルール**、③**新ゲームの追加**（顔面福笑い等）、あわせて Capacitor 7 / Steam有料完全版へ展開。
 2. **CSS技術負債の段階整理（完了・継続保守）**:
    - `src/styles/01..05_*.css` の5モジュール分割および `!important` 大幅整理（`1,344 → 322件`・-76.0%）を完了。今後は新規CSS追加時に不要な `!important` を増やさない運用を徹底する。
 
@@ -165,6 +170,7 @@
 - **2026-12-30（Step 1-A / v18.0：クライアント完結AI NSFW不適切画像ブロック＆オンライン初回シルエット保護デフォルトON・本番反映）**: ①`src/nsfw_guard.js` を新設し、42MB肥大パッケージの `nsfwjs` を使わず、純バイナリの軽量 MobileNetV2 重み（`public/assets/models/nsfw/model.json` 117KB＋`group1-shard1of1` 2.6MB）と最小限の `@tensorflow/tfjs-core` / `@tensorflow/tfjs-layers` / `backend-webgl` / `backend-cpu` のみを完全動的チャンク分離（`vite.config.js`: `vendor-nsfw` gzip 269KB、初期ロード増加0KB/0ms、ビルド時間 3m06s→38s）で実装。全6画像入口（新規全身・変顔・デッキ全身・デッキ技ポーズ6種・丸アバター・配信パック読込）へ `verifyUserPhotoSafety()` を適用し、端末内のみで `Porn>=0.72 / Hentai>=0.78 / 合計>=0.82` を即ブロック（`Sexy`単独はスポーツウェア・水着等の誤ブロック防止のため除外）。実機ブラウザ推論で全プリセット4体＋変顔の誤検知0件（`Porn: 0.007〜0.015 / Hentai: 0.000〜0.006`）を実証。②オンライン対戦の配信者セーフモード（初回シルエット保護）を初回起動時デフォルトON（`localStorage !== '0'`）へ昇格させ、見知らぬ相手合流時の放送事故・NG画像露出リスクを標準状態でゼロ化。③Test 15 に NSFW境界値ユニットテスト＆純バイナリモデル配置＆全6入口ガードを恒久追加（全108テスト PASS）。
   - **知見・再発防止の追記（TF.js軽量導入）**: ①`nsfwjs` のような Base64 埋め込みJS重みパッケージをバンドルすると Rollup 解析でビルド時間が5倍近く膨張し30MB超の未使用モデルが `node_modules` に混入するため、純バイナリの `model.json`＋`group1-shard1of1` を `public/assets/models/` から動的ロードする設計が最適。②`@tensorflow/tfjs-core` を単体インポートした場合、`Tensor.prototype` へのメソッド拡張（`.toFloat()` / `.div()` / `.reshape()`）は未登録のため、必ず関数形式（`tf.cast` / `tf.div` / `tf.reshape`）を使用する。
   - **ユーザーの思考原則（永続方針）**: 戦略・仕様相談では迎合せず、常に **「①公式規約・実データの確定事実」「②実証研究・UX理論に基づく根拠」「③まだ検証が必要な仮説（推論）」の3層に切り分けて** 正直・論理的に提示すること。
+- **2026-12-30（Step 2 フェーズ1＋2 本番接続完了 / v20.3：Cloudflare Web Analytics 自動注入有効化＋Umami Cloud Free `8134bba3-8ad5-4228-b8f0-49253dc7cabc` 接続＆本番疎通確認）**: `src/analytics.js` へ本番 Umami Website ID（公開ID）および本番ドメイン限定フィルタ（`data-domains="human-toybox.pages.dev"`、プレビュー・localhostノイズ完全除外）を設定し、Cloudflare Pages 側で有効化済みの Web Analytics（`beacon.min.js` 自動注入）と合わせた2層Cookieレス計測を本番稼働・疎通検証完了。
 - **2026-12-30（Step 2 フェーズ1＋2 / v20.2：Cookieレス2層アクセス解析基盤＋日英バイリンガル規約・配信ガイドライン刷新＆OGPオンライン反映・本番反映）**: ①`src/analytics.js` を新設し、Cloudflare Web Analytics（全体PV・流入元・国・CWV／Workers枠消費0）＋Umami Cloud Free（`VITE_UMAMI_WEBSITE_ID` 連動・完全Cookieレス・Workers枠消費0）の2層計測基盤と、ホワイトリストPII物理遮断・セッション初回重複抑止・1.5秒デバウンス・localhost自動抑止を実装。`src/main.js` へ主要10ファネルイベント（`title_view`/`lobby_enter`/`cutout_open`/`cutout_save`/`match_start`/`match_finish`/`result_share`/`online_room_action`/`streamer_pack_action`/`lang_switch`）を組み込み。②`public/privacy.html` を日英バイリンガル完全対応（`EN / 日本語` ワンタップ切替・`?lang=en`/`localStorage`連動・`#streaming`アンカー）へ刷新し、解禁済みの4桁ルームオンライン対戦（Cloudflare Workers+DO 一時中継のみ・永続保存なし）・クライアント内AI NSFWブロック・Cookieレスアクセス解析・個人/法人/VTuber収益化＆切り抜き歓迎の配信ガイドラインを最新仕様で明文化。③`index.html` および `public/en/index.html` のOGP説明文へ4桁ルームオンライン対戦を反映し、`src/i18n.js` で全 `privacy.html` リンクを英語モード時 `/privacy.html?lang=en` へ自動同期。Test 19 追加（全112テスト PASS）、360px/1280px実ブラウザ高解像度目視QA合格・本番反映検証完了。
 - **2026-12-30（Step 1-C フェーズ2 / v20.1：Cloudflare Workers 本番中継サーバー公開＆オンライン4桁ルーム対戦を本番解禁！Step 1 完全達成）**: ①`workers/room-relay` を Cloudflare Workers Free プラン（0円枠）へ本番デプロイ（`https://human-toybox-relay.geeter555yon.workers.dev` / `wss://human-toybox-relay.geeter555yon.workers.dev/ws`、`env.ROOMS (RoomRelayDO)` SQLite DO バインド済）。②実インターネット経由の疎通テストで `/health OK`・4桁ルーム合流・250KBキャラ中継・3人目 `ROOM_FULL` 拒否を一発確認。③`src/p2p_online.js` の `DEFAULT_RELAY_WS_URL` へ本番 `wss://` URL を接続し、`index.html` / `src/i18n.js` / `src/guide_data.js` の「オンライン（準備中）」を解除して全5種目オンライン対戦を正式解禁。これにより **世界展開ロードマップ Step 1（NSFW対策＋初回シルエット保護＋日英2言語＋英語OGP `/en/`＋Cloudflare Workers+DO オンライン対戦安定化）を100%完全達成**。全111テスト・本番ビルド・`verify:deploy`・本番2ブラウザ実機疎通テストまで完了。
 - **2026-12-30（Step 1-C フェーズ1 / v20.0：Cloudflare Workers + SQLite Durable Object 4桁ルーム中継サーバー構築＆WebSocketクライアント刷新＆2ブラウザ実機E2E合格・本番反映）**: ①`workers/room-relay/` に **Cloudflare Workers Free プラン（0円・課金なし）完全対応の SQLite-backed Durable Object（`RoomRelayDO`）** を新規構築（`wrangler.toml`: `new_sqlite_classes = ["RoomRelayDO"]`、`setWebSocketAutoResponse` で25秒ping待機中消費0GB-s、1ルーム2名ロック `ROOM_TAKEN`/`ROOM_FULL`/`ROOM_NOT_FOUND`、同一`clientId`瞬断復帰、2MB上限、45msg/sレート制限）。②`src/p2p_online.js` を WebSocket 中継優先＋自動再接続（最大3回）＋PeerJS遅延ロードフォールバック（初期バンドルから `vendor-peer` 89.5kB を分離）へ刷新し、`resolveRelayWsUrl()`（`?relay=` ＞ `VITE_RELAY_WS_URL` ＞ `localStorage`）連動で Phase 2 Worker デプロイ完了までは現行の「オンライン対戦（準備中）」ロックを安全維持。③GAME 02（`tower_aim`）＆GAME 04（`wh_pose`）の連続送信を `33ms→66ms(15Hz)` へ間引き、無料枠（10万req/日）で1日1,000試合超を捌ける通信量へ最適化。④初回起動直後に `loadSavedDeck()` 完了前でルーム合流した場合のキャラ未送信競合バグを実機2ブラウザE2Eで発見・修正。⑤依存ゼロのローカル中継テストサーバー `scripts/local_relay_server.mjs`（RFC 6455 継続フレーム結合対応）＋2ブラウザ同時E2Eで、4桁ルーム作成→合流→512×512キャラ送受信→初回シルエット保護ON→3人目 `ROOM_FULL` 拒否→GAME 01 同期バトル突入まで全項目 `ZERO ISSUES! ALL PASS!` を実証（Test 18 恒久ロック・全111テスト PASS）。

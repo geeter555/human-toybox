@@ -624,10 +624,15 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     indexHtml.includes('4桁ルームオンライン対戦') &&
     enHtml.includes('Online 4-Digit Rooms');
 
+  const analyticsSrc = fs.readFileSync(path.join(ROOT, 'src', 'analytics.js'), 'utf8');
+  const umamiLiveWired =
+    analyticsSrc.includes("DEFAULT_UMAMI_WEBSITE_ID = '8134bba3-8ad5-4228-b8f0-49253dc7cabc'") &&
+    analyticsSrc.includes("DEFAULT_UMAMI_DOMAINS = 'human-toybox.pages.dev'");
+
   check(
-    'Step 2 Cookieレス解析（PII遮断・重複抑止・全ファネル）＆日英配信ガイドライン・OGPオンライン反映完備',
-    blockedUnknown && piiStripped && onceGuardOk && funnelWiredOk && privacyAndOgpUpdated,
-    `blockedUnknown=${blockedUnknown}, piiStripped=${piiStripped}, onceGuard=${onceGuardOk}, funnelWired=${funnelWiredOk}, docsUpdated=${privacyAndOgpUpdated}`
+    'Step 2 Cookieレス解析（PII遮断・重複抑止・全ファネル・Umami本番ID）＆日英配信ガイドライン・OGPオンライン反映完備',
+    blockedUnknown && piiStripped && onceGuardOk && funnelWiredOk && privacyAndOgpUpdated && umamiLiveWired,
+    `blockedUnknown=${blockedUnknown}, piiStripped=${piiStripped}, onceGuard=${onceGuardOk}, funnelWired=${funnelWiredOk}, docsUpdated=${privacyAndOgpUpdated}, umamiLive=${umamiLiveWired}`
   );
 }
 

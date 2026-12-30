@@ -7,7 +7,9 @@
 // ・広告ブロッカー／オフライン／ID未設定時でも例外ゼロ＆ゲーム描画に 0ms 影響
 // =========================================================================
 
+const DEFAULT_UMAMI_WEBSITE_ID = '8134bba3-8ad5-4228-b8f0-49253dc7cabc';
 const DEFAULT_UMAMI_SCRIPT_SRC = 'https://cloud.umami.is/script.js';
+const DEFAULT_UMAMI_DOMAINS = 'human-toybox.pages.dev';
 const CF_BEACON_SCRIPT_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
 
 export const ALLOWED_ANALYTICS_EVENTS = new Set([
@@ -204,7 +206,7 @@ export function initAnalytics(opts = {}) {
   if (initialized) return getAnalyticsStatus();
   initialized = true;
 
-  umamiWebsiteId = String(opts.umamiWebsiteId ?? readEnvValue('VITE_UMAMI_WEBSITE_ID') ?? '').trim();
+  umamiWebsiteId = String(opts.umamiWebsiteId ?? (readEnvValue('VITE_UMAMI_WEBSITE_ID') || DEFAULT_UMAMI_WEBSITE_ID)).trim();
   umamiScriptSrc = String(opts.umamiSrc ?? readEnvValue('VITE_UMAMI_SRC') ?? DEFAULT_UMAMI_SCRIPT_SRC).trim() || DEFAULT_UMAMI_SCRIPT_SRC;
   cfBeaconToken = String(opts.cfBeaconToken ?? readEnvValue('VITE_CF_BEACON_TOKEN') ?? '').trim();
 
@@ -219,6 +221,7 @@ export function initAnalytics(opts = {}) {
     injectScriptOnce('htb-umami-script', {
       src: umamiScriptSrc,
       'data-website-id': umamiWebsiteId,
+      'data-domains': DEFAULT_UMAMI_DOMAINS,
       'data-do-not-track': 'true',
       'data-auto-track': 'true'
     });
