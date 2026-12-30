@@ -1,0 +1,12 @@
+name = "human-toybox-relay"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+# Cloudflare Workers Free Plan 対応（SQLite-backed Durable Objects + WebSocket Hibernation）
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomRelayDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomRelayDO"]

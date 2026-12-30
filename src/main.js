@@ -65,7 +65,7 @@ import {
   saveStylePrefs
 } from './cutout.js';
 import { loadSavedDeck, saveDeck, exportDeckAsPack, parsePackFileToFighters, MAX_DECK_SIZE } from './deck_store.js';
-import { P2PRoomManager, loadBlockedList, clearBlockedList } from './p2p_online.js';
+import { P2PRoomManager, loadBlockedList, clearBlockedList, resolveRelayWsUrl } from './p2p_online.js';
 import {
   drawQrToCanvas,
   buildInviteUrl,
@@ -1638,7 +1638,8 @@ function showShareToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
 }
 
-const ONLINE_COMING_SOON = true;
+// Phase 2 で Cloudflare Worker URL (VITE_RELAY_WS_URL または ?relay=) が設定されると自動解禁！
+const ONLINE_COMING_SOON = !resolveRelayWsUrl();
 
 function showOnlineComingSoonToast() {
   showShareToast(t(
@@ -1662,8 +1663,13 @@ function syncOnlineShareLabels() {
     if (statusEl) statusEl.textContent = '同じ端末で2P対戦が遊べます！（オンライン対戦は現在パワーアップ準備中）';
     return;
   }
+  document.getElementById('btn-open-online-modal')?.classList.remove('hidden');
+  document.getElementById('btn-lobby-oneclick-room')?.classList.remove('is-coming-soon');
+  document.getElementById('btn-prep-quick-invite')?.classList.remove('is-coming-soon');
   const code = p2p.roomCode;
-  const onlineTxt = code ? `ルーム ${code} 管理` : '4桁番号入力 / 設定';
+  const onlineTxt = code
+    ? t(`ルーム ${code} 管理`, `Room ${code}`)
+    : t('4桁番号入力 / 設定', '4-Digit Room');
   document.getElementById('online-room-btn-txt').textContent = onlineTxt;
 
   const lobbyShareTxt = document.getElementById('lobby-oneclick-room-txt');
@@ -9079,6 +9085,11 @@ window.addEventListener('blur', () => {
   deck = await loadSavedDeck();
   p1Idx = 0;
   p2Idx = Math.min(1, deck.length - 1);
+  // 初回起動直後にデッキ構築完了前にオンラインルームへ入っていた場合も確実に自キャラを送信同期する
+  if (p2p.roomCode && !p2p.myFighterCache && getP1Fighter()) {
+    p2p.myFighterCache = getP1Fighter();
+    if (p2p.isTransportOpen()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+  }
   if (document.getElementById('screen-deck')?.classList.contains('active')) {
     renderFullDeckScreen();
   } else if (document.getElementById('screen-game-prep')?.classList.contains('active')) {

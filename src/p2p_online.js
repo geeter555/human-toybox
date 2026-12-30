@@ -1,12 +1,48 @@
-import Peer from 'peerjs';
 import { deserializeFighter, computeFighterFingerprint, getFighterDrawable } from './cutout.js';
+import { t } from './i18n.js';
 
 const ROOM_PREFIX = 'nb2026v2-room-';
 const BLOCKLIST_STORAGE_KEY = 'nb_blocked_users_v35';
+const RELAY_URL_STORAGE_KEY = 'htb_relay_ws_url';
+const HEARTBEAT_MS = 25000;
+const RECONNECT_MAX_ATTEMPTS = 3;
 
 function cleanName(name, fallback = 'ゲスト') {
   const s = String(name || '').trim().slice(0, 6);
   return s || fallback;
+}
+
+function makeClientId() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+    }
+  } catch (_) {}
+  return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Cloudflare Workers + Durable Objects WebSocket中継URLを解決
+ * 優先順: URL ?relay=ws(s)://... ＞ 環境変数 VITE_RELAY_WS_URL ＞ localStorage ＞ 未設定(null→PeerJSフォールバック)
+ */
+export function resolveRelayWsUrl() {
+  try {
+    if (typeof window !== 'undefined' && window.location?.search) {
+      const q = new URLSearchParams(window.location.search).get('relay');
+      if (q && /^wss?:\/\//i.test(q)) return q;
+    }
+  } catch (_) {}
+  try {
+    const envUrl = import.meta.env?.VITE_RELAY_WS_URL;
+    if (envUrl && /^wss?:\/\//i.test(envUrl)) return envUrl;
+  } catch (_) {}
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(RELAY_URL_STORAGE_KEY);
+      if (saved && /^wss?:\/\//i.test(saved)) return saved;
+    }
+  } catch (_) {}
+  return null;
 }
 
 export function loadBlockedList() {
@@ -50,8 +86,13 @@ export class P2PRoomManager {
     this.cb = callbacks;
     this.peer = null;
     this.conn = null;
+    this.ws = null;
+    this.wsPeerJoined = false;
+    this.transport = 'none'; // 'ws' | 'peerjs' | 'none'
+    this.clientId = makeClientId();
     this.role = null;
     this.roomCode = null;
+    this.myFighterCache = null;
     this.remoteFighter = null;
     this.remotePeerId = '';
     this.remoteFingerprint = '';
@@ -59,29 +100,60 @@ export class P2PRoomManager {
     this.myPlayerName = 'プレイヤー1';
     this.gameEventHandler = null;
     this.joinRetryTimer = null;
+    this.heartbeatTimer = null;
+    this.reconnectTimer = null;
+    this.reconnectAttempts = 0;
+    this.manualDisconnect = false;
   }
 
-  clearRetry() {
+  clearTimers() {
     if (this.joinRetryTimer) {
       clearTimeout(this.joinRetryTimer);
       this.joinRetryTimer = null;
     }
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
   }
 
-  disconnect() {
-    this.clearRetry();
+  clearRetry() {
+    this.clearTimers();
+  }
+
+  disconnect(silent = false) {
+    this.manualDisconnect = true;
+    this.clearTimers();
+    if (this.ws) {
+      const oldWs = this.ws;
+      this.ws = null;
+      try { oldWs.onopen = oldWs.onmessage = oldWs.onclose = oldWs.onerror = null; } catch (_) {}
+      try { oldWs.close(1000, 'CLIENT_DISCONNECT'); } catch (_) {}
+    }
     if (this.conn) { try { this.conn.close(); } catch (_) {} }
     if (this.peer) { try { this.peer.destroy(); } catch (_) {} }
     this.conn = null;
     this.peer = null;
+    this.wsPeerJoined = false;
+    this.transport = 'none';
     this.role = null;
     this.roomCode = null;
     this.remoteFighter = null;
     this.remotePeerId = '';
     this.remoteFingerprint = '';
     this.remotePlayerName = 'ゲスト2P';
-    this.cb.onStatus('未接続（同じ端末での2P対戦、またはワンボタン招待でオンライン対戦）');
-    this.cb.onDisconnected?.();
+    this.reconnectAttempts = 0;
+    if (!silent) {
+      this.cb.onStatus(t(
+        '未接続（同じ端末での2P対戦、またはワンボタン招待でオンライン対戦）',
+        'Offline (Play Local 2P or create an online room)'
+      ));
+      this.cb.onDisconnected?.();
+    }
   }
 
   blockCurrentRemoteAndDisconnect() {
@@ -95,33 +167,256 @@ export class P2PRoomManager {
     this.disconnect();
   }
 
+  // =========================================================================
+  // 共通ペイロードハンドラ（Cloudflare WebSocket中継 / PeerJS 両方で100%同一処理）
+  // =========================================================================
+  async handleIncomingMessage(msg, senderId = '') {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'hello_fighter') {
+      const fp = computeFighterFingerprint(msg.fighter?.dataUrl || '');
+      const pid = senderId || msg._fromClientId || '';
+      if (isPeerOrImageBlocked(pid, fp)) {
+        this.cb.onStatus(t(
+          'ブロック済みのユーザーからの接続を自動遮断しました',
+          'Automatically blocked connection from a blocked user'
+        ));
+        this.disconnect(true);
+        this.cb.onDisconnected?.();
+        return;
+      }
+      this.remotePeerId = pid;
+      this.remoteFingerprint = fp;
+      this.remotePlayerName = cleanName(
+        msg.playerName,
+        this.role === 'host' ? t('ゲスト2P', 'Guest 2P') : t('ホスト1P', 'Host 1P')
+      );
+      const decoded = await deserializeFighter(msg.fighter);
+      if (!this.isTransportOpen()) return;
+      this.remoteFighter = decoded;
+      this.cb.onRemoteFighter?.(this.remoteFighter, this.remotePlayerName);
+    } else if (msg.type === 'update_name') {
+      this.remotePlayerName = cleanName(msg.playerName, this.remotePlayerName);
+      this.cb.onRemoteNameChanged?.(this.remotePlayerName);
+    } else if (msg.type === 'lobby_poke') {
+      this.cb.onRemotePoke?.(msg.text || '', msg.icon || '🔥');
+    } else if (msg.type === 'start_match') {
+      const resolvedSizeMode = (msg.sizeMode === 'mini' || msg.sizeMode === 'big' || msg.sizeMode === 'normal')
+        ? msg.sizeMode
+        : (msg.bigEveryone ? 'big' : 'normal');
+      this.cb.onRemoteStartMatch?.(
+        msg.mode,
+        msg.targetWins ?? msg.maxStocks,
+        msg.matchSeed,
+        msg.gimmickDensity,
+        msg.turnMode || 'turn',
+        msg.happeningOn === true,
+        msg.chaosMode || 'standard',
+        msg.gpCourse || '3',
+        msg.stageTheme || 'standard',
+        resolvedSizeMode,
+        msg.extraRules || null
+      );
+    } else if (msg.type === 'game_action') {
+      this.gameEventHandler?.(msg.payload);
+    }
+  }
+
+  // =========================================================================
+  // Cloudflare Workers + Durable Objects WebSocket 中継トランスポート
+  // =========================================================================
+  openWebSocketRelay(relayBaseUrl, code, role, myFighter, retryLeft = 3, createAttempt = 0) {
+    this.clearTimers();
+    this.manualDisconnect = false;
+    this.transport = 'ws';
+    this.myFighterCache = myFighter;
+
+    const sep = relayBaseUrl.includes('?') ? '&' : '?';
+    const wsUrl = `${relayBaseUrl}${sep}room=${encodeURIComponent(code)}&role=${encodeURIComponent(role)}&cid=${encodeURIComponent(this.clientId)}`;
+    const ws = new WebSocket(wsUrl);
+    this.ws = ws;
+    let fatalErrorCode = null;
+
+    ws.onopen = () => {
+      if (this.ws !== ws) return;
+      this.reconnectAttempts = 0;
+      // 25秒ごとの軽量ping（Durable Object WebSocket Hibernation AutoResponseにより計算消費0！）
+      this.heartbeatTimer = setInterval(() => {
+        if (this.ws === ws && ws.readyState === WebSocket.OPEN) {
+          try { ws.send('{"type":"ping"}'); } catch (_) {}
+        }
+      }, HEARTBEAT_MS);
+    };
+
+    ws.onmessage = async (ev) => {
+      if (this.ws !== ws) return;
+      let msg;
+      try {
+        msg = JSON.parse(typeof ev.data === 'string' ? ev.data : '');
+      } catch (_) {
+        return;
+      }
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'pong') return;
+
+      if (msg.type === 'room_error') {
+        fatalErrorCode = msg.code || 'UNKNOWN';
+        if (msg.code === 'ROOM_TAKEN' && role === 'host' && createAttempt < 4) {
+          this.createRoom(this.myFighterCache, this.myPlayerName, createAttempt + 1);
+          return;
+        }
+        if (msg.code === 'ROOM_NOT_FOUND' && role === 'guest' && retryLeft > 0) {
+          this.cb.onStatus(t(
+            `ルーム【 ${code} 】のホストを探しています...（自動再接続 残り${retryLeft}回）`,
+            `Searching for Room [${code}] host... (${retryLeft} retries left)`
+          ));
+          this.joinRetryTimer = setTimeout(() => {
+            this.openWebSocketRelay(relayBaseUrl, code, 'guest', this.myFighterCache, retryLeft - 1, 0);
+          }, 1200);
+          return;
+        }
+        if (msg.code === 'ROOM_FULL') {
+          this.cb.onStatus(t(`ルーム【 ${code} 】は満員です`, `Room [${code}] is full`));
+        } else if (msg.code === 'ROOM_NOT_FOUND') {
+          this.cb.onStatus(t(
+            `ルーム【 ${code} 】が見つかりません。ホストが画面を開いているか確認してください`,
+            `Room [${code}] not found. Check if the host has opened the room.`
+          ));
+        } else {
+          this.cb.onStatus(t(`通信エラー: ${msg.code}`, `Connection error: ${msg.code}`));
+        }
+        return;
+      }
+
+      if (msg.type === 'room_joined') {
+        this.cb.onRoomCodeReady?.(code);
+        if (msg.peerPresent) {
+          this.wsPeerJoined = true;
+          this.remotePeerId = msg.peerClientId || '';
+          this.cb.onStatus(t(
+            `ルーム【 ${code} 】オンライン合流完了！（${role === 'host' ? 'ホスト1P' : 'ゲスト2P'}）`,
+            `Connected to Room [${code}]! (${role === 'host' ? 'Host 1P' : 'Guest 2P'})`
+          ));
+          this.sendFighter(this.myFighterCache, this.myPlayerName);
+        } else {
+          this.wsPeerJoined = false;
+          this.cb.onStatus(t(
+            `ルーム【 ${code} 】待機中！下の控え室でキャラをつつきながら友達を待とう！`,
+            `Room [${code}] ready! Poke your fighter while waiting for your friend!`
+          ));
+        }
+        return;
+      }
+
+      if (msg.type === 'peer_joined') {
+        if (isPeerOrImageBlocked(msg.clientId || '', '')) {
+          this.cb.onStatus(t(
+            'ブロック済みのユーザーからの接続を自動遮断しました',
+            'Automatically blocked connection from a blocked user'
+          ));
+          return;
+        }
+        this.wsPeerJoined = true;
+        this.remotePeerId = msg.clientId || '';
+        this.cb.onStatus(t(
+          `ルーム【 ${code} 】オンライン合流完了！（${role === 'host' ? 'ホスト1P' : 'ゲスト2P'}）`,
+          `Connected to Room [${code}]! (${role === 'host' ? 'Host 1P' : 'Guest 2P'})`
+        ));
+        this.sendFighter(this.myFighterCache, this.myPlayerName);
+        return;
+      }
+
+      if (msg.type === 'peer_left') {
+        this.wsPeerJoined = false;
+        this.remoteFighter = null;
+        this.cb.onStatus(t('相手との通信が切断されました', 'Opponent disconnected'));
+        this.cb.onDisconnected?.();
+        return;
+      }
+
+      await this.handleIncomingMessage(msg, msg._fromClientId || this.remotePeerId);
+    };
+
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.clearTimers();
+      if (this.manualDisconnect || fatalErrorCode) return;
+
+      // スマホ画面ロックや一瞬の回線瞬断から自動再接続（同一 clientId で枠を復帰！）
+      if (this.reconnectAttempts < RECONNECT_MAX_ATTEMPTS && this.roomCode && this.role) {
+        this.reconnectAttempts++;
+        const delayMs = 900 * this.reconnectAttempts;
+        this.cb.onStatus(t(
+          `通信を再接続中...（${this.reconnectAttempts}/${RECONNECT_MAX_ATTEMPTS}）`,
+          `Reconnecting... (${this.reconnectAttempts}/${RECONNECT_MAX_ATTEMPTS})`
+        ));
+        this.reconnectTimer = setTimeout(() => {
+          if (!this.manualDisconnect && this.roomCode && this.role) {
+            this.openWebSocketRelay(relayBaseUrl, this.roomCode, this.role, this.myFighterCache, 1, 0);
+          }
+        }, delayMs);
+        return;
+      }
+
+      this.wsPeerJoined = false;
+      this.remoteFighter = null;
+      this.cb.onStatus(t('相手との通信が切断されました', 'Connection closed'));
+      this.cb.onDisconnected?.();
+    };
+
+    ws.onerror = () => {
+      // onclose 側で再接続またはエラー通知を統一処理
+    };
+  }
+
+  // =========================================================================
+  // 公開API: createRoom / joinRoom（WebSocket優先、未設定時はPeerJSフォールバック）
+  // =========================================================================
   createRoom(myFighter, myName = 'プレイヤー1', attempt = 0) {
-    this.disconnect();
+    this.disconnect(true);
+    this.manualDisconnect = false;
     this.myPlayerName = cleanName(myName, 'プレイヤー1');
+    this.myFighterCache = myFighter;
     const code = String(Math.floor(1000 + Math.random() * 9000));
     this.roomCode = code;
     this.role = 'host';
-    this.cb.onStatus(`4桁ルーム【 ${code} 】を準備しています...`);
+    this.cb.onStatus(t(`4桁ルーム【 ${code} 】を準備しています...`, `Preparing Room [${code}]...`));
     this.cb.onRoomCodeReady?.(code);
 
-    this.peer = new Peer(`${ROOM_PREFIX}${code}`);
-    this.peer.on('open', () => {
-      this.cb.onStatus(`ルーム【 ${code} 】待機中！下の控え室でキャラをつつきながら友達を待とう！`);
-      this.cb.onRoomCodeReady?.(code);
-    });
-    this.peer.on('connection', (conn) => {
-      if (isPeerOrImageBlocked(conn.peer, '')) {
-        try { conn.close(); } catch (_) {}
-        return;
-      }
-      this.setupConnection(conn, myFighter);
-    });
-    this.peer.on('error', (err) => {
-      if (err?.type === 'unavailable-id' && attempt < 4) {
-        this.createRoom(myFighter, this.myPlayerName, attempt + 1);
-        return;
-      }
-      this.cb.onStatus(`通信エラー: ${err.type || '再試行してください'}`);
+    const relayUrl = resolveRelayWsUrl();
+    if (relayUrl) {
+      this.openWebSocketRelay(relayUrl, code, 'host', myFighter, 0, attempt);
+      return code;
+    }
+
+    // フォールバック：PeerJS 遅延ロード（初期バンドル非圧迫）
+    this.transport = 'peerjs';
+    import('peerjs').then(({ default: Peer }) => {
+      if (this.roomCode !== code || this.role !== 'host' || this.manualDisconnect) return;
+      this.peer = new Peer(`${ROOM_PREFIX}${code}`);
+      this.peer.on('open', () => {
+        this.cb.onStatus(t(
+          `ルーム【 ${code} 】待機中！下の控え室でキャラをつつきながら友達を待とう！`,
+          `Room [${code}] ready! Poke your fighter while waiting!`
+        ));
+        this.cb.onRoomCodeReady?.(code);
+      });
+      this.peer.on('connection', (conn) => {
+        if (isPeerOrImageBlocked(conn.peer, '')) {
+          try { conn.close(); } catch (_) {}
+          return;
+        }
+        this.setupPeerConnection(conn, myFighter);
+      });
+      this.peer.on('error', (err) => {
+        if (err?.type === 'unavailable-id' && attempt < 4) {
+          this.createRoom(myFighter, this.myPlayerName, attempt + 1);
+          return;
+        }
+        this.cb.onStatus(t(`通信エラー: ${err.type || '再試行してください'}`, `Connection error: ${err.type || 'Please retry'}`));
+      });
+    }).catch(() => {
+      this.cb.onStatus(t('通信モジュールの読み込みに失敗しました', 'Failed to load networking module'));
     });
     return code;
   }
@@ -129,36 +424,57 @@ export class P2PRoomManager {
   joinRoom(code, myFighter, myName = 'プレイヤー2', retryLeft = 3) {
     const clean = String(code).replace(/[^0-9]/g, '').slice(0, 4);
     if (clean.length !== 4) {
-      this.cb.onStatus('4桁の数字を入力してください（例: 4649）');
+      this.cb.onStatus(t('4桁の数字を入力してください（例: 4649）', 'Enter a 4-digit room code (e.g. 4649)'));
       return false;
     }
-    this.disconnect();
+    this.disconnect(true);
+    this.manualDisconnect = false;
     this.myPlayerName = cleanName(myName, 'プレイヤー2');
+    this.myFighterCache = myFighter;
     this.roomCode = clean;
     this.role = 'guest';
-    this.cb.onStatus(`招待ルーム【 ${clean} 】へ自動接続中...`);
+    this.cb.onStatus(t(`招待ルーム【 ${clean} 】へ自動接続中...`, `Connecting to Room [${clean}]...`));
     this.cb.onRoomCodeReady?.(clean);
 
-    this.peer = new Peer();
-    this.peer.on('open', () => {
-      const conn = this.peer.connect(`${ROOM_PREFIX}${clean}`, { reliable: true });
-      this.setupConnection(conn, myFighter);
-    });
-    this.peer.on('error', (err) => {
-      if (retryLeft > 0 && !this.isOnline()) {
-        this.cb.onStatus(`ルーム【 ${clean} 】のホストを探しています...（自動再接続 残り${retryLeft}回）`);
-        this.joinRetryTimer = setTimeout(() => {
-          this.joinRoom(clean, myFighter, this.myPlayerName, retryLeft - 1);
-        }, 1400);
-        return;
-      }
-      this.cb.onStatus(`ルーム【 ${clean} 】が見つかりません（エラー: ${err?.type || '未検出'}）。ホストが画面を開いているか確認してください`);
+    const relayUrl = resolveRelayWsUrl();
+    if (relayUrl) {
+      this.openWebSocketRelay(relayUrl, clean, 'guest', myFighter, retryLeft, 0);
+      return true;
+    }
+
+    // フォールバック：PeerJS 遅延ロード
+    this.transport = 'peerjs';
+    import('peerjs').then(({ default: Peer }) => {
+      if (this.roomCode !== clean || this.role !== 'guest' || this.manualDisconnect) return;
+      this.peer = new Peer();
+      this.peer.on('open', () => {
+        const conn = this.peer.connect(`${ROOM_PREFIX}${clean}`, { reliable: true });
+        this.setupPeerConnection(conn, myFighter);
+      });
+      this.peer.on('error', (err) => {
+        if (retryLeft > 0 && !this.isOnline()) {
+          this.cb.onStatus(t(
+            `ルーム【 ${clean} 】のホストを探しています...（自動再接続 残り${retryLeft}回）`,
+            `Searching for Room [${clean}] host... (${retryLeft} retries left)`
+          ));
+          this.joinRetryTimer = setTimeout(() => {
+            this.joinRoom(clean, myFighter, this.myPlayerName, retryLeft - 1);
+          }, 1400);
+          return;
+        }
+        this.cb.onStatus(t(
+          `ルーム【 ${clean} 】が見つかりません（エラー: ${err?.type || '未検出'}）。ホストが画面を開いているか確認してください`,
+          `Room [${clean}] not found (${err?.type || 'not found'}). Check if host is open.`
+        ));
+      });
+    }).catch(() => {
+      this.cb.onStatus(t('通信モジュールの読み込みに失敗しました', 'Failed to load networking module'));
     });
     return true;
   }
 
-  setupConnection(conn, myFighter) {
-    this.clearRetry();
+  setupPeerConnection(conn, myFighter) {
+    this.clearTimers();
     const prevConn = this.conn;
     this.conn = conn;
     if (prevConn && prevConn !== conn) {
@@ -167,76 +483,57 @@ export class P2PRoomManager {
     this.remotePeerId = conn.peer || '';
     conn.on('open', () => {
       if (this.conn !== conn) return;
-      this.cb.onStatus(`ルーム【 ${this.roomCode} 】オンライン合流完了！（${this.role === 'host' ? 'ホスト1P' : 'ゲスト2P'}）`);
+      this.cb.onStatus(t(
+        `ルーム【 ${this.roomCode} 】オンライン合流完了！（${this.role === 'host' ? 'ホスト1P' : 'ゲスト2P'}）`,
+        `Connected to Room [${this.roomCode}]! (${this.role === 'host' ? 'Host 1P' : 'Guest 2P'})`
+      ));
       this.sendFighter(myFighter, this.myPlayerName);
     });
     conn.on('data', async (msg) => {
-      if (this.conn !== conn || !msg || typeof msg !== 'object') return;
-      if (msg.type === 'hello_fighter') {
-        const fp = computeFighterFingerprint(msg.fighter?.dataUrl || '');
-        if (isPeerOrImageBlocked(conn.peer, fp)) {
-          this.cb.onStatus('ブロック済みのユーザーからの接続を自動遮断しました');
-          try { conn.close(); } catch (_) {}
-          if (this.conn === conn) this.conn = null;
-          return;
-        }
-        this.remoteFingerprint = fp;
-        this.remotePlayerName = cleanName(msg.playerName, this.role === 'host' ? 'ゲスト2P' : 'ホスト1P');
-        const decoded = await deserializeFighter(msg.fighter);
-        if (this.conn !== conn) return;
-        this.remoteFighter = decoded;
-        this.cb.onRemoteFighter?.(this.remoteFighter, this.remotePlayerName);
-      } else if (msg.type === 'update_name') {
-        this.remotePlayerName = cleanName(msg.playerName, this.remotePlayerName);
-        this.cb.onRemoteNameChanged?.(this.remotePlayerName);
-      } else if (msg.type === 'lobby_poke') {
-        this.cb.onRemotePoke?.(msg.text || '', msg.icon || '🔥');
-      } else if (msg.type === 'start_match') {
-        const resolvedSizeMode = (msg.sizeMode === 'mini' || msg.sizeMode === 'big' || msg.sizeMode === 'normal')
-          ? msg.sizeMode
-          : (msg.bigEveryone ? 'big' : 'normal');
-        this.cb.onRemoteStartMatch?.(
-          msg.mode,
-          msg.targetWins ?? msg.maxStocks,
-          msg.matchSeed,
-          msg.gimmickDensity,
-          msg.turnMode || 'turn',
-          msg.happeningOn === true,
-          msg.chaosMode || 'standard',
-          msg.gpCourse || '3',
-          msg.stageTheme || 'standard',
-          resolvedSizeMode,
-          msg.extraRules || null
-        );
-      } else if (msg.type === 'game_action') {
-        this.gameEventHandler?.(msg.payload);
-      }
+      if (this.conn !== conn) return;
+      await this.handleIncomingMessage(msg, conn.peer || '');
     });
     conn.on('close', () => {
       if (this.conn !== conn) return;
-      this.cb.onStatus('相手との通信が切断されました');
+      this.cb.onStatus(t('相手との通信が切断されました', 'Opponent disconnected'));
       this.remoteFighter = null;
       this.conn = null;
       this.cb.onDisconnected?.();
     });
   }
 
-  sendPlayerName(newName) {
-    this.myPlayerName = cleanName(newName, 'プレイヤー');
+  isTransportOpen() {
+    if (this.transport === 'ws') {
+      return Boolean(this.ws && this.ws.readyState === WebSocket.OPEN && this.wsPeerJoined);
+    }
+    return Boolean(this.conn && this.conn.open);
+  }
+
+  sendRaw(obj) {
+    if (this.transport === 'ws') {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN && this.wsPeerJoined) {
+        try { this.ws.send(JSON.stringify(obj)); } catch (_) {}
+      }
+      return;
+    }
     if (this.conn?.open) {
-      this.conn.send({ type: 'update_name', playerName: this.myPlayerName });
+      this.conn.send(obj);
     }
   }
 
+  sendPlayerName(newName) {
+    this.myPlayerName = cleanName(newName, 'プレイヤー');
+    this.sendRaw({ type: 'update_name', playerName: this.myPlayerName });
+  }
+
   sendLobbyPoke(text, icon = '🔥') {
-    if (this.conn?.open) {
-      this.conn.send({ type: 'lobby_poke', text: String(text || '').slice(0, 14), icon });
-    }
+    this.sendRaw({ type: 'lobby_poke', text: String(text || '').slice(0, 14), icon });
   }
 
   sendFighter(f, myName = null) {
     if (myName) this.myPlayerName = cleanName(myName, this.myPlayerName);
-    if (!this.conn || !this.conn.open || !f) return;
+    if (f) this.myFighterCache = f;
+    if (!this.isTransportOpen() || !f) return;
     const rawImg = getFighterDrawable(f, false) || f.img || f.canvas;
     const sendCanvas = document.createElement('canvas');
     sendCanvas.width = 512;
@@ -249,7 +546,7 @@ export class P2PRoomManager {
     sendCanvas.width = 0;
     sendCanvas.height = 0;
 
-    this.conn.send({
+    this.sendRaw({
       type: 'hello_fighter',
       playerName: this.myPlayerName,
       fighter: {
@@ -267,31 +564,29 @@ export class P2PRoomManager {
 
   sendStartMatch(mode, targetWins = 3, matchSeed = 12345, gimmickDensity = 'normal', turnMode = 'turn', happeningOn = false, chaosMode = 'standard', gpCourse = '3', stageTheme = 'standard', sizeMode = 'normal', extraRules = null) {
     const resolvedSize = (sizeMode === 'mini' || sizeMode === 'big') ? sizeMode : 'normal';
-    if (this.conn?.open) {
-      this.conn.send({
-        type: 'start_match',
-        mode,
-        targetWins,
-        maxStocks: targetWins,
-        matchSeed,
-        gimmickDensity,
-        turnMode,
-        happeningOn,
-        chaosMode,
-        gpCourse,
-        stageTheme,
-        sizeMode: resolvedSize,
-        bigEveryone: resolvedSize === 'big',
-        extraRules
-      });
-    }
+    this.sendRaw({
+      type: 'start_match',
+      mode,
+      targetWins,
+      maxStocks: targetWins,
+      matchSeed,
+      gimmickDensity,
+      turnMode,
+      happeningOn,
+      chaosMode,
+      gpCourse,
+      stageTheme,
+      sizeMode: resolvedSize,
+      bigEveryone: resolvedSize === 'big',
+      extraRules
+    });
   }
 
   sendGameAction(payload) {
-    if (this.conn?.open) this.conn.send({ type: 'game_action', payload });
+    this.sendRaw({ type: 'game_action', payload });
   }
 
   isOnline() {
-    return Boolean(this.conn && this.conn.open && this.remoteFighter);
+    return Boolean(this.isTransportOpen() && this.remoteFighter);
   }
 }

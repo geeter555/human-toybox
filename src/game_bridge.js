@@ -861,9 +861,10 @@ export class KumitaisoBridgeGame {
       this.cursorX = Math.max(minX, Math.min(maxX, this.pointerStartCursorX + dxPx / Math.max(0.35, view.scale)));
       if (this.isOnline) {
         const nowTs = performance.now();
-        if (nowTs - (this.lastAimSentAt || 0) >= 33) {
+        // Cloudflare Workers 無料枠最適化: 15Hz(66ms)間引き送信
+        if (nowTs - (this.lastAimSentAt || 0) >= 66) {
           this.lastAimSentAt = nowTs;
-          this.net.send({ kind: 'tower_aim', x: this.cursorX, angle: this.cursorAngle });
+          this.net.send({ kind: 'tower_aim', x: Math.round(this.cursorX), angle: Number(this.cursorAngle.toFixed(3)) });
         }
       }
     };

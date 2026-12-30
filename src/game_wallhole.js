@@ -1014,15 +1014,16 @@ export class WallHoleGame {
     if (!this.isOnline || key !== this.myKey) return;
     const ln = this.lanes[key];
     const nowTs = performance.now();
-    if (force || nowTs - (this.lastPoseSentAt || 0) >= 33) {
+    // Cloudflare Workers 無料枠最適化: 15Hz(66ms)へ間引きつつ回転・ジャンプ等の離散操作は即時送信
+    if (force || nowTs - (this.lastPoseSentAt || 0) >= 66) {
       this.lastPoseSentAt = nowTs;
       this.net.send({
         kind: 'wh_pose',
         actor: key,
-        x: ln.x,
-        y: ln.x,
-        jumpY: ln.jumpY,
-        angle: ln.angle
+        x: Math.round(ln.x),
+        y: Math.round(ln.x),
+        jumpY: Math.round(ln.jumpY),
+        angle: Number(ln.angle.toFixed(3))
       });
     }
   }

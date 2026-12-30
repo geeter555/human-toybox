@@ -527,6 +527,42 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 18 (Step 1-C Phase 1): Cloudflare Workers + SQLite Durable Object 中継サーバー＆WebSocketクライアント完備
+{
+  const workerToml = fs.readFileSync(path.join(ROOT, 'workers', 'room-relay', 'wrangler.toml'), 'utf8');
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'workers', 'room-relay', 'src', 'index.js'), 'utf8');
+  const p2pSrc = fs.readFileSync(path.join(ROOT, 'src', 'p2p_online.js'), 'utf8');
+  const wallholeSrc = fs.readFileSync(path.join(ROOT, 'src', 'game_wallhole.js'), 'utf8');
+  const bridgeSrc = fs.readFileSync(path.join(ROOT, 'src', 'game_bridge.js'), 'utf8');
+
+  const doFreePlanOk =
+    workerToml.includes('new_sqlite_classes = ["RoomRelayDO"]') &&
+    workerSrc.includes('setWebSocketAutoResponse') &&
+    workerSrc.includes('acceptWebSocket') &&
+    workerSrc.includes('ROOM_TAKEN') &&
+    workerSrc.includes('ROOM_FULL') &&
+    workerSrc.includes('ROOM_NOT_FOUND') &&
+    workerSrc.includes('MAX_MSG_BYTES');
+
+  const wsClientOk =
+    p2pSrc.includes('resolveRelayWsUrl') &&
+    p2pSrc.includes('openWebSocketRelay') &&
+    p2pSrc.includes("import('peerjs')") &&
+    !p2pSrc.includes("import Peer from 'peerjs'") &&
+    p2pSrc.includes('RECONNECT_MAX_ATTEMPTS');
+
+  const throttled15Hz =
+    wallholeSrc.includes('>= 66') &&
+    bridgeSrc.includes('>= 66') &&
+    fs.existsSync(path.join(ROOT, 'scripts', 'local_relay_server.mjs'));
+
+  check(
+    'Step 1-C Cloudflare Workers+SQLite DO(無料枠Hibernation)中継＆WebSocketクライアント＆15Hz最適化完備',
+    doFreePlanOk && wsClientOk && throttled15Hz,
+    `doFree=${doFreePlanOk}, wsClient=${wsClientOk}, throttle15Hz=${throttled15Hz}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
