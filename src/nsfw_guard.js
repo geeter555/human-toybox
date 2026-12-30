@@ -15,6 +15,14 @@ export const NSFW_THRESHOLDS = {
   combined: 0.82
 };
 
+// 透過PNG（VTuber立ち絵・切り抜きイラスト）はMobileNetV2のアニメ肌面積過検出を避けるため
+// Hentai閾値のみ 0.78→0.88（合計 0.82→0.90）へ緩和。Porn(0.72)は厳格維持。
+export const NSFW_THRESHOLDS_TRANSPARENT_PNG = {
+  porn: 0.72,
+  hentai: 0.88,
+  combined: 0.90
+};
+
 export const NSFW_BLOCK_MESSAGE =
   '不適切な可能性のある画像が検出されたため、登録をブロックしました（端末内AIチェック）。別の写真をお試しください。';
 
@@ -23,8 +31,9 @@ export const NSFW_BLOCK_MESSAGE_EN =
 
 /**
  * 分類スコア配列から安全／ブロックを判定する純粋関数（誤検知防止のため Sexy 単独はブロックしない）
+ * options.isTransparentCutout=true（VTuber立ち絵等の透過PNG）時はアニメ過検出防止の緩和閾値を適用
  */
-export function evaluateNsfwScores(predictions = []) {
+export function evaluateNsfwScores(predictions = [], options = {}) {
   const scores = { Porn: 0, Hentai: 0, Sexy: 0, Neutral: 0, Drawing: 0 };
   if (Array.isArray(predictions)) {
     for (const p of predictions) {
@@ -33,18 +42,19 @@ export function evaluateNsfwScores(predictions = []) {
       }
     }
   }
+  const th = options?.isTransparentCutout ? NSFW_THRESHOLDS_TRANSPARENT_PNG : NSFW_THRESHOLDS;
   const combined = scores.Porn + scores.Hentai;
   const blocked =
-    scores.Porn >= NSFW_THRESHOLDS.porn ||
-    scores.Hentai >= NSFW_THRESHOLDS.hentai ||
-    combined >= NSFW_THRESHOLDS.combined;
+    scores.Porn >= th.porn ||
+    scores.Hentai >= th.hentai ||
+    combined >= th.combined;
 
   let reason = 'ok';
-  if (scores.Porn >= NSFW_THRESHOLDS.porn) reason = 'porn';
-  else if (scores.Hentai >= NSFW_THRESHOLDS.hentai) reason = 'hentai';
-  else if (combined >= NSFW_THRESHOLDS.combined) reason = 'combined';
+  if (scores.Porn >= th.porn) reason = 'porn';
+  else if (scores.Hentai >= th.hentai) reason = 'hentai';
+  else if (combined >= th.combined) reason = 'combined';
 
-  return { safe: !blocked, blocked, reason, scores };
+  return { safe: !blocked, blocked, reason, scores, isTransparentCutout: Boolean(options?.isTransparentCutout) };
 }
 
 let cachedEngine = null; // { tf, model }
@@ -136,15 +146,42 @@ async function sourceTo224Canvas(source) {
     const cv = document.createElement('canvas');
     cv.width = size;
     cv.height = size;
-    const ctx = cv.getContext('2d');
-    // 透過PNG（VTuber立ち絵等）の透明背景が黒扱いされて誤判定しないよう白背景で合成
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, size, size);
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, size, size);
     const sc = Math.min(size / sw, size / sh);
     const dw = sw * sc;
     const dh = sh * sc;
-    ctx.drawImage(drawable, (size - dw) * 0.5, (size - dh) * 0.5, dw, dh);
-    return cv;
+    const dx = (size - dw) * 0.5;
+    const dy = (size - dh) * 0.5;
+    ctx.drawImage(drawable, dx, dy, dw, dh);
+
+    // 描画領域内のアルファチャンネルを軽量サンプリングし、透過PNG（VTuber立ち絵等）かを判定
+    let isTransparentCutout = false;
+    try {
+      const ix = Math.max(0, Math.floor(dx));
+      const iy = Math.max(0, Math.floor(dy));
+      const iw = Math.max(1, Math.min(size - ix, Math.floor(dw)));
+      const ih = Math.max(1, Math.min(size - iy, Math.floor(dh)));
+      const data = ctx.getImageData(ix, iy, iw, ih).data;
+      let transparentCount = 0;
+      let totalSamples = 0;
+      const stepX = Math.max(1, Math.floor(iw / 16));
+      const stepY = Math.max(1, Math.floor(ih / 16));
+      for (let y = 0; y < ih; y += stepY) {
+        for (let x = 0; x < iw; x += stepX) {
+          totalSamples++;
+          if (data[(y * iw + x) * 4 + 3] < 24) transparentCount++;
+        }
+      }
+      isTransparentCutout = totalSamples > 0 && (transparentCount / totalSamples) >= 0.15;
+    } catch (_) {}
+
+    // 透過PNGの透明背景が黒扱いされて誤判定しないよう、背面へ白背景を合成
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.globalCompositeOperation = 'source-over';
+    return { canvas: cv, isTransparentCutout };
   } finally {
     if (revokeUrl) {
       try { URL.revokeObjectURL(revokeUrl); } catch (_) {}
@@ -159,7 +196,9 @@ export async function checkImageSafeForRegistration(source) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   let cv = null;
   try {
-    cv = await sourceTo224Canvas(source);
+    const prepped = await sourceTo224Canvas(source);
+    cv = prepped?.canvas || null;
+    const isTransparentCutout = Boolean(prepped?.isTransparentCutout);
     if (!cv) {
       return { safe: true, blocked: false, skipped: true, reason: 'empty', scores: null, elapsedMs: 0 };
     }
@@ -176,7 +215,7 @@ export async function checkImageSafeForRegistration(source) {
       className,
       probability: Number(probs[idx] || 0)
     }));
-    const verdict = evaluateNsfwScores(predictions);
+    const verdict = evaluateNsfwScores(predictions, { isTransparentCutout });
     const elapsedMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
     return { ...verdict, skipped: false, elapsedMs };
   } catch (err) {

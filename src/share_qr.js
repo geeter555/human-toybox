@@ -269,13 +269,14 @@ export function getPublicBaseUrl() {
   return `${window.location.origin}${cleanPath}`;
 }
 
-export function buildInviteUrl(roomCode = null, gameMode = null) {
+export function buildInviteUrl(roomCode = null, gameMode = null, lang = null) {
   const base = getPublicBaseUrl();
   const params = new URLSearchParams();
   if (roomCode) params.set('room', String(roomCode));
   if (roomCode && gameMode) params.set('game', String(gameMode));
   const qs = params.toString();
-  return qs ? `${base}/?${qs}` : `${base}/`;
+  const langPrefix = lang === 'en' ? '/en' : '';
+  return qs ? `${base}${langPrefix}/?${qs}` : `${base}${langPrefix}/`;
 }
 
 export async function copyTextToClipboard(text) {
@@ -311,8 +312,10 @@ export function isMobileSharePreferred() {
   return typeof navigator.share === 'function' && /iPhone|iPad|iPod|Android/i.test(ua);
 }
 
-export function buildXShareUrl(message, url) {
-  const hashtags = 'HUMANTOYBOX,ヒューマントイボックス,パーティゲーム';
+export function buildXShareUrl(message, url, lang = 'ja') {
+  const hashtags = lang === 'en'
+    ? 'HumanToybox,IndieGame,PartyGame,BrowserGame'
+    : 'HUMANTOYBOX,ヒューマントイボックス,パーティゲーム';
   return `https://twitter.com/intent/tweet?text=${encodeURIComponent(message)}&url=${encodeURIComponent(url)}&hashtags=${encodeURIComponent(hashtags)}`;
 }
 

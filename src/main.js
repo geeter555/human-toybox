@@ -7335,23 +7335,33 @@ function ensureActiveHostRoom() {
 }
 
 function getActiveSharePayload() {
+  const lang = getLang();
   if (shareModalMode === 'room') {
     const code = ensureActiveHostRoom();
-    const url = buildInviteUrl(code, shareGameHint);
-    const gameLabel = shareGameHint && GAME_INFO[shareGameHint] ? `（${GAME_INFO[shareGameHint].title}）` : '';
+    const url = buildInviteUrl(code, shareGameHint, lang);
+    const rawGame = shareGameHint && GAME_INFO[shareGameHint] ? GAME_INFO[shareGameHint].title : '';
+    const gameLabel = rawGame ? (isEn() ? ` (${translateDynamicText(rawGame)})` : `（${rawGame}）`) : '';
     return {
       url,
       code,
-      title: `HUMAN TOYBOX 対戦ルーム招待【${code}】`,
-      message: `『HUMAN TOYBOX』でオンライン対戦しよう！${gameLabel}下のリンクを開くだけでルーム【${code}】に自動合流できるよ！`
+      title: isEn()
+        ? `HUMAN TOYBOX Room Invite [${code}]`
+        : `HUMAN TOYBOX 対戦ルーム招待【${code}】`,
+      message: isEn()
+        ? `Play HUMAN TOYBOX — Cutout Photo Physics Party!${gameLabel} Tap the link to auto-join Room [${code}]!`
+        : `『HUMAN TOYBOX』でオンライン対戦しよう！${gameLabel}下のリンクを開くだけでルーム【${code}】に自動合流できるよ！`
     };
   }
-  const url = buildInviteUrl(null, null);
+  const url = buildInviteUrl(null, null, lang);
   return {
     url,
     code: null,
-    title: '実写ポーズ切り抜きパーティ大乱闘『HUMAN TOYBOX』',
-    message: 'スマホで撮ったポーズ写真がそのまま物理バトル！『HUMAN TOYBOX（ヒューマントイボックス）』をインストール不要で今すぐ遊ぼう！'
+    title: isEn()
+      ? 'HUMAN TOYBOX — Cutout Photo Physics Party!'
+      : '実写ポーズ切り抜きパーティ大乱闘『HUMAN TOYBOX』',
+    message: isEn()
+      ? 'Turn any full-body photo into a chaotic physics fighter! Play HUMAN TOYBOX — Cutout Photo Physics Party! Free in your browser!'
+      : 'スマホで撮ったポーズ写真がそのまま物理バトル！『HUMAN TOYBOX（ヒューマントイボックス）』をインストール不要で今すぐ遊ぼう！'
   };
 }
 
@@ -7371,7 +7381,15 @@ function renderShareModalContent() {
   }
 
   document.getElementById('share-modal-title').textContent =
-    shareModalMode === 'room' ? '対戦ルーム招待（0秒自動合流）' : 'このゲームを友達にシェア！';
+    shareModalMode === 'room'
+      ? t('対戦ルーム招待（0秒自動合流）', 'Battle Room Invite (Auto-Join)')
+      : t('このゲームを友達にシェア！', 'Share HUMAN TOYBOX!');
+
+  const ogpImg = document.querySelector('#share-modal .share-ogp-preview img');
+  if (ogpImg) {
+    const wantSrc = isEn() ? '/ogp_en.jpg?v=1' : '/ogp.jpg?v=30';
+    if (!ogpImg.getAttribute('src')?.includes(wantSrc)) ogpImg.setAttribute('src', wantSrc);
+  }
 
   document.getElementById('share-modal-url-input').value = payload.url;
   drawQrToCanvas(document.getElementById('share-qr-canvas'), payload.url);
@@ -7391,8 +7409,8 @@ async function openOneClickShare({ mode = 'room', lockMode = null, gameHint = nu
   if (copied) {
     showShareToast(
       mode === 'room'
-        ? `ルーム【${payload.code}】の招待URLを自動コピーしました！`
-        : 'ゲームの招待URLを自動コピーしました！'
+        ? t(`ルーム【${payload.code}】の招待URLを自動コピーしました！`, `Copied Room [${payload.code}] invite link!`)
+        : t('ゲームの招待URLを自動コピーしました！', 'Copied game share link!')
     );
   }
 
@@ -7491,7 +7509,7 @@ document.getElementById('btn-modal-discord-copy').addEventListener('click', asyn
 });
 document.getElementById('btn-modal-x-share').addEventListener('click', () => {
   const payload = getActiveSharePayload();
-  window.open(buildXShareUrl(payload.message, payload.url), '_blank', 'noopener');
+  window.open(buildXShareUrl(payload.message, payload.url, getLang()), '_blank', 'noopener');
 });
 document.getElementById('btn-modal-copy-url').addEventListener('click', async () => {
   const payload = getActiveSharePayload();
@@ -7552,7 +7570,7 @@ document.getElementById('btn-online-x-share').addEventListener('click', () => {
   const code = ensureActiveHostRoom();
   const url = buildInviteUrl(code, selectedGame);
   const msg = `実写ポーズ切り抜きパーティ『HUMAN TOYBOX』対戦募集中！リンクからルーム【${code}】へ0秒合流！`;
-  window.open(buildXShareUrl(msg, url), '_blank', 'noopener');
+  window.open(buildXShareUrl(msg, url, getLang()), '_blank', 'noopener');
 });
 document.getElementById('btn-online-copy-url').addEventListener('click', async () => {
   const code = ensureActiveHostRoom();

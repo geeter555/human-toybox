@@ -1,4 +1,5 @@
 import { DEFAULT_PUBLIC_URL } from './share_qr.js';
+import { isEn, t, translateDynamicText } from './i18n.js';
 import { getFighterDrawable } from './cutout.js';
 import { resolvePlayerAvatar, drawAvatarInsideRect } from './profile_avatar.js';
 
@@ -165,7 +166,10 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.font = '400 21px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#ffe047';
   ctx.textAlign = 'center';
-  ctx.fillText(summary.modeTitle || 'おはじきスマッシュ 対戦結果', W - 246, 79, 360);
+  const modeTitleTxt = isEn()
+    ? translateDynamicText(summary.modeTitle || 'Ohajiki Smash Result')
+    : (summary.modeTitle || 'おはじきスマッシュ 対戦結果');
+  ctx.fillText(modeTitleTxt, W - 246, 79, 360);
 
   // 3. Left Showcase: WINNER Pose + Golden Spotlight + Crown!
   const winX = 290, winY = 365;
@@ -275,9 +279,9 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.lineWidth = 7;
   ctx.fillStyle = '#ffffff';
   const scTxt = summary.chaosMode === 'hundred_slash'
-    ? `${summary.p1Wins}人斬`
+    ? t(`${summary.p1Wins}人斬`, `${summary.p1Wins} KOs`)
     : (summary.stageMode === 'bridge' && typeof summary.stackCount === 'number'
-      ? `${summary.stackCount}体積み`
+      ? t(`${summary.stackCount}体積み`, `${summary.stackCount} STACK`)
       : `${winScore} - ${loseScore}`);
   ctx.strokeText(scTxt, W / 2, 388);
   ctx.fillText(scTxt, W / 2, 388);
@@ -286,12 +290,12 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.fillStyle = '#9be7ff';
   const defaultSubLabel =
     summary.stageMode === 'bridge'
-      ? `最高 ${Number(summary.maxHeightMeters || 0).toFixed(1)}m タワーバトル`
+      ? t(`最高 ${Number(summary.maxHeightMeters || 0).toFixed(1)}m タワーバトル`, `Peak ${Number(summary.maxHeightMeters || 0).toFixed(1)}m Tower Battle`)
       : summary.stageMode === 'wallhole'
-        ? `全${summary.targetWins || 6}枚 カベ穴チャレンジ`
+        ? t(`全${summary.targetWins || 6}枚 カベ穴チャレンジ`, `${summary.targetWins || 6}-Wall Obstacle Run`)
         : summary.stageMode === 'grandprix'
-          ? 'H-1グランプリ 総合結果'
-          : `★${summary.targetWins || 3}勝先取ラウンドマッチ`;
+          ? t('H-1グランプリ 総合結果', 'H-1 Grand Prix Final')
+          : t(`★${summary.targetWins || 3}勝先取ラウンドマッチ`, `First to ★${summary.targetWins || 3} Match`);
   ctx.fillText(
     (summary.chaosMode && summary.chaosMode !== 'standard' && summary.chaosBadge)
       ? summary.chaosBadge
@@ -326,7 +330,13 @@ export async function generateAndDownloadResultCard(summary) {
   ctx.font = '400 15px "RocknRoll One", "M PLUS Rounded 1c", sans-serif';
   ctx.fillStyle = '#1c103b';
   ctx.textAlign = 'center';
-  ctx.fillText(`ブラウザですぐ遊べる ▶ ${DEFAULT_PUBLIC_URL.replace('https://', '')}`, W / 2, H - 30);
+  ctx.fillText(
+    isEn()
+      ? `Play Free in Browser ▶ ${DEFAULT_PUBLIC_URL.replace('https://', '')}/en/`
+      : `ブラウザですぐ遊べる ▶ ${DEFAULT_PUBLIC_URL.replace('https://', '')}`,
+    W / 2,
+    H - 30
+  );
 
   // Export PNG Blob -> Download & optional Mobile Share
   const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));

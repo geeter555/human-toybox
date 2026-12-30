@@ -439,7 +439,11 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   const ngPorn = evaluateNsfwScores([{ className: 'Porn', probability: 0.78 }, { className: 'Neutral', probability: 0.2 }]).blocked === true;
   const ngHentai = evaluateNsfwScores([{ className: 'Hentai', probability: 0.82 }]).blocked === true;
   const ngCombined = evaluateNsfwScores([{ className: 'Porn', probability: 0.45 }, { className: 'Hentai', probability: 0.42 }]).blocked === true;
-  const scoreLogicOk = okNeutral && okSexyOnly && ngPorn && ngHentai && ngCombined;
+  // v19.1 VTuber透過PNG（背景透明立ち絵）はHentai閾値のみ0.88へ緩和しPorn(0.72)は厳格維持
+  const okVtuberTransparent = evaluateNsfwScores([{ className: 'Hentai', probability: 0.84 }, { className: 'Drawing', probability: 0.14 }], { isTransparentCutout: true }).safe === true;
+  const ngVtuberExplicitHentai = evaluateNsfwScores([{ className: 'Hentai', probability: 0.91 }], { isTransparentCutout: true }).blocked === true;
+  const ngVtuberExplicitPorn = evaluateNsfwScores([{ className: 'Porn', probability: 0.75 }], { isTransparentCutout: true }).blocked === true;
+  const scoreLogicOk = okNeutral && okSexyOnly && ngPorn && ngHentai && ngCombined && okVtuberTransparent && ngVtuberExplicitHentai && ngVtuberExplicitPorn;
 
   const lightweightModelOnly =
     nsfwSrc.includes("'/assets/models/nsfw/model.json'") &&
@@ -510,10 +514,16 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes('setLang(snap.lang)') &&
     mainJs.includes('applyDomTranslations()');
 
+  const { buildXShareUrl } = await import('../src/share_qr.js');
+  const enOgpAndLandingOk =
+    fs.existsSync(path.join(ROOT, 'public', 'ogp_en.jpg')) &&
+    fs.existsSync(path.join(ROOT, 'public', 'en', 'index.html')) &&
+    buildXShareUrl('test', 'https://human-toybox.pages.dev/en/', 'en').includes('HumanToybox');
+
   check(
-    'Step 1-B 日英2言語対応（src/i18n.js・タイトル/設定切替・全12ガイド英訳・キャンセル復元）完備',
-    enOk && jaOk && allGuideCatsCovered && uiControlsWired,
-    `enOk=${enOk}, jaOk=${jaOk}, guideCats=${allGuideCatsCovered}, uiWired=${uiControlsWired}`
+    'Step 1-B 日英2言語対応（src/i18n.js・タイトル/設定切替・全12ガイド英訳・英語OGP＆/en/導線）完備',
+    enOk && jaOk && allGuideCatsCovered && uiControlsWired && enOgpAndLandingOk,
+    `enOk=${enOk}, jaOk=${jaOk}, guideCats=${allGuideCatsCovered}, uiWired=${uiControlsWired}, enOgp=${enOgpAndLandingOk}`
   );
 }
 
