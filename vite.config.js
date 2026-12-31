@@ -30,9 +30,81 @@ function autoStampServiceWorkerPlugin() {
   };
 }
 
+// 本番ビルドごとに dist/index.html からリダイレクト無しの静的英語版 dist/en/index.html を自動生成（Google SEO満点化）
+function generateStaticEnglishEntryPlugin() {
+  return {
+    name: 'human-toybox-en-static-entry',
+    closeBundle() {
+      const distIndexPath = path.resolve(process.cwd(), 'dist', 'index.html');
+      if (!fs.existsSync(distIndexPath)) return;
+      let html = fs.readFileSync(distIndexPath, 'utf8');
+      const enTitle = 'HUMAN TOYBOX — Cutout Photo Physics Party!';
+      const enDesc = 'Turn any full-body photo into a chaotic physics fighter! 2-second local AI cutout, burn-in face mask safety, 5 wild minigames — Solo CPU & Online 4-Digit Rooms, free in your browser!';
+      const enOgDesc = 'Your pose becomes your hitbox & stats! 2-sec AI cutout, face-mask privacy, and 5 hilarious physics party games. Free in browser — Solo CPU & Online 4-Digit Rooms!';
+      const enJsonLd = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'VideoGame',
+        name: 'HUMAN TOYBOX',
+        alternateName: ['HUMAN TOYBOX', 'Human Toybox', 'ヒューマントイボックス'],
+        url: 'https://human-toybox.pages.dev/en/',
+        image: 'https://human-toybox.pages.dev/ogp_en.jpg?v=1',
+        description: 'Turn any full-body pose photo into a physics party fighter in 2 seconds! 5 chaotic minigames — Solo CPU & Online 4-Digit Rooms, free in your browser with no download or sign-up.',
+        inLanguage: ['en', 'ja'],
+        genre: ['Party Game', 'Physics Action', 'Casual Game'],
+        gamePlatform: ['Web Browser', 'Mobile Web'],
+        operatingSystem: 'Any (Web Browser)',
+        applicationCategory: 'Game',
+        playMode: ['SinglePlayer', 'MultiPlayer'],
+        author: {
+          '@type': 'Organization',
+          name: 'GEETERU GAMES',
+          url: 'https://x.com/geeteru_games',
+          sameAs: ['https://x.com/geeteru_games']
+        },
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+          availability: 'https://schema.org/InStock'
+        }
+      }, null, 2);
+
+      html = html
+        .replace('<html lang="ja"', '<html lang="en"')
+        .replace(/<title>[^<]*<\/title>/, `<title>${enTitle}</title>`)
+        .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${enDesc}" />`)
+        .replace(/<meta property="og:site_name" content="[^"]*" \/>/, '<meta property="og:site_name" content="HUMAN TOYBOX" />')
+        .replace(/<meta property="og:locale" content="ja_JP" \/>/, '<meta property="og:locale" content="en_US" />\n  <meta property="og:locale:alternate" content="ja_JP" />')
+        .replace(/<meta property="og:url" content="[^"]*" \/>/, '<meta property="og:url" content="https://human-toybox.pages.dev/en/" />')
+        .replace(/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${enTitle}" />`)
+        .replace(/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${enOgDesc}" />`)
+        .replace(/<meta property="og:image" content="[^"]*" \/>/, '<meta property="og:image" content="https://human-toybox.pages.dev/ogp_en.jpg?v=1" />')
+        .replace(/<meta property="og:image:secure_url" content="[^"]*" \/>/, '<meta property="og:image:secure_url" content="https://human-toybox.pages.dev/ogp_en.jpg?v=1" />')
+        .replace(/<meta property="og:image:alt" content="[^"]*" \/>/, '<meta property="og:image:alt" content="HUMAN TOYBOX — Cutout Photo Physics Party! 5 Physics Minigames" />')
+        .replace(/<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${enTitle}" />`)
+        .replace(/<meta name="twitter:description" content="[^"]*" \/>/, `<meta name="twitter:description" content="${enOgDesc}" />`)
+        .replace(/<meta name="twitter:image" content="[^"]*" \/>/, '<meta name="twitter:image" content="https://human-toybox.pages.dev/ogp_en.jpg?v=1" />')
+        .replace(/<meta name="twitter:image:alt" content="[^"]*" \/>/, '<meta name="twitter:image:alt" content="HUMAN TOYBOX — Cutout Photo Physics Party!" />')
+        .replace('<link rel="canonical" href="https://human-toybox.pages.dev/" />', '<link rel="canonical" href="https://human-toybox.pages.dev/en/" />')
+        .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, `<script type="application/ld+json">\n${enJsonLd}\n  </script>`)
+        .replace('</head>', `  <script>window.__HTB_FORCE_LANG__ = 'en';</script>\n</head>`)
+        .replace('<body class="in-title-mode">', '<body class="in-title-mode" data-lang="en">')
+        .replace('<span data-i18n-ignore="1">EN</span>', '<span data-i18n-ignore="1">日本語</span>')
+        .replace('＼ 実写ポーズ切り抜きパーティ大乱闘 ／', '＼ Real-Photo Cutout Physics Party! ／')
+        .replace('<span id="title-start-btn-txt">ゲームスタート！</span>', '<span id="title-start-btn-txt">START GAME!</span>')
+        .replace('<span>なにするゲーム？？</span>', '<span>HOW IT WORKS?</span>')
+        .replace('<a href="/privacy.html" target="_blank">利用規約・プライバシーポリシー</a>', '<a href="/privacy.html?lang=en" target="_blank">Terms &amp; Privacy Policy</a>');
+
+      const outDir = path.resolve(process.cwd(), 'dist', 'en');
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
+    }
+  };
+}
+
 export default defineConfig({
   customLogger: logger,
-  plugins: [autoStampServiceWorkerPlugin()],
+  plugins: [autoStampServiceWorkerPlugin(), generateStaticEnglishEntryPlugin()],
   server: {
     port: 5173,
     host: true

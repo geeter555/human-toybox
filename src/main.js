@@ -6,6 +6,7 @@ import {
   isEn,
   setLang,
   t,
+  formatPlayerDisplayName,
   translateDynamicText,
   applyDomTranslations,
   syncLanguageToggleButtons,
@@ -99,7 +100,6 @@ import { FindCloneGame } from './game_findclone.js';
 import { PausableTimers } from './game_core.js';
 import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
 import { loadRecords, recordMatchOutcome, getLobbyRecordLabel } from './records_store.js';
-import { FourKomaRecorder, downloadCanvasPng, shareCanvasImageNative } from './highlight_4koma.js';
 import {
   initAnalytics,
   trackAnalyticsEvent,
@@ -109,9 +109,6 @@ import {
   extractSafeReferrerHost
 } from './analytics.js';
 
-const fourKomaRecorder = new FourKomaRecorder();
-let lastFourKomaCanvas = null;
-let fourKomaPeriodicTimer = null;
 let matchStartedAt = 0;
 let lastLaunchWasRematch = false;
 let onlineGuestReady = false;
@@ -762,7 +759,7 @@ function syncUsernameInputsUI() {
   const prepP1Tag = document.getElementById('prep-p1-tag');
   const prepP2In = document.getElementById('prep-p2-username');
   if (profileIn && document.activeElement !== profileIn) profileIn.value = userNames.p1;
-  if (prepP1Tag) prepP1Tag.textContent = userNames.p1;
+  if (prepP1Tag) prepP1Tag.textContent = formatPlayerDisplayName(userNames.p1, t('プレイヤー1', 'Player 1'));
   if (prepP2In && document.activeElement !== prepP2In) prepP2In.value = userNames.p2;
 }
 const CUSTOM_STAMPS_KEY = 'nb_custom_stamps_v38';
@@ -1524,7 +1521,8 @@ function updateToyboxWaitingRoomUI() {
     if (f1) applyFighterPreview(f1, p1Img);
     else p1Img.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E";
   }
-  if (p1Lbl) p1Lbl.textContent = t(`${userNames.p1}（タップでつつく！）`, `${userNames.p1} (Tap to poke!)`);
+  const p1Disp = formatPlayerDisplayName(userNames.p1, t('プレイヤー1', 'Player 1'));
+  if (p1Lbl) p1Lbl.textContent = t(`${userNames.p1}（タップでつつく！）`, `${p1Disp} (Tap to poke!)`);
 
   const p2Actor = document.getElementById('toybox-p2-actor');
   const p2Img = document.getElementById('toybox-p2-img');
@@ -1747,8 +1745,6 @@ const BIG_CONFIRM_IDS = new Set([
   'btn-photo-editor-done',
   'btn-player-crop-save',
   'btn-rag-layout-save',
-  'btn-fourkoma-download',
-  'btn-fourkoma-share',
   'btn-create-room',
   'btn-title-room-share',
   'btn-lobby-oneclick-room'
@@ -2042,7 +2038,7 @@ const p2p = new P2PRoomManager({
     [
       'share-modal', 'settings-modal', 'guide-modal', 'context-help-modal',
       'ragdoll-layout-editor-modal', 'quit-match-confirm-modal', 'customize-modal',
-      'what-is-game-modal', 'selfie-timer-modal', 'fourkoma-modal',
+      'what-is-game-modal', 'selfie-timer-modal',
       'hurt-choice-modal', 'deck-rename-modal', 'deck-customize-modal', 'deck-confirm-modal', 'deck-replace-modal'
     ].forEach((mid) => document.getElementById(mid)?.classList.add('hidden'));
     playMode = 'multi';
@@ -4279,7 +4275,7 @@ function renderGamePrepScreen() {
   p2TagEl.classList.toggle('hidden', false);
   p2TagEl.textContent = playMode === 'single'
     ? 'CPU'
-    : (isOnline ? `${p2p.remotePlayerName || 'ゲスト2P'}` : t('相手待機中', 'Waiting'));
+    : (isOnline ? formatPlayerDisplayName(p2p.remotePlayerName, t('ゲスト2P', 'Guest 2P')) : t('相手待機中', 'Waiting'));
 
   const tabP1 = document.getElementById('slot-tab-p1');
   const tabP2 = document.getElementById('slot-tab-p2');
@@ -4305,27 +4301,29 @@ function renderGamePrepScreen() {
 
   if (vsHeaderTitle) {
     vsHeaderTitle.textContent = isBridgePrep
-      ? '降ってくるキャラをえらぶ（最大5体）'
+      ? t('降ってくるキャラをえらぶ（最大5体）', 'Select Dropping Fighters (Max 5)')
       : isFindclonePrep
-        ? 'お題＆群衆キャラをえらぶ（最大5体）'
-        : '出場するキャラをデッキからえらぶ';
+        ? t('お題＆群衆キャラをえらぶ（最大5体）', 'Select Target & Crowd Fighters (Max 5)')
+        : t('出場するキャラをデッキからえらぶ', 'Select Fighter from Deck');
   }
   if (rosterSubEl) {
     rosterSubEl.textContent = isFindclonePrep
-      ? '選んだキャラからお題がランダム出題＆みんなで群衆に乱入！'
-      : '選んだキャラがランダム順で降ってきます';
+      ? t('選んだキャラからお題がランダム出題＆みんなで群衆に乱入！', 'Random target picked each round & all join the crowd!')
+      : t('選んだキャラがランダム順で降ってきます', 'Selected fighters drop in random order');
   }
   slotTabsWrap?.classList.toggle('hidden', isRosterPrep);
   matchupStageEl?.classList.toggle('hidden', isRosterPrep);
   bridgeRosterStageEl?.classList.toggle('hidden', !isRosterPrep);
   if (pickerLabelEl) {
     pickerLabelEl.textContent = isRosterPrep
-      ? 'マイキャラデッキ（タップで1〜5体ピック）'
-      : 'マイキャラデッキ（タップでセット）';
+      ? t('マイキャラデッキ（タップで1〜5体ピック）', 'My Fighter Deck (Pick 1–5)')
+      : t('マイキャラデッキ（タップでセット）', 'My Fighter Deck (Tap to Equip)');
   }
   if (prepHelpBtn) {
     prepHelpBtn.dataset.helpTopic = isBridgePrep ? 'bridge_pick' : 'params';
-    prepHelpBtn.title = isBridgePrep ? 'バランスタワーのキャラ選択・ポーズ物理の説明を見る' : 'キャラパラメータの意味を見る';
+    prepHelpBtn.title = isBridgePrep
+      ? t('バランスタワーのキャラ選択・ポーズ物理の説明を見る', 'Learn about Wobble Tower roster & pose physics')
+      : t('キャラパラメータの意味を見る', 'Learn about fighter stats');
   }
 
   const grid = document.getElementById('prep-deck-grid');
@@ -4349,8 +4347,8 @@ function renderGamePrepScreen() {
 
     if (statusEl) {
       statusEl.textContent = isOmakase
-        ? `おまかせ中（デッキ全${deck.length}体）`
-        : `${pickedIds.length} / ${MAX_BRIDGE_PICK}体 選択中`;
+        ? t(`おまかせ中（デッキ全${deck.length}体）`, `AUTO ALL (${deck.length} fighters)`)
+        : t(`${pickedIds.length} / ${MAX_BRIDGE_PICK}体 選択中`, `${pickedIds.length} / ${MAX_BRIDGE_PICK} Selected`);
     }
 
     if (slotsEl) {
@@ -4359,8 +4357,14 @@ function renderGamePrepScreen() {
         const banner = document.createElement('div');
         banner.className = 'bridge-omakase-banner';
         banner.innerHTML = isFindclonePrep
-          ? `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員から毎ラウンドランダムでお題出題＆全員で群衆に紛れ込みます！個別タップで最大5体ピックへ切替</span>`
-          : `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員から完全ランダム（同じキャラ連続あり）で降ってきます！個別キャラをタップすると最大5体ピックへ切替できます</span>`;
+          ? t(
+            `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員から毎ラウンドランダムでお題出題＆全員で群衆に紛れ込みます！個別タップで最大5体ピックへ切替</span>`,
+            `<strong>AUTO ALL (${deck.length} fighters)</strong><span>Every round picks a random target from your full deck while everyone joins the crowd! Tap a fighter below to pick up to 5.</span>`
+          )
+          : t(
+            `<strong>おまかせ（全${deck.length}体）</strong><span>マイキャラデッキ全員から完全ランダム（同じキャラ連続あり）で降ってきます！個別キャラをタップすると最大5体ピックへ切替できます</span>`,
+            `<strong>AUTO ALL (${deck.length} fighters)</strong><span>Drops completely randomly (repeats allowed) from your full deck! Tap a fighter below to pick up to 5.</span>`
+          );
         slotsEl.appendChild(banner);
       } else {
         for (let s = 0; s < MAX_BRIDGE_PICK; s++) {
@@ -4370,7 +4374,7 @@ function renderGamePrepScreen() {
           slot.type = 'button';
           slot.className = `bridge-slot-card ${fighter ? 'filled' : 'empty'}`;
           if (fighter) {
-            slot.title = `タップで外す：${fighter.title}`;
+            slot.title = t(`タップで外す：${fighter.title}`, `Tap to remove: ${fighter.title}`);
             const num = document.createElement('span');
             num.className = 'bridge-slot-num';
             num.textContent = String(s + 1);
@@ -4386,7 +4390,7 @@ function renderGamePrepScreen() {
             slot.addEventListener('click', () => {
               if (pickedIds.length <= 1) {
                 playSE('buzz', 0.65);
-                showShareToast('最低1体は選んでください（全キャラなら「おまかせ」！）');
+                showShareToast(t('最低1体は選んでください（全キャラなら「おまかせ」！）', 'Pick at least 1 fighter (or choose AUTO ALL!)'));
                 return;
               }
               playSE('cancel', 0.72);
@@ -4407,7 +4411,7 @@ function renderGamePrepScreen() {
     omakaseItem.type = 'button';
     omakaseItem.id = 'btn-prep-bridge-omakase';
     omakaseItem.className = `deck-pick-item deck-pick-random ${isOmakase ? 'picked-omakase' : ''}`;
-    omakaseItem.innerHTML = '<div class="random-q-badge">ALL</div><span>おまかせ</span>';
+    omakaseItem.innerHTML = `<div class="random-q-badge">ALL</div><span>${t('おまかせ', 'AUTO')}</span>`;
     omakaseItem.addEventListener('click', () => {
       playSE('pop', 0.85);
       setPickMode(isOmakase ? 'custom' : 'omakase');
@@ -4455,7 +4459,7 @@ function renderGamePrepScreen() {
         if (curIdx >= 0) {
           if (curList.length <= 1) {
             playSE('buzz', 0.65);
-            showShareToast('最低1体は選んでください（全キャラなら「おまかせ」！）');
+            showShareToast(t('最低1体は選んでください（全キャラなら「おまかせ」！）', 'Pick at least 1 fighter (or choose AUTO ALL!)'));
             return;
           }
           playSE('cancel', 0.72);
@@ -4463,7 +4467,7 @@ function renderGamePrepScreen() {
         } else {
           if (curList.length >= MAX_BRIDGE_PICK) {
             playSE('buzz', 0.65);
-            showShareToast(`最大${MAX_BRIDGE_PICK}体まで！枠を空けるか「おまかせ」を使ってね`);
+            showShareToast(t(`最大${MAX_BRIDGE_PICK}体まで！枠を空けるか「おまかせ」を使ってね`, `Max ${MAX_BRIDGE_PICK} fighters! Remove one or use AUTO ALL.`));
             return;
           }
           playSE('cursor', 0.82);
@@ -4934,7 +4938,7 @@ function renderFullDeckScreen() {
   const detailImg = document.getElementById('detail-fighter-img');
   if (!target) {
     const titleEl = document.getElementById('detail-fighter-title');
-    if (titleEl) titleEl.textContent = '読み込み中...';
+    if (titleEl) titleEl.textContent = t('読み込み中...', 'Loading...');
     if (detailImg) detailImg.classList.add('is-loading-preview');
     syncDeckDirtyUI();
     return;
@@ -4943,8 +4947,16 @@ function renderFullDeckScreen() {
   if (target) {
     document.getElementById('detail-fighter-title').textContent = target.title;
     document.getElementById('detail-rename-input').value = target.title;
-    document.getElementById('detail-pose-reason').textContent =
-      (target.poseReason || 'ポーズ骨格から自動計算（バランス型）').replace(/SPIN/g, 'ROLL');
+    const reasonEl = document.getElementById('detail-pose-reason');
+    if (reasonEl) {
+      if (isEn()) {
+        const spProf = getFighterSpProfile(target);
+        const EN_TYPE = { power: 'POWER', weight: 'WEIGHT', speed: 'SPEED', spin: 'ROLL' };
+        reasonEl.textContent = `Auto-calculated from pose silhouette (${EN_TYPE[spProf.id] || 'BALANCED'} specialty)`;
+      } else {
+        reasonEl.textContent = (target.poseReason || 'ポーズ骨格から自動計算（バランス型）').replace(/SPIN/g, 'ROLL');
+      }
+    }
     applyFighterPreview(target, detailImg, showingHurtPreview);
 
     document.getElementById('d-bar-weight').style.width = `${target.stats.weight}%`;
@@ -4987,8 +4999,9 @@ function renderFullDeckScreen() {
     document.getElementById('deck-quip-fall').value = tQuips.fall;
 
     const hasHurt = Boolean(target.hurtDataUrl || target.hurtImg || target.hurtCanvas);
-    document.getElementById('btn-toggle-hurt-preview').textContent =
-      showingHurtPreview ? '通常に戻す' : (hasHurt ? '変顔を見る' : '変顔未登録');
+    document.getElementById('btn-toggle-hurt-preview').textContent = showingHurtPreview
+      ? t('通常に戻す', 'Normal Face')
+      : (hasHurt ? t('変顔を見る', 'Funny Face') : t('変顔未登録', 'No Face Set'));
     const hurtEditBtn = document.getElementById('btn-hurt-edit-deck');
     if (hurtEditBtn) hurtEditBtn.disabled = !hasHurt;
     syncDeckDirtyUI();
@@ -8135,10 +8148,6 @@ function clearReadyTimers() {
     cutin.classList.add('hidden');
     gsap.set(cutin, { clearProps: 'all' });
   }
-  if (fourKomaPeriodicTimer) {
-    clearInterval(fourKomaPeriodicTimer);
-    fourKomaPeriodicTimer = null;
-  }
   const freezeStage = document.getElementById('ko-freeze-stage');
   if (freezeStage) freezeStage.classList.add('hidden');
   const finishOv = document.getElementById('universal-finish-overlay');
@@ -8408,8 +8417,6 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   if (mcShoutRevertTimer) clearTimeout(mcShoutRevertTimer);
   if (activeGame) activeGame.destroy();
 
-  fourKomaRecorder.reset();
-  lastFourKomaCanvas = null;
   matchStartedAt = performance.now();
 
   const koOverlay = document.getElementById('ko-overlay');
@@ -8423,7 +8430,6 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   document.getElementById('ko-score-ribbon')?.classList.add('hidden');
   if (koRecBadge) koRecBadge.classList.add('hidden');
   document.getElementById('btn-next-gp').classList.add('hidden');
-  document.getElementById('fourkoma-modal')?.classList.add('hidden');
 
   const showSharedStamps = stageMode !== 'bridge' && stageMode !== 'ragdoll' && stageMode !== 'wallhole';
   const stageBox = document.getElementById('battle-stage-box');
@@ -8625,10 +8631,6 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     },
     onHighlight: () => {},
     onFinish: (_rawTitle, didWin) => {
-      if (fourKomaPeriodicTimer) {
-        clearInterval(fourKomaPeriodicTimer);
-        fourKomaPeriodicTimer = null;
-      }
       const matchDurationSec = Math.max(0.5, (performance.now() - matchStartedAt) / 1000);
       const stageWon = Boolean(didWin);
       let finalWin = stageWon;
@@ -8969,53 +8971,9 @@ document.getElementById('btn-next-random-game')?.addEventListener('click', () =>
   selectedGame = nextGame;
   const info = GAME_INFO[selectedGame];
   if (info) {
-    showShareToast(`🎲 次の種目「${info.title}」へ即チェンジ！`);
+    showShareToast(t(`🎲 次の種目「${info.title}」へ即チェンジ！`, `🎲 Switching to ${translateDynamicText(info.title)}!`));
   }
   startModeOrGP(selectedGame, false, null, true);
-});
-
-// 🎞️ 4-Koma Comedy Highlight Preview & Share Modal
-document.getElementById('btn-view-4koma')?.addEventListener('click', async () => {
-  if (!lastFinishedSummary) return;
-  playSE('confirm_big', 0.88);
-  lastFourKomaCanvas = await fourKomaRecorder.renderMangaStrip({
-    ...lastFinishedSummary,
-    monochromeClimax: true
-  });
-  const previewImg = document.getElementById('fourkoma-preview-img');
-  if (previewImg && lastFourKomaCanvas) {
-    previewImg.src = lastFourKomaCanvas.toDataURL('image/png');
-  }
-  const fkModal = document.getElementById('fourkoma-modal');
-  fkModal?.classList.remove('hidden');
-  resetModalScroll(fkModal);
-});
-
-document.getElementById('btn-close-fourkoma-modal')?.addEventListener('click', () => {
-  document.getElementById('fourkoma-modal')?.classList.add('hidden');
-});
-document.getElementById('fourkoma-modal')?.addEventListener('click', (e) => {
-  if (e.target.id === 'fourkoma-modal') {
-    document.getElementById('fourkoma-modal')?.classList.add('hidden');
-  }
-});
-document.getElementById('btn-fourkoma-download')?.addEventListener('click', async () => {
-  if (!lastFourKomaCanvas) return;
-  trackAnalyticsEvent('result_share', { action: '4koma_download', game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
-  const ok = await downloadCanvasPng(lastFourKomaCanvas, `human_toybox_4koma_${Date.now()}.png`);
-  if (ok) showShareToast('爆笑4コマ画像を保存しました！友達に送ろう！');
-});
-document.getElementById('btn-fourkoma-share')?.addEventListener('click', async () => {
-  if (!lastFourKomaCanvas) return;
-  trackAnalyticsEvent('result_share', { action: '4koma_share', game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
-  const shared = await shareCanvasImageNative(
-    lastFourKomaCanvas,
-    '『HUMAN TOYBOX』の爆笑4コマハイライト！実写ポーズ大乱闘 https://human-toybox.pages.dev/'
-  );
-  if (!shared) {
-    const ok = await downloadCanvasPng(lastFourKomaCanvas, `human_toybox_4koma_${Date.now()}.png`);
-    if (ok) showShareToast('画像を保存しました！（PCでは保存した画像をそのままSNSへ添付できます）');
-  }
 });
 
 // 📱 Mobile 5-Tab Thumb Toolbar controller for AI Cutout Studio (Gartic Phone style)

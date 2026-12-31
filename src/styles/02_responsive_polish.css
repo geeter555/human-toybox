@@ -1257,41 +1257,6 @@ input, select, button {
   }
 }
 
-/* 7. 爆笑4コマハイライトモーダル */
-.fourkoma-modal-card {
-  width: min(94vw, 540px);
-}
-.fourkoma-preview-wrap {
-  background: #1c103b;
-  border-radius: 16px;
-  padding: 6px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-.fourkoma-preview-img {
-  width: 100%;
-  max-height: 62dvh;
-  object-fit: contain;
-  border-radius: 12px;
-  display: block;
-}
-.fourkoma-action-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-@media (max-width: 480px) {
-  .fourkoma-action-row {
-    gap: 7px;
-  }
-  .fourkoma-action-row .img-btn {
-    min-height: 44px;
-    font-size: 0.78rem;
-    padding: 8px 8px 10px;
-  }
-}
-
 
 /* =========================================================================
    v4.0 全体洗練・司会犬撤去＋熱血実況ポップ・ロビー中央化・SP/スタンプ2段分離・ヘルプ刷新

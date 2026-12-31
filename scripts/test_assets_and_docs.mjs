@@ -755,6 +755,40 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 22) v20.11 /en/ リダイレクト無し静的HTML生成・EN残翻訳完備・旧4コマ不要コード完全整理
+// -------------------------------------------------------------------------
+{
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+  const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'i18n.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const cssResp = fs.readFileSync(path.join(ROOT, 'src', 'styles', '02_responsive_polish.css'), 'utf8');
+
+  const enStaticPluginOk =
+    viteCfg.includes('function generateStaticEnglishEntryPlugin()') &&
+    viteCfg.includes('window.__HTB_FORCE_LANG__') &&
+    viteCfg.includes("path.join(outDir, 'index.html')") &&
+    i18nSrc.includes('window.__HTB_FORCE_LANG__') &&
+    i18nSrc.includes("p.startsWith('/en/')") &&
+    i18nSrc.includes('export function formatPlayerDisplayName(');
+
+  const enDynamicPrepDeckOk =
+    mainJs.includes("t('出場するキャラをデッキからえらぶ', 'Select Fighter from Deck')") &&
+    mainJs.includes("t('変顔を見る', 'Funny Face')") &&
+    mainJs.includes('Auto-calculated from pose silhouette') &&
+    mainJs.includes('formatPlayerDisplayName(userNames.p1');
+
+  const fourKomaCleanedOk =
+    !/fourkoma|FourKoma|highlight_4koma/i.test(mainJs) &&
+    !/fourkoma/i.test(cssResp);
+
+  check(
+    'v20.11 /en/リダイレクト無し静的HTML・EN残動的UI翻訳完備・旧4コマデッドコード完全整理',
+    enStaticPluginOk && enDynamicPrepDeckOk && fourKomaCleanedOk,
+    `enStatic=${enStaticPluginOk}, enDynamic=${enDynamicPrepDeckOk}, fourKomaClean=${fourKomaCleanedOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

@@ -15,6 +15,15 @@ function detectInitialLang() {
     }
   } catch (_) {}
   try {
+    if (typeof window !== 'undefined') {
+      if (window.__HTB_FORCE_LANG__ === 'en' || window.__HTB_FORCE_LANG__ === 'ja') {
+        return window.__HTB_FORCE_LANG__;
+      }
+      const p = window.location?.pathname || '';
+      if (p === '/en' || p.startsWith('/en/')) return 'en';
+    }
+  } catch (_) {}
+  try {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
       if (saved === 'en' || saved === 'ja') return saved;
@@ -45,6 +54,20 @@ export function isEn() {
  */
 export function t(ja, en) {
   return currentLang === 'en' ? en : ja;
+}
+
+/**
+ * 既定プレイヤー名（プレイヤー1/2・ゲスト2P）のみENモードで自然英訳し、自由入力ニックネームは保持
+ */
+export function formatPlayerDisplayName(rawName, fallback = 'Player 1') {
+  const s = String(rawName || '').trim();
+  if (!s) return fallback;
+  if (currentLang !== 'en') return s;
+  if (s === 'プレイヤー1') return 'Player 1';
+  if (s === 'プレイヤー2') return 'Player 2';
+  if (s === 'ゲスト2P') return 'Guest 2P';
+  if (s === 'ホスト1P') return 'Host 1P';
+  return s;
 }
 
 export function onLangChange(fn) {
