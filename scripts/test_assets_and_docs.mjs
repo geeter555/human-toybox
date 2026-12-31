@@ -858,10 +858,12 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   }) === 'ws://127.0.0.1:8791/ws';
   const relayOverrideGuardOk = prodBlocked && evilSubBlocked && localAllowed;
 
-  // 4) Worker 入口防御（Originホワイトリスト・機密パス探索遮断・スキャナUA遮断・IP接続レート制限・* CORS廃止）
+  // 4) Worker 入口防御（Originホワイトリスト[Pages + itch.io CDN]・機密パス探索遮断・スキャナUA遮断・IP接続レート制限・* CORS廃止）
   const workerHardenedOk =
     !workerSrc.includes("'Access-Control-Allow-Origin': '*'") &&
     workerSrc.includes('export function isAllowedRelayOrigin(') &&
+    workerSrc.includes("norm === 'https://html-classic.itch.zone'") &&
+    workerSrc.includes("norm === 'https://html.itch.zone'") &&
     workerSrc.includes('export function isBlockedScannerRequest(') &&
     workerSrc.includes('checkIpUpgradeRateLimit(') &&
     workerSrc.includes('SENSITIVE_SCAN_RE') &&

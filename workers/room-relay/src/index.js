@@ -40,6 +40,7 @@ export function isAllowedRelayOrigin(origin, env = null) {
   const norm = origin.trim().replace(/\/+$/, '');
   if (norm === 'https://human-toybox.pages.dev') return true;
   if (/^https:\/\/[a-z0-9-]+\.human-toybox\.pages\.dev$/i.test(norm)) return true;
+  if (norm === 'https://html-classic.itch.zone' || norm === 'https://html.itch.zone') return true;
   if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(norm)) return true;
   if (norm === 'capacitor://localhost' || norm === 'ionic://localhost') return true;
 
