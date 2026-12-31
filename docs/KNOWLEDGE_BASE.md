@@ -137,6 +137,17 @@
      - Cloudflare Workers + Durable Objects / WebRTC / ロールバック＆ホスト権威ネットコード（多人数乱入・低遅延同期・チート/切断耐性）
      - Steam / Capacitor モバイル売り切り展開の技術（GodotSteam / Capacitor Steam・モバイルネイティブ最適化、ウィッシュリスト転換率を高める最新デモ・ショート動画・ストア設計実証データ）
      - 新興の有望な公開 Agent Skills（`agentskills.io` / GitHub トレンドのゲーム・シェーダー・3D・UI・サウンド・動画自動化スキル）
+4. **夜間・全利用サイト／クラウド基盤／ゲーム内設計 網羅セキュリティ継続監査＆改善台帳（ユーザー必須定期項目）**:
+   - **ベースライン対策済（v20.13〜v20.14）**:
+     - Pages `public/_headers`（HSTS・`unsafe-inline`/`unsafe-eval` ゼロ厳格CSP・`X-Frame-Options: DENY`・`frame-ancestors 'none'`・`Permissions-Policy: camera=(self)`・`COOP`・ワイルドカードCORS廃止）
+     - Worker `human-toybox-relay.geeteru-games.workers.dev`（`Origin` ホワイトリスト・機密パス `/.env`/`.git` 403遮断・空/スキャナUA 403遮断・同一IP接続レート制限 25回/10秒・メッセージ 45通/秒＆2MB上限・ホスト/ゲスト権限ロック・個人ID `geeter555` 非露出・無料エラー通知2件ON・2FAアクティブ）
+     - クライアント `?relay=` 外部URL上書きの本番遮断（`localhost` 限定）・端末内AI NSFW全6入口ブロック・初回シルエット保護デフォルトON・Umami PIIホワイトリスト遮断
+   - **今後の夜間ローテーション深掘り対象（毎晩未検証ベクターを細かく監査＆改善実装）**:
+     - ① `src/` 全箇所の `innerHTML` / 動的DOM生成と、外部入力（オンライン相手名・キャラ名・セリフ・キャラパック `.json` インポート `parsePackFileToFighters`・URLパラメータ）に対するXSS・プロトタイプ汚染・スキーマ境界値ファジング監査
+     - ② 全5ゲームの `game_action` / `hello_fighter` / `deserializeFighter` 受信処理に対する不正数値（`NaN`/`Infinity`/極端座標）・不正DataURLスキーム・超高解像度デコンプレッションボム画像耐性監査
+     - ③ 顔モザイク焼き込み後の素顔データ非残留（メモリ・IndexedDB・パック出力・通信ペイロード）・カメラ `MediaStreamTrack.stop()` 解放漏れゼロの経路別検証
+     - ④ 外部CDN（`@mediapipe` WASM / `.tflite` モデル / Google Fonts / Umami / PeerJS）のバージョン固定・SRI/フォールバック安全性・`npm audit --omit=dev` 脆弱性・GitHub Actions `ci.yml` 最小 `permissions` 監査
+     - ⑤ 本番実URL（Pages & Worker）のヘッダー・CORS・WAF応答のデグレード有無常時チェック
 
 ---
 
