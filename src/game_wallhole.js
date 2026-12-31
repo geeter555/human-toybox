@@ -1029,16 +1029,25 @@ export class WallHoleGame {
   }
 
   onNetworkAction(data) {
-    if (data?.kind === 'wh_pose' && this.lanes[data.actor]) {
-      const ln = this.lanes[data.actor];
-      if (typeof data.x === 'number') ln.x = data.x;
-      else if (typeof data.y === 'number') ln.x = data.y;
+    if (!data || typeof data !== 'object') return;
+    const validActor = data.actor === 'p1' || data.actor === 'p2' ? data.actor : null;
+    if (data.kind === 'wh_pose' && validActor && this.lanes[validActor]) {
+      const ln = this.lanes[validActor];
+      if (typeof data.x === 'number' && Number.isFinite(data.x)) {
+        ln.x = Math.max(PLAYER_MIN_X - 40, Math.min(PLAYER_MAX_X + 40, data.x));
+      } else if (typeof data.y === 'number' && Number.isFinite(data.y)) {
+        ln.x = Math.max(PLAYER_MIN_X - 40, Math.min(PLAYER_MAX_X + 40, data.y));
+      }
       ln.y = ln.x;
-      if (typeof data.jumpY === 'number') ln.jumpY = data.jumpY;
-      if (typeof data.angle === 'number') ln.angle = data.angle;
+      if (typeof data.jumpY === 'number' && Number.isFinite(data.jumpY)) {
+        ln.jumpY = Math.max(-420, Math.min(260, data.jumpY));
+      }
+      if (typeof data.angle === 'number' && Number.isFinite(data.angle)) {
+        ln.angle = Math.max(-Math.PI * 8, Math.min(Math.PI * 8, data.angle));
+      }
     }
-    if (data?.kind === 'emote') {
-      this.triggerEmote(data.actor, data.icon, data.text, true);
+    if (data.kind === 'emote' && validActor) {
+      this.triggerEmote(validActor, String(data.icon || '').slice(0, 8), data.text, true);
     }
   }
 

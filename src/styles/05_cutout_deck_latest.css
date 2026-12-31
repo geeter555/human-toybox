@@ -2574,11 +2574,11 @@ body.in-battle-mode .settings-sns-bar {
 }
 .title-card.is-secret-locked {
   background: #1e1b2e;
-  border-color: #475569;
-  color: #cbd5e1;
+  border-color: #64748b;
+  color: #f1f5f9;
 }
 .title-card.is-secret-locked .title-card-cond {
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 .title-card-top {
   display: flex;

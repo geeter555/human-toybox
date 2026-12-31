@@ -1188,6 +1188,78 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 30) 2027-01-01 5層セキュリティ強化回帰（SVG XSS・外部画像遮断・パックDoS・通信NaN/権限・Hibernationレート制限・CI最小権限）
+// -------------------------------------------------------------------------
+{
+  const cutoutMod = await import('../src/cutout.js');
+  const safeImgOk =
+    cutoutMod.isSafeImageSource('data:image/png;base64,AAAA') === true &&
+    cutoutMod.isSafeImageSource('data:image/jpeg;base64,AAAA') === true &&
+    cutoutMod.isSafeImageSource('data:image/webp;base64,AAAA') === true &&
+    cutoutMod.isSafeImageSource('blob:https://human-toybox.pages.dev/abc') === true &&
+    cutoutMod.isSafeImageSource('/assets/ui/hud_round_emblem_3d.png') === true &&
+    cutoutMod.isSafeImageSource('data:image/svg+xml,<svg onload=alert(1)>') === false &&
+    cutoutMod.isSafeImageSource('javascript:alert(1)') === false &&
+    cutoutMod.isSafeImageSource('https://evil.example/track.png') === false &&
+    cutoutMod.isSafeImageSource('//evil.example/track.png') === false;
+
+  const clampedStats = cutoutMod.sanitizeFighterStats({ weight: 99999, power: -50, speed: Number.NaN, spin: 72 });
+  const statsClampOk =
+    clampedStats.weight === 100 &&
+    clampedStats.power === 1 &&
+    clampedStats.speed === 67 &&
+    clampedStats.spin === 72;
+
+  const cleanHull = cutoutMod.sanitizeFighterHull([
+    { x: 10, y: 20 },
+    { x: Number.NaN, y: 0 },
+    { x: 99999, y: -99999 },
+    { x: 5, y: 15 }
+  ]);
+  const hullSanitizeOk = Array.isArray(cleanHull) && cleanHull.length === 3 && cleanHull[1].x === 2048 && cleanHull[1].y === -2048;
+
+  const deckStoreSrc = fs.readFileSync(path.join(ROOT, 'src', 'deck_store.js'), 'utf8');
+  const deckGuardOk =
+    deckStoreSrc.includes('MAX_PACK_FILE_BYTES') &&
+    deckStoreSrc.includes('rawIncoming.slice(0, MAX_DECK_SIZE)') &&
+    deckStoreSrc.includes('censorMeta: f.censorMeta || null');
+
+  const avatarSrc = fs.readFileSync(path.join(ROOT, 'src', 'profile_avatar.js'), 'utf8');
+  const avatarGuardOk = avatarSrc.includes('SAFE_AVATAR_DATA_URL_RE') && avatarSrc.includes('isSafeAvatarDataUrl');
+
+  const bridgeSrc = fs.readFileSync(path.join(ROOT, 'src', 'game_bridge.js'), 'utf8');
+  const wallholeSrc = fs.readFileSync(path.join(ROOT, 'src', 'game_wallhole.js'), 'utf8');
+  const ragdollSrc = fs.readFileSync(path.join(ROOT, 'src', 'game_ragdoll.js'), 'utf8');
+  const findcloneSrc = fs.readFileSync(path.join(ROOT, 'src', 'game_findclone.js'), 'utf8');
+  const ohajikiSrc = fs.readFileSync(path.join(ROOT, 'src', 'physics_ohajiki.js'), 'utf8');
+  const netBoundsOk =
+    bridgeSrc.includes('Number.isFinite(data.x)') &&
+    wallholeSrc.includes('Number.isFinite(data.jumpY)') &&
+    ragdollSrc.includes("['punch', 'kick', 'guard', 'upper', 'throw', 'sp'].includes(data.act)") &&
+    findcloneSrc.includes("data.kind === 'fc_found' && validActor") &&
+    ohajikiSrc.includes('Number.isFinite(data.pos?.x)');
+
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'workers', 'room-relay', 'src', 'index.js'), 'utf8');
+  const workerHardenOk =
+    workerSrc.includes('TOKEN_BUCKET_CAPACITY') &&
+    workerSrc.includes('senderMeta.rlTokens') &&
+    workerSrc.includes('this.popularCountsPromise') &&
+    workerSrc.includes('Array.isArray(msg)');
+
+  const ciSrc = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const ciHardenOk = ciSrc.includes('permissions:') && ciSrc.includes('contents: read') && ciSrc.includes('timeout-minutes:');
+
+  const titlesSrc = fs.readFileSync(path.join(ROOT, 'src', 'titles_store.js'), 'utf8');
+  const titlesGuardOk = titlesSrc.includes('Math.min(1_000_000');
+
+  check(
+    '2027-01-01 5層セキュリティ強化（SVG XSS/外部画像遮断・stats/hull無害化・パックDoS・5種目通信NaN/権限・Worker Hibernation制限・CI最小権限）完備',
+    safeImgOk && statsClampOk && hullSanitizeOk && deckGuardOk && avatarGuardOk && netBoundsOk && workerHardenOk && ciHardenOk && titlesGuardOk,
+    `img=${safeImgOk}, stats=${statsClampOk}, hull=${hullSanitizeOk}, deck=${deckGuardOk}, avatar=${avatarGuardOk}, net=${netBoundsOk}, worker=${workerHardenOk}, ci=${ciHardenOk}, titles=${titlesGuardOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

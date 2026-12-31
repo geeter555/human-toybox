@@ -740,19 +740,27 @@ export class KumitaisoBridgeGame {
   }
 
   onNetworkAction(data) {
-    if (!data) return;
+    if (!data || typeof data !== 'object') return;
     if (data.kind === 'tower_drop') {
-      const matched = data.fighterId
+      if (!Number.isFinite(data.x) || !Number.isFinite(data.angle)) return;
+      const { minX, maxX } = this.getCursorBounds();
+      const safeX = Math.max(minX - 60, Math.min(maxX + 60, Number(data.x)));
+      const safeAngle = Math.max(-Math.PI * 8, Math.min(Math.PI * 8, Number(data.angle)));
+      const safeOwner = data.owner === 'p1' || data.owner === 'p2' ? data.owner : 'p2';
+      const matched = typeof data.fighterId === 'string' && data.fighterId
         ? (this.rosterPool.find((f) => f?.id === data.fighterId) || this.currentDropFighter)
         : this.currentDropFighter;
-      this.spawnTowerHuman(data.x, data.angle, data.owner || 'p2', matched);
+      this.spawnTowerHuman(safeX, safeAngle, safeOwner, matched);
     } else if (data.kind === 'tower_aim') {
       if (!this.canIControlNow()) {
-        this.cursorX = data.x;
-        this.cursorAngle = data.angle;
+        if (!Number.isFinite(data.x) || !Number.isFinite(data.angle)) return;
+        const { minX, maxX } = this.getCursorBounds();
+        this.cursorX = Math.max(minX - 60, Math.min(maxX + 60, Number(data.x)));
+        this.cursorAngle = Math.max(-Math.PI * 8, Math.min(Math.PI * 8, Number(data.angle)));
       }
     } else if (data.kind === 'emote') {
-      this.triggerEmote(data.actor, data.icon, data.text, true);
+      const safeActor = data.actor === 'p1' || data.actor === 'p2' ? data.actor : 'p2';
+      this.triggerEmote(safeActor, String(data.icon || '').slice(0, 8), data.text, true);
     }
   }
 

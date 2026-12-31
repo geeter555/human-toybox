@@ -30,6 +30,8 @@ const HOST_ONLY_RELAY_TYPES = new Set(['start_match', 'sync_lobby_state']);
 const GUEST_ONLY_RELAY_TYPES = new Set(['guest_ready']);
 const RATE_WINDOW_MS = 1000;
 const RATE_MAX_MSGS = 45;
+const TOKEN_BUCKET_CAPACITY = 45;
+const TOKEN_REFILL_PER_MS = RATE_MAX_MSGS / RATE_WINDOW_MS;
 
 // Worker入口（DO起動前）の同一IP WebSocket接続試行レート制限（4桁ルーム総当たりスキャン＆枠枯渇防止）
 // 企業Wi-Fi・学校・配信イベント等の同一IP同時接続（数名〜十数名）は余裕で通しつつボット連打を遮断
@@ -348,11 +350,14 @@ export class RoomRelayDO extends DurableObject {
   }
 
   async loadPopularCounts() {
-    if (!this.popularCountsCache) {
-      const stored = await this.ctx.storage.get('popular_counts_v1');
-      this.popularCountsCache = (stored && typeof stored === 'object') ? { ...stored } : {};
+    if (this.popularCountsCache) return this.popularCountsCache;
+    if (!this.popularCountsPromise) {
+      this.popularCountsPromise = this.ctx.storage.get('popular_counts_v1').then((stored) => {
+        this.popularCountsCache = (stored && typeof stored === 'object' && !Array.isArray(stored)) ? { ...stored } : {};
+        return this.popularCountsCache;
+      });
     }
-    return this.popularCountsCache;
+    return this.popularCountsPromise;
   }
 
   async fetch(request) {
@@ -461,15 +466,21 @@ export class RoomRelayDO extends DurableObject {
       return;
     }
 
-    // 軽量レート制限（スパムによる無料枠消費防止）
+    // Hibernation横断トークンバケット（ws.serializeAttachment へ保持しDOスリープ復帰後もバイパス不可・SQLite消費0）
     const now = Date.now();
-    let bucket = this.rateBuckets.get(ws);
-    if (!bucket || now - bucket.start > RATE_WINDOW_MS) {
-      bucket = { start: now, count: 0 };
-      this.rateBuckets.set(ws, bucket);
+    let senderMeta = null;
+    try { senderMeta = ws.deserializeAttachment(); } catch (_) {}
+    if (senderMeta && (senderMeta.role === 'host' || senderMeta.role === 'guest')) {
+      const prevTokens = Number.isFinite(senderMeta.rlTokens) ? senderMeta.rlTokens : TOKEN_BUCKET_CAPACITY;
+      const prevAt = Number.isFinite(senderMeta.rlAt) ? senderMeta.rlAt : now;
+      const refilled = Math.min(TOKEN_BUCKET_CAPACITY, prevTokens + Math.max(0, now - prevAt) * TOKEN_REFILL_PER_MS);
+      if (refilled < 1) {
+        try { ws.serializeAttachment({ ...senderMeta, rlTokens: 0, rlAt: now }); } catch (_) {}
+        return;
+      }
+      senderMeta = { ...senderMeta, rlTokens: refilled - 1, rlAt: now };
+      try { ws.serializeAttachment(senderMeta); } catch (_) {}
     }
-    bucket.count++;
-    if (bucket.count > RATE_MAX_MSGS) return;
 
     let msg;
     try {
@@ -477,15 +488,13 @@ export class RoomRelayDO extends DurableObject {
     } catch (_) {
       return;
     }
-    if (!msg || typeof msg !== 'object') return;
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     if (msg.type === 'ping') {
       this.safeSend(ws, { type: 'pong', ts: now });
       return;
     }
     if (!ALLOWED_RELAY_TYPES.has(msg.type)) return;
 
-    let senderMeta = null;
-    try { senderMeta = ws.deserializeAttachment(); } catch (_) {}
     if (!senderMeta || (senderMeta.role !== 'host' && senderMeta.role !== 'guest')) return;
     if (HOST_ONLY_RELAY_TYPES.has(msg.type) && senderMeta.role !== 'host') return;
     if (GUEST_ONLY_RELAY_TYPES.has(msg.type) && senderMeta.role !== 'guest') return;

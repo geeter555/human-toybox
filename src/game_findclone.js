@@ -660,8 +660,10 @@ export class FindCloneGame {
   }
 
   onNetworkAction(data) {
-    if (data?.kind === 'fc_found') this.claimRealTarget(data.actor, true);
-    if (data?.kind === 'emote') this.triggerEmote(data.actor, data.icon, data.text, true);
+    if (!data || typeof data !== 'object') return;
+    const validActor = data.actor === 'p1' || data.actor === 'p2' ? data.actor : null;
+    if (data.kind === 'fc_found' && validActor) this.claimRealTarget(validActor, true);
+    if (data.kind === 'emote' && validActor) this.triggerEmote(validActor, String(data.icon || '').slice(0, 8), data.text, true);
   }
 
   triggerEmote(actorLabel, icon, text, fromRemote = false) {

@@ -2195,8 +2195,61 @@ function releaseTempCanvas(cv) {
   }
 }
 
+const RASTER_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
+const MAX_SAFE_IMAGE_DIM = 4096;
+
+export function isSafeImageSource(src) {
+  if (typeof src !== 'string') return false;
+  const s = src.trim();
+  if (!s) return false;
+  if (RASTER_DATA_URL_RE.test(s)) return true;
+  if (s.startsWith('blob:')) return true;
+  // 同一オリジン相対パスのみ許可（プロトコル相対 //evil.example や外部 http(s):// トラッカーを遮断）
+  if (s.startsWith('/') && !s.startsWith('//') && !s.includes('\\')) return true;
+  return false;
+}
+
+function sanitizeShortText(val, fallback = '', maxLen = 24) {
+  if (typeof val !== 'string') return fallback;
+  const cleaned = val.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+export function sanitizeFighterStats(rawStats, fallback = { weight: 68, power: 68, speed: 67, spin: 67 }) {
+  if (!rawStats || typeof rawStats !== 'object') return fallback;
+  const clampStat = (v, fb) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fb;
+    return Math.max(1, Math.min(100, Math.round(n)));
+  };
+  return {
+    weight: clampStat(rawStats.weight, fallback.weight),
+    power: clampStat(rawStats.power, fallback.power),
+    speed: clampStat(rawStats.speed, fallback.speed),
+    spin: clampStat(rawStats.spin, fallback.spin)
+  };
+}
+
+export function sanitizeFighterHull(rawHull) {
+  if (!Array.isArray(rawHull) || rawHull.length < 3) return null;
+  const out = [];
+  const cap = Math.min(64, rawHull.length);
+  for (let i = 0; i < cap; i++) {
+    const pt = rawHull[i];
+    if (!pt || typeof pt !== 'object') continue;
+    const x = Number(pt.x);
+    const y = Number(pt.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    out.push({
+      x: Math.max(-2048, Math.min(2048, x)),
+      y: Math.max(-2048, Math.min(2048, y))
+    });
+  }
+  return out.length >= 3 ? out : null;
+}
+
 export function createPersistentImage(dataUrl) {
-  if (!dataUrl) return null;
+  if (!isSafeImageSource(dataUrl)) return null;
   const img = new Image();
   img.decoding = 'sync';
   img.src = dataUrl;
@@ -2204,7 +2257,7 @@ export function createPersistentImage(dataUrl) {
 }
 
 async function decodeImageFromUrl(dataUrl) {
-  if (!dataUrl) return null;
+  if (!isSafeImageSource(dataUrl)) return null;
   const img = new Image();
   img.src = dataUrl;
   try {
@@ -2215,6 +2268,10 @@ async function decodeImageFromUrl(dataUrl) {
       img.onload = resolve;
       img.onerror = resolve;
     });
+  }
+  if ((img.naturalWidth || 0) > MAX_SAFE_IMAGE_DIM || (img.naturalHeight || 0) > MAX_SAFE_IMAGE_DIM) {
+    console.warn('[Cutout] Rejected oversized image dimensions:', img.naturalWidth, img.naturalHeight);
+    return null;
   }
   return img;
 }
@@ -2732,61 +2789,78 @@ export function getFighterActionDrawable(fighter, actionKey) {
   return null;
 }
 
-export async function deserializeFighter(obj) {
-  const rawActions = obj.actionDataUrls || {};
+export async function deserializeFighter(rawObj) {
+  const obj = (rawObj && typeof rawObj === 'object') ? rawObj : {};
+  const rawActions = (obj.actionDataUrls && typeof obj.actionDataUrls === 'object') ? obj.actionDataUrls : {};
+  const safeDataUrl = isSafeImageSource(obj.dataUrl) ? obj.dataUrl : null;
+  const safeCleanDataUrl = isSafeImageSource(obj.cleanDataUrl) ? obj.cleanDataUrl : null;
+  const safeHurtDataUrl = isSafeImageSource(obj.hurtDataUrl) ? obj.hurtDataUrl : null;
+  const safeCleanHurtDataUrl = isSafeImageSource(obj.cleanHurtDataUrl) ? obj.cleanHurtDataUrl : null;
   const [img, cleanImg, hurtImg, cleanHurtImg, ...decodedActionImgs] = await Promise.all([
-    decodeImageFromUrl(obj.dataUrl),
-    obj.cleanDataUrl ? decodeImageFromUrl(obj.cleanDataUrl) : Promise.resolve(null),
-    obj.hurtDataUrl ? decodeImageFromUrl(obj.hurtDataUrl) : Promise.resolve(null),
-    obj.cleanHurtDataUrl ? decodeImageFromUrl(obj.cleanHurtDataUrl) : Promise.resolve(null),
-    ...ACTION_POSE_KEYS.map((k) => (rawActions[k] ? decodeImageFromUrl(rawActions[k]) : Promise.resolve(null)))
+    decodeImageFromUrl(safeDataUrl),
+    safeCleanDataUrl ? decodeImageFromUrl(safeCleanDataUrl) : Promise.resolve(null),
+    safeHurtDataUrl ? decodeImageFromUrl(safeHurtDataUrl) : Promise.resolve(null),
+    safeCleanHurtDataUrl ? decodeImageFromUrl(safeCleanHurtDataUrl) : Promise.resolve(null),
+    ...ACTION_POSE_KEYS.map((k) => (isSafeImageSource(rawActions[k]) ? decodeImageFromUrl(rawActions[k]) : Promise.resolve(null)))
   ]);
   const actionDataUrls = {};
   const actionImgs = {};
   ACTION_POSE_KEYS.forEach((k, idx) => {
-    actionDataUrls[k] = rawActions[k] || null;
+    const okUrl = isSafeImageSource(rawActions[k]) && decodedActionImgs[idx] ? rawActions[k] : null;
+    actionDataUrls[k] = okUrl;
     actionImgs[k] = decodedActionImgs[idx] || null;
   });
 
-  let stats = obj.stats;
-  let hull = obj.hull;
-  let poseReason = obj.poseReason;
-  let autoTitle = obj.title;
+  let stats = obj.stats ? sanitizeFighterStats(obj.stats, null) : null;
+  let hull = sanitizeFighterHull(obj.hull);
+  let poseReason = sanitizeShortText(obj.poseReason, '', 120);
+  let autoTitle = sanitizeShortText(obj.title, '', 24);
 
-  if (obj.statsVersion !== STATS_VERSION || !stats || !Array.isArray(hull) || hull.length < 3 || !poseReason) {
+  if (obj.statsVersion !== STATS_VERSION || !stats || !hull || !poseReason) {
     const analysis = analyzePoseStats(cleanImg || img);
-    if (obj.statsVersion !== STATS_VERSION || !stats) stats = analysis.stats;
-    if (!Array.isArray(hull) || hull.length < 3) hull = analysis.hull;
+    if (obj.statsVersion !== STATS_VERSION || !stats) stats = sanitizeFighterStats(analysis.stats);
+    if (!hull) hull = sanitizeFighterHull(analysis.hull) || analysis.hull;
     if (!poseReason) poseReason = analysis.reason;
     if (!autoTitle) autoTitle = analysis.autoTitle;
   }
 
-  let resolvedFaceBox = (obj.faceBox && typeof obj.faceBox === 'object' && typeof obj.faceBox.x === 'number')
-    ? { ...obj.faceBox, normalized: true }
+  let resolvedFaceBox = (
+    obj.faceBox &&
+    typeof obj.faceBox === 'object' &&
+    Number.isFinite(obj.faceBox.x) &&
+    Number.isFinite(obj.faceBox.y) &&
+    Number.isFinite(obj.faceBox.r)
+  )
+    ? {
+        x: Math.max(0, Math.min(1, Number(obj.faceBox.x))),
+        y: Math.max(0, Math.min(1, Number(obj.faceBox.y))),
+        r: Math.max(0.02, Math.min(0.6, Number(obj.faceBox.r))),
+        normalized: true
+      }
     : null;
   if (!resolvedFaceBox && (cleanImg || img)) {
     resolvedFaceBox = normalizeFaceBoxForSticker(null, null, cleanImg || img);
   }
 
   const fighter = {
-    id: obj.id || `f_${Date.now()}`,
+    id: sanitizeShortText(obj.id, `f_${Date.now()}`, 64),
     img,
     canvas: img,
-    dataUrl: obj.dataUrl,
+    dataUrl: img ? safeDataUrl : null,
     cleanImg,
     cleanCanvas: cleanImg,
-    cleanDataUrl: obj.cleanDataUrl || null,
+    cleanDataUrl: cleanImg ? safeCleanDataUrl : null,
     hurtImg,
     hurtCanvas: hurtImg,
-    hurtDataUrl: obj.hurtDataUrl || null,
+    hurtDataUrl: hurtImg ? safeHurtDataUrl : null,
     cleanHurtImg,
     cleanHurtCanvas: cleanHurtImg,
-    cleanHurtDataUrl: obj.cleanHurtDataUrl || null,
+    cleanHurtDataUrl: cleanHurtImg ? safeCleanHurtDataUrl : null,
     actionDataUrls,
     actionImgs,
-    borderOpts: obj.borderOpts || { ...DEFAULT_BORDER_OPTS },
-    borderStyleVersion: obj.borderStyleVersion || 1,
-    starterPhotoVersion: obj.starterPhotoVersion || 0,
+    borderOpts: (obj.borderOpts && typeof obj.borderOpts === 'object') ? { ...obj.borderOpts } : { ...DEFAULT_BORDER_OPTS },
+    borderStyleVersion: Number.isFinite(Number(obj.borderStyleVersion)) ? Number(obj.borderStyleVersion) : 1,
+    starterPhotoVersion: Number.isFinite(Number(obj.starterPhotoVersion)) ? Math.max(0, Math.floor(Number(obj.starterPhotoVersion))) : 0,
     poseReason: poseReason || 'ポーズ骨格から自動計算（バランス型）',
     hull,
     stats,
@@ -2794,7 +2868,7 @@ export async function deserializeFighter(obj) {
     title: autoTitle || 'マイキャラ',
     quips: sanitizeFighterQuips(obj.quips, (stats?.power || 60) + (stats?.spin || 60)),
     faceBox: resolvedFaceBox,
-    censorMeta: (obj.censorMeta && typeof obj.censorMeta === 'object') ? { ...obj.censorMeta } : null,
+    censorMeta: (obj.censorMeta && typeof obj.censorMeta === 'object' && !Array.isArray(obj.censorMeta)) ? { ...obj.censorMeta } : null,
     allowShare: obj.allowShare !== false
   };
 

@@ -2989,30 +2989,44 @@ export class OhajikiGame {
   }
 
   onNetworkAction(data) {
-    if (!data) return;
-    if (data.kind === 'emote') {
-      this.triggerEmote(data.actor, data.icon, data.text, true);
+    if (!data || typeof data !== 'object') return;
+    const validActor = data.actor === 'p1' || data.actor === 'p2' ? data.actor : null;
+    const clampNum = (v, lo, hi, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback);
+    if (data.kind === 'emote' && validActor) {
+      this.triggerEmote(validActor, String(data.icon || '').slice(0, 8), data.text, true);
       return;
     }
-    if (data.kind === 'simul_lock') {
-      this.pendingShots[data.actor] = data.shot;
+    if (data.kind === 'simul_lock' && validActor && data.shot && typeof data.shot === 'object') {
+      const sv = data.shot.vel;
+      if (!sv || !Number.isFinite(sv.x) || !Number.isFinite(sv.y)) return;
+      this.pendingShots[validActor] = {
+        vel: { x: clampNum(sv.x, -85, 85, 0), y: clampNum(sv.y, -85, 85, 0) },
+        angVel: clampNum(data.shot.angVel, -2, 2, 0),
+        spUsed: Boolean(data.shot.spUsed)
+      };
       if (this.pendingShots.p1 && this.pendingShots.p2 && this.turn === 'simul_aim') {
         this.launchSimultaneousVolley();
       } else {
-        this.callbacks.onTurn?.(`${this.getPlayerDisplayTag(data.actor)} が狙いロック完了！`);
+        this.callbacks.onTurn?.(`${this.getPlayerDisplayTag(validActor)} が狙いロック完了！`);
       }
       return;
     }
-    if (data.kind === 'shot') {
-      const target = data.actor === 'p1' ? this.p1 : this.p2;
+    if (data.kind === 'shot' && validActor) {
+      if (!Number.isFinite(data.pos?.x) || !Number.isFinite(data.pos?.y) || !Number.isFinite(data.vel?.x) || !Number.isFinite(data.vel?.y)) {
+        return;
+      }
+      const safePos = { x: clampNum(data.pos.x, -240, 1240, 500), y: clampNum(data.pos.y, -240, 1340, 544) };
+      const safeVel = { x: clampNum(data.vel.x, -85, 85, 0), y: clampNum(data.vel.y, -85, 85, 0) };
+      const safeAngVel = clampNum(data.angVel, -2, 2, 0);
+      const target = validActor === 'p1' ? this.p1 : this.p2;
       this.comboHits = 0;
       this.finishZoomTriggeredThisTurn = false;
-      this.activeShotTurnShooter = data.actor;
+      this.activeShotTurnShooter = validActor;
       this.fighterTouchedDuringTurn = false;
       this.shotMovedAt = performance.now();
-      Matter.Body.setPosition(target, data.pos);
-      Matter.Body.setVelocity(target, data.vel);
-      Matter.Body.setAngularVelocity(target, data.angVel);
+      Matter.Body.setPosition(target, safePos);
+      Matter.Body.setVelocity(target, safeVel);
+      Matter.Body.setAngularVelocity(target, safeAngVel);
       target.turboReady = false;
       const remoteSp = Boolean(data.spUsed);
       const remoteProf = getFighterSpProfile(target.fighter);
@@ -3030,9 +3044,9 @@ export class OhajikiGame {
       }
       playSE(data.spUsed ? 'confirm_big' : 'pop', 0.88);
       announceAction(data.spUsed ? 'sp_fire' : 'shot', data.spUsed ? '必殺スマッシュ発射ァ！' : '発射ァ！', { minGapMs: 350 });
-      this.turn = data.actor === 'p1' ? 'wait_p2' : 'wait_p1';
+      this.turn = validActor === 'p1' ? 'wait_p2' : 'wait_p1';
       this.shotTimer = null;
-      this.lastShooter = data.actor;
+      this.lastShooter = validActor;
       this.notifySpUI();
       this.callbacks.onTurn?.('激突だァ！！');
     } else if (data.kind === 'sync_state') {

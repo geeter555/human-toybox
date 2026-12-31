@@ -4819,7 +4819,7 @@ function renderGamePrepScreen() {
             });
           } else {
             slot.disabled = true;
-            slot.innerHTML = `<span class="bridge-slot-plus">＋</span><small>空き枠${s + 1}</small>`;
+            slot.innerHTML = `<span class="bridge-slot-plus">+</span><small>${t(`空き枠${s + 1}`, `Slot ${s + 1}`)}</small>`;
           }
           slotsEl.appendChild(slot);
         }
@@ -4906,7 +4906,7 @@ function renderGamePrepScreen() {
     randItem.type = 'button';
     randItem.id = 'btn-prep-random-fighter';
     randItem.className = 'deck-pick-item deck-pick-random';
-    randItem.innerHTML = '<div class="random-q-badge">?</div><span>ランダム</span>';
+    randItem.innerHTML = `<div class="random-q-badge">?</div><span>${t('ランダム', 'Random')}</span>`;
     randItem.addEventListener('click', () => {
       playSE('pop', 0.85);
       const curIdx = editingSlot === 'p1' ? p1Idx : p2Idx;

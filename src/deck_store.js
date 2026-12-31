@@ -154,6 +154,7 @@ export function exportDeckAsPack(deck) {
       poseReason: f.poseReason || '',
       quips: f.quips || null,
       faceBox: f.faceBox || null,
+      censorMeta: f.censorMeta || null,
       allowShare: true
     }))
   };
@@ -169,13 +170,25 @@ export function exportDeckAsPack(deck) {
 }
 
 export const MAX_DECK_SIZE = 16;
+const MAX_PACK_FILE_BYTES = 32 * 1024 * 1024; // 32 MB上限（巨大JSON OOMクラッシュ防止）
 
 export async function parsePackFileToFighters(file) {
+  if (!file || (typeof file.size === 'number' && file.size > MAX_PACK_FILE_BYTES)) {
+    throw new Error('パックファイルが大きすぎます（32MB上限）');
+  }
   const text = await file.text();
+  if (text.length > MAX_PACK_FILE_BYTES) {
+    throw new Error('パックファイルが大きすぎます（32MB上限）');
+  }
   const parsed = JSON.parse(text);
-  const incoming = Array.isArray(parsed.fighters) ? parsed.fighters : (parsed.dataUrl ? [parsed] : []);
+  if (!parsed || typeof parsed !== 'object') return [];
+  const rawIncoming = Array.isArray(parsed.fighters)
+    ? parsed.fighters
+    : (parsed.dataUrl ? [parsed] : []);
+  const incoming = rawIncoming.slice(0, MAX_DECK_SIZE);
   const out = [];
   for (const item of incoming) {
+    if (!item || typeof item !== 'object') continue;
     out.push(await deserializeFighter(item));
   }
   return out;

@@ -215,7 +215,8 @@ export class P2PRoomManager {
   async handleIncomingMessage(msg, senderId = '') {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'hello_fighter') {
-      const fp = computeFighterFingerprint(msg.fighter?.dataUrl || '');
+      if (!msg.fighter || typeof msg.fighter !== 'object' || Array.isArray(msg.fighter)) return;
+      const fp = computeFighterFingerprint(typeof msg.fighter.dataUrl === 'string' ? msg.fighter.dataUrl : '');
       const pid = senderId || msg._fromClientId || '';
       if (isPeerOrImageBlocked(pid, fp)) {
         this.cb.onStatus(t(
@@ -248,7 +249,7 @@ export class P2PRoomManager {
       }
       this.cb.onRemoteNameChanged?.(this.remotePlayerName, this.remoteTitleId);
     } else if (msg.type === 'lobby_poke') {
-      this.cb.onRemotePoke?.(msg.text || '', msg.icon || '🔥');
+      this.cb.onRemotePoke?.(String(msg.text || '').slice(0, 16), String(msg.icon || '🔥').slice(0, 8));
     } else if (msg.type === 'sync_lobby_state') {
       if (this.role !== 'guest') return;
       if (msg.state && typeof msg.state === 'object') {

@@ -290,12 +290,16 @@ export function loadTitlesState() {
       : 'rookie_toy';
 
     const sIn = parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {};
+    const clampCnt = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.min(1_000_000, Math.floor(n)) : 0;
+    };
     const sanitizeGameMap = (src) => {
       const out = {};
       if (src && typeof src === 'object') {
         for (const g of CORE_GAMES) {
-          const cnt = Number(src[g]);
-          if (Number.isFinite(cnt) && cnt > 0) out[g] = Math.floor(cnt);
+          const cnt = clampCnt(src[g]);
+          if (cnt > 0) out[g] = cnt;
         }
       }
       return out;
@@ -305,19 +309,19 @@ export function loadTitlesState() {
       unlocked,
       equippedId,
       stats: {
-        totalMatches: Math.max(0, Math.floor(Number(sIn.totalMatches) || 0)),
-        totalWins: Math.max(0, Math.floor(Number(sIn.totalWins) || 0)),
-        totalLosses: Math.max(0, Math.floor(Number(sIn.totalLosses) || 0)),
-        bestStreak: Math.max(0, Math.floor(Number(sIn.bestStreak) || 0)),
+        totalMatches: clampCnt(sIn.totalMatches),
+        totalWins: clampCnt(sIn.totalWins),
+        totalLosses: clampCnt(sIn.totalLosses),
+        bestStreak: clampCnt(sIn.bestStreak),
         playedGames: sanitizeGameMap(sIn.playedGames),
         wonGames: sanitizeGameMap(sIn.wonGames),
-        gpWins: Math.max(0, Math.floor(Number(sIn.gpWins) || 0)),
-        gpFullWins: Math.max(0, Math.floor(Number(sIn.gpFullWins) || 0)),
-        cutoutsSaved: Math.max(0, Math.floor(Number(sIn.cutoutsSaved) || 0)),
-        onlineMatches: Math.max(0, Math.floor(Number(sIn.onlineMatches) || 0)),
-        onlineWins: Math.max(0, Math.floor(Number(sIn.onlineWins) || 0)),
-        scoopsShared: Math.max(0, Math.floor(Number(sIn.scoopsShared) || 0)),
-        lightningFinishes: Math.max(0, Math.floor(Number(sIn.lightningFinishes) || 0))
+        gpWins: clampCnt(sIn.gpWins),
+        gpFullWins: clampCnt(sIn.gpFullWins),
+        cutoutsSaved: clampCnt(sIn.cutoutsSaved),
+        onlineMatches: clampCnt(sIn.onlineMatches),
+        onlineWins: clampCnt(sIn.onlineWins),
+        scoopsShared: clampCnt(sIn.scoopsShared),
+        lightningFinishes: clampCnt(sIn.lightningFinishes)
       }
     };
   } catch {

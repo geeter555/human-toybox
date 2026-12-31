@@ -866,19 +866,24 @@ export class RagdollBrawlGame {
   }
 
   onNetworkAction(data) {
-    if (!data) return;
-    if (data.kind === 'rag_act') {
+    if (!data || typeof data !== 'object') return;
+    const validActor = data.actor === 'p1' || data.actor === 'p2' ? data.actor : null;
+    if (data.kind === 'rag_act' && validActor && typeof data.act === 'string') {
       if (data.act === 'guard_release') {
-        this.releaseGuard(data.actor);
+        this.releaseGuard(validActor);
       } else if (data.act === 'charge_start') {
-        this.startCharge(data.actor, data.chargeKind);
+        if (data.chargeKind === 'upper' || data.chargeKind === 'throw') {
+          this.startCharge(validActor, data.chargeKind);
+        }
       } else if (data.act === 'charge_cancel') {
-        this.cancelCharge(data.actor);
-      } else if (data.act) {
-        this.triggerAction(data.actor, data.act, performance.now(), { hold: Boolean(data.hold) });
+        this.cancelCharge(validActor);
+      } else if (['punch', 'kick', 'guard', 'upper', 'throw', 'sp'].includes(data.act)) {
+        this.triggerAction(validActor, data.act, performance.now(), { hold: Boolean(data.hold) });
       }
     }
-    if (data.kind === 'emote') this.triggerEmote(data.actor, data.icon, data.text, true);
+    if (data.kind === 'emote' && validActor) {
+      this.triggerEmote(validActor, String(data.icon || '').slice(0, 8), data.text, true);
+    }
   }
 
   triggerEmote(actorLabel, icon, text, fromRemote = false) {

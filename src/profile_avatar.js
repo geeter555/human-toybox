@@ -7,6 +7,11 @@
 import { getFighterDrawable } from './cutout.js';
 
 const PROFILE_AVATAR_KEY = 'nb_player_profile_avatar_v1';
+const SAFE_AVATAR_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
+
+function isSafeAvatarDataUrl(val) {
+  return typeof val === 'string' && SAFE_AVATAR_DATA_URL_RE.test(val);
+}
 
 let cachedDataUrl = null;
 let cachedImg = null;
@@ -18,7 +23,7 @@ function initCache() {
   try {
     if (typeof localStorage !== 'undefined') {
       const saved = localStorage.getItem(PROFILE_AVATAR_KEY);
-      if (saved && saved.startsWith('data:image/')) {
+      if (isSafeAvatarDataUrl(saved)) {
         cachedDataUrl = saved;
         if (typeof Image !== 'undefined') {
           const im = new Image();
@@ -35,7 +40,7 @@ export function loadProfileAvatarDataUrl() {
   if (!cachedDataUrl && typeof localStorage !== 'undefined') {
     try {
       const saved = localStorage.getItem(PROFILE_AVATAR_KEY);
-      if (saved && saved.startsWith('data:image/')) {
+      if (isSafeAvatarDataUrl(saved)) {
         cachedDataUrl = saved;
       }
     } catch (_) {}
@@ -70,7 +75,7 @@ export function clearProfileAvatar() {
 }
 
 export async function saveProfileAvatarDataUrl(dataUrl) {
-  if (!dataUrl || !String(dataUrl).startsWith('data:image/')) {
+  if (!isSafeAvatarDataUrl(dataUrl)) {
     throw new Error('無効な画像データです');
   }
   const readyImg = await new Promise((resolve, reject) => {

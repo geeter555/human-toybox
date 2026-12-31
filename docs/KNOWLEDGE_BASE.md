@@ -84,11 +84,11 @@
 
 ---
 
-## 3. 解決済み・現行到達点スナップショット（v20.20 / Ver.1.0 基準）
+## 3. 解決済み・現行到達点スナップショット（2027-01-01 夜間5回目QA基準）
 
-- **自動回帰テスト**: **122 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 29）
+- **自動回帰テスト**: **123 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 30 — Test 30 5層セキュリティ強化回帰追加済）
 - **基盤・パフォーマンス・SEO・セキュリティ（完了済）**:
-  - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 301.1 kB・`share-collage` / `guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、PNG量子化＆BGM 7曲112kbps最適化＆シームレスWeb Audioループ済、CSS 5モジュール分割（`src/styles/01..05_*.css`・`!important` 76%削減済）。
+  - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 321.78 kB / gzip 99.20 kB・`share-collage` / `guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、`dist/` 33.7 MB（295件）・`public/` 29.22 MB（274件）、CSS 5モジュール分割（13,161行 / `!important` 344件）。
   - **モード構成＆人気No.1実プレイ数自動連動**: 同端末オフライン2Pおよび旧4コマ機能は完全廃止・整理済。「**1人プレイ（CPU戦）**」＋「**オンライン対戦（4桁ルーム・Cloudflare Workers + SQLite DO `wss://human-toybox-relay.geeteru-games.workers.dev/ws`・待機0 GB-s・ホスト専権）**」の2本柱構成。ロビーの **`🔰 迷ったらコレ！（人気No.1）`** バッジは Worker SQLite DO集計＋1時間エッジキャッシュ（`GET /stats/popular` / `POST /stats/play`）と自動連動（通算50試合到達までは初期値 `GAME 02 ぐらぐらバランスタワー` 優先、以後1位種目へ自動追従）。
   - **決着瞬間1枚シェア画像（`src/result_collage.js`・`#result-collage-modal`）**: 3構図（①本物新聞フォント『東トイスポ 号外』：極太角ゴシック長体×縦89%新聞扁平明朝×網点×折り目紙面乗算、②王者両手バンザイ表彰台＆敗者クレーター犬神家逆さ埋まり＋地中透視KO顔カメラ、③ゴールデン特番バラエティ放送画面＋2連ワイプ＋多層座布団テロップ）をワンタップ切替・見出し変更・保存・共有・X投稿可能（全5種目＋H-1GPの専用構図・専用戦評、および `censorMeta` / `isSilhouetteMasked` 保護100%維持）。
   - **多言語・SEO・解析・SNS**: 日英完全バイリンガル（`src/i18n.js`・WeakMap無劣化切替）、リダイレクト無し静的英語版 `dist/en/index.html`＆英語OGP `ogp_en.jpg`、`robots.txt` / `sitemap.xml` / 日英 `VideoGame` JSON-LD / Search Console認証、公式X・YouTube（`@geeteru_games`）ゲーム内導線（タイトル下部＆設定モーダル・バトル中誤タップ防止非表示）、フリーゲーム夢現＆itch.io公開済、Cookieレス2層解析（Cloudflare Web Analytics + Umami Cloud Free）。
@@ -107,7 +107,8 @@
 ## 4. 次期チェック・進化用バックログ（夜間巡回・今後の開発優先領域）
 
 0. **夜間・日次アクセス解析＆グロース診断レポート（毎朝3:00最優先マスト報告）**:
-   - 毎晩 `node scripts/fetch_daily_analytics.mjs --record`（`.env.local` の閲覧専用URL＋Worker `/stats/popular`、履歴は `.gitignore` 済 `reports/analytics/daily_snapshots.jsonl`）を実行し、必ず **①確認時点のデータ状況サマリ（24h/7d/前日比・流入元・10ファネル・種目人気）**、**②データ状況からの状況整理と見解（3層切り分け・クローラー分離・離脱摩擦特定）**、**③次取るべきアクション（UI導線改善・SNSショート切り口・横長PV制作適期到達通知）** の3点を朝レポート冒頭で報告する。
+   - 毎晩 `node scripts/fetch_daily_analytics.mjs --record`（`.env.local` の閲覧専用URL＋Worker `/stats/popular`、履歴は `.gitignore` 済 `reports/analytics/daily_snapshots.jsonl`）を実行し、3点サマリを朝レポート冒頭で報告する。
+   - **最新実測（2027-01-01 03:01 JST）**: 24h **21人 / 22PV**（滞在29秒）、7d **28人 / 29PV**（`t.co:2`/`bing.com:2`・US:18/JP:7・WebView 3件・`/`28件）、`title_view:30→lobby_enter:2 (6.7%)`→`match_start:6→match_finish:6`（**完走率100%**）、Worker累積 **6 / 50試合**（`ragdoll:5 / bridge:1`、Umami `ohajiki:1` とは10sクールダウン・1hキャッシュ差の可能性要追跡）、横長PVシグナル **🟡 蓄積中**。
 1. **大型アップデート第1弾＆Step 2〜3展開（ユーザー確定構想）**:
    - ① **1人プレイ継続・やり込み3軸（ユーザー採用確定）**：(1) **「称号コレクション」**（条件達成で称号解放→待機室・シェア画像肩書き設定）、(2) **H-1グランプリ段位認定＆裏ボス乱入→カオスモード解放**、(3) **決着スクープ記念館（マイアルバム）**。
    - ② **新ゲーム・追加ルール＆商用展開**：目玉候補「**顔面福笑い**」（MediaPipe FaceLandmarker 目・眉・鼻・口自動切抜＋目隠し/揺れ/妨害＋AI採点＆シェアカード）、**カオスモード**＆**各ゲーム追加ステージ／追加ルール**（おはじきステージテーマ選択等）、商用リッチ素材刷新、複数人勝ち抜き乱入ルーム・レート戦検討、Capacitor 7 アプリ＆Steam有料完全版展開。
@@ -119,15 +120,15 @@
      - **層D（実写プライバシー・権限解放）**: 顔モザイク焼き込み後の素顔データ完全非残留、NSFW全入口バイパス不可、カメラ `MediaStreamTrack.stop()` 全経路解放、Umami PII遮断の検証。
      - **層E（サプライチェーン・CI）**: `npm audit --omit=dev`、外部CDN/WASMバージョン固定、`.github/workflows/ci.yml` 最小 `permissions` 点検。
 3. **夜間・革新技術スカウト＆グローバルスキル自律習得（重複仕入れ防止インデックス）**:
-   - **習得済ベースライン（全77項目＋Design Dictionary厳選統合・再登録禁止）**: `gamedev-toolkit` 全8スキル（`gamedev-skills` / OpenAI `game-studio` / Sprite Fusion / Agent Sprite Forge / Humanoit / Bob / Mapsynth / gokayfem / Dotta / FlyAroundBKK / Blender MCP / インディー20サイト＋`visual-direction-prompt-recipes.md`：ライティング/線幅影段数統一/瞳・指構造リテイク/サムネ・Steamカプセル構図/1点差替）＋ `ai-video-studio` 全4スキル（Rea Video / Popost / Cinecode / Explainer Video / Papercraft / Manim / Claude Animation / Shorts Studio / Line Art / Remotion / HyperFrames / ComfyUI / Voicebox / Kokoro / faster-whisper / ACE-Step / Scarlet / NeonClipping / FFmpeg `-14 LUFS`）＋ `ui-design-studio`（`anti-slop-ui-design`: Google Labs `DESIGN.md` / `taste-skill` / `ui-ux-pro-max` / `leonardo` / `lucide`＋光学中央揃え/カーニング/数字単位比/ズレ監査＆別ジャンルSIL OFL拡張F〜I ※`111`縁取り解除罠・Mac専用`Hiragino`は除外）＋ 開発PC独立Python 3.11 `rembg` 透過バッチ（`scripts/rembg_cutout.mjs`）※React系UI集（`shadcn/ui`・`Magic UI`・`meta/astryx`・`Tailwind`・`Excalidraw`・`tldraw`）および公式プラグイン（`Stitch`・`Chrome DevTools MCP`）も評価・仕分け完了済。
+   - **習得済ベースライン（全80項目＋Design Dictionary厳選統合・再登録禁止）**: `gamedev-toolkit` 全8スキル（`gamedev-skills` / OpenAI `game-studio` / Sprite Fusion / Agent Sprite Forge / Humanoit / Bob / Mapsynth / gokayfem / Dotta / FlyAroundBKK / Blender MCP / インディー20サイト＋`visual-direction-prompt-recipes.md`＋**Steam Next Fest 2025-2026実測WL/転換ベンチマーク・Cloudflare DO Hibernation横断 `ws.serializeAttachment()` トークンバケット・MediaPipe FaceLandmarker 478点+52種ARKit Blendshapes平滑化**）＋ `ai-video-studio` 全4スキル（Rea Video / Popost / Cinecode / Explainer Video / Papercraft / Manim / Claude Animation / Shorts Studio / Line Art / Remotion / HyperFrames / ComfyUI / Voicebox / Kokoro / faster-whisper / ACE-Step / Scarlet / NeonClipping / FFmpeg `-14 LUFS`）＋ `ui-design-studio`（`anti-slop-ui-design`: Google Labs `DESIGN.md` / `taste-skill` / `ui-ux-pro-max` / `leonardo` / `lucide`＋光学中央揃え/カーニング/数字単位比/ズレ監査＆別ジャンルSIL OFL拡張F〜I ※`111`縁取り解除罠・Mac専用`Hiragino`は除外）＋ 開発PC独立Python 3.11 `rembg` 透過バッチ（`scripts/rembg_cutout.mjs`）※React系UI集および公式プラグインも評価・仕分け済。
    - **今後の開拓領域**: WebGPU/TSL・軽量WASM物理（Rapier・軟体変形）、0円ローカルWebAI（WebNN/表情/音声ジェスチャー遊び）、Workers+DOロールバック/多人数ネットコード、Capacitor/Steam販売＆ウィッシュリスト実証知見、新興公開 Agent Skills。
 
 ---
 
-## 5. 直近アップデート要約ログ（最新5件のみ保持・過去56件は `HISTORY_ARCHIVE.md` 参照）
+## 5. 直近アップデート要約ログ（最新5件のみ保持・過去57件は `HISTORY_ARCHIVE.md` 参照）
 
-- **2026-12-31（v20.9〜v20.12）**: Google検索基盤（`robots.txt` / `sitemap.xml` / 日英 `VideoGame` JSON-LD / Search Console認証）＆公式SNS `@geeteru_games` 開設、グローバル12スキル基盤導入、夜間4回目監査統合＆静的 `/en/index.html` 生成・旧4コマ孤立ファイル整理。
 - **2026-12-31（v20.13〜v20.14）**: Cloudflareセキュリティ総点検＆本番強化（`pixi.js/unsafe-eval`＋インラインJS撤廃による `public/_headers` 最高強度CSP/HSTS/埋め込み禁止/カメラ権限保護、Worker入口 `Origin`/機密パス/スキャナUA/IP接続レート制限、本番 `?relay=` 漏洩遮断、2FA確認＆無料通知2件有効化、裏アカウント分離維持＆通信先 `geeteru-games.workers.dev` 切替・Test 23追加）。
 - **2026-12-31（v20.15〜v20.16：台帳コンパクション・5層セキュリティ定期監査化・夢現/itch.io公開パック最終整合）**: `KNOWLEDGE_BASE.md`（旧112.9KB→29KB）の過去ログを [HISTORY_ARCHIVE.md](HISTORY_ARCHIVE.md) へ分離し42KB上限テスト自動化＋夜間タスク新パス＆5層監査組込。日本語 `ogp.jpg` を「4桁ルームオンライン」表記へ刷新、Worker `Origin` 許可に `itch.zone` を追加し、フリーゲーム夢現＆itch.io英語HTML5版を本番公開。
 - **2026-12-31（v20.17：`DESIGN.md` 策定・`rembg` ローカル透過パイプライン構築・`ui-design-studio` グローバル導入）**: Google Labs形式 `DESIGN.md`（昼バラエティUI数値トークン23参照＋SaaS平板化禁止規定・Test 24監視）をルート策定。Anaconda干渉ゼロの独立Python 3.11 `rembg` 環境＋透過率自動計測バッチ `scripts/rembg_cutout.mjs` を整備し、`ui-design-studio` を有効化。
 - **2026-12-31〜2027-01-01（Phase 1-A『称号コレクション v2』・英語OGP最新化・GP標準ルール固定）**: ①`ogp_en.jpg` 旧表記を `Solo CPU & 4-Digit Room Online!` へ刷新（`?v=2`・SHA256一致確認済）、②`src/titles_store.js` 全36称号（絵文字アイコン全廃・4段階レア度 `bronze/silver/gold/legend`・隠し称号6種・全5種目実データ連動）＆`#titles-modal`（待機室名札＆スクープ3構図レア度連動・Test 28）、③H-1グランプリ準備画面から `#ohajiki-rule-picker` を除去し `GP_STANDARD_RULES` で全種目標準固定（個別設定非破壊・Test 29・122 PASS）。
+- **2027-01-01（夜間5回目QA：`nightly/2027-01-01`・5層セキュリティ強化＆日次解析初報告）**: ①初の日次解析（7d 28人/`title→lobby 6.7%`/`完走率100%`/Worker `6/50`）、②SVG XSS・外部画像遮断・`stats/hull`無害化・パック32MB/16体DoS防御・`censorMeta`パック維持・全5種目`onNetworkAction`境界値/NaN/権限検証・Worker Hibernation横断トークンバケット＆`popularCountsPromise`・CI最小権限 `contents:read`（Test 30・**123 PASS**・Worker再デプロイ承認待ち）、③EN `360px` 未翻訳（`空き枠1〜5`/`ランダム`→`visibleJp:[]`）＆隠し称号視認性改善＋GAME 04横`844x390`目視合格。
