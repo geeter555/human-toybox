@@ -1981,3 +1981,244 @@ img.is-loading-preview {
 .lobby-games-grid.is-guest-locked .lobby-game-card {
   opacity: 0.82;
 }
+
+/* =========================================================================
+   v20.17 ロビー人気No.1案内バッジ・2段階利用規約スマート同意・公式SNSリンク
+   ========================================================================= */
+
+/* 1. タイトル画面フッター：1行規約同意注記 ＋ 利用規約・公式X・YouTubeピル */
+.title-bottom-footer {
+  align-self: center;
+  margin-top: auto;
+  margin-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  max-width: 96vw;
+}
+.title-consent-note {
+  margin: 0;
+  font-size: clamp(0.68rem, 2.2vw, 0.78rem);
+  font-weight: 800;
+  color: #2f1f59;
+  background: rgba(255, 255, 255, 0.74);
+  padding: 2px 12px;
+  border-radius: 999px;
+  line-height: 1.35;
+}
+.title-footer-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+}
+.title-legal-link {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.88);
+  color: #1c103b;
+  border: 2px solid #1c103b;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: clamp(0.68rem, 2.2vw, 0.78rem);
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 2px 0 rgba(28, 16, 59, 0.22);
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.title-legal-link:hover {
+  background: #fff9db;
+  transform: translateY(-1px);
+}
+.title-sns-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.sns-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 2px solid #1c103b;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: clamp(0.68rem, 2.2vw, 0.78rem);
+  font-weight: 900;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #1c103b;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.sns-link-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+.sns-link-pill:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #1c103b;
+}
+.sns-link-pill .sns-svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.sns-link-pill.is-x {
+  background: #1c103b;
+  color: #ffffff;
+}
+.sns-link-pill.is-yt {
+  background: #ff1e42;
+  color: #ffffff;
+}
+.sns-link-pill.is-legal {
+  background: #fffdf5;
+  color: #1c103b;
+}
+
+/* 2. 設定モーダル下部：公式SNS・規約バー（バトル中は誤タップ防止のため非表示） */
+.settings-sns-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  border: 2.5px solid #1c103b;
+  background: #f8f5ff;
+}
+.settings-sns-label {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #1c103b;
+}
+.settings-sns-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+body.in-battle-mode .settings-sns-bar {
+  display: none !important;
+}
+
+/* 3. ロビー：人気No.1ゲーム（🔰 迷ったらコレ！）上部リボン＆非干渉レイアウト */
+#screen-lobby .lobby-games-grid {
+  padding-top: 12px;
+  row-gap: 24px;
+}
+.lobby-game-card {
+  position: relative;
+}
+.lobby-game-card.is-popular-pick {
+  background: linear-gradient(180deg, #fffef6 0%, #fff4c8 100%);
+  outline: 4px solid #ffb703;
+}
+.lobby-popular-badge {
+  position: absolute;
+  top: -15px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(180deg, #ffe95c 0%, #ffb703 100%);
+  color: #1c103b;
+  border: 2.5px solid #1c103b;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 #1c103b, 0 6px 12px rgba(28, 16, 59, 0.22);
+  pointer-events: none;
+  animation: popularBadgeBob 2.4s ease-in-out infinite;
+}
+@keyframes popularBadgeBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@media (max-width: 640px) {
+  #screen-lobby .lobby-games-grid {
+    padding-top: 10px;
+    row-gap: 16px;
+  }
+  .lobby-game-card.is-popular-pick {
+    margin-top: 6px;
+    padding-top: 15px;
+  }
+  .lobby-popular-badge {
+    top: -13px;
+    right: 10px;
+    padding: 2.5px 10px;
+    font-size: clamp(0.62rem, 2.7vw, 0.70rem);
+  }
+}
+
+/* 4. 初回1回限り：画像取り込み・オンライン利用の確認モーダル (#terms-consent-modal) */
+#terms-consent-modal {
+  z-index: 125;
+}
+.terms-consent-card {
+  max-width: 480px;
+  width: min(94vw, 480px);
+  text-align: left;
+}
+.terms-consent-lead {
+  margin: 4px 0 10px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #362663;
+  line-height: 1.45;
+}
+.terms-consent-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.terms-consent-item {
+  background: #fffdf5;
+  border: 2.5px solid #1c103b;
+  border-radius: 14px;
+  padding: 8px 11px;
+  box-shadow: 0 2px 0 rgba(28, 16, 59, 0.14);
+}
+.terms-consent-item strong {
+  display: block;
+  font-size: 0.83rem;
+  font-weight: 900;
+  color: #c9184a;
+  margin-bottom: 2px;
+}
+.terms-consent-item p {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #1c103b;
+  line-height: 1.42;
+}
+.terms-consent-doc-link {
+  display: inline-block;
+  margin: 2px 0 12px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+.terms-consent-actions {
+  display: grid;
+  grid-template-columns: minmax(92px, 0.8fr) minmax(0, 1.35fr);
+  gap: 10px;
+  align-items: center;
+}
+.terms-consent-ok-btn {
+  width: 100%;
+  min-height: 46px;
+}

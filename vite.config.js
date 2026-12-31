@@ -59,7 +59,7 @@ function generateStaticEnglishEntryPlugin() {
           '@type': 'Organization',
           name: 'GEETERU GAMES',
           url: 'https://x.com/geeteru_games',
-          sameAs: ['https://x.com/geeteru_games']
+          sameAs: ['https://x.com/geeteru_games', 'https://www.youtube.com/@geeteru_games']
         },
         offers: {
           '@type': 'Offer',
@@ -92,7 +92,10 @@ function generateStaticEnglishEntryPlugin() {
         .replace('＼ 実写ポーズ切り抜きパーティ大乱闘 ／', '＼ Real-Photo Cutout Physics Party! ／')
         .replace('<span id="title-start-btn-txt">ゲームスタート！</span>', '<span id="title-start-btn-txt">START GAME!</span>')
         .replace('<span>なにするゲーム？？</span>', '<span>HOW IT WORKS?</span>')
-        .replace('<a href="/privacy.html" target="_blank">利用規約・プライバシーポリシー</a>', '<a href="/privacy.html?lang=en" target="_blank">Terms &amp; Privacy Policy</a>');
+        .replace('プレイ開始で利用規約に同意したものとみなします', 'By playing, you agree to the Terms of Use.')
+        .replace('<span>公式X</span>', '<span>Official X</span>')
+        .replace('🔰 迷ったらコレ！（人気No.1）', '🔰 Start Here! (#1 Popular)')
+        .replace('<a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="title-legal-link">利用規約・プライバシーポリシー</a>', '<a href="/privacy.html?lang=en" target="_blank" rel="noopener noreferrer" class="title-legal-link">Terms &amp; Privacy Policy</a>');
 
       const outDir = path.resolve(process.cwd(), 'dist', 'en');
       fs.mkdirSync(outDir, { recursive: true });

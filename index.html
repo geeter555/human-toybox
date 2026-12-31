@@ -57,7 +57,7 @@
       "@type": "Organization",
       "name": "ジーてる Games (GEETERU GAMES)",
       "url": "https://x.com/geeteru_games",
-      "sameAs": ["https://x.com/geeteru_games"]
+      "sameAs": ["https://x.com/geeteru_games", "https://www.youtube.com/@geeteru_games"]
     },
     "offers": {
       "@type": "Offer",
@@ -173,7 +173,22 @@
             </button>
           </div>
         </div>
-        <p class="title-note title-bottom-legal"><a href="/privacy.html" target="_blank">利用規約・プライバシーポリシー</a></p>
+        <div class="title-bottom-footer">
+          <p class="title-consent-note">プレイ開始で利用規約に同意したものとみなします</p>
+          <div class="title-footer-links-row">
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="title-legal-link">利用規約・プライバシーポリシー</a>
+            <div class="title-sns-pills" aria-label="公式SNS">
+              <a href="https://x.com/geeteru_games" target="_blank" rel="noopener noreferrer" class="sns-link-pill is-x" title="公式X (@geeteru_games)" aria-label="公式X (@geeteru_games)">
+                <svg viewBox="0 0 24 24" class="sns-svg" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                <span>公式X</span>
+              </a>
+              <a href="https://www.youtube.com/@geeteru_games" target="_blank" rel="noopener noreferrer" class="sns-link-pill is-yt" title="公式YouTube (@geeteru_games)" aria-label="公式YouTube (@geeteru_games)">
+                <svg viewBox="0 0 24 24" class="sns-svg" aria-hidden="true"><path fill="currentColor" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                <span>YouTube</span>
+              </a>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -309,7 +324,8 @@
           </div>
         </button>
 
-        <button class="lobby-game-card" data-game="bridge">
+        <button class="lobby-game-card is-popular-pick" data-game="bridge">
+          <span id="lobby-popular-badge" class="lobby-popular-badge">🔰 迷ったらコレ！（人気No.1）</span>
           <div class="card-thumb-wrap">
             <img src="/assets/cards/card_bridge.jpg" alt="ぐらぐらバランスタワー" />
             <span class="card-number">GAME 02</span>
@@ -1754,6 +1770,23 @@
           </ul>
         </details>
 
+        <div class="settings-sns-bar">
+          <span class="settings-sns-label">公式SNS・規約</span>
+          <div class="settings-sns-links">
+            <a href="https://x.com/geeteru_games" target="_blank" rel="noopener noreferrer" class="sns-link-pill is-x" title="公式X (@geeteru_games)" aria-label="公式X (@geeteru_games)">
+              <svg viewBox="0 0 24 24" class="sns-svg" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span>公式X</span>
+            </a>
+            <a href="https://www.youtube.com/@geeteru_games" target="_blank" rel="noopener noreferrer" class="sns-link-pill is-yt" title="公式YouTube (@geeteru_games)" aria-label="公式YouTube (@geeteru_games)">
+              <svg viewBox="0 0 24 24" class="sns-svg" aria-hidden="true"><path fill="currentColor" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+              <span>YouTube</span>
+            </a>
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="sns-link-pill is-legal">
+              <span>利用規約</span>
+            </a>
+          </div>
+        </div>
+
         <div class="settings-footer-btns">
           <button id="btn-settings-reset" class="mini-pill">初期値に戻す</button>
           <button id="btn-settings-done" class="img-btn btn-orange settings-done-btn"><span>設定を保存して閉じる</span></button>
@@ -1929,6 +1962,36 @@
         <div class="deck-confirm-actions">
           <button id="btn-deck-confirm-cancel" type="button" class="mini-pill">キャンセル</button>
           <button id="btn-deck-confirm-ok" type="button" class="img-btn btn-pink deck-confirm-ok-btn"><span id="deck-confirm-ok-label">実行する</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 初回のみ1回表示：画像取り込み・オンライン対戦の利用規約同意モーダル (#terms-consent-modal) -->
+    <div id="terms-consent-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="terms-consent-title">
+      <div class="share-modal-card terms-consent-card">
+        <div class="share-modal-head">
+          <strong id="terms-consent-title">画像追加・オンライン利用の確認</strong>
+          <button id="btn-close-terms-consent" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+        <p class="terms-consent-lead">安心して遊ぶため、初回のみ以下の3点をご確認ください。</p>
+        <div class="terms-consent-list">
+          <div class="terms-consent-item">
+            <strong>① 他人・有名人の無断画像はNG</strong>
+            <p>自分自身・許可を得た友達・自作イラスト／立ち絵のみ使用できます。</p>
+          </div>
+          <div class="terms-consent-item">
+            <strong>② 公序良俗に反する画像はNG</strong>
+            <p>過度に露出した画像や不適切な名前・セリフは禁止です（端末内AIで自動ブロック）。</p>
+          </div>
+          <div class="terms-consent-item">
+            <strong>③ オンライン・配信時の映り込み注意</strong>
+            <p>オンライン対戦では相手画面（配信中を含む）にキャラが表示されます。顔出しを控えたい時は「顔隠し」をご利用ください。</p>
+          </div>
+        </div>
+        <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="terms-consent-doc-link">利用規約・配信ガイドライン全文を見る ↗</a>
+        <div class="terms-consent-actions">
+          <button id="btn-terms-consent-cancel" type="button" class="mini-pill">やめる</button>
+          <button id="btn-terms-consent-accept" type="button" class="img-btn btn-orange terms-consent-ok-btn"><span>同意して進む</span></button>
         </div>
       </div>
     </div>

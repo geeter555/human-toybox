@@ -1791,7 +1791,10 @@ const SELF_SE_BTN_IDS = new Set([
   'btn-detail-delete',
   'btn-deck-confirm-ok',
   'btn-deck-replace-confirm',
-  'btn-deck-replace-fill-only'
+  'btn-deck-replace-fill-only',
+  'btn-terms-consent-accept',
+  'btn-terms-consent-cancel',
+  'btn-close-terms-consent'
 ]);
 
 function attachSpringButtons() {
@@ -2333,7 +2336,115 @@ function triggerNativeCameraFallback(purpose) {
   }
 }
 
+// =========================================================
+// 初回1回限り：画像追加・オンライン対戦の利用規約スマート同意ゲート
+// （初期4体での0秒シングルプレイは一切阻害せず、画像/オンライン利用開始時のみ1度だけ確認）
+// =========================================================
+const TERMS_CONSENT_STORAGE_KEY = 'htb_terms_consent_v1';
+let termsConsentMemoryFlag = false;
+let pendingTermsConsentAction = null;
+
+function hasAcceptedTermsConsent() {
+  if (termsConsentMemoryFlag) return true;
+  try {
+    if (localStorage.getItem(TERMS_CONSENT_STORAGE_KEY) === '1') {
+      termsConsentMemoryFlag = true;
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function markTermsConsentAccepted() {
+  termsConsentMemoryFlag = true;
+  try {
+    localStorage.setItem(TERMS_CONSENT_STORAGE_KEY, '1');
+  } catch (_) {}
+}
+
+function closeTermsConsentModal({ clearPending = true } = {}) {
+  if (clearPending) pendingTermsConsentAction = null;
+  document.getElementById('terms-consent-modal')?.classList.add('hidden');
+}
+
+function requireTermsConsent(actionFn) {
+  if (hasAcceptedTermsConsent()) {
+    actionFn?.();
+    return true;
+  }
+  pendingTermsConsentAction = typeof actionFn === 'function' ? actionFn : null;
+  const modal = document.getElementById('terms-consent-modal');
+  if (!modal) {
+    markTermsConsentAccepted();
+    actionFn?.();
+    return true;
+  }
+  applyDomTranslations(modal);
+  playSE('pop', 0.72);
+  modal.classList.remove('hidden');
+  return false;
+}
+
+document.getElementById('btn-terms-consent-accept')?.addEventListener('click', () => {
+  const nextFn = pendingTermsConsentAction;
+  pendingTermsConsentAction = null;
+  markTermsConsentAccepted();
+  closeTermsConsentModal({ clearPending: false });
+  playSE('confirm', 0.85);
+  // iOS Safari / Android Chrome の input[type=file].click() ユーザー操作信頼性を保つため同期実行
+  if (nextFn) nextFn();
+});
+document.getElementById('btn-terms-consent-cancel')?.addEventListener('click', () => {
+  playSE('cancel', 0.7);
+  closeTermsConsentModal();
+});
+document.getElementById('btn-close-terms-consent')?.addEventListener('click', () => {
+  playSE('cancel', 0.7);
+  closeTermsConsentModal();
+});
+document.getElementById('terms-consent-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'terms-consent-modal') {
+    playSE('cancel', 0.7);
+    closeTermsConsentModal();
+  }
+});
+
+// 全画像・キャラパック選択 input[type=file] をキャプチャ段階で一括保護
+[
+  'photo-input',
+  'camera-input',
+  'hurt-photo-input',
+  'hurt-camera-input',
+  'deck-body-photo-input',
+  'deck-hurt-face-input',
+  'deck-act-file-punch',
+  'deck-act-file-kick',
+  'deck-act-file-guard',
+  'deck-act-file-upper',
+  'deck-act-file-throw',
+  'deck-act-file-sp',
+  'player-avatar-file-input',
+  'pack-import-input'
+].forEach((inputId) => {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  el.addEventListener('click', (e) => {
+    if (hasAcceptedTermsConsent()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    requireTermsConsent(() => {
+      el.click();
+    });
+  }, true);
+});
+
 async function openLiveCameraModal(purpose = 'body') {
+  if (!hasAcceptedTermsConsent()) {
+    requireTermsConsent(() => {
+      openLiveCameraModal(purpose);
+    });
+    return;
+  }
   selfieCapturePurpose = purpose;
   const isHurt = purpose === 'hurt-cutout' || purpose === 'hurt-deck';
   const isAct = typeof purpose === 'string' && purpose.startsWith('act-deck:');
@@ -2836,7 +2947,10 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
   isTitleTransitionPlaying = true;
   ensureBGM();
   updateLobbyCounts();
-  setLobbyDogSpeech('遊ぶモードとゲームカードをえらんでね！');
+  setLobbyDogSpeech(t(
+    '迷ったら人気No.1の「ぐらぐらバランスタワー」から遊んでみてね！',
+    'Not sure where to start? Try #1 Popular "Wobble Tower" first!'
+  ));
 
   const overlay = document.getElementById('title-launch-transition');
   const startBtn = document.getElementById('btn-enter-lobby');
@@ -3241,10 +3355,37 @@ function setPlayMode(mode) {
   document.getElementById('multi-subbar').classList.toggle('hidden', mode !== 'multi');
 }
 
+// ロビー「🔰 迷ったらコレ！（人気No.1）」バッジ対象種目（初期値：一番気軽に遊べる『ぐらぐらバランスタワー』、将来の全プレイヤー実プレイ数ランキング連動対応）
+const DEFAULT_POPULAR_LOBBY_GAME = 'bridge';
+let activePopularLobbyGame = DEFAULT_POPULAR_LOBBY_GAME;
+
+function applyPopularLobbyGameBadge(gameKey = activePopularLobbyGame) {
+  const validKeys = ['ohajiki', 'bridge', 'ragdoll', 'wallhole', 'findclone'];
+  const targetKey = validKeys.includes(gameKey) ? gameKey : DEFAULT_POPULAR_LOBBY_GAME;
+  activePopularLobbyGame = targetKey;
+  let badge = document.getElementById('lobby-popular-badge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.id = 'lobby-popular-badge';
+    badge.className = 'lobby-popular-badge';
+  }
+  badge.textContent = t('🔰 迷ったらコレ！（人気No.1）', '🔰 Start Here! (#1 Popular)');
+  document.querySelectorAll('.lobby-game-card').forEach((card) => {
+    const isTarget = card.dataset.game === targetKey;
+    card.classList.toggle('is-popular-pick', isTarget);
+    if (isTarget && badge.parentElement !== card) {
+      card.insertBefore(badge, card.firstChild);
+    }
+  });
+}
+
 document.getElementById('tab-single').addEventListener('click', () => setPlayMode('single'));
-document.getElementById('tab-multi').addEventListener('click', () => setPlayMode('multi'));
+document.getElementById('tab-multi').addEventListener('click', () => {
+  requireTermsConsent(() => setPlayMode('multi'));
+});
 
 function syncLobbyRecordBadges() {
+  applyPopularLobbyGameBadge(activePopularLobbyGame);
   const rec = loadRecords();
   document.querySelectorAll('[data-rec-game]').forEach((el) => {
     const label = getLobbyRecordLabel(el.dataset.recGame, rec);
@@ -7884,16 +8025,20 @@ document.getElementById('btn-lobby-oneclick-room')?.addEventListener('click', ()
     showOnlineComingSoonToast();
     return;
   }
-  // マルチプレイ内は「4桁対戦ルーム自動作成＆0秒合流招待専用」
-  openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: null, tryNative: true });
+  requireTermsConsent(() => {
+    // マルチプレイ内は「4桁対戦ルーム自動作成＆0秒合流招待専用」
+    openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: null, tryNative: true });
+  });
 });
 document.getElementById('btn-prep-quick-invite')?.addEventListener('click', () => {
   if (ONLINE_COMING_SOON) {
     showOnlineComingSoonToast();
     return;
   }
-  openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: selectedGame, tryNative: true });
-  renderGamePrepScreen();
+  requireTermsConsent(() => {
+    openOneClickShare({ mode: 'room', lockMode: 'room', gameHint: selectedGame, tryNative: true });
+    renderGamePrepScreen();
+  });
 });
 
 // モーダル内ボタン操作
@@ -7905,11 +8050,13 @@ document.getElementById('share-modal').addEventListener('click', (e) => {
     document.getElementById('share-modal').classList.add('hidden');
   }
 });
-document.getElementById('tab-share-room').addEventListener('click', async () => {
-  shareModalMode = 'room';
-  const payload = renderShareModalContent();
-  await copyTextToClipboard(payload.url);
-  showShareToast(`ルーム【${payload.code}】招待URLに切り替え＆コピーしました！`);
+document.getElementById('tab-share-room').addEventListener('click', () => {
+  requireTermsConsent(async () => {
+    shareModalMode = 'room';
+    const payload = renderShareModalContent();
+    await copyTextToClipboard(payload.url);
+    showShareToast(`ルーム【${payload.code}】招待URLに切り替え＆コピーしました！`);
+  });
 });
 document.getElementById('tab-share-game').addEventListener('click', async () => {
   shareModalMode = 'game';
@@ -7947,11 +8094,13 @@ document.getElementById('btn-modal-copy-url').addEventListener('click', async ()
 // オンラインルーム画面イベント
 // =========================================================
 document.getElementById('btn-open-online-modal').addEventListener('click', () => {
-  returnScreenFromOnline = 'screen-lobby';
-  syncOnlineShareLabels();
-  updateToyboxWaitingRoomUI();
-  syncSafeModeUI();
-  showScreen('screen-online');
+  requireTermsConsent(() => {
+    returnScreenFromOnline = 'screen-lobby';
+    syncOnlineShareLabels();
+    updateToyboxWaitingRoomUI();
+    syncSafeModeUI();
+    showScreen('screen-online');
+  });
 });
 document.getElementById('btn-close-online').addEventListener('click', () => {
   showScreen(returnScreenFromOnline);
@@ -9531,6 +9680,7 @@ window.addEventListener('blur', () => {
   const bootInvitedRoom = (bootParams.get('room') || '').replace(/[^0-9]/g, '').slice(0, 4);
   // Step 1-B: 初期表示から確定言語をDOMへ即時適用（英語環境で日本語がチラつかない）
   applyDomTranslations();
+  applyPopularLobbyGameBadge(activePopularLobbyGame);
 
   // Step 2: Cookieレス・アクセス解析初期化＆初回タイトル到達計測
   initAnalytics();
@@ -9611,27 +9761,31 @@ window.addEventListener('blur', () => {
     const cleanUrl = window.location.pathname + window.location.hash;
     window.history.replaceState({}, '', cleanUrl);
 
-    playMode = 'multi';
-    document.getElementById('tab-single').classList.remove('active');
-    document.getElementById('tab-multi').classList.add('active');
-    document.getElementById('multi-subbar').classList.remove('hidden');
-    document.getElementById('room-code-input').value = invitedRoom;
+    const enterInvitedOnlineRoom = () => {
+      playMode = 'multi';
+      document.getElementById('tab-single').classList.remove('active');
+      document.getElementById('tab-multi').classList.add('active');
+      document.getElementById('multi-subbar').classList.remove('hidden');
+      document.getElementById('room-code-input').value = invitedRoom;
 
-    if (invitedGame && GAME_INFO[invitedGame]) {
-      selectedGame = invitedGame;
-      returnScreenFromOnline = 'screen-game-prep';
-      renderGamePrepScreen();
-      showScreen('screen-game-prep');
-    } else {
-      returnScreenFromOnline = 'screen-lobby';
-      updateToyboxWaitingRoomUI();
-  syncSafeModeUI();
-  showScreen('screen-online');
-    }
+      if (invitedGame && GAME_INFO[invitedGame]) {
+        selectedGame = invitedGame;
+        returnScreenFromOnline = 'screen-game-prep';
+        renderGamePrepScreen();
+        showScreen('screen-game-prep');
+      } else {
+        returnScreenFromOnline = 'screen-lobby';
+        updateToyboxWaitingRoomUI();
+        syncSafeModeUI();
+        showScreen('screen-online');
+      }
 
-    p2p.joinRoom(invitedRoom, getP1Fighter(), userNames.p1);
-    trackAnalyticsEvent('online_room_action', { action: 'join_invite', lang: getLang() });
-    showShareToast(`招待リンクからルーム【${invitedRoom}】へ自動合流中...！`);
+      p2p.joinRoom(invitedRoom, getP1Fighter(), userNames.p1);
+      trackAnalyticsEvent('online_room_action', { action: 'join_invite', lang: getLang() });
+      showShareToast(`招待リンクからルーム【${invitedRoom}】へ自動合流中...！`);
+    };
+
+    requireTermsConsent(enterInvitedOnlineRoom);
   }
 
   // 通常起動（タイトル画面）でも確実にBGMが鳴るよう、初回ユーザー操作（タップ・クリック・キー入力）で自動解禁！
@@ -9679,6 +9833,7 @@ window.addEventListener('blur', () => {
     // Androidハードウェア「戻る」ボタン対応（モーダル閉じる → バトル中は設定ポーズ → サブ画面はロビーへ）
     CapApp.addListener('backButton', ({ canGoBack }) => {
       const openModalCloseIds = [
+        ['terms-consent-modal', 'btn-close-terms-consent'],
         ['quit-match-confirm-modal', 'btn-confirm-quit-no'],
         ['ragdoll-layout-editor-modal', 'btn-close-ragdoll-layout'],
         ['context-help-modal', 'btn-close-ctx-help'],

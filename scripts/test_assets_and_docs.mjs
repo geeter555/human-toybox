@@ -915,6 +915,50 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 25) v20.17 ロビー人気No.1案内（初期値：ぐらぐらバランスタワー）・初回画像/オンライン規約同意・公式SNS導線検証
+// -------------------------------------------------------------------------
+{
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'i18n.js'), 'utf8');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+  const latestCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', '05_cutout_deck_latest.css'), 'utf8');
+
+  const popularBridgeOk =
+    indexHtml.includes('class="lobby-game-card is-popular-pick" data-game="bridge"') &&
+    indexHtml.includes('id="lobby-popular-badge"') &&
+    indexHtml.includes('🔰 迷ったらコレ！（人気No.1）') &&
+    mainJs.includes("const DEFAULT_POPULAR_LOBBY_GAME = 'bridge';") &&
+    mainJs.includes('function applyPopularLobbyGameBadge(') &&
+    i18nSrc.includes("'🔰 迷ったらコレ！（人気No.1）': '🔰 Start Here! (#1 Popular)'");
+
+  const termsConsentOk =
+    indexHtml.includes('プレイ開始で利用規約に同意したものとみなします') &&
+    indexHtml.includes('id="terms-consent-modal"') &&
+    indexHtml.includes('id="btn-terms-consent-accept"') &&
+    indexHtml.includes('id="btn-terms-consent-cancel"') &&
+    mainJs.includes("const TERMS_CONSENT_STORAGE_KEY = 'htb_terms_consent_v1';") &&
+    mainJs.includes('function requireTermsConsent(') &&
+    mainJs.includes("'player-avatar-file-input'") &&
+    mainJs.includes('requireTermsConsent(() => setPlayMode(\'multi\'))') &&
+    mainJs.includes('requireTermsConsent(enterInvitedOnlineRoom)');
+
+  const snsLinksOk =
+    (indexHtml.match(/https:\/\/x\.com\/geeteru_games/g) || []).length >= 3 &&
+    (indexHtml.match(/https:\/\/www\.youtube\.com\/@geeteru_games/g) || []).length >= 3 &&
+    indexHtml.includes('class="settings-sns-bar"') &&
+    latestCss.includes('body.in-battle-mode .settings-sns-bar') &&
+    viteCfg.includes('https://www.youtube.com/@geeteru_games') &&
+    !indexHtml.includes('geeter555');
+
+  check(
+    'v20.17 ロビー人気No.1案内(ぐらぐらバランスタワー)・初回画像/オンライン規約同意ゲート・公式X/YouTube導線完備',
+    popularBridgeOk && termsConsentOk && snsLinksOk,
+    `popularBridge=${popularBridgeOk}, termsConsent=${termsConsentOk}, snsLinks=${snsLinksOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

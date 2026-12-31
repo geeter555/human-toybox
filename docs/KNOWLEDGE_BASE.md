@@ -83,14 +83,14 @@
 
 ---
 
-## 3. 解決済み・現行到達点スナップショット（v20.17 / Ver.1.0 基準）
+## 3. 解決済み・現行到達点スナップショット（v20.18 / Ver.1.0 基準）
 
-- **自動回帰テスト**: **117 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 24）
+- **自動回帰テスト**: **118 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 25）
 - **基盤・パフォーマンス・SEO・セキュリティ（完了済）**:
-  - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 307.5 kB・`guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、PNG量子化＆BGM 7曲112kbps最適化＆シームレスWeb Audioループ済（`dist` 約32.9 MB：NSFWバイナリモデル2.6 MB含む）、CSS 5モジュール分割（`src/styles/01..05_*.css`・`!important` 76%削減済）。
-  - **モード構成**: 同端末オフライン2Pおよび旧4コマ機能は完全廃止・整理済。「**1人プレイ（CPU戦）**」＋「**オンライン対戦（4桁ルーム・Cloudflare Workers + SQLite DO `wss://human-toybox-relay.geeteru-games.workers.dev/ws`・待機0 GB-s・ホスト専権）**」の2本柱構成。
-  - **多言語・SEO・解析**: 日英完全バイリンガル（`src/i18n.js`・WeakMap無劣化切替）、リダイレクト無し静的英語版 `dist/en/index.html`＆英語OGP `ogp_en.jpg`、`robots.txt` / `sitemap.xml` / 日英 `VideoGame` JSON-LD / Search Console認証、Cookieレス2層解析（Cloudflare Web Analytics + Umami Cloud Free）。
-  - **セキュリティ＆安心機能**: クライアント内AI NSFWブロック（全6入口）、初回シルエット保護デフォルトON、顔モザイク焼き込み保護（`censorMeta` 維持）、日英規約・収益化歓迎配信ガイドライン（`privacy.html`）、Cloudflare Pages `public/_headers`（`unsafe-inline`/`unsafe-eval` ゼロ厳格CSP・HSTS・`X-Frame-Options:DENY`・カメラ権限保護）、Worker入口WAF/Origin/IPレート制限、Cloudflare 2FA（セキュリティキー）＆無料エラー通知2件（DDoS・Pages失敗）有効化済。
+  - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 309.9 kB・`guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、PNG量子化＆BGM 7曲112kbps最適化＆シームレスWeb Audioループ済（`dist` 約32.9 MB：NSFWバイナリモデル2.6 MB含む）、CSS 5モジュール分割（`src/styles/01..05_*.css`・`!important` 76%削減済）。
+  - **モード構成**: 同端末オフライン2Pおよび旧4コマ機能は完全廃止・整理済。「**1人プレイ（CPU戦）**」＋「**オンライン対戦（4桁ルーム・Cloudflare Workers + SQLite DO `wss://human-toybox-relay.geeteru-games.workers.dev/ws`・待機0 GB-s・ホスト専権）**」の2本柱構成。ロビーには迷子防止の **`🔰 迷ったらコレ！（人気No.1）`** バッジ（初期値：`GAME 02 ぐらぐらバランスタワー`、将来の全ユーザー実プレイ数連動対応設計）を配置。
+  - **多言語・SEO・解析・SNS**: 日英完全バイリンガル（`src/i18n.js`・WeakMap無劣化切替）、リダイレクト無し静的英語版 `dist/en/index.html`＆英語OGP `ogp_en.jpg`、`robots.txt` / `sitemap.xml` / 日英 `VideoGame` JSON-LD / Search Console認証、公式X・YouTube（`@geeteru_games`）ゲーム内導線（タイトル下部＆設定モーダル・バトル中誤タップ防止非表示）、フリーゲーム夢現＆itch.io公開済、Cookieレス2層解析（Cloudflare Web Analytics + Umami Cloud Free）。
+  - **セキュリティ＆安心機能**: 2段階スマート利用規約同意（タイトル1行注記＋初回画像追加／初回オンライン突入時のみ1回確認 `#terms-consent-modal`・0秒初期プレイ非阻害）、クライアント内AI NSFWブロック（全6入口）、初回シルエット保護デフォルトON、顔モザイク焼き込み保護（`censorMeta` 維持）、日英規約・収益化歓迎配信ガイドライン（`privacy.html`）、Cloudflare Pages `public/_headers`（`unsafe-inline`/`unsafe-eval` ゼロ厳格CSP・HSTS・`X-Frame-Options:DENY`・カメラ権限保護）、Worker入口WAF/Origin/IPレート制限、Cloudflare 2FA（セキュリティキー）＆無料エラー通知2件（DDoS・Pages失敗）有効化済。
 - **全5種目の現行到達点（全種目 PixiJS v8 ＆ 昼バラエティ2D表現統一済）**:
   - **GAME 01 おはじきスマッシュ**: 2ゾーン中引きカーブ＆溜めスクワッシュ、ピンボール `BANK HIT!` 再加速、反射対象ハイライト＆壁破壊/穴落下/2バウンド完全予測、ステージ別フィニッシュズーム（詐欺ズーム0件）、サドンデス20ターン、次R負けた側先攻、4タイプ勝率42〜58%バランス達成。
   - **GAME 02 ぐらぐらバランスタワー**: 正式名称改名統一済、着地済み基準全体カメラ固定（高層15体ブレゼロ）、完全独立ランダム選出（オンラインシード同期）、マウス右クリック/ホイール/`W・S` 15°回転。
@@ -105,9 +105,9 @@
 ## 4. 次期チェック・進化用バックログ（夜間巡回・今後の開発優先領域）
 
 1. **大型アップデート第1弾＆Step 2〜3展開（ユーザー確定構想）**:
-   - ① **新ゲーム追加**：目玉候補「**顔面福笑い**」（MediaPipe FaceLandmarker 目・眉・鼻・口自動切抜＋目隠し/揺れ/妨害＋AI採点＆シェアカード）、多人数バカゲー方向の横スクロール企画検討。
-   - ② **カオスモード追加**（クリア困難／予測不能なカオス展開ルール）＆ **各ゲーム追加ステージ／追加ルール**（おはじきステージテーマ選択等）。
-   - ③ 売り切りを見据えた商用リッチ素材刷新、複数人勝ち抜き乱入ルーム・レート戦検討、Capacitor 7 アプリ＆Steam有料完全版展開。（※`GAME 05` R5横画面/PC群衆密度微調整はユーザー反応を見て必要時のみ判断）
+   - ① **『決着瞬間1枚シェア画像』3構図実装（直近優先）**：案A（本物新聞フォント『東トイスポ 号外』：極太角ゴシック長体×新聞扁平明朝×網点インク乗算）、案B（王者バンザイ表彰台＆敗者クレーター犬神家逆さ埋まり＋地中透視KO顔カメラ）、案C（ゴールデン特番バラエティ放送画面＋2連ワイプ＋多層座布団テロップ）を全5種目＋H-1GPの専用構図・専用戦評対応で実装。およびロビー「人気No.1」バッジの全ユーザー実プレイ数ランキング自動連動。
+   - ② **1人プレイ継続・やり込み3軸（ユーザー採用確定）**：(1) **「称号コレクション」**（条件達成で称号解放→待機室・シェア画像肩書き設定）、(2) **H-1グランプリ段位認定＆裏ボス乱入→カオスモード解放**、(3) **決着スクープ記念館（マイアルバム）**。
+   - ③ **新ゲーム・追加ルール＆商用展開**：目玉候補「**顔面福笑い**」（MediaPipe FaceLandmarker 目・眉・鼻・口自動切抜＋目隠し/揺れ/妨害＋AI採点＆シェアカード）、**カオスモード**＆**各ゲーム追加ステージ／追加ルール**（おはじきステージテーマ選択等）、商用リッチ素材刷新、複数人勝ち抜き乱入ルーム・レート戦検討、Capacitor 7 アプリ＆Steam有料完全版展開。
 2. **夜間・全利用サイト／クラウド基盤／ゲーム内設計 5層セキュリティ継続監査＆自律改善（必須定期項目）**:
    - 毎晩未検証ベクターを深掘りし、コード側で塞げる穴は `nightly/YYYY-MM-DD` へ修正＋回帰テスト化する：
      - **層A（外部サービス・公開面）**: Pages/Workers本番ヘッダー・CSP・WAF遮断・無料枠効率・GitHub/CI・Umami・Search Console・CDN・秘密情報/裏ID（`geeter555`）非露出の常時検証。
@@ -121,10 +121,10 @@
 
 ---
 
-## 5. 直近アップデート要約ログ（最新5件のみ保持・過去53件は `HISTORY_ARCHIVE.md` 参照）
+## 5. 直近アップデート要約ログ（最新5件のみ保持・過去56件は `HISTORY_ARCHIVE.md` 参照）
 
-- **2026-12-30（v20.1〜v20.8）**: Step 1〜2本番稼働（Workers+DO 4桁ルーム中継公開、Umami+CF Web Analytics 2層解析、ホスト専権＆バトル中非停止・退出分岐、同端末2P＆旧4コマ廃止、表UI中立化、GAME 02「ぐらぐらバランスタワー」改名統一）。
 - **2026-12-31（v20.9〜v20.12）**: Google検索基盤（`robots.txt` / `sitemap.xml` / 日英 `VideoGame` JSON-LD / Search Console認証）＆公式SNS `@geeteru_games` 開設、グローバル12スキル基盤導入、夜間4回目監査統合＆静的 `/en/index.html` 生成・旧4コマ孤立ファイル整理。
 - **2026-12-31（v20.13〜v20.14）**: Cloudflareセキュリティ総点検＆本番強化（`pixi.js/unsafe-eval`＋インラインJS撤廃による `public/_headers` 最高強度CSP/HSTS/埋め込み禁止/カメラ権限保護、Worker入口 `Origin`/機密パス/スキャナUA/IP接続レート制限、本番 `?relay=` 漏洩遮断、2FA確認＆無料通知2件有効化、裏アカウント分離維持＆通信先 `geeteru-games.workers.dev` 切替・Test 23追加）。
-- **2026-12-31（v20.15〜v20.16：台帳コンパクション・5層セキュリティ定期監査化・夢現/itch.io公開パック最終整合）**: `KNOWLEDGE_BASE.md`（旧112.9KB→29KB）の過去ログ53件を [HISTORY_ARCHIVE.md](HISTORY_ARCHIVE.md) へ分離し42KB上限テスト自動化＋夜間タスク新パス＆5層監査組込。あわせて日本語 `ogp.jpg`（夢現サムネ兼用）を「4桁ルームオンライン」表記へ刷新、Worker `Origin` 許可に `html-classic.itch.zone` / `html.itch.zone` を追加デプロイし、裏IDゼロ・英語即起動の `HUMAN_TOYBOX_itch_html5_v1_0.zip` へ統一。
-- **2026-12-31（v20.17：`DESIGN.md` 策定・`rembg` ローカル透過パイプライン構築・`ui-design-studio` グローバル導入）**: Google Labs形式 `DESIGN.md`（昼バラエティUI数値トークン23参照＋SaaS平板化禁止規定・Test 24監視）をルート策定。Anaconda干渉ゼロの独立Python 3.11 `rembg` 環境＋透過率自動計測バッチ `scripts/rembg_cutout.mjs` を整備し、`taste-skill`×`ui-ux-pro-max`×`Leonardo`×`Lucide` を統合したグローバルプラグイン `ui-design-studio` を有効化。
+- **2026-12-31（v20.15〜v20.16：台帳コンパクション・5層セキュリティ定期監査化・夢現/itch.io公開パック最終整合）**: `KNOWLEDGE_BASE.md`（旧112.9KB→29KB）の過去ログを [HISTORY_ARCHIVE.md](HISTORY_ARCHIVE.md) へ分離し42KB上限テスト自動化＋夜間タスク新パス＆5層監査組込。日本語 `ogp.jpg` を「4桁ルームオンライン」表記へ刷新、Worker `Origin` 許可に `itch.zone` を追加し、フリーゲーム夢現＆itch.io英語HTML5版を本番公開。
+- **2026-12-31（v20.17：`DESIGN.md` 策定・`rembg` ローカル透過パイプライン構築・`ui-design-studio` グローバル導入）**: Google Labs形式 `DESIGN.md`（昼バラエティUI数値トークン23参照＋SaaS平板化禁止規定・Test 24監視）をルート策定。Anaconda干渉ゼロの独立Python 3.11 `rembg` 環境＋透過率自動計測バッチ `scripts/rembg_cutout.mjs` を整備し、`ui-design-studio` を有効化。
+- **2026-12-31（v20.18：ロビー人気No.1案内・2段階スマート利用規約同意・公式SNS導線実装＆本番反映）**: ロビー `GAME 02 ぐらぐらバランスタワー` へ `🔰 迷ったらコレ！（人気No.1）` バッジ（実プレイ数連動対応設計）を設置。0秒初期プレイを阻害しない2段階スマート規約同意（タイトル1行注記＋全画像追加／全オンライン入口の初回1回確認 `#terms-consent-modal`）と、タイトル下部＆設定モーダル下部（バトル中非表示）への公式X・YouTube導線を日英対応で実装（Test 25追加・118 PASS）。
