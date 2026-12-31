@@ -515,9 +515,11 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes('applyDomTranslations()');
 
   const { buildXShareUrl } = await import('../src/share_qr.js');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
   const enOgpAndLandingOk =
     fs.existsSync(path.join(ROOT, 'public', 'ogp_en.jpg')) &&
-    fs.existsSync(path.join(ROOT, 'public', 'en', 'index.html')) &&
+    viteCfg.includes('generateStaticEnglishEntryPlugin') &&
+    viteCfg.includes("path.join(outDir, 'index.html')") &&
     buildXShareUrl('test', 'https://human-toybox.pages.dev/en/', 'en').includes('HumanToybox');
 
   check(
@@ -570,7 +572,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
   const privacyHtml = fs.readFileSync(path.join(ROOT, 'public', 'privacy.html'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const enHtml = fs.readFileSync(path.join(ROOT, 'public', 'en', 'index.html'), 'utf8');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
 
   analytics.__resetAnalyticsForTest();
   // 許可外イベント・PIIキー・日本語自由入力の物理遮断を検証
@@ -622,7 +624,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     privacyHtml.includes('Umami Cloud') &&
     !privacyHtml.includes('本格オンライン対戦機能は今後のアップデートで公開予定') &&
     indexHtml.includes('4桁ルームオンライン対戦') &&
-    enHtml.includes('Online 4-Digit Rooms');
+    viteCfg.includes('Online 4-Digit Rooms');
 
   const analyticsSrc = fs.readFileSync(path.join(ROOT, 'src', 'analytics.js'), 'utf8');
   const umamiLiveWired =
@@ -670,10 +672,10 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes('function handleLaunchOrGuestReadyClick()') &&
     !guideData.includes('オンライン対戦はいつ遊べる？');
 
-  const enHtml = fs.readFileSync(path.join(ROOT, 'public', 'en', 'index.html'), 'utf8');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
   const privacyHtml = fs.readFileSync(path.join(ROOT, 'public', 'privacy.html'), 'utf8');
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'src', 'i18n.js'), 'utf8');
-  const combinedUiTexts = [indexHtml, enHtml, privacyHtml, mainJs, guideData, i18nSrc, p2pSrc].join('\n');
+  const combinedUiTexts = [indexHtml, viteCfg, privacyHtml, mainJs, guideData, i18nSrc, p2pSrc].join('\n');
   const legacyLocal2PAndComingSoonGone =
     !/(?:同じ端末|スマホ1台|Local 2P|同端末2P|現在パワーアップ準備中|この端末で2P)/.test(combinedUiTexts) &&
     !mainJs.includes("const isLocal2P = playMode === 'multi' && !isOnline;") &&
@@ -704,7 +706,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     indexHtml.includes('name="google-site-verification" content="xfjBNV9RKLo568UGlxHV2m3TD0zzJ9ZvfUYZhw27VsI"') &&
     indexHtml.includes('"@type": "VideoGame"') &&
     indexHtml.includes('"ヒューマントイボックス"') &&
-    enHtml.includes('"@type": "VideoGame"');
+    /'@type':\s*'VideoGame'/.test(viteCfg);
 
   check(
     'v20.4〜v20.9 オンライン ホスト専権・バトル中非停止＆離脱分岐・表UI中立化・SEO検索基盤(robots/sitemap/JSON-LD)完備',
