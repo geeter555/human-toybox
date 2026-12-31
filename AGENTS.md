@@ -10,11 +10,12 @@
 - ビルド・描画・物理: Vite 6 + Vanilla JS (ES Modules), PixiJS v8 (`pixi.js/unsafe-eval` CSP対応), Matter.js, Planck.js, GSAP, `lottie_light.js`
 - ローカルAI（外部API課金0円）: `@mediapipe/tasks-vision`（人物セグメント＋3段ハイブリッド478点顔検出）, `@tensorflow/tfjs`（軽量MobileNetV2純バイナリNSFWブロック）, `@imgly/background-removal`（CDNフォールバック）
 - 通信・解析・音声: Workers+DO WebSocket（PeerJS遅延フォールバック）, Cloudflare Web Analytics + Umami Cloud Free（Cookieレス・PII遮断）, VOICEVOX / `msedge-tts` (`scripts/prepare_voices.mjs`)
-- 開発起動: `npm run dev` / 全回帰テスト: `npm run test:all` / 本番ビルド（全116テスト込み）: `npm run build`
+- 開発起動: `npm run dev` / 全回帰テスト: `npm run test:all` / 本番ビルド（全117テスト込み）: `npm run build`
 - 本番デプロイ検証: `npm run verify:deploy`（Cloudflare Pages ビルド成功＆実URL配信ハッシュ・SWスタンプ一致を自動検証）
+- 開発用AI素材透過バッチ: `npm run cutout:rembg -- <入力画像またはフォルダ> <出力先> [--trim]`（独立Python 3.11 `rembg` 環境＋透過率自動検証）
 
 ## ディレクトリ・主要ファイル構成
-- `index.html` / `src/styles/01..05_*.css`（`src/style.css` 集約）: 全画面UI（タイトル、ロビー、準備、マイデッキ、キャラ作成、詳細編集スタジオ、オンライン待機室、バトル）
+- `DESIGN.md` / `index.html` / `src/styles/01..05_*.css`（`src/style.css` 集約）: Google Labs形式デザイントークン＆意図仕様書、および全画面UI（タイトル、ロビー、準備、マイデッキ、キャラ作成、詳細編集スタジオ、オンライン待機室、バトル）
 - `src/main.js`: 画面遷移、1人CPU戦＆4桁ルームオンライン（ホスト専権・非停止メニュー）制御、デッキドラフト編集、決着演出
 - `src/physics_ohajiki.js`: GAME 01 おはじきスマッシュ（ピンボールBANK再加速・反射/壁破壊/落下2バウンド予測・ギミック）
 - `src/game_bridge.js`: GAME 02 ぐらぐらバランスタワー
@@ -27,7 +28,7 @@
 - `public/_headers` / `public/sw.js` / `public/privacy.html` (`public/privacy_lang.js`): 厳格CSP・HSTS等のセキュリティヘッダー、Network-First PWA SW、日英利用規約・配信ガイドライン
 
 ## 編集時のルール・注意事項
-1. 明るくポップな昼バラエティ風2Dビジュアルと、一般ユーザーに自然な中立表現（「友達と遊ぶ」基準・表UIでの過度な配信者媚び表現回避）を維持すること。
+1. `DESIGN.md` に定義された明るくポップな昼バラエティ風2Dビジュアル（`#1c103b` コミック太フチ・立体キーキャップ質感・SaaS風ミニマル平板化禁止）と、一般ユーザーに自然な中立表現（「友達と遊ぶ」基準・表UIでの過度な配信者媚び表現回避）を維持すること。
 2. バトル画面（`#battle-stage-box`）の比率と、PC・スマホ（極狭 `360px`/`320px`・横 `844x390` 含む、JA/EN双方）で見切れ・2行崩れのないレスポンシブ設計を崩さないこと。
 3. 顔モザイクのピクセル焼き込み保護（素顔データ非残留・変顔合成時の `censorMeta` 再適用）・初回シルエット保護デフォルトON・端末内AI NSFW全入口ブロック・VTuber透過PNG保護を壊さないこと。
 4. オンライン対戦（ホスト専権制御・アクション同期ペイロード・試合中メニュー非停止）の互換性を維持すること。

@@ -59,7 +59,7 @@
 | K-09 | 壁うら障害物視認性 | 複合コンボで手前の壁が後ろのポール・サメを隠し初見殺し | 後ろに未解決障害物がある壁のみ本体半透過（`0.60〜0.68`）・穴白フチ不透明 `1.0` |
 | K-10 | PWAキャッシュ＆配信 | 静的画像差替時にスマホPWA旧キャッシュが残留 | `sw.js` 非ハッシュ静的資産（`/privacy_lang.js` 含む）は Network-First＋ビルド自動採番維持、プッシュ後は `verify:deploy` ＆差替資産バイト一致確認 |
 | K-11 | Canvas文字トゲ | `lineJoin='miter'` 既定だとポップ太字の鋭角から黒トゲ発生 | 全5ゲームの `ctx` / `overlayCtx` 毎フレーム冒頭に `lineJoin='round'; lineCap='round'; miterLimit=2;`（Test 6監視） |
-| K-12 | Windows検証環境 | PS 5.1は `&&` 不可、Anaconda Pillowは `Library\bin` PATH必須、Chrome CDPは日本語 `--user-data-dir` で起動遅延 | PSは `;`＋`$LASTEXITCODE`、Anacondaは `C:\Users\yonghwi\Anaconda3\Library\bin` 追加、Headless Chrome一時プロファイルは `C:\Temp\...` ASCIIパス＋`--remote-allow-origins=*` を使用 |
+| K-12 | Windows検証環境 | PS 5.1は `&&` 不可、Anaconda OpenSSL/Pillowは `Library\bin` PATH必須、Chrome CDP・Conda `libarchive`・ONNXは日本語プロファイルパスで失敗/遅延 | PSは `;`＋`$LASTEXITCODE`（`.cmd`/`.exe`直接起動）、`Anaconda3\Library\bin` 追加、Chrome一時プロファイル・`CONDA_PKGS_DIRS`・`rembg` 環境（`C:\Users\Public\tools\rembg_py311` / `U2NET_HOME`）は純ASCIIパスを使用 |
 | K-13 | 顔モザイク再焼き込み | モザイク済ボディへ後から生変顔を合成すると顔隠しが外れる | `censorMeta` を永続化し、変顔・技ポーズ合成時は `bakeFaceCensorToNewCanvas` で自動再焼き込み（素顔非残留） |
 | K-14 | CSS詳細度＆スティッキー幅 | ①同詳細度後勝ち／`@media` 詳細度負け、②負マージンヘッダーに親 `> * { max-width:100% }` が当たり右端が欠ける、③`01_core` の `!important` がスマホ縮小を打消す | ①ベースと `@media` を同一高詳細度で揃え3解像度実測、②負マージンヘッダーに `max-width:none; width:auto;` 明示、③新規CSSで不要な `!important` 乱用禁止 |
 | K-15 | 未定義関数＆マスク残留 | ①未定義ローダーが `try/catch` に飲まれ静か死、②詳細編集スタジオで直前キャラの `currentMaskObj`/元画像が残留 | ①画像ロードは `createObjectURL`+`decode()`+`finally revoke`、②全編集エントリ冒頭で `currentMaskObj=null` と対象元キャンバス初期化を徹底 |
@@ -83,9 +83,9 @@
 
 ---
 
-## 3. 解決済み・現行到達点スナップショット（v20.14 / Ver.1.0 基準）
+## 3. 解決済み・現行到達点スナップショット（v20.17 / Ver.1.0 基準）
 
-- **自動回帰テスト**: **116 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 23）
+- **自動回帰テスト**: **117 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 24）
 - **基盤・パフォーマンス・SEO・セキュリティ（完了済）**:
   - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 307.5 kB・`guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、PNG量子化＆BGM 7曲112kbps最適化＆シームレスWeb Audioループ済（`dist` 約32.9 MB：NSFWバイナリモデル2.6 MB含む）、CSS 5モジュール分割（`src/styles/01..05_*.css`・`!important` 76%削減済）。
   - **モード構成**: 同端末オフライン2Pおよび旧4コマ機能は完全廃止・整理済。「**1人プレイ（CPU戦）**」＋「**オンライン対戦（4桁ルーム・Cloudflare Workers + SQLite DO `wss://human-toybox-relay.geeteru-games.workers.dev/ws`・待機0 GB-s・ホスト専権）**」の2本柱構成。
@@ -116,7 +116,7 @@
      - **層D（実写プライバシー・権限解放）**: 顔モザイク焼き込み後の素顔データ完全非残留、NSFW全入口バイパス不可、カメラ `MediaStreamTrack.stop()` 全経路解放、Umami PII遮断の検証。
      - **層E（サプライチェーン・CI）**: `npm audit --omit=dev`、外部CDN/WASMバージョン固定、`.github/workflows/ci.yml` 最小 `permissions` 点検。
 3. **夜間・革新技術スカウト＆グローバルスキル自律習得（重複仕入れ防止インデックス）**:
-   - **習得済ベースライン（全62項目・再登録禁止）**: `gamedev-toolkit` 全8スキル（`gamedev-skills` / OpenAI `game-studio` / Sprite Fusion / Agent Sprite Forge / Humanoit / Bob / Mapsynth / gokayfem / Dotta / FlyAroundBKK / Blender MCP / インディー20サイト）＋ `ai-video-studio` 全4スキル（Rea Video / Popost / Cinecode / Explainer Video / Papercraft / Manim / Claude Animation / Shorts Studio / Line Art / Remotion / HyperFrames / ComfyUI / Voicebox / Kokoro / faster-whisper / ACE-Step / Scarlet / NeonClipping / FFmpeg `-14 LUFS`）。
+   - **習得済ベースライン（全77項目・再登録禁止）**: `gamedev-toolkit` 全8スキル（`gamedev-skills` / OpenAI `game-studio` / Sprite Fusion / Agent Sprite Forge / Humanoit / Bob / Mapsynth / gokayfem / Dotta / FlyAroundBKK / Blender MCP / インディー20サイト）＋ `ai-video-studio` 全4スキル（Rea Video / Popost / Cinecode / Explainer Video / Papercraft / Manim / Claude Animation / Shorts Studio / Line Art / Remotion / HyperFrames / ComfyUI / Voicebox / Kokoro / faster-whisper / ACE-Step / Scarlet / NeonClipping / FFmpeg `-14 LUFS`）＋ `ui-design-studio`（`anti-slop-ui-design`: Google Labs `DESIGN.md` / `Leonxlnx/taste-skill` / `nextlevelbuilder/ui-ux-pro-max-skill` / `adobe/leonardo` / `lucide-icons/lucide`）＋ 開発PC独立Python 3.11 `rembg` 透過バッチ（`scripts/rembg_cutout.mjs`）※React系UI集（`shadcn/ui`・`Magic UI`・`meta/astryx`・`Tailwind`・`Excalidraw`・`tldraw`）および公式プラグイン（`Stitch`・`Chrome DevTools MCP`）も評価・仕分け完了済。
    - **今後の開拓領域**: WebGPU/TSL・軽量WASM物理（Rapier・軟体変形）、0円ローカルWebAI（WebNN/表情/音声ジェスチャー遊び）、Workers+DOロールバック/多人数ネットコード、Capacitor/Steam販売＆ウィッシュリスト実証知見、新興公開 Agent Skills。
 
 ---
@@ -127,3 +127,4 @@
 - **2026-12-31（v20.9〜v20.12）**: Google検索基盤（`robots.txt` / `sitemap.xml` / 日英 `VideoGame` JSON-LD / Search Console認証）＆公式SNS `@geeteru_games` 開設、グローバル12スキル基盤導入、夜間4回目監査統合＆静的 `/en/index.html` 生成・旧4コマ孤立ファイル整理。
 - **2026-12-31（v20.13〜v20.14）**: Cloudflareセキュリティ総点検＆本番強化（`pixi.js/unsafe-eval`＋インラインJS撤廃による `public/_headers` 最高強度CSP/HSTS/埋め込み禁止/カメラ権限保護、Worker入口 `Origin`/機密パス/スキャナUA/IP接続レート制限、本番 `?relay=` 漏洩遮断、2FA確認＆無料通知2件有効化、裏アカウント分離維持＆通信先 `geeteru-games.workers.dev` 切替・Test 23追加）。
 - **2026-12-31（v20.15〜v20.16：台帳コンパクション・5層セキュリティ定期監査化・夢現/itch.io公開パック最終整合）**: `KNOWLEDGE_BASE.md`（旧112.9KB→29KB）の過去ログ53件を [HISTORY_ARCHIVE.md](HISTORY_ARCHIVE.md) へ分離し42KB上限テスト自動化＋夜間タスク新パス＆5層監査組込。あわせて日本語 `ogp.jpg`（夢現サムネ兼用）を「4桁ルームオンライン」表記へ刷新、Worker `Origin` 許可に `html-classic.itch.zone` / `html.itch.zone` を追加デプロイし、裏IDゼロ・英語即起動の `HUMAN_TOYBOX_itch_html5_v1_0.zip` へ統一。
+- **2026-12-31（v20.17：`DESIGN.md` 策定・`rembg` ローカル透過パイプライン構築・`ui-design-studio` グローバル導入）**: Google Labs形式 `DESIGN.md`（昼バラエティUI数値トークン23参照＋SaaS平板化禁止規定・Test 24監視）をルート策定。Anaconda干渉ゼロの独立Python 3.11 `rembg` 環境＋透過率自動計測バッチ `scripts/rembg_cutout.mjs` を整備し、`taste-skill`×`ui-ux-pro-max`×`Leonardo`×`Lucide` を統合したグローバルプラグイン `ui-design-studio` を有効化。

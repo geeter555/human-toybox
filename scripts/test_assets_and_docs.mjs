@@ -883,6 +883,38 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 24) DESIGN.md デザイントークン仕様書（Google Labs 形式・トークン参照整合・裏ID非露出）＆ rembg バッチスクリプト検証
+// -------------------------------------------------------------------------
+{
+  const designMdPath = path.join(ROOT, 'DESIGN.md');
+  const rembgScriptPath = path.join(ROOT, 'scripts', 'rembg_cutout.mjs');
+  const hasDesignMd = fs.existsSync(designMdPath);
+  const hasRembgScript = fs.existsSync(rembgScriptPath);
+  const designSrc = hasDesignMd ? fs.readFileSync(designMdPath, 'utf8') : '';
+  const fmMatch = designSrc.match(/^---\r?\n([\s\S]+?)\r?\n---/);
+  const fm = fmMatch ? fmMatch[1] : '';
+
+  const requiredSections = ['name:', 'description:', 'colors:', 'typography:', 'rounded:', 'spacing:', 'components:'];
+  const hasAllSections = requiredSections.every((k) => fm.includes(k));
+  const refs = [...fm.matchAll(/\{([a-z0-9_.-]+)\}/gi)].map((m) => m[1]);
+  const brokenRefs = refs.filter((r) => {
+    const leaf = r.split('.')[1];
+    return !leaf || !new RegExp(`^\\s+${leaf}:`, 'm').test(fm);
+  });
+  const coreTokensMatched =
+    fm.includes('"#1c103b"') &&
+    fm.includes('"#fffdf6"') &&
+    fm.includes('M PLUS Rounded 1c') &&
+    !designSrc.includes('geeter555');
+
+  check(
+    'DESIGN.md（Google Labs形式YAMLトークン参照整合・昼バラエティUI規定・裏ID非露出）＆ rembg バッチスクリプト完備',
+    hasDesignMd && hasRembgScript && hasAllSections && refs.length >= 15 && brokenRefs.length === 0 && coreTokensMatched,
+    `designMd=${hasDesignMd}, rembgScript=${hasRembgScript}, sections=${hasAllSections}, refs=${refs.length}, broken=${brokenRefs.join(',')}, coreTokens=${coreTokensMatched}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
