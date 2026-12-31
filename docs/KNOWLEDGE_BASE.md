@@ -84,7 +84,7 @@
 
 ---
 
-## 3. 解決済み・現行到達点スナップショット（v20.19 / Ver.1.0 基準）
+## 3. 解決済み・現行到達点スナップショット（v20.20 / Ver.1.0 基準）
 
 - **自動回帰テスト**: **120 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 27）
 - **基盤・パフォーマンス・SEO・セキュリティ（完了済）**:
@@ -119,7 +119,7 @@
      - **層D（実写プライバシー・権限解放）**: 顔モザイク焼き込み後の素顔データ完全非残留、NSFW全入口バイパス不可、カメラ `MediaStreamTrack.stop()` 全経路解放、Umami PII遮断の検証。
      - **層E（サプライチェーン・CI）**: `npm audit --omit=dev`、外部CDN/WASMバージョン固定、`.github/workflows/ci.yml` 最小 `permissions` 点検。
 3. **夜間・革新技術スカウト＆グローバルスキル自律習得（重複仕入れ防止インデックス）**:
-   - **習得済ベースライン（全77項目・再登録禁止）**: `gamedev-toolkit` 全8スキル（`gamedev-skills` / OpenAI `game-studio` / Sprite Fusion / Agent Sprite Forge / Humanoit / Bob / Mapsynth / gokayfem / Dotta / FlyAroundBKK / Blender MCP / インディー20サイト）＋ `ai-video-studio` 全4スキル（Rea Video / Popost / Cinecode / Explainer Video / Papercraft / Manim / Claude Animation / Shorts Studio / Line Art / Remotion / HyperFrames / ComfyUI / Voicebox / Kokoro / faster-whisper / ACE-Step / Scarlet / NeonClipping / FFmpeg `-14 LUFS`）＋ `ui-design-studio`（`anti-slop-ui-design`: Google Labs `DESIGN.md` / `Leonxlnx/taste-skill` / `nextlevelbuilder/ui-ux-pro-max-skill` / `adobe/leonardo` / `lucide-icons/lucide`）＋ 開発PC独立Python 3.11 `rembg` 透過バッチ（`scripts/rembg_cutout.mjs`）※React系UI集（`shadcn/ui`・`Magic UI`・`meta/astryx`・`Tailwind`・`Excalidraw`・`tldraw`）および公式プラグイン（`Stitch`・`Chrome DevTools MCP`）も評価・仕分け完了済。
+   - **習得済ベースライン（全77項目＋Design Dictionary厳選統合・再登録禁止）**: `gamedev-toolkit` 全8スキル（`gamedev-skills` / OpenAI `game-studio` / Sprite Fusion / Agent Sprite Forge / Humanoit / Bob / Mapsynth / gokayfem / Dotta / FlyAroundBKK / Blender MCP / インディー20サイト＋`visual-direction-prompt-recipes.md`：ライティング/線幅影段数統一/瞳・指構造リテイク/サムネ・Steamカプセル構図/1点差替）＋ `ai-video-studio` 全4スキル（Rea Video / Popost / Cinecode / Explainer Video / Papercraft / Manim / Claude Animation / Shorts Studio / Line Art / Remotion / HyperFrames / ComfyUI / Voicebox / Kokoro / faster-whisper / ACE-Step / Scarlet / NeonClipping / FFmpeg `-14 LUFS`）＋ `ui-design-studio`（`anti-slop-ui-design`: Google Labs `DESIGN.md` / `taste-skill` / `ui-ux-pro-max` / `leonardo` / `lucide`＋光学中央揃え/カーニング/数字単位比/ズレ監査＆別ジャンルSIL OFL拡張F〜I ※`111`縁取り解除罠・Mac専用`Hiragino`は除外）＋ 開発PC独立Python 3.11 `rembg` 透過バッチ（`scripts/rembg_cutout.mjs`）※React系UI集（`shadcn/ui`・`Magic UI`・`meta/astryx`・`Tailwind`・`Excalidraw`・`tldraw`）および公式プラグイン（`Stitch`・`Chrome DevTools MCP`）も評価・仕分け完了済。
    - **今後の開拓領域**: WebGPU/TSL・軽量WASM物理（Rapier・軟体変形）、0円ローカルWebAI（WebNN/表情/音声ジェスチャー遊び）、Workers+DOロールバック/多人数ネットコード、Capacitor/Steam販売＆ウィッシュリスト実証知見、新興公開 Agent Skills。
 
 ---
@@ -130,4 +130,4 @@
 - **2026-12-31（v20.13〜v20.14）**: Cloudflareセキュリティ総点検＆本番強化（`pixi.js/unsafe-eval`＋インラインJS撤廃による `public/_headers` 最高強度CSP/HSTS/埋め込み禁止/カメラ権限保護、Worker入口 `Origin`/機密パス/スキャナUA/IP接続レート制限、本番 `?relay=` 漏洩遮断、2FA確認＆無料通知2件有効化、裏アカウント分離維持＆通信先 `geeteru-games.workers.dev` 切替・Test 23追加）。
 - **2026-12-31（v20.15〜v20.16：台帳コンパクション・5層セキュリティ定期監査化・夢現/itch.io公開パック最終整合）**: `KNOWLEDGE_BASE.md`（旧112.9KB→29KB）の過去ログを [HISTORY_ARCHIVE.md](HISTORY_ARCHIVE.md) へ分離し42KB上限テスト自動化＋夜間タスク新パス＆5層監査組込。日本語 `ogp.jpg` を「4桁ルームオンライン」表記へ刷新、Worker `Origin` 許可に `itch.zone` を追加し、フリーゲーム夢現＆itch.io英語HTML5版を本番公開。
 - **2026-12-31（v20.17：`DESIGN.md` 策定・`rembg` ローカル透過パイプライン構築・`ui-design-studio` グローバル導入）**: Google Labs形式 `DESIGN.md`（昼バラエティUI数値トークン23参照＋SaaS平板化禁止規定・Test 24監視）をルート策定。Anaconda干渉ゼロの独立Python 3.11 `rembg` 環境＋透過率自動計測バッチ `scripts/rembg_cutout.mjs` を整備し、`ui-design-studio` を有効化。
-- **2026-12-31（v20.18〜v20.19：ロビー人気No.1実プレイ数連動・2段階規約同意・SNS導線・『決着瞬間1枚シェア画像』3構図×全6種目本編実装）**: ①ロビー人気No.1バッジを Worker SQLite DO集計＋1時間エッジキャッシュ（50試合閾値まで『ぐらぐらバランスタワー』優先）と自動連動、②初回画像/オンライン入口のみ1回確認する2段階スマート規約同意と公式X/YouTube導線を設置、③本物新聞フォント号外・王者表彰台＆犬神家クレーター・特番バラエティ一面の3構図×全6モード専用構図『決着スクープ画像』切替保存モーダルを遅延チャンク分離で本編実装（Test 25/26追加・119 PASS）。
+- **2026-12-31（v20.18〜v20.20：人気No.1実プレイ数連動・2段階規約同意・『決着スクープ画像』・日次解析自動化＆スキル統合）**: ①ロビー人気No.1バッジを Worker SQLite DO集計（50試合閾値まで『ぐらぐらバランスタワー』優先）と自動連動、②2段階スマート規約同意と公式X/YouTube導線を設置、③3構図×全6モード『決着スクープ画像』モーダル実装（Test 25/26）、④日次Umami+Worker解析収集 `scripts/fetch_daily_analytics.mjs` を毎朝3:00巡回へ統合（Test 27・120 PASS）、長大チャット自動引継規約策定＋`Design Dictionary` ゲーム特化厳選統合済。
