@@ -107,6 +107,13 @@ import { PausableTimers } from './game_core.js';
 import { playTitleLogoIntro, pauseTitleLogoAnim } from './logo_anim.js';
 import { loadRecords, recordMatchOutcome, getLobbyRecordLabel } from './records_store.js';
 import {
+  getEquippedTitleId,
+  setEquippedTitleId,
+  getTitleBadgeText,
+  evaluateAndUnlockTitles,
+  getTitlesCatalog
+} from './titles_store.js';
+import {
   initAnalytics,
   trackAnalyticsEvent,
   bucketDurationSec,
@@ -1529,10 +1536,17 @@ function updateToyboxWaitingRoomUI() {
   }
   const p1Disp = formatPlayerDisplayName(userNames.p1, t('プレイヤー1', 'Player 1'));
   if (p1Lbl) p1Lbl.textContent = t(`${userNames.p1}（タップでつつく！）`, `${p1Disp} (Tap to poke!)`);
+  const p1TitleEl = document.getElementById('toybox-p1-title');
+  if (p1TitleEl) {
+    const myTitleTxt = getTitleBadgeText(getEquippedTitleId());
+    p1TitleEl.textContent = myTitleTxt;
+    p1TitleEl.classList.toggle('hidden', !myTitleTxt);
+  }
 
   const p2Actor = document.getElementById('toybox-p2-actor');
   const p2Img = document.getElementById('toybox-p2-img');
   const p2Lbl = document.getElementById('toybox-p2-label');
+  const p2TitleEl = document.getElementById('toybox-p2-title');
   if (p2p?.isOnline() && p2p.remoteFighter) {
     p2Actor?.classList.remove('is-waiting');
     applyFighterPreview(p2p.remoteFighter, p2Img);
@@ -1541,10 +1555,19 @@ function updateToyboxWaitingRoomUI() {
         ? t(`${p2p.remotePlayerName}（？シルエット保護中）`, `${p2p.remotePlayerName} (Protected "?")`)
         : `${p2p.remotePlayerName} (${p2p.remoteFighter.title})`;
     }
+    if (p2TitleEl) {
+      const rTitleTxt = p2p.remoteFighter.isSilhouetteMasked ? '' : getTitleBadgeText(p2p.remoteTitleId);
+      p2TitleEl.textContent = rTitleTxt;
+      p2TitleEl.classList.toggle('hidden', !rTitleTxt);
+    }
   } else {
     p2Actor?.classList.add('is-waiting');
     if (p2Img) p2Img.src = '/assets/ui/mc_referee.png';
     if (p2Lbl) p2Lbl.textContent = t('友達の合流を待機中...', 'Waiting for a friend...');
+    if (p2TitleEl) {
+      p2TitleEl.textContent = '';
+      p2TitleEl.classList.add('hidden');
+    }
   }
 }
 
@@ -2001,6 +2024,9 @@ const p2p = new P2PRoomManager({
     onlineGuestReady = false;
     document.getElementById('share-modal').classList.add('hidden');
     trackAnalyticsEvent('online_room_action', { action: 'matched', lang: getLang() });
+    const onlineTitleRes = evaluateAndUnlockTitles({ type: 'online_join' });
+    notifyNewTitles(onlineTitleRes.newlyUnlocked);
+    syncTitlesSummaryBadges();
     syncSafeModeUI();
     updateToyboxWaitingRoomUI();
     playSE('confirm_big', 0.85);
@@ -2038,6 +2064,7 @@ const p2p = new P2PRoomManager({
     }
   },
   onRemoteNameChanged: () => {
+    updateToyboxWaitingRoomUI();
     if (document.getElementById('screen-game-prep').classList.contains('active')) {
       renderGamePrepScreen();
     }
@@ -3477,6 +3504,7 @@ function updateLobbyCounts() {
   const cntEl = document.getElementById('lobby-deck-count');
   if (cntEl) cntEl.textContent = String(deck.length);
   syncLobbyRecordBadges();
+  syncTitlesSummaryBadges();
 }
 
 const LOBBY_DOG_HINTS = {
@@ -4094,6 +4122,155 @@ document.getElementById('btn-custom-open-stamps').addEventListener('click', () =
   renderStampEditorScreen();
   showScreen('screen-stamps');
 });
+
+// =========================================================================
+// Phase 1-A: 称号コレクション（モーダル・装備・オンライン同期・解放トースト）
+// =========================================================================
+let activeTitleCategory = 'all';
+
+function syncTitlesSummaryBadges() {
+  const cat = getTitlesCatalog('all');
+  const ratio = `${cat.unlockedCount} / ${cat.totalCount}`;
+  const miniEl = document.getElementById('customize-titles-count');
+  if (miniEl) miniEl.textContent = ratio;
+  const modalBadge = document.getElementById('titles-progress-badge');
+  if (modalBadge) modalBadge.textContent = ratio;
+  if (typeof p2p !== 'undefined' && p2p) {
+    p2p.myTitleId = cat.equippedId || '';
+  }
+}
+
+function notifyNewTitles(newlyUnlocked) {
+  if (!Array.isArray(newlyUnlocked) || newlyUnlocked.length === 0) return;
+  syncTitlesSummaryBadges();
+  const first = newlyUnlocked[0];
+  const label = getTitleBadgeText(first.id);
+  const msg = newlyUnlocked.length === 1
+    ? t(`🏆 新称号解放！「${label}」`, `🏆 Title Unlocked! "${label}"`)
+    : t(`🏆 新称号を${newlyUnlocked.length}個解放！「${label}」ほか`, `🏆 ${newlyUnlocked.length} Titles Unlocked! "${label}" & more`);
+  setTimeout(() => showShareToast(msg), 350);
+}
+
+function renderTitlesModal() {
+  const cat = getTitlesCatalog(activeTitleCategory);
+  const ratio = `${cat.unlockedCount} / ${cat.totalCount}`;
+  const modalBadge = document.getElementById('titles-progress-badge');
+  if (modalBadge) modalBadge.textContent = ratio;
+  const miniEl = document.getElementById('customize-titles-count');
+  if (miniEl) miniEl.textContent = ratio;
+
+  const eqNameEl = document.getElementById('titles-equipped-name');
+  if (eqNameEl) eqNameEl.textContent = cat.equippedLabel || t('なし（表示しない）', 'None (Hidden)');
+  const uneqBtn = document.getElementById('btn-unequip-title');
+  if (uneqBtn) uneqBtn.disabled = !cat.equippedId;
+
+  document.querySelectorAll('.titles-cat-tab').forEach((btn) => {
+    btn.classList.toggle('is-selected', btn.dataset.titleCat === activeTitleCategory);
+  });
+
+  const grid = document.getElementById('titles-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  for (const item of cat.items) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'title-card';
+    if (item.equipped) card.classList.add('is-equipped');
+    if (!item.unlocked) {
+      card.classList.add('is-locked');
+      card.disabled = true;
+    }
+
+    const top = document.createElement('div');
+    top.className = 'title-card-top';
+    const iconEl = document.createElement('span');
+    iconEl.className = 'title-card-icon';
+    iconEl.textContent = item.unlocked ? item.icon : '🔒';
+    const stateEl = document.createElement('span');
+    stateEl.className = 'title-card-state';
+    stateEl.textContent = item.equipped
+      ? t('装備中', 'Equipped')
+      : (item.unlocked ? t('解放済', 'Unlocked') : t('未解放', 'Locked'));
+    top.appendChild(iconEl);
+    top.appendChild(stateEl);
+
+    const nameEl = document.createElement('strong');
+    nameEl.className = 'title-card-name';
+    nameEl.textContent = item.name;
+
+    const condEl = document.createElement('small');
+    condEl.className = 'title-card-cond';
+    condEl.textContent = item.cond;
+
+    card.appendChild(top);
+    card.appendChild(nameEl);
+    card.appendChild(condEl);
+
+    if (item.unlocked) {
+      card.addEventListener('click', () => {
+        const nextId = item.equipped ? '' : item.id;
+        setEquippedTitleId(nextId);
+        if (p2p) p2p.sendPlayerTitle(nextId);
+        syncTitlesSummaryBadges();
+        updateToyboxWaitingRoomUI();
+        renderTitlesModal();
+        playSE('confirm_big', 0.65);
+        showShareToast(
+          nextId
+            ? t(`肩書きを「${getTitleBadgeText(nextId)}」に装備しました！`, `Equipped title: "${getTitleBadgeText(nextId)}"`)
+            : t('肩書きを外しました', 'Title removed')
+        );
+      });
+    }
+
+    grid.appendChild(card);
+  }
+}
+
+function openTitlesModal() {
+  const modal = document.getElementById('titles-modal');
+  if (!modal) return;
+  applyDomTranslations(modal);
+  renderTitlesModal();
+  modal.classList.remove('hidden');
+  resetModalScroll(modal);
+}
+
+function closeTitlesModal() {
+  document.getElementById('titles-modal')?.classList.add('hidden');
+}
+
+document.getElementById('btn-custom-open-titles')?.addEventListener('click', () => {
+  closeCustomizeModal();
+  openTitlesModal();
+});
+document.getElementById('btn-online-open-titles')?.addEventListener('click', () => {
+  openTitlesModal();
+});
+document.getElementById('btn-close-titles-modal')?.addEventListener('click', closeTitlesModal);
+document.getElementById('titles-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'titles-modal') closeTitlesModal();
+});
+document.getElementById('btn-unequip-title')?.addEventListener('click', () => {
+  setEquippedTitleId('');
+  if (p2p) p2p.sendPlayerTitle('');
+  syncTitlesSummaryBadges();
+  updateToyboxWaitingRoomUI();
+  renderTitlesModal();
+  playSE('cursor', 0.6);
+  showShareToast(t('肩書きを外しました', 'Title removed'));
+});
+document.querySelectorAll('.titles-cat-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeTitleCategory = tab.dataset.titleCat || 'all';
+    playSE('cursor', 0.5);
+    renderTitlesModal();
+  });
+});
+
+evaluateAndUnlockTitles({ type: 'sync_records', records: loadRecords() });
+syncTitlesSummaryBadges();
 
 document.getElementById('btn-stamps-back').addEventListener('click', () => {
   updateLobbyCounts();
@@ -7914,7 +8091,9 @@ async function saveCutoutFighterToDeck(forceAsNew = false) {
       fighter_type: String(created.spType || created.type || 'balance').toLowerCase(),
       lang: getLang()
     });
-    if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1);
+    if (p2p.isOnline()) p2p.sendFighter(getP1Fighter(), userNames.p1, getEquippedTitleId());
+    const cutoutTitleRes = evaluateAndUnlockTitles({ type: 'cutout_save' });
+    notifyNewTitles(cutoutTitleRes.newlyUnlocked);
     updateLobbyCounts();
     showScreen(returnScreenFromCutout);
     if (returnScreenFromCutout === 'screen-game-prep') renderGamePrepScreen();
@@ -8025,7 +8204,7 @@ function renderShareModalContent() {
 
   const ogpImg = document.querySelector('#share-modal .share-ogp-preview img');
   if (ogpImg) {
-    const wantSrc = isEn() ? '/ogp_en.jpg?v=1' : '/ogp.jpg?v=30';
+    const wantSrc = isEn() ? '/ogp_en.jpg?v=2' : '/ogp.jpg?v=30';
     if (!ogpImg.getAttribute('src')?.includes(wantSrc)) ogpImg.setAttribute('src', wantSrc);
   }
 
@@ -8939,6 +9118,19 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         stackCount: lastFinishedSummary?.stackCount || 0,
         wallsPassed: lastFinishedSummary?.wallsPassed || 0
       });
+      const titleUnlockRes = evaluateAndUnlockTitles({
+        type: 'match_finish',
+        stageMode,
+        didWin: finalWin,
+        durationSec: matchDurationSec,
+        maxKmh: lastFinishedSummary?.maxKmh || 0,
+        stackCount: lastFinishedSummary?.stackCount || 0,
+        wallsPassed: lastFinishedSummary?.wallsPassed || 0,
+        gpWon: Boolean(gpIsFinalStage && finalWin),
+        isOnline: Boolean(isOnline),
+        records: recRes.records
+      });
+      notifyNewTitles(titleUnlockRes.newlyUnlocked);
       trackAnalyticsEvent('match_finish', {
         game: stageMode,
         mode: matchModeTag,
@@ -9271,9 +9463,16 @@ async function refreshResultCollagePreview() {
   loadingEl?.classList.remove('hidden');
   try {
     const mod = await loadResultCollageModule();
+    const myWonCollage = Boolean(lastFinishedSummary?.didWin);
+    const isOnlineCollage = Boolean(p2p?.isOnline());
+    const winTitleId = myWonCollage
+      ? getEquippedTitleId()
+      : (isOnlineCollage ? (p2p?.remoteTitleId || '') : '');
+    const winnerTitleBadge = winTitleId ? getTitleBadgeText(winTitleId) : '';
     const res = await mod.renderResultCollage(
       {
         ...lastFinishedSummary,
+        winnerTitleBadge,
         p1AvatarImg: lastFinishedSummary?.p1AvatarImg ?? null,
         p2AvatarImg: lastFinishedSummary?.p2AvatarImg ?? null
       },
@@ -9333,6 +9532,7 @@ document.getElementById('btn-collage-download')?.addEventListener('click', async
   const mod = await loadResultCollageModule();
   const ok = mod.triggerCollageDownload(currentCollageBlob, activeCollageTemplate, lastFinishedSummary.stageMode || 'ohajiki');
   trackAnalyticsEvent('result_share', { action: `collage_save_${activeCollageTemplate}`, game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
   if (ok) {
     showShareToast(t('決着スクープ画像を保存しました！SNSやLINEでシェアしよう！', 'Match scoop image saved! Share it with friends!'));
   }
@@ -9343,6 +9543,7 @@ document.getElementById('btn-collage-share')?.addEventListener('click', async ()
   if (!currentCollageBlob) await refreshResultCollagePreview();
   const mod = await loadResultCollageModule();
   trackAnalyticsEvent('result_share', { action: `collage_share_${activeCollageTemplate}`, game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
   const res = await mod.shareOrDownloadCollage(currentCollageBlob, lastFinishedSummary, activeCollageTemplate);
   if (res.ok && res.mode === 'download') {
     showShareToast(t('決着スクープ画像を保存しました！そのまま添付して送れます！', 'Image saved! Ready to send to friends!'));
@@ -9355,6 +9556,7 @@ document.getElementById('btn-collage-x-post')?.addEventListener('click', async (
   const mod = await loadResultCollageModule();
   mod.triggerCollageDownload(currentCollageBlob, activeCollageTemplate, lastFinishedSummary.stageMode || 'ohajiki');
   trackAnalyticsEvent('result_share', { action: `collage_x_${activeCollageTemplate}`, game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
   window.open(mod.buildCollageXPostUrl(lastFinishedSummary, getLang()), '_blank', 'noopener');
   showShareToast(t('画像を保存しました！開いたX投稿画面に添付してポストしよう！', 'Image saved! Attach it to your X post!'));
 });
@@ -10032,6 +10234,7 @@ window.addEventListener('blur', () => {
     // Androidハードウェア「戻る」ボタン対応（モーダル閉じる → バトル中は設定ポーズ → サブ画面はロビーへ）
     CapApp.addListener('backButton', ({ canGoBack }) => {
       const openModalCloseIds = [
+        ['titles-modal', 'btn-close-titles-modal'],
         ['result-collage-modal', 'btn-close-result-collage'],
         ['terms-consent-modal', 'btn-close-terms-consent'],
         ['quit-match-confirm-modal', 'btn-confirm-quit-no'],

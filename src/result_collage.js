@@ -818,6 +818,10 @@ function extractMatchContext(summary = {}, variantIdx = 0) {
     };
   }
 
+  const rawWinnerTitleBadge = !winFighter?.isSilhouetteMasked && typeof summary.winnerTitleBadge === 'string'
+    ? summary.winnerTitleBadge.trim().slice(0, 28)
+    : '';
+
   return {
     en,
     stageMode,
@@ -826,6 +830,7 @@ function extractMatchContext(summary = {}, variantIdx = 0) {
     losePlayer,
     winTitle,
     loseTitle,
+    winnerTitleBadge: rawWinnerTitleBadge,
     winQuip,
     loseQuip,
     winScore,
@@ -1198,7 +1203,10 @@ async function renderTemplateNews(ctx, W, H, mc, winTrim, loseHurtTrim) {
   ic.fillStyle = '#ffffff';
   ic.font = `900 23px ${KAKU_GOTHIC}`;
   ic.textAlign = 'left';
-  ic.fillText(s.kickerText, 236, 52, 880);
+  const kickerWithTitle = mc.winnerTitleBadge
+    ? `${s.kickerText}  ｜ ${mc.winnerTitleBadge}`
+    : s.kickerText;
+  ic.fillText(kickerWithTitle, 236, 52, 880);
 
   // 極太角ゴシック長体・斜体袋文字メイン大見出し
   ic.save();
@@ -1422,6 +1430,18 @@ async function renderTemplatePodium(ctx, W, H, mc, winNormTrim, loseHurtTrim) {
   ctx.strokeText(mc.winTitle, 0, 42, 195);
   ctx.fillStyle = '#ffffff';
   ctx.fillText(mc.winTitle, 0, 42, 195);
+  if (mc.winnerTitleBadge) {
+    ctx.beginPath();
+    ctx.roundRect(-96, 59, 192, 24, 12);
+    ctx.fillStyle = '#1c103b';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffe047';
+    ctx.stroke();
+    ctx.font = `900 13px ${POP_ROUND}`;
+    ctx.fillStyle = '#ffe047';
+    ctx.fillText(mc.winnerTitleBadge, 0, 71, 178);
+  }
   ctx.restore();
 
   // 勝者：直立立ち絵は両手バンザイ、全力アクションポーズはそのまま赤いクッション上に堂々仁王立ち
@@ -1910,6 +1930,25 @@ async function renderTemplateVariety(ctx, W, H, mc, winAtkTrim, loseHurtTrim) {
   ctx.textBaseline = 'middle';
   ctx.fillText(s.tvStampBadge, 0, 0, 224);
   ctx.restore();
+
+  if (mc.winnerTitleBadge) {
+    ctx.save();
+    ctx.translate(1062, 546);
+    ctx.rotate(0.03);
+    ctx.beginPath();
+    ctx.roundRect(-144, -19, 288, 38, 19);
+    ctx.fillStyle = '#1c103b';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#ffe047';
+    ctx.stroke();
+    ctx.font = `900 16px ${POP_ROUND}`;
+    ctx.fillStyle = '#ffe047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(mc.winnerTitleBadge, 0, 0, 264);
+    ctx.restore();
+  }
 
   const tx = W / 2, ty = 606;
   ctx.font = `900 52px ${POP_ROUND}`;

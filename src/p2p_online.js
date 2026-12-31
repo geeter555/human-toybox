@@ -15,6 +15,11 @@ function cleanName(name, fallback = 'ゲスト') {
   return s || fallback;
 }
 
+function cleanTitleId(id) {
+  const s = String(id || '').trim();
+  return /^[a-z0-9_]{3,28}$/.test(s) ? s : '';
+}
+
 function makeClientId() {
   try {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -132,6 +137,8 @@ export class P2PRoomManager {
     this.remoteFingerprint = '';
     this.remotePlayerName = 'ゲスト2P';
     this.myPlayerName = 'プレイヤー1';
+    this.myTitleId = '';
+    this.remoteTitleId = '';
     this.gameEventHandler = null;
     this.joinRetryTimer = null;
     this.heartbeatTimer = null;
@@ -180,6 +187,7 @@ export class P2PRoomManager {
     this.remotePeerId = '';
     this.remoteFingerprint = '';
     this.remotePlayerName = 'ゲスト2P';
+    this.remoteTitleId = '';
     this.reconnectAttempts = 0;
     if (!silent) {
       this.cb.onStatus(t(
@@ -224,13 +232,21 @@ export class P2PRoomManager {
         msg.playerName,
         this.role === 'host' ? t('ゲスト2P', 'Guest 2P') : t('ホスト1P', 'Host 1P')
       );
+      if (typeof msg.titleId === 'string') {
+        this.remoteTitleId = cleanTitleId(msg.titleId);
+      }
       const decoded = await deserializeFighter(msg.fighter);
       if (!this.isTransportOpen()) return;
       this.remoteFighter = decoded;
       this.cb.onRemoteFighter?.(this.remoteFighter, this.remotePlayerName);
     } else if (msg.type === 'update_name') {
-      this.remotePlayerName = cleanName(msg.playerName, this.remotePlayerName);
-      this.cb.onRemoteNameChanged?.(this.remotePlayerName);
+      if (typeof msg.playerName === 'string' && msg.playerName.trim()) {
+        this.remotePlayerName = cleanName(msg.playerName, this.remotePlayerName);
+      }
+      if (typeof msg.titleId === 'string') {
+        this.remoteTitleId = cleanTitleId(msg.titleId);
+      }
+      this.cb.onRemoteNameChanged?.(this.remotePlayerName, this.remoteTitleId);
     } else if (msg.type === 'lobby_poke') {
       this.cb.onRemotePoke?.(msg.text || '', msg.icon || '🔥');
     } else if (msg.type === 'sync_lobby_state') {
@@ -564,17 +580,24 @@ export class P2PRoomManager {
     }
   }
 
-  sendPlayerName(newName) {
+  sendPlayerName(newName, titleId = undefined) {
     this.myPlayerName = cleanName(newName, 'プレイヤー');
-    this.sendRaw({ type: 'update_name', playerName: this.myPlayerName });
+    if (titleId !== undefined) this.myTitleId = cleanTitleId(titleId);
+    this.sendRaw({ type: 'update_name', playerName: this.myPlayerName, titleId: this.myTitleId });
+  }
+
+  sendPlayerTitle(titleId) {
+    this.myTitleId = cleanTitleId(titleId);
+    this.sendRaw({ type: 'update_name', playerName: this.myPlayerName, titleId: this.myTitleId });
   }
 
   sendLobbyPoke(text, icon = '🔥') {
     this.sendRaw({ type: 'lobby_poke', text: String(text || '').slice(0, 14), icon });
   }
 
-  sendFighter(f, myName = null) {
+  sendFighter(f, myName = null, myTitleId = undefined) {
     if (myName) this.myPlayerName = cleanName(myName, this.myPlayerName);
+    if (myTitleId !== undefined) this.myTitleId = cleanTitleId(myTitleId);
     if (f) this.myFighterCache = f;
     if (!this.isTransportOpen() || !f) return;
     const rawImg = getFighterDrawable(f, false) || f.img || f.canvas;
@@ -592,6 +615,7 @@ export class P2PRoomManager {
     this.sendRaw({
       type: 'hello_fighter',
       playerName: this.myPlayerName,
+      titleId: this.myTitleId,
       fighter: {
         id: f.id,
         title: f.title,

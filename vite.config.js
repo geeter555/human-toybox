@@ -47,7 +47,7 @@ function generateStaticEnglishEntryPlugin() {
         name: 'HUMAN TOYBOX',
         alternateName: ['HUMAN TOYBOX', 'Human Toybox', 'ヒューマントイボックス'],
         url: 'https://human-toybox.pages.dev/en/',
-        image: 'https://human-toybox.pages.dev/ogp_en.jpg?v=1',
+        image: 'https://human-toybox.pages.dev/ogp_en.jpg?v=2',
         description: 'Turn any full-body pose photo into a physics party fighter in 2 seconds! 5 chaotic minigames — Solo CPU & Online 4-Digit Rooms, free in your browser with no download or sign-up.',
         inLanguage: ['en', 'ja'],
         genre: ['Party Game', 'Physics Action', 'Casual Game'],
@@ -78,12 +78,12 @@ function generateStaticEnglishEntryPlugin() {
         .replace(/<meta property="og:url" content="[^"]*" \/>/, '<meta property="og:url" content="https://human-toybox.pages.dev/en/" />')
         .replace(/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${enTitle}" />`)
         .replace(/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${enOgDesc}" />`)
-        .replace(/<meta property="og:image" content="[^"]*" \/>/, '<meta property="og:image" content="https://human-toybox.pages.dev/ogp_en.jpg?v=1" />')
-        .replace(/<meta property="og:image:secure_url" content="[^"]*" \/>/, '<meta property="og:image:secure_url" content="https://human-toybox.pages.dev/ogp_en.jpg?v=1" />')
+        .replace(/<meta property="og:image" content="[^"]*" \/>/, '<meta property="og:image" content="https://human-toybox.pages.dev/ogp_en.jpg?v=2" />')
+        .replace(/<meta property="og:image:secure_url" content="[^"]*" \/>/, '<meta property="og:image:secure_url" content="https://human-toybox.pages.dev/ogp_en.jpg?v=2" />')
         .replace(/<meta property="og:image:alt" content="[^"]*" \/>/, '<meta property="og:image:alt" content="HUMAN TOYBOX — Cutout Photo Physics Party! 5 Physics Minigames" />')
         .replace(/<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${enTitle}" />`)
         .replace(/<meta name="twitter:description" content="[^"]*" \/>/, `<meta name="twitter:description" content="${enOgDesc}" />`)
-        .replace(/<meta name="twitter:image" content="[^"]*" \/>/, '<meta name="twitter:image" content="https://human-toybox.pages.dev/ogp_en.jpg?v=1" />')
+        .replace(/<meta name="twitter:image" content="[^"]*" \/>/, '<meta name="twitter:image" content="https://human-toybox.pages.dev/ogp_en.jpg?v=2" />')
         .replace(/<meta name="twitter:image:alt" content="[^"]*" \/>/, '<meta name="twitter:image:alt" content="HUMAN TOYBOX — Cutout Photo Physics Party!" />')
         .replace('<link rel="canonical" href="https://human-toybox.pages.dev/" />', '<link rel="canonical" href="https://human-toybox.pages.dev/en/" />')
         .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, `<script type="application/ld+json">\n${enJsonLd}\n  </script>`)

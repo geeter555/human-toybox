@@ -2318,3 +2318,278 @@ body.in-battle-mode .settings-sns-bar {
   text-align: center;
   line-height: 1.35;
 }
+
+/* =========================================================================
+   Phase 1-A 称号コレクションモーダル・オンライン待機室フラット肩書きバッジ
+   ========================================================================= */
+#titles-modal { z-index: 108; }
+
+.badge-titles {
+  background: linear-gradient(180deg, #ffe95c 0%, #f59e0b 100%);
+  color: #1c103b !important;
+}
+.customize-titles-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.titles-mini-count {
+  font-family: var(--font-num);
+  font-size: 0.76rem;
+  background: #1c103b;
+  color: #ffe047;
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.toybox-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.toybox-titles-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.toybox-titles-btn .gi-icon {
+  width: 14px;
+  height: 14px;
+}
+.toybox-title-chip {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1c103b;
+  color: #ffe047;
+  border: 1.5px solid #ffffff;
+  font-family: var(--font-ui-body);
+  font-size: clamp(0.60rem, 2.1vw, 0.68rem);
+  font-weight: 800;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titles-modal-card {
+  max-width: 680px;
+  width: min(95vw, 680px);
+  max-height: min(90dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.titles-modal-head {
+  align-items: center;
+  gap: 8px;
+}
+.titles-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.titles-head-left strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: clamp(0.82rem, 3.2vw, 1.04rem);
+  white-space: nowrap;
+}
+.titles-head-left .gi-icon {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+}
+.titles-progress-badge {
+  font-family: var(--font-num);
+  font-size: clamp(0.70rem, 2.4vw, 0.80rem);
+  background: #1c103b;
+  color: #ffe047;
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.titles-equipped-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(180deg, #fffdf0 0%, #fff0bd 100%);
+  border: 3px solid #1c103b;
+  border-radius: 16px;
+  padding: 9px 12px;
+}
+.titles-equipped-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.titles-equipped-info small {
+  font-size: clamp(0.64rem, 2.2vw, 0.72rem);
+  font-weight: 800;
+  color: #4b3a6e;
+  line-height: 1.25;
+}
+.titles-equipped-info strong {
+  font-size: clamp(0.84rem, 2.9vw, 0.98rem);
+  font-weight: 900;
+  color: #1c103b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.titles-unequip-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 0.76rem;
+}
+
+.titles-cat-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.titles-cat-tab {
+  font-family: var(--font-ui-body);
+  font-weight: 800;
+  font-size: clamp(0.68rem, 2.4vw, 0.80rem);
+  color: #1c103b;
+  background: #ffffff;
+  border: 2.5px solid #1c103b;
+  border-radius: 999px;
+  padding: 6px 4px;
+  min-height: 34px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #1c103b;
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+.titles-cat-tab.is-selected {
+  background: linear-gradient(180deg, #fff36b 0%, #ff9d00 100%);
+  box-shadow: 0 3px 0 #1c103b, 0 0 0 2px #ff2a6d;
+}
+.titles-cat-tab:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1c103b;
+}
+
+.titles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 160px;
+  padding: 5px 7px 10px 5px;
+  -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 600px) {
+  .titles-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 350px) {
+  .titles-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.title-card {
+  position: relative;
+  text-align: left;
+  font-family: var(--font-ui-body);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 3px solid #1c103b;
+  background: #ffffff;
+  color: #1c103b;
+  box-shadow: 0 4px 0 #1c103b;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+.title-card:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #1c103b;
+}
+.title-card.is-equipped {
+  background: linear-gradient(180deg, #fff5a3 0%, #ffd24c 100%);
+  box-shadow: 0 4px 0 #1c103b, 0 0 0 2.5px #ff2a6d;
+}
+.title-card.is-locked {
+  background: #eef2f7;
+  border-color: #64748b;
+  color: #475569;
+  box-shadow: none;
+  cursor: default;
+}
+.title-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.title-card-icon {
+  font-size: 1.08rem;
+  line-height: 1;
+}
+.title-card-state {
+  font-size: 0.60rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1.5px solid #1c103b;
+  background: #1c103b;
+  color: #ffe047;
+  white-space: nowrap;
+}
+.title-card.is-locked .title-card-state {
+  background: #cbd5e1;
+  border-color: #64748b;
+  color: #334155;
+}
+.title-card-name {
+  font-size: clamp(0.76rem, 2.5vw, 0.86rem);
+  font-weight: 900;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.title-card-cond {
+  font-size: clamp(0.62rem, 2.1vw, 0.69rem);
+  font-weight: 700;
+  color: #4b3a6e;
+  line-height: 1.3;
+}
+.title-card.is-locked .title-card-cond {
+  color: #475569;
+}
+
+@media (max-height: 440px) {
+  .titles-modal-card {
+    max-height: 92dvh;
+    gap: 7px;
+    padding: 12px 14px;
+  }
+  .titles-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

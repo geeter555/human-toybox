@@ -1060,6 +1060,85 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 28) Phase 1-A 称号コレクション（18種・XSSホワイトリスト・待機室/スクープ反映）＆英語OGP最新化検証
+// -------------------------------------------------------------------------
+{
+  const titlesStore = await import('../src/titles_store.js');
+  const p2pSrc = fs.readFileSync(path.join(ROOT, 'src', 'p2p_online.js'), 'utf8');
+  const collageSrc = fs.readFileSync(path.join(ROOT, 'src', 'result_collage.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+
+  // 単体検証（モックlocalStorage注入）
+  const mem = new Map();
+  const prevLs = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k)
+  };
+  let storeOk = false;
+  try {
+    const initial = titlesStore.getTitlesCatalog('all', 'ja');
+    const badEq = titlesStore.setEquippedTitleId('<script>alert(1)</script>');
+    const badId = titlesStore.isValidTitleId('__proto__') || titlesStore.isValidTitleId('unknown_title');
+    const u1 = titlesStore.evaluateAndUnlockTitles({ type: 'cutout_save' });
+    const u2 = titlesStore.evaluateAndUnlockTitles({ type: 'collage_share' });
+    const u3 = titlesStore.evaluateAndUnlockTitles({
+      type: 'match_finish',
+      stageMode: 'ohajiki',
+      didWin: true,
+      durationSec: 8.5,
+      maxKmh: 120,
+      isOnline: true,
+      records: { totalMatches: 1, totalWins: 1, bestStreak: 1, ohajikiBestKmh: 120 }
+    });
+    const eqRes = titlesStore.setEquippedTitleId('ohajiki_cannon');
+    const badgeJa = titlesStore.getTitleBadgeText('ohajiki_cannon', 'ja');
+    const badgeEn = titlesStore.getTitleBadgeText('ohajiki_cannon', 'en');
+    const after = titlesStore.getTitlesCatalog('all', 'ja');
+
+    storeOk =
+      titlesStore.TITLE_DEFS.length === 18 &&
+      initial.unlockedCount === 1 &&
+      initial.equippedId === 'rookie_toy' &&
+      badEq.ok === false &&
+      badId === false &&
+      u1.newlyUnlocked.some((d) => d.id === 'creator_debut') &&
+      u2.newlyUnlocked.some((d) => d.id === 'scoop_reporter') &&
+      u3.newlyUnlocked.some((d) => d.id === 'ohajiki_cannon') &&
+      u3.newlyUnlocked.some((d) => d.id === 'lightning_finish') &&
+      u3.newlyUnlocked.some((d) => d.id === 'online_host_star') &&
+      eqRes.ok === true &&
+      badgeJa.includes('人間大砲') &&
+      badgeEn.includes('Human Cannonball') &&
+      after.unlockedCount >= 7;
+  } finally {
+    if (prevLs === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLs;
+  }
+
+  const wiringOk =
+    indexHtml.includes('id="titles-modal"') &&
+    indexHtml.includes('id="btn-custom-open-titles"') &&
+    indexHtml.includes('id="toybox-p1-title"') &&
+    indexHtml.includes('id="toybox-p2-title"') &&
+    p2pSrc.includes('sendPlayerTitle') &&
+    p2pSrc.includes('remoteTitleId') &&
+    collageSrc.includes('winnerTitleBadge') &&
+    mainJs.includes('evaluateAndUnlockTitles') &&
+    viteCfg.includes('ogp_en.jpg?v=2') &&
+    mainJs.includes("'/ogp_en.jpg?v=2'");
+
+  check(
+    'Phase 1-A 称号コレクション(18種・XSSホワイトリスト・待機室/決着スクープ3構図反映)＆英語OGP(?v=2)整合完備',
+    storeOk && wiringOk,
+    `store=${storeOk}, wiring=${wiringOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
