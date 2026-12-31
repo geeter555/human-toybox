@@ -868,10 +868,16 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     workerSrc.includes('BLOCKED_SCANNER_UA_RE') &&
     workerSrc.includes("status: 429");
 
+  // 5) KNOWLEDGE_BASE 肥大化永久防止ガード（42KB以下＝read_file 1回読込サイズ維持 ＆ HISTORY_ARCHIVE 分離保管）
+  const kbPath = path.join(ROOT, 'docs', 'KNOWLEDGE_BASE.md');
+  const archivePath = path.join(ROOT, 'docs', 'HISTORY_ARCHIVE.md');
+  const kbBytes = fs.existsSync(kbPath) ? fs.statSync(kbPath).size : Infinity;
+  const kbCompactedOk = kbBytes > 5000 && kbBytes <= 42000 && fs.existsSync(archivePath);
+
   check(
-    'Cloudflareセキュリティ強化（Pages _headers厳格CSP[unsafe-inline/evalゼロ]/HSTS/埋め込み禁止・Worker入口Origin/WAF/IP制限・本番?relay漏洩遮断）完備',
-    pagesHeadersOk && noInlineJsOk && relayOverrideGuardOk && workerHardenedOk,
-    `headers=${pagesHeadersOk}, noInlineJs=${noInlineJsOk}, relayGuard=${relayOverrideGuardOk}, workerHardened=${workerHardenedOk}`
+    'Cloudflareセキュリティ強化（Pages _headers厳格CSP[unsafe-inline/evalゼロ]/HSTS/埋め込み禁止・Worker入口Origin/WAF/IP制限・本番?relay漏洩遮断）＆台帳42KB上限維持完備',
+    pagesHeadersOk && noInlineJsOk && relayOverrideGuardOk && workerHardenedOk && kbCompactedOk,
+    `headers=${pagesHeadersOk}, noInlineJs=${noInlineJsOk}, relayGuard=${relayOverrideGuardOk}, workerHardened=${workerHardenedOk}, kbCompacted=${kbCompactedOk}(${kbBytes}B)`
   );
 }
 
