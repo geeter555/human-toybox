@@ -16,6 +16,7 @@
     "test:assets": "node scripts/test_assets_and_docs.mjs",
     "test:all": "node scripts/test_ohajiki_invariants.mjs && node scripts/test_tower_invariants.mjs && node scripts/test_ragdoll_invariants.mjs && node scripts/test_wallhole_findclone_invariants.mjs && node scripts/test_assets_and_docs.mjs",
     "verify:deploy": "node scripts/verify_deploy.mjs",
+    "analytics:daily": "node scripts/fetch_daily_analytics.mjs",
     "cutout:rembg": "node scripts/rembg_cutout.mjs",
     "preview": "vite preview",
     "backup": "node scripts/backup.mjs",

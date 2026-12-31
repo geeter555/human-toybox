@@ -6,6 +6,7 @@ dist/
 
 # Local visual comparison preview (downloaded fonts & prototype images)
 preview_rich/
+reports/analytics/
 
 # Logs & Environment
 *.log

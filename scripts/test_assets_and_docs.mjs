@@ -1014,6 +1014,52 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 27) 日次アクセス解析自動収集スクリプト（Share URL非露出・ファネル計算・横長PV適期判定・gitignore保護）検証
+// -------------------------------------------------------------------------
+{
+  const analyticsScriptPath = path.join(ROOT, 'scripts', 'fetch_daily_analytics.mjs');
+  const gitignoreSrc = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
+  const scriptSrc = fs.existsSync(analyticsScriptPath) ? fs.readFileSync(analyticsScriptPath, 'utf8') : '';
+  const { parseEnvLocal, resolveUmamiShareEndpoints, computeFunnelAndDiagnostics } = await import('./fetch_daily_analytics.mjs');
+
+  const parsedEnv = parseEnvLocal('# comment\nUMAMI_READONLY_SHARE_URL="https://cloud.umami.is/share/TEST1234"\nOTHER=1\n');
+  const ep = resolveUmamiShareEndpoints('https://cloud.umami.is/analytics/us/share/TEST1234');
+  const diagEarly = computeFunnelAndDiagnostics({
+    stats24h: { visitors: 20, visits: 20, pageviews: 25, bounces: 2, totaltime: 600 },
+    stats7d: { visitors: 40, visits: 40, pageviews: 55, bounces: 4, totaltime: 1200 },
+    stats30d: { visitors: 40 },
+    events24h: { title_view: 20, lobby_enter: 5, match_start: 10, match_finish: 9, cutout_open: 4, cutout_save: 3, result_share: 2 },
+    events7d: { title_view: 40, lobby_enter: 12, match_start: 24, match_finish: 22 },
+    popular: { totalPlays: 12, minThreshold: 50, thresholdReached: false, topGame: 'bridge', counts: { bridge: 8, ohajiki: 4 } }
+  });
+  const diagPvReady = computeFunnelAndDiagnostics({
+    stats30d: { visitors: 180 },
+    popular: { totalPlays: 55, minThreshold: 50, thresholdReached: true, topGame: 'ohajiki' }
+  });
+
+  const noSecretInTrackedCode =
+    !scriptSrc.includes('UC931rQIh5N1yNsR') &&
+    !scriptSrc.includes('geeter555') &&
+    gitignoreSrc.includes('.env.local') &&
+    gitignoreSrc.includes('reports/analytics/');
+
+  const mathOk =
+    parsedEnv.UMAMI_READONLY_SHARE_URL === 'https://cloud.umami.is/share/TEST1234' &&
+    ep.apiBase === 'https://cloud.umami.is/analytics/us/api' &&
+    ep.slug === 'TEST1234' &&
+    diagEarly.window24h.rates.matchFinishRatePct === 90 &&
+    diagEarly.window24h.rates.cutoutSaveRatePct === 75 &&
+    diagEarly.pvTimingSignal.ready === false &&
+    diagPvReady.pvTimingSignal.ready === true;
+
+  check(
+    '日次アクセス解析収集スクリプト（.env.local分離・Share URL非露出・ファネル転換率＆横長PV適期自動判定）完備',
+    fs.existsSync(analyticsScriptPath) && noSecretInTrackedCode && mathOk,
+    `exists=${fs.existsSync(analyticsScriptPath)}, noSecret=${noSecretInTrackedCode}, math=${mathOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

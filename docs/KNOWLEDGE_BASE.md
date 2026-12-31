@@ -70,7 +70,7 @@
 | K-20 | コールドスタート保護 | 初回プリセット生成完了前に準備画面・試合開始へ進むと `undefined.stats` 例外 | `renderGamePrepScreen()` と `startModeOrGP()` 双方で `!f1 \|\| !f2` を安全ガードし1×1透過SVG待機（K-27統合・Test 21監視） |
 | K-21 | おはじきターン＆多段＆BANK | ①重複タイマー等でターン飛び（**ラウンド切替は自爆含め常に「負けた側 `seq.fallenLabel` 先攻」が確定仕様**）、②低速カスり多段ヒット、③軌道予測と実物理のズレ | ①同一R内は `enterTurn()`＋`turnSeqId`＋22pxキャンセル＋420msタッチ分離、次Rは `seq.fallenLabel` 先攻固定（Test 35）、②1撃目デッドゾーン＆2撃目 `relSpd>=4.5`+320ms、③ピンボールBANK再加速・壁破壊・穴落下2バウンド予測を実物理と1:1同期（Test 36/37） |
 | K-22 | Web Audio BGM＆SE二重鳴り | ①全7曲PCM常駐で約159MB RAM消費、②HTML `<audio>`→Web Audio途中切替で冒頭「ブツッ」音、③`attachSpringButtons` と `click` 側の `playSE` 二重発火 | ①シームレスループキャッシュはLRU上限3曲＋`!bgmPausedByBackground` 確認、②Web Audio単独起動＋準備画面先読み＋25msフェード（途中乗っ取り禁止・Test 16）、③独自SEボタンは `SELF_SE_BTN_IDS` 登録 |
-| K-24 | 2層解析とWorkers枠分離 | オンライン対戦と同じWorkers無料枠（10万req/日）で解析収集するとバズ時に両方止まる | 全体PVは Cloudflare Web Analytics、ゲーム内10ファネルは Umami Cloud Free（`data-domains="human-toybox.pages.dev"`・PII物理遮断・localhost抑止）へ完全分離（Test 19） |
+| K-24 | 2層解析と日次自動収集 | ①Workers無料枠で全PV収集するとバズ時停止、②Umami v3共有APIは `x-umami-share-token` 単体だと `401` | ①全体PVは Cloudflare Web Analytics、10ファネルは Umami Cloud（PII遮断・localhost抑止・Test 19）へ分離、②日次収集 `scripts/fetch_daily_analytics.mjs` は `.env.local` の `UMAMI_READONLY_SHARE_URL`（Git非露出）＋`x-umami-share-context` Base64併用で一括取得（Test 27） |
 | K-25 | 実機WebGL動画自動生成 | ①コイントス直列ロック未完走だと物理停止、②FFmpeg `amix` 既定 `normalize=1` で音量 `1/N` 減衰 | ①仮想クロックで約280step自然完走させ `pixiHost.getOutputCanvas()` 取得、②FFmpegは `amix=...:normalize=0,alimiter=limit=0.95` 指定 |
 | K-26 | 日英i18n＆静的 `/en/` SEO | ①日本語正規表現から全角句読点 `）。` 漏れ、②`.has-ctx-help > h3` 右余白不足・横画面スタンプ金枠被り、③`/en/` の `meta refresh` はGoogleインデックス除外リスク | ①正規表現に `\u3000-\u303f\uff00-\uffef` 包含＆動的文言 `t(ja,en)` 徹底、②見出し右余白確保＆横画面スタンプ `2×2` 化、③`vite.config.js` ビルド時にインラインJS無しの完全静的英語版 `dist/en/index.html`（`data-force-lang="en"`）を自動生成（K-27解決・Test 22） |
 | K-28 | Cloudflare厳格CSP＆Worker防御＆裏ID非露出 | ①Pages既定はHSTS/CSP/`X-Frame-Options`/`Permissions-Policy` 未返却＆PixiJS v8が `new Function` を4箇所使用、②Worker `/ws` の `Origin` 未検証で外部タダ乗り・DoS可能、③本番 `?relay=` 上書きで実写キャラ外部送信リスク、④旧 `geeter555yon.workers.dev` で裏ID露出 | ①`import 'pixi.js/unsafe-eval'`＋全HTMLインライン実行JS/`on*=` ゼロ化（`privacy_lang.js` 分離）により `public/_headers` で `unsafe-inline`/`unsafe-eval` ゼロの厳格CSP・HSTS・`X-Frame-Options:DENY`・`Permissions-Policy:camera=(self)` 配信、②Worker入口（DO起動前）で `Origin` ホワイトリスト（Pages＋`html-classic.itch.zone`/`html.itch.zone`）・機密パス/スキャナUA `403`・同一IP接続レート制限 `429` 実装、③`?relay=` は `localhost` 限定、④通信先を `geeteru-games.workers.dev` へ統一し公開資産への `geeter555` 混入をTest 23で永久禁止 |
@@ -85,7 +85,7 @@
 
 ## 3. 解決済み・現行到達点スナップショット（v20.19 / Ver.1.0 基準）
 
-- **自動回帰テスト**: **119 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 26）
+- **自動回帰テスト**: **120 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 27）
 - **基盤・パフォーマンス・SEO・セキュリティ（完了済）**:
   - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 301.1 kB・`share-collage` / `guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、PNG量子化＆BGM 7曲112kbps最適化＆シームレスWeb Audioループ済、CSS 5モジュール分割（`src/styles/01..05_*.css`・`!important` 76%削減済）。
   - **モード構成＆人気No.1実プレイ数自動連動**: 同端末オフライン2Pおよび旧4コマ機能は完全廃止・整理済。「**1人プレイ（CPU戦）**」＋「**オンライン対戦（4桁ルーム・Cloudflare Workers + SQLite DO `wss://human-toybox-relay.geeteru-games.workers.dev/ws`・待機0 GB-s・ホスト専権）**」の2本柱構成。ロビーの **`🔰 迷ったらコレ！（人気No.1）`** バッジは Worker SQLite DO集計＋1時間エッジキャッシュ（`GET /stats/popular` / `POST /stats/play`）と自動連動（通算50試合到達までは初期値 `GAME 02 ぐらぐらバランスタワー` 優先、以後1位種目へ自動追従）。
@@ -105,6 +105,8 @@
 
 ## 4. 次期チェック・進化用バックログ（夜間巡回・今後の開発優先領域）
 
+0. **夜間・日次アクセス解析＆グロース診断レポート（毎朝3:00最優先マスト報告）**:
+   - 毎晩 `node scripts/fetch_daily_analytics.mjs --record`（`.env.local` の閲覧専用URL＋Worker `/stats/popular`、履歴は `.gitignore` 済 `reports/analytics/daily_snapshots.jsonl`）を実行し、必ず **①確認時点のデータ状況サマリ（24h/7d/前日比・流入元・10ファネル・種目人気）**、**②データ状況からの状況整理と見解（3層切り分け・クローラー分離・離脱摩擦特定）**、**③次取るべきアクション（UI導線改善・SNSショート切り口・横長PV制作適期到達通知）** の3点を朝レポート冒頭で報告する。
 1. **大型アップデート第1弾＆Step 2〜3展開（ユーザー確定構想）**:
    - ① **1人プレイ継続・やり込み3軸（ユーザー採用確定）**：(1) **「称号コレクション」**（条件達成で称号解放→待機室・シェア画像肩書き設定）、(2) **H-1グランプリ段位認定＆裏ボス乱入→カオスモード解放**、(3) **決着スクープ記念館（マイアルバム）**。
    - ② **新ゲーム・追加ルール＆商用展開**：目玉候補「**顔面福笑い**」（MediaPipe FaceLandmarker 目・眉・鼻・口自動切抜＋目隠し/揺れ/妨害＋AI採点＆シェアカード）、**カオスモード**＆**各ゲーム追加ステージ／追加ルール**（おはじきステージテーマ選択等）、商用リッチ素材刷新、複数人勝ち抜き乱入ルーム・レート戦検討、Capacitor 7 アプリ＆Steam有料完全版展開。
