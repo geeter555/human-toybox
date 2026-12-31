@@ -10,7 +10,7 @@
 - ビルド・描画・物理: Vite 6 + Vanilla JS (ES Modules), PixiJS v8 (`pixi.js/unsafe-eval` CSP対応), Matter.js, Planck.js, GSAP, `lottie_light.js`
 - ローカルAI（外部API課金0円）: `@mediapipe/tasks-vision`（人物セグメント＋3段ハイブリッド478点顔検出）, `@tensorflow/tfjs`（軽量MobileNetV2純バイナリNSFWブロック）, `@imgly/background-removal`（CDNフォールバック）
 - 通信・解析・音声: Workers+DO WebSocket（PeerJS遅延フォールバック）, Cloudflare Web Analytics + Umami Cloud Free（Cookieレス・PII遮断）, VOICEVOX / `msedge-tts` (`scripts/prepare_voices.mjs`)
-- 開発起動: `npm run dev` / 全回帰テスト: `npm run test:all` / 本番ビルド（全117テスト込み）: `npm run build`
+- 開発起動: `npm run dev` / 全回帰テスト: `npm run test:all` / 本番ビルド（全120テスト込み）: `npm run build`
 - 本番デプロイ検証: `npm run verify:deploy`（Cloudflare Pages ビルド成功＆実URL配信ハッシュ・SWスタンプ一致を自動検証）
 - 開発用AI素材透過バッチ: `npm run cutout:rembg -- <入力画像またはフォルダ> <出力先> [--trim]`（独立Python 3.11 `rembg` 環境＋透過率自動検証）
 
@@ -48,6 +48,7 @@
 16. **推測禁止・1次根拠＆2手3手先思考ルール**：仕様や挙動を推測で進めず、必ず実コード・数式・DOM実測・本番ヘッダー実測で裏付けてから実装し、波及先（英語i18n・ガイド図解・CSP・回帰テスト期待値）を一括整合させること。
 17. **人間工学操作性＆操作図解ガイド同期ルール**：スマホ片手操作とPC（マウス／キーボード公平条件）の自然さを検証し、操作変更時は `src/guide_data.js` および `src/guide_ctrl_diagrams.js`（3デバイスSVG図解）も同時更新すること。
 18. **全層セキュリティ・プライバシー＆裏アカウント非露出ルール**：`public/_headers` の厳格CSP（`script-src` への `'unsafe-inline'` / `'unsafe-eval'` 追加禁止・HTML内インライン実行JS禁止）・HSTS・`X-Frame-Options: DENY`・カメラ権限保護、Worker入口の `Origin` ホワイトリスト／機密パス遮断／レート制限、本番 `?relay=` 外部誘導遮断を維持し、フロント配信資産や公開設定にシークレットや裏アカウントID（`geeter555` 等）を一切露出させないこと。
+19. **長大チャットの自律引き継ぎ＆自動アーカイブ連携ルール**：1チャットの履歴が長くなったと判断した時点（コンテキスト要約 `<CONTEXT_SUMMARY>` 発生後や約15往復超の区切りで次のタスクへ入る際）は、①まず新知見・進捗を `docs/KNOWLEDGE_BASE.md`（および `docs/ROADMAP.md`）へ差分マージ保存し、②ユーザーに **「次のチャットに移して対応します」** と一言伝えたうえで、③ `ConversationService/CreateConversation`（同一 `projectId`・引き継ぎ要約＋最新依頼を付与）で新規チャットを自動作成してリンクを提示し、④旧チャットには `tags: ["handed-off"]`（またはタイトル先頭 `[引継済]`）を付けて毎朝3:00の `scripts/cleanup_old_nightly_chats.mjs` で自動アーカイブさせること（ピン・スター付き会話は永久保護）。
 
 ## 今後の展望（次期開発ロードマップ・未着手バックログ）
 - **現在進行中（Step 2）**: Web無料公開・SNS（`@geeteru_games`）＆15秒ショート動画拡散・Cookieレス解析ファネル分析・早期収益化導線準備。

@@ -8,21 +8,22 @@
  *    - ピン留め（pinned）またはスター（starred）付き
  *    - タイトル／サマリーが夜間自動巡回・旧朝10時レポート等に該当せず、かつ直近7日以内に更新された通常開発チャット
  * 3. 以下に該当する完了済み（IDLE）会話を自動で archived: true にし、左サイドバーを常にスッキリ保つ：
- *    - 夜間自動巡回・朝10時レポート系の完了済みチャット（タイトル/サマリーが Nightly QA / 夜間QA / 朝10時レポート 等）
+ *    - 新チャットへ引き継ぎ完了済みの旧チャット（タイトル先頭 `[引継済]` または `handed-off` タグ付き）
+ *    - 夜間自動巡回・朝レポート系の完了済みチャット（タイトル/サマリーが Nightly QA / 夜間QA / 夜間定期作業 等）
  *    - 7日以上更新がなく、ピン・スターも付いていない未使用の不要会話
  */
 
 const LS_ADDR = process.env.ANTIGRAVITY_LS_ADDRESS || 'localhost:5387';
 const CSRF = process.env.ANTIGRAVITY_CSRF_TOKEN || '';
 const SELF_ID = process.env.ANTIGRAVITY_CONVERSATION_ID || '';
-const MAIN_DEV_CONVO_ID = '62d6bdc0-052c-43e1-9261-3e6f671052a9';
 const DRY_RUN = process.argv.includes('--dry-run');
 const STALE_DAYS = 7;
 
 const NIGHTLY_PATTERNS = [
   /nightly\s*qa/i,
   /human\s*toybox.*nightly/i,
-  /夜間(品質保証|qa|巡回|バランス)/i,
+  /夜間(品質保証|qa|巡回|バランス|定期作業)/i,
+  /日次アクセス解析.*夜間/i,
   /朝10時レポート/i,
   /balance\s*(verification|audit)/i
 ];
@@ -77,21 +78,31 @@ async function main() {
     const updateMs = conv?.state?.updateTime ? Date.parse(conv.state.updateTime) : nowMs;
     const ageMs = Math.max(0, nowMs - (Number.isFinite(updateMs) ? updateMs : nowMs));
 
-    // 安全保護：自分自身・メイン開発会話・実行中・ピン/スター付きは絶対に触らない
-    if (!id || id === SELF_ID || id === MAIN_DEV_CONVO_ID || runState !== 'RUN_STATE_IDLE' || pinned || starred) {
+    const tags = [
+      ...(Array.isArray(conv?.annotations?.tags) ? conv.annotations.tags : []),
+      ...(Array.isArray(conv?.metadata?.tags) ? conv.metadata.tags : [])
+    ];
+
+    // 安全保護：自分自身・実行中・ピン/スター付きは絶対に触らない
+    if (!id || id === SELF_ID || runState !== 'RUN_STATE_IDLE' || pinned || starred) {
       skippedCount++;
       continue;
     }
 
+    const isHandedOff = /^\[引継済\]/.test(title) || tags.includes('handed-off');
     const isNightly = NIGHTLY_PATTERNS.some((re) => re.test(title));
     const isStaleUnused = ageMs >= staleThresholdMs;
 
-    if (!isNightly && !isStaleUnused) {
+    if (!isHandedOff && !isNightly && !isStaleUnused) {
       skippedCount++;
       continue;
     }
 
-    const reason = isNightly ? '完了済み夜間QA/レポート' : `${STALE_DAYS}日以上未使用`;
+    const reason = isHandedOff
+      ? '新チャットへ引き継ぎ済み'
+      : isNightly
+        ? '完了済み夜間QA/レポート'
+        : `${STALE_DAYS}日以上未使用`;
     if (DRY_RUN) {
       console.log(`[cleanup_chats][DRY-RUN] archive target: ${id} (${reason}) | ${title}`);
       archivedCount++;
