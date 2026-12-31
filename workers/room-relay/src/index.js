@@ -2,7 +2,8 @@
 // HUMAN TOYBOX — Cloudflare Workers + SQLite Durable Object Room Relay
 // ・Workers Free Plan（0円枠）完全対応：SQLite DO + WebSocket Hibernation API
 // ・無通信ハートビート（ping/pong）は AutoResponse により DO を起動せず消費 0 GB-s
-// ・1ルーム2名ロック / 同一clientId瞬断復帰 / 2MB上限 / レート制限 / 既存5種目プロトコル100%互換
+// ・入口防御（WAF相当）：機密パス探索遮断 / スキャナUA遮断 / Originホワイトリスト / IP接続レート制限
+// ・1ルーム2名ロック / 同一clientId瞬断復帰 / 2MB上限 / メッセージレート制限 / 5種目100%互換
 // =========================================================================
 
 import { DurableObject } from 'cloudflare:workers';
@@ -22,41 +23,154 @@ const GUEST_ONLY_RELAY_TYPES = new Set(['guest_ready']);
 const RATE_WINDOW_MS = 1000;
 const RATE_MAX_MSGS = 45;
 
-function corsHeaders(extra = {}) {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+// Worker入口（DO起動前）の同一IP WebSocket接続試行レート制限（4桁ルーム総当たりスキャン＆枠枯渇防止）
+// 企業Wi-Fi・学校・配信イベント等の同一IP同時接続（数名〜十数名）は余裕で通しつつボット連打を遮断
+const IP_UPGRADE_WINDOW_MS = 10000;
+const IP_UPGRADE_MAX_ATTEMPTS = 25;
+const ipUpgradeBuckets = new Map();
+
+const SENSITIVE_SCAN_RE = /(?:\/\.env|\/\.git|\/wp-login\.php|\/xmlrpc\.php|\/phpinfo|\/admin|\/ops)/i;
+const BLOCKED_SCANNER_UA_RE = /(?:sqlmap|nikto|masscan|nuclei|zgrab|dirbuster|gobuster)/i;
+
+/**
+ * WebSocket / CORS 接続を許可する正規オリジン判定（外部サイトのタダ乗り・CSWSH・枠消費を遮断）
+ */
+export function isAllowedRelayOrigin(origin, env = null) {
+  if (!origin || typeof origin !== 'string') return false;
+  const norm = origin.trim().replace(/\/+$/, '');
+  if (norm === 'https://human-toybox.pages.dev') return true;
+  if (/^https:\/\/[a-z0-9-]+\.human-toybox\.pages\.dev$/i.test(norm)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(norm)) return true;
+  if (norm === 'capacitor://localhost' || norm === 'ionic://localhost') return true;
+
+  const extra = env && typeof env.EXTRA_ALLOWED_ORIGINS === 'string' ? env.EXTRA_ALLOWED_ORIGINS : '';
+  if (extra) {
+    const allowedExtra = extra
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    if (allowedExtra.includes(norm)) return true;
+  }
+  return false;
+}
+
+export function isBlockedScannerRequest(request, pathname = '') {
+  if (pathname && SENSITIVE_SCAN_RE.test(pathname)) return true;
+  const ua = (request.headers.get('User-Agent') || '').trim();
+  if (!ua || BLOCKED_SCANNER_UA_RE.test(ua)) return true;
+  return false;
+}
+
+function checkIpUpgradeRateLimit(ip) {
+  const key = ip || 'unknown';
+  const now = Date.now();
+  if (ipUpgradeBuckets.size > 2000) {
+    for (const [k, v] of ipUpgradeBuckets.entries()) {
+      if (now - v.start > IP_UPGRADE_WINDOW_MS) ipUpgradeBuckets.delete(k);
+    }
+  }
+  let bucket = ipUpgradeBuckets.get(key);
+  if (!bucket || now - bucket.start > IP_UPGRADE_WINDOW_MS) {
+    bucket = { start: now, count: 0 };
+    ipUpgradeBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  return bucket.count <= IP_UPGRADE_MAX_ATTEMPTS;
+}
+
+function securityAndCorsHeaders(request, env, extra = {}) {
+  const origin = request.headers.get('Origin') || '';
+  const headers = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    Vary: 'Origin',
     ...extra
   };
+  if (origin && isAllowedRelayOrigin(origin, env)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type';
+  }
+  return headers;
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders() });
+
+    // 1) 機密パス探索（/.env, /.git, /wp-login.php 等）および空UA・既知スキャナをDO起動前に即遮断
+    if (isBlockedScannerRequest(request, url.pathname)) {
+      return new Response('Forbidden', {
+        status: 403,
+        headers: securityAndCorsHeaders(request, env)
+      });
     }
+
+    if (request.method === 'OPTIONS') {
+      const origin = request.headers.get('Origin') || '';
+      if (!isAllowedRelayOrigin(origin, env)) {
+        return new Response('Forbidden origin', {
+          status: 403,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
+      return new Response(null, { status: 204, headers: securityAndCorsHeaders(request, env) });
+    }
+
     if (url.pathname === '/health') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method Not Allowed', {
+          status: 405,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
       return new Response(
         JSON.stringify({ ok: true, service: 'human-toybox-relay', protocol: 1 }),
-        { status: 200, headers: corsHeaders({ 'Content-Type': 'application/json' }) }
+        { status: 200, headers: securityAndCorsHeaders(request, env, { 'Content-Type': 'application/json' }) }
       );
     }
+
     if (url.pathname === '/ws') {
+      const origin = request.headers.get('Origin') || '';
+      if (!isAllowedRelayOrigin(origin, env)) {
+        return new Response('Forbidden origin', {
+          status: 403,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
       const upgrade = (request.headers.get('Upgrade') || '').toLowerCase();
       if (upgrade !== 'websocket') {
-        return new Response('Expected WebSocket upgrade', { status: 426, headers: corsHeaders() });
+        return new Response('Expected WebSocket upgrade', {
+          status: 426,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
+      const clientIp = request.headers.get('CF-Connecting-IP') || 'local';
+      if (!checkIpUpgradeRateLimit(clientIp)) {
+        return new Response('Too Many Requests', {
+          status: 429,
+          headers: securityAndCorsHeaders(request, env, { 'Retry-After': '10' })
+        });
       }
       const room = (url.searchParams.get('room') || '').replace(/[^0-9]/g, '').slice(0, 4);
       if (room.length !== 4) {
-        return new Response('Invalid 4-digit room code', { status: 400, headers: corsHeaders() });
+        return new Response('Invalid 4-digit room code', {
+          status: 400,
+          headers: securityAndCorsHeaders(request, env)
+        });
       }
       const id = env.ROOMS.idFromName(`room-${room}`);
       const stub = env.ROOMS.get(id);
       return stub.fetch(request);
     }
-    return new Response('HUMAN TOYBOX Relay Worker', { status: 200, headers: corsHeaders() });
+
+    // 未知パスはすべて 404 で最小応答（不要な表面積を公開しない）
+    return new Response('Not Found', {
+      status: 404,
+      headers: securityAndCorsHeaders(request, env)
+    });
   }
 };
 

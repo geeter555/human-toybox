@@ -19,6 +19,10 @@ function detectInitialLang() {
       if (window.__HTB_FORCE_LANG__ === 'en' || window.__HTB_FORCE_LANG__ === 'ja') {
         return window.__HTB_FORCE_LANG__;
       }
+      if (typeof document !== 'undefined') {
+        const forced = document.body?.dataset?.forceLang;
+        if (forced === 'en' || forced === 'ja') return forced;
+      }
       const p = window.location?.pathname || '';
       if (p === '/en' || p.startsWith('/en/')) return 'en';
     }

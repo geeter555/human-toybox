@@ -24,26 +24,57 @@ function makeClientId() {
 }
 
 /**
- * Cloudflare Workers + Durable Objects WebSocket中継URLを解決
- * 優先順: URL ?relay=ws(s)://... ＞ 環境変数 VITE_RELAY_WS_URL ＞ localStorage ＞ 本番既定URL
+ * ローカル開発・自動E2E検証環境（localhost / 127.0.0.1）でのみカスタム中継URL上書きを許可
+ * 本番ドメイン上で悪意ある `?relay=wss://attacker.example/ws` 罠リンクを踏まされた際の
+ * 実写切り抜きキャラ画像・プレイヤー名の外部漏洩を物理遮断する
  */
-export function resolveRelayWsUrl() {
+export function isCustomRelayOverrideAllowed(loc = (typeof window !== 'undefined' ? window.location : null)) {
+  if (!loc || !loc.hostname) return false;
+  const host = String(loc.hostname).toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
+function isValidWsUrl(candidate) {
+  if (!candidate || typeof candidate !== 'string' || !/^wss?:\/\//i.test(candidate)) return false;
   try {
-    if (typeof window !== 'undefined' && window.location?.search) {
-      const q = new URLSearchParams(window.location.search).get('relay');
-      if (q && /^wss?:\/\//i.test(q)) return q;
-    }
-  } catch (_) {}
+    const u = new URL(candidate);
+    return u.protocol === 'ws:' || u.protocol === 'wss:';
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Cloudflare Workers + Durable Objects WebSocket中継URLを解決
+ * ・ローカル検証時のみ: URL ?relay=ws(s)://... ＞ 環境変数 VITE_RELAY_WS_URL ＞ localStorage ＞ 本番既定URL
+ * ・本番公開ドメイン時: 環境変数 VITE_RELAY_WS_URL ＞ 本番既定URL（任意外部URLへの誘導を完全遮断）
+ */
+export function resolveRelayWsUrl(locOverride = undefined) {
+  const loc = locOverride !== undefined
+    ? locOverride
+    : (typeof window !== 'undefined' ? window.location : null);
+  const allowCustom = isCustomRelayOverrideAllowed(loc);
+
+  if (allowCustom) {
+    try {
+      if (loc?.search) {
+        const q = new URLSearchParams(loc.search).get('relay');
+        if (isValidWsUrl(q)) return q;
+      }
+    } catch (_) {}
+  }
   try {
     const envUrl = import.meta.env?.VITE_RELAY_WS_URL;
-    if (envUrl && /^wss?:\/\//i.test(envUrl)) return envUrl;
+    if (isValidWsUrl(envUrl)) return envUrl;
   } catch (_) {}
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(RELAY_URL_STORAGE_KEY);
-      if (saved && /^wss?:\/\//i.test(saved)) return saved;
-    }
-  } catch (_) {}
+  if (allowCustom) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(RELAY_URL_STORAGE_KEY);
+        if (isValidWsUrl(saved)) return saved;
+      }
+    } catch (_) {}
+  }
   return DEFAULT_RELAY_WS_URL;
 }
 

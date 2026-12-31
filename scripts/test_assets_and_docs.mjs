@@ -768,9 +768,11 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
 
   const enStaticPluginOk =
     viteCfg.includes('function generateStaticEnglishEntryPlugin()') &&
-    viteCfg.includes('window.__HTB_FORCE_LANG__') &&
+    viteCfg.includes('data-force-lang="en"') &&
+    !viteCfg.includes('<script>window.__HTB_FORCE_LANG__') &&
     viteCfg.includes("path.join(outDir, 'index.html')") &&
     i18nSrc.includes('window.__HTB_FORCE_LANG__') &&
+    i18nSrc.includes('dataset?.forceLang') &&
     i18nSrc.includes("p.startsWith('/en/')") &&
     i18nSrc.includes('export function formatPlayerDisplayName(');
 
@@ -788,6 +790,86 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     'v20.11 /en/リダイレクト無し静的HTML・EN残動的UI翻訳完備・旧4コマデッドコード完全整理',
     enStaticPluginOk && enDynamicPrepDeckOk && fourKomaCleanedOk,
     `enStatic=${enStaticPluginOk}, enDynamic=${enDynamicPrepDeckOk}, fourKomaClean=${fourKomaCleanedOk}`
+  );
+}
+
+// -------------------------------------------------------------------------
+// 23) Cloudflare セキュリティ強化（Pages _headers 厳格CSP/HSTS/埋め込み禁止・Worker入口防御・本番?relay誘導遮断）
+// -------------------------------------------------------------------------
+{
+  const headersPath = path.join(ROOT, 'public', '_headers');
+  const headersSrc = fs.existsSync(headersPath) ? fs.readFileSync(headersPath, 'utf8') : '';
+  const pixiStageSrc = fs.readFileSync(path.join(ROOT, 'src', 'pixi_stage.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const privacyHtml = fs.readFileSync(path.join(ROOT, 'public', 'privacy.html'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(ROOT, 'public', 'sw.js'), 'utf8');
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'workers', 'room-relay', 'src', 'index.js'), 'utf8');
+  const p2pMod = await import('../src/p2p_online.js');
+
+  // 1) Pages _headers（AI-SEC X 外形5項目＋script-src から unsafe-inline / unsafe-eval 完全排除）
+  const cspMatch = headersSrc.match(/Content-Security-Policy:\s*(.+)/);
+  const cspLine = cspMatch ? cspMatch[1] : '';
+  const scriptSrcMatch = cspLine.match(/script-src\s+([^;]+)/);
+  const scriptSrcDir = scriptSrcMatch ? scriptSrcMatch[1] : '';
+  const pagesHeadersOk =
+    headersSrc.includes('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload') &&
+    headersSrc.includes('X-Content-Type-Options: nosniff') &&
+    headersSrc.includes('X-Frame-Options: DENY') &&
+    headersSrc.includes('Permissions-Policy: camera=(self), microphone=(), geolocation=()') &&
+    !headersSrc.includes('Access-Control-Allow-Origin: *') &&
+    cspLine.includes("default-src 'self'") &&
+    cspLine.includes("worker-src 'self' blob:") &&
+    cspLine.includes("frame-ancestors 'none'") &&
+    cspLine.includes("object-src 'none'") &&
+    cspLine.includes("base-uri 'self'") &&
+    cspLine.includes('wss://human-toybox-relay.geeter555yon.workers.dev') &&
+    scriptSrcDir.includes("'wasm-unsafe-eval'") &&
+    !scriptSrcDir.includes("'unsafe-inline'") &&
+    !scriptSrcDir.includes("'unsafe-eval'");
+
+  // 2) PixiJS eval フリー化 ＆ 全HTML インライン実行スクリプト／onclick ゼロ
+  const findInlineExecScripts = (html) => {
+    const tags = html.match(/<script\b[^>]*>/gi) || [];
+    return tags.filter((tag) => !/\bsrc\s*=/i.test(tag) && !/application\/ld\+json/i.test(tag));
+  };
+  const noInlineJsOk =
+    pixiStageSrc.includes("import 'pixi.js/unsafe-eval'") &&
+    fs.existsSync(path.join(ROOT, 'public', 'privacy_lang.js')) &&
+    swSrc.includes("'/privacy_lang.js'") &&
+    findInlineExecScripts(indexHtml).length === 0 &&
+    findInlineExecScripts(privacyHtml).length === 0 &&
+    !/\bon(?:click|load|error|change|submit)\s*=/i.test(indexHtml) &&
+    !/\bon(?:click|load|error|change|submit)\s*=/i.test(privacyHtml);
+
+  // 3) 本番ドメインでの ?relay= 罠リンク誘導遮断 ＆ localhost 開発互換維持
+  const prodBlocked = p2pMod.resolveRelayWsUrl({
+    hostname: 'human-toybox.pages.dev',
+    search: '?relay=wss://attacker.example/ws'
+  }) === p2pMod.DEFAULT_RELAY_WS_URL;
+  const evilSubBlocked = p2pMod.resolveRelayWsUrl({
+    hostname: 'evil.example.com',
+    search: '?relay=wss://attacker.example/ws'
+  }) === p2pMod.DEFAULT_RELAY_WS_URL;
+  const localAllowed = p2pMod.resolveRelayWsUrl({
+    hostname: 'localhost',
+    search: '?relay=ws://127.0.0.1:8791/ws'
+  }) === 'ws://127.0.0.1:8791/ws';
+  const relayOverrideGuardOk = prodBlocked && evilSubBlocked && localAllowed;
+
+  // 4) Worker 入口防御（Originホワイトリスト・機密パス探索遮断・スキャナUA遮断・IP接続レート制限・* CORS廃止）
+  const workerHardenedOk =
+    !workerSrc.includes("'Access-Control-Allow-Origin': '*'") &&
+    workerSrc.includes('export function isAllowedRelayOrigin(') &&
+    workerSrc.includes('export function isBlockedScannerRequest(') &&
+    workerSrc.includes('checkIpUpgradeRateLimit(') &&
+    workerSrc.includes('SENSITIVE_SCAN_RE') &&
+    workerSrc.includes('BLOCKED_SCANNER_UA_RE') &&
+    workerSrc.includes("status: 429");
+
+  check(
+    'Cloudflareセキュリティ強化（Pages _headers厳格CSP[unsafe-inline/evalゼロ]/HSTS/埋め込み禁止・Worker入口Origin/WAF/IP制限・本番?relay漏洩遮断）完備',
+    pagesHeadersOk && noInlineJsOk && relayOverrideGuardOk && workerHardenedOk,
+    `headers=${pagesHeadersOk}, noInlineJs=${noInlineJsOk}, relayGuard=${relayOverrideGuardOk}, workerHardened=${workerHardenedOk}`
   );
 }
 

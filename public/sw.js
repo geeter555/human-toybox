@@ -16,7 +16,8 @@ const CORE_SHELL = [
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
-  '/privacy.html'
+  '/privacy.html',
+  '/privacy_lang.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -81,6 +82,7 @@ self.addEventListener('fetch', (event) => {
   // 画像・音声・JSON・アイコン等の非ハッシュ静的アセットは Network First（スマホPWAでの旧画像滞留を恒久防止！）
   if (
     url.pathname.startsWith('/assets/') ||
+    url.pathname === '/privacy_lang.js' ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.jpg') ||
     url.pathname.endsWith('.webp') ||

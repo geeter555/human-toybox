@@ -1,0 +1,16 @@
+# =========================================================================
+# HUMAN TOYBOX — Cloudflare Pages Security Headers
+# ・AI-SEC X / Mozilla Observatory 基本5項目（HTTPS / HSTS / CSP / MIME保護 / 埋め込み制限）完全網羅
+# ・script-src から 'unsafe-inline' および 'unsafe-eval' を完全排除（WASM実行のみ許可）
+# ・インカメラ撮影（getUserMedia）権限を自オリジンのみへ制限し、クリックジャッキングを二重遮断
+# =========================================================================
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Access-Control-Allow-Origin: https://human-toybox.pages.dev
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://esm.sh https://cloud.umami.is https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://storage.googleapis.com https://esm.sh https://staticimgly.com https://fonts.googleapis.com https://fonts.gstatic.com https://cloud.umami.is https://*.umami.dev https://*.umami.is https://cloudflareinsights.com https://*.cloudflareinsights.com wss://human-toybox-relay.geeter555yon.workers.dev https://human-toybox-relay.geeter555yon.workers.dev wss://*.peerjs.com https://*.peerjs.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests

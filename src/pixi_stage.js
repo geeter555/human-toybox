@@ -20,6 +20,8 @@ import {
   CanvasSource,
   ColorMatrixFilter
 } from 'pixi.js';
+// CSP 厳格化（script-src から 'unsafe-eval' を完全撤去）のため PixiJS 公式 eval フリー同期ポリフィルを有効化
+import 'pixi.js/unsafe-eval';
 
 const IS_BROWSER =
   typeof window !== 'undefined' &&
