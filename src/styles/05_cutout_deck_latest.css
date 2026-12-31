@@ -2222,3 +2222,99 @@ body.in-battle-mode .settings-sns-bar {
   width: 100%;
   min-height: 46px;
 }
+
+/* 5. 決着瞬間1枚シェア画像（3構図切替プレビュー＆ワンタップ保存モーダル #result-collage-modal） */
+#result-collage-modal {
+  z-index: 122;
+}
+.result-collage-card {
+  max-width: 680px;
+  width: min(95vw, 680px);
+}
+.collage-tpl-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 4px 0 10px;
+}
+.collage-tpl-tab {
+  appearance: none;
+  cursor: pointer;
+  font-family: var(--font-ui-body), sans-serif;
+  font-weight: 900;
+  font-size: clamp(0.70rem, 2.7vw, 0.84rem);
+  white-space: nowrap;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 2.5px solid #1c103b;
+  background: #f5f2ff;
+  color: #1c103b;
+  box-shadow: 0 3px 0 #1c103b;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.collage-tpl-tab:hover {
+  background: #fff9db;
+}
+.collage-tpl-tab.is-selected {
+  background: linear-gradient(180deg, #ffe95c 0%, #ffb703 100%);
+  color: #1c103b;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #1c103b;
+}
+.collage-preview-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  border: 3.5px solid #1c103b;
+  background: #1c103b;
+  overflow: hidden;
+  box-shadow: 0 5px 0 #1c103b;
+  margin-bottom: 12px;
+}
+.collage-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.collage-loading-pill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(28, 16, 59, 0.62);
+  color: #ffe047;
+  font-weight: 900;
+  font-size: 0.92rem;
+}
+.collage-loading-pill.hidden {
+  display: none !important;
+}
+.collage-reroll-btn {
+  white-space: nowrap;
+  font-size: clamp(0.68rem, 2.4vw, 0.76rem) !important;
+  padding: 4px 9px !important;
+}
+.collage-action-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.collage-act-btn {
+  width: 100%;
+  min-height: 46px;
+  white-space: nowrap;
+  font-size: clamp(0.72rem, 2.8vw, 0.90rem);
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.collage-x-hint {
+  margin: 7px 0 0;
+  font-size: clamp(0.65rem, 2.3vw, 0.74rem);
+  font-weight: 700;
+  color: #47386b;
+  text-align: center;
+  line-height: 1.35;
+}

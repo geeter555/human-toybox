@@ -135,6 +135,7 @@ export default defineConfig({
           if (norm.includes('/src/game_findclone.js') || norm.includes('/src/pixi_findclone_vfx.js')) return 'game-findclone';
           if (norm.includes('/src/game_bridge.js') || norm.includes('/src/pixi_tower_vfx.js')) return 'game-bridge';
           if (norm.includes('/src/cutout.js') || norm.includes('/src/tower_physics.js')) return 'cutout-core';
+          if (norm.includes('/src/result_collage.js') || norm.includes('/src/result_card.js')) return 'share-collage';
           if (norm.includes('/src/guide_data.js') || norm.includes('/src/guide_ctrl_diagrams.js')) return 'guide-bundle';
         }
       }

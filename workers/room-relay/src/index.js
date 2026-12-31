@@ -7,6 +7,14 @@
 // =========================================================================
 
 import { DurableObject } from 'cloudflare:workers';
+import {
+  POPULAR_GAME_KEYS,
+  DEFAULT_POPULAR_GAME,
+  POPULAR_MIN_TOTAL_PLAYS,
+  computePopularGamePayload
+} from './popular_stats.js';
+
+export { POPULAR_GAME_KEYS, DEFAULT_POPULAR_GAME, POPULAR_MIN_TOTAL_PLAYS, computePopularGamePayload };
 
 const MAX_MSG_BYTES = 2 * 1024 * 1024; // 2 MB（512×512 PNGキャラ＋変顔一括送信を余裕で収容）
 const ALLOWED_RELAY_TYPES = new Set([
@@ -28,6 +36,14 @@ const RATE_MAX_MSGS = 45;
 const IP_UPGRADE_WINDOW_MS = 10000;
 const IP_UPGRADE_MAX_ATTEMPTS = 25;
 const ipUpgradeBuckets = new Map();
+
+// 人気No.1種目集計用の独立IPレート制限（WebSocket接続枠と分離し、ボット連打によるランキング汚染を防止）
+const IP_STATS_WINDOW_MS = 60000;
+const IP_STATS_MAX_REPORTS = 15;
+const ipStatsBuckets = new Map();
+
+const POPULAR_DO_NAME = 'global-popular-stats-v1';
+const POPULAR_EDGE_CACHE_URL = 'https://human-toybox-relay.geeteru-games.workers.dev/__edge_cache/popular_stats_v1';
 
 const SENSITIVE_SCAN_RE = /(?:\/\.env|\/\.git|\/wp-login\.php|\/xmlrpc\.php|\/phpinfo|\/admin|\/ops)/i;
 const BLOCKED_SCANNER_UA_RE = /(?:sqlmap|nikto|masscan|nuclei|zgrab|dirbuster|gobuster)/i;
@@ -79,6 +95,23 @@ function checkIpUpgradeRateLimit(ip) {
   return bucket.count <= IP_UPGRADE_MAX_ATTEMPTS;
 }
 
+function checkIpStatsRateLimit(ip) {
+  const key = ip || 'unknown';
+  const now = Date.now();
+  if (ipStatsBuckets.size > 2000) {
+    for (const [k, v] of ipStatsBuckets.entries()) {
+      if (now - v.start > IP_STATS_WINDOW_MS) ipStatsBuckets.delete(k);
+    }
+  }
+  let bucket = ipStatsBuckets.get(key);
+  if (!bucket || now - bucket.start > IP_STATS_WINDOW_MS) {
+    bucket = { start: now, count: 0 };
+    ipStatsBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  return bucket.count <= IP_STATS_MAX_REPORTS;
+}
+
 function securityAndCorsHeaders(request, env, extra = {}) {
   const origin = request.headers.get('Origin') || '';
   const headers = {
@@ -91,14 +124,14 @@ function securityAndCorsHeaders(request, env, extra = {}) {
   };
   if (origin && isAllowedRelayOrigin(origin, env)) {
     headers['Access-Control-Allow-Origin'] = origin;
-    headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Content-Type';
   }
   return headers;
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // 1) 機密パス探索（/.env, /.git, /wp-login.php 等）および空UA・既知スキャナをDO起動前に即遮断
@@ -131,6 +164,114 @@ export default {
         JSON.stringify({ ok: true, service: 'human-toybox-relay', protocol: 1 }),
         { status: 200, headers: securityAndCorsHeaders(request, env, { 'Content-Type': 'application/json' }) }
       );
+    }
+
+    if (url.pathname === '/stats/popular') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method Not Allowed', {
+          status: 405,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
+      const origin = request.headers.get('Origin') || '';
+      if (origin && !isAllowedRelayOrigin(origin, env)) {
+        return new Response('Forbidden origin', {
+          status: 403,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
+      const cache = typeof caches !== 'undefined' ? caches.default : null;
+      const cacheKey = new Request(POPULAR_EDGE_CACHE_URL, { method: 'GET' });
+      if (cache) {
+        const hit = await cache.match(cacheKey);
+        if (hit) {
+          const bodyText = await hit.text();
+          return new Response(bodyText, {
+            status: 200,
+            headers: securityAndCorsHeaders(request, env, {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+              'X-Popular-Cache': 'HIT'
+            })
+          });
+        }
+      }
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(POPULAR_DO_NAME));
+      const doRes = await stub.fetch(new Request('https://internal/__stats/popular', { method: 'GET' }));
+      const bodyText = await doRes.text();
+      if (cache && doRes.ok) {
+        const toCache = new Response(bodyText, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=3600, s-maxage=3600'
+          }
+        });
+        const putPromise = cache.put(cacheKey, toCache).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
+        else await putPromise;
+      }
+      return new Response(bodyText, {
+        status: 200,
+        headers: securityAndCorsHeaders(request, env, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+          'X-Popular-Cache': 'MISS'
+        })
+      });
+    }
+
+    if (url.pathname === '/stats/play') {
+      if (request.method !== 'POST') {
+        return new Response('Method Not Allowed', {
+          status: 405,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
+      const origin = request.headers.get('Origin') || '';
+      if (!isAllowedRelayOrigin(origin, env)) {
+        return new Response('Forbidden origin', {
+          status: 403,
+          headers: securityAndCorsHeaders(request, env)
+        });
+      }
+      const clientIp = request.headers.get('CF-Connecting-IP') || 'local';
+      if (!checkIpStatsRateLimit(clientIp)) {
+        return new Response('Too Many Requests', {
+          status: 429,
+          headers: securityAndCorsHeaders(request, env, { 'Retry-After': '60' })
+        });
+      }
+      let rawBody = '';
+      try {
+        rawBody = await request.text();
+      } catch (_) {
+        return new Response('Bad Request', { status: 400, headers: securityAndCorsHeaders(request, env) });
+      }
+      if (!rawBody || rawBody.length > 256) {
+        return new Response('Payload Too Large', { status: 400, headers: securityAndCorsHeaders(request, env) });
+      }
+      let parsed = null;
+      try {
+        parsed = JSON.parse(rawBody);
+      } catch (_) {
+        return new Response('Invalid JSON', { status: 400, headers: securityAndCorsHeaders(request, env) });
+      }
+      const game = typeof parsed?.game === 'string' ? parsed.game.trim() : '';
+      if (!POPULAR_GAME_KEYS.includes(game)) {
+        return new Response('Invalid game key', { status: 400, headers: securityAndCorsHeaders(request, env) });
+      }
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(POPULAR_DO_NAME));
+      const doRes = await stub.fetch(new Request('https://internal/__stats/play', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ game })
+      }));
+      const bodyText = await doRes.text();
+      return new Response(bodyText, {
+        status: doRes.status,
+        headers: securityAndCorsHeaders(request, env, { 'Content-Type': 'application/json' })
+      });
     }
 
     if (url.pathname === '/ws') {
@@ -206,8 +347,39 @@ export class RoomRelayDO extends DurableObject {
     } catch (_) {}
   }
 
+  async loadPopularCounts() {
+    if (!this.popularCountsCache) {
+      const stored = await this.ctx.storage.get('popular_counts_v1');
+      this.popularCountsCache = (stored && typeof stored === 'object') ? { ...stored } : {};
+    }
+    return this.popularCountsCache;
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/__stats/popular') {
+      const counts = await this.loadPopularCounts();
+      return new Response(JSON.stringify(computePopularGamePayload(counts)), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (url.pathname === '/__stats/play' && request.method === 'POST') {
+      let body = null;
+      try { body = await request.json(); } catch (_) {}
+      const game = typeof body?.game === 'string' ? body.game : '';
+      if (!POPULAR_GAME_KEYS.includes(game)) {
+        return new Response(JSON.stringify({ ok: false }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+      }
+      const counts = await this.loadPopularCounts();
+      counts[game] = (Number(counts[game]) || 0) + 1;
+      await this.ctx.storage.put('popular_counts_v1', counts);
+      return new Response(JSON.stringify(computePopularGamePayload(counts)), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
     const room = (url.searchParams.get('room') || '').replace(/[^0-9]/g, '').slice(0, 4);
     const role = url.searchParams.get('role') === 'guest' ? 'guest' : 'host';
     const clientId = String(url.searchParams.get('cid') || crypto.randomUUID()).slice(0, 48);

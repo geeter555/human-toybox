@@ -1453,7 +1453,7 @@
             <div class="ko-btn-row">
               <button id="btn-next-gp" class="img-btn btn-gold hidden"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/crown.svg')" aria-hidden="true"></i><span>次の種目へ進む</span></button>
               <button id="btn-rematch" class="img-btn btn-orange"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/swords.svg')" aria-hidden="true"></i><span>もう1回！</span></button>
-              <button id="btn-save-result-card" class="img-btn btn-green"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/trophy.svg')" aria-hidden="true"></i><span>勝敗カード</span></button>
+              <button id="btn-save-result-card" class="img-btn btn-green"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/trophy.svg')" aria-hidden="true"></i><span>シェア画像</span></button>
               <button id="btn-back-prep" class="img-btn btn-blue"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/gear.svg')" aria-hidden="true"></i><span>準備へ</span></button>
             </div>
           </div>
@@ -1993,6 +1993,43 @@
           <button id="btn-terms-consent-cancel" type="button" class="mini-pill">やめる</button>
           <button id="btn-terms-consent-accept" type="button" class="img-btn btn-orange terms-consent-ok-btn"><span>同意して進む</span></button>
         </div>
+      </div>
+    </div>
+
+    <!-- 決着瞬間1枚シェア画像（3構図ワンタップ切替・保存・共有・X投稿）プレビューモーダル (#result-collage-modal) -->
+    <div id="result-collage-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-collage-title">
+      <div class="share-modal-card result-collage-card">
+        <div class="share-modal-head">
+          <strong id="result-collage-title">決着スクープ画像</strong>
+          <div class="modal-head-actions">
+            <button id="btn-collage-reroll" type="button" class="mini-pill collage-reroll-btn">見出し変更 ↻</button>
+            <button id="btn-close-result-collage" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+          </div>
+        </div>
+
+        <div class="collage-tpl-tabs" role="tablist">
+          <button type="button" class="collage-tpl-tab is-selected" data-collage-tpl="news">号外新聞</button>
+          <button type="button" class="collage-tpl-tab" data-collage-tpl="podium">表彰台＆犬神家</button>
+          <button type="button" class="collage-tpl-tab" data-collage-tpl="variety">特番バラエティ</button>
+        </div>
+
+        <div class="collage-preview-stage">
+          <img id="result-collage-preview-img" class="collage-preview-img" alt="決着スクープ画像プレビュー" draggable="false" />
+          <div id="result-collage-loading" class="collage-loading-pill hidden">画像を生成中...</div>
+        </div>
+
+        <div class="collage-action-btns">
+          <button id="btn-collage-download" type="button" class="img-btn btn-green collage-act-btn">
+            <span>画像を保存</span>
+          </button>
+          <button id="btn-collage-share" type="button" class="img-btn btn-orange collage-act-btn">
+            <span>共有・送る</span>
+          </button>
+          <button id="btn-collage-x-post" type="button" class="img-btn btn-blue collage-act-btn">
+            <span>Xでポスト</span>
+          </button>
+        </div>
+        <p class="collage-x-hint">※「Xでポスト」は画像を自動保存してから投稿画面を開きます</p>
       </div>
     </div>
 

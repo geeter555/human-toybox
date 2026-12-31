@@ -959,6 +959,61 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 26) v20.19 決着瞬間1枚シェア画像（3構図×全6モード・シルエット保護・遅延分離）＆ 人気No.1実プレイ数集計（50試合閾値＋1hエッジキャッシュ）検証
+// -------------------------------------------------------------------------
+{
+  const { computePopularGamePayload } = await import('../workers/room-relay/src/popular_stats.js');
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'workers', 'room-relay', 'src', 'index.js'), 'utf8');
+  const collageSrc = fs.readFileSync(path.join(ROOT, 'src', 'result_collage.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const viteCfg = fs.readFileSync(path.join(ROOT, 'vite.config.js'), 'utf8');
+
+  const below50 = computePopularGamePayload({ ohajiki: 42, bridge: 5 });
+  const above50 = computePopularGamePayload({ ohajiki: 32, bridge: 20, ragdoll: 4 });
+  const tieAbove50 = computePopularGamePayload({ ohajiki: 30, bridge: 30 });
+  const sanitized = computePopularGamePayload({ bridge: -10, evil: 99999 });
+  const popularMathOk =
+    below50.topGame === 'bridge' && below50.thresholdReached === false &&
+    above50.topGame === 'ohajiki' && above50.thresholdReached === true &&
+    tieAbove50.topGame === 'bridge' &&
+    sanitized.totalPlays === 0 && sanitized.topGame === 'bridge';
+
+  const workerEndpointsOk =
+    workerSrc.includes("url.pathname === '/stats/popular'") &&
+    workerSrc.includes("url.pathname === '/stats/play'") &&
+    workerSrc.includes('s-maxage=3600') &&
+    workerSrc.includes('checkIpStatsRateLimit(') &&
+    mainJs.includes('fetchPopularLobbyGameFromRelay()') &&
+    mainJs.includes('reportGamePlayForPopularity(stageMode)');
+
+  const bgFilesOk =
+    fs.existsSync(path.join(ROOT, 'public', 'assets', 'share', 'bg_tabloid_newsprint.jpg')) &&
+    fs.existsSync(path.join(ROOT, 'public', 'assets', 'share', 'bg_podium_crater.jpg')) &&
+    fs.existsSync(path.join(ROOT, 'public', 'assets', 'share', 'bg_variety_studio.jpg'));
+
+  const collageEngineOk =
+    collageSrc.includes("export const COLLAGE_TEMPLATES = ['news', 'podium', 'variety']") &&
+    collageSrc.includes("ctx.lineJoin = 'round'") &&
+    collageSrc.includes('ctx.miterLimit = 2') &&
+    collageSrc.includes('!fighter.isSilhouetteMasked && fighter.actionImgs') &&
+    collageSrc.includes("stageMode === 'bridge'") &&
+    collageSrc.includes("stageMode === 'ragdoll'") &&
+    collageSrc.includes("stageMode === 'wallhole'") &&
+    collageSrc.includes("stageMode === 'findclone'") &&
+    collageSrc.includes("stageMode === 'grandprix'") &&
+    indexHtml.includes('id="result-collage-modal"') &&
+    viteCfg.includes("'share-collage'") &&
+    mainJs.includes("import('./result_collage.js')");
+
+  check(
+    'v20.19 決着瞬間1枚シェア画像(3構図×全6種目・シルエット保護・遅延チャンク)＆人気No.1実プレイ数自動連動(50試合閾値+1hエッジキャッシュ)完備',
+    popularMathOk && workerEndpointsOk && bgFilesOk && collageEngineOk,
+    `math=${popularMathOk}, worker=${workerEndpointsOk}, bg=${bgFilesOk}, collage=${collageEngineOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

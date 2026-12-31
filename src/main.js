@@ -66,7 +66,14 @@ import {
   saveStylePrefs
 } from './cutout.js';
 import { loadSavedDeck, saveDeck, exportDeckAsPack, parsePackFileToFighters, MAX_DECK_SIZE } from './deck_store.js';
-import { P2PRoomManager, loadBlockedList, clearBlockedList, resolveRelayWsUrl } from './p2p_online.js';
+import {
+  P2PRoomManager,
+  loadBlockedList,
+  clearBlockedList,
+  resolveRelayWsUrl,
+  DEFAULT_RELAY_HTTP_URL,
+  isCustomRelayOverrideAllowed
+} from './p2p_online.js';
 import {
   drawQrToCanvas,
   buildInviteUrl,
@@ -77,7 +84,6 @@ import {
   isMobileSharePreferred
 } from './share_qr.js';
 import { OhajikiGame, GIMMICK_PRESETS, CHAOS_MODES, SP_SKILL_TYPES, getFighterSpProfile } from './physics_ohajiki.js';
-import { generateAndDownloadResultCard } from './result_card.js';
 import { preloadVictoryLottie, playVictoryLottie, stopVictoryLottie } from './victory_lottie.js';
 import { KumitaisoBridgeGame } from './game_bridge.js';
 import { RagdollBrawlGame, getRagdollSpProfile } from './game_ragdoll.js';
@@ -2947,9 +2953,15 @@ document.getElementById('btn-enter-lobby').addEventListener('click', () => {
   isTitleTransitionPlaying = true;
   ensureBGM();
   updateLobbyCounts();
+  const popTitleJa = GAME_INFO[activePopularLobbyGame]?.title || 'ぐらぐらバランスタワー';
+  const popTitleEn = activePopularLobbyGame === 'ohajiki' ? 'Ohajiki Smash'
+    : activePopularLobbyGame === 'ragdoll' ? 'Slapstick 1v1'
+    : activePopularLobbyGame === 'wallhole' ? 'Panic Obstacle Run'
+    : activePopularLobbyGame === 'findclone' ? 'Clone Hide & Seek'
+    : 'Wobble Tower';
   setLobbyDogSpeech(t(
-    '迷ったら人気No.1の「ぐらぐらバランスタワー」から遊んでみてね！',
-    'Not sure where to start? Try #1 Popular "Wobble Tower" first!'
+    `迷ったら人気No.1の「${popTitleJa}」から遊んでみてね！`,
+    `Not sure where to start? Try #1 Popular "${popTitleEn}" first!`
   ));
 
   const overlay = document.getElementById('title-launch-transition');
@@ -3355,13 +3367,18 @@ function setPlayMode(mode) {
   document.getElementById('multi-subbar').classList.toggle('hidden', mode !== 'multi');
 }
 
-// ロビー「🔰 迷ったらコレ！（人気No.1）」バッジ対象種目（初期値：一番気軽に遊べる『ぐらぐらバランスタワー』、将来の全プレイヤー実プレイ数ランキング連動対応）
+// ロビー「🔰 迷ったらコレ！（人気No.1）」バッジ対象種目
+// ・初期値：一番気軽に遊べる『ぐらぐらバランスタワー（bridge）』
+// ・Cloudflare Workers + SQLite DO（1時間エッジキャッシュ）の全プレイヤー実プレイ数集計と自動連動（50試合到達後に1位種目へ自動追従）
 const DEFAULT_POPULAR_LOBBY_GAME = 'bridge';
+const POPULAR_VALID_GAMES = ['bridge', 'ohajiki', 'ragdoll', 'wallhole', 'findclone'];
+const POPULAR_SESSION_CACHE_KEY = 'htb_popular_top_game_v1';
+const POPULAR_SESSION_TTL_MS = 30 * 60 * 1000;
 let activePopularLobbyGame = DEFAULT_POPULAR_LOBBY_GAME;
+let lastPopularReportAt = 0;
 
 function applyPopularLobbyGameBadge(gameKey = activePopularLobbyGame) {
-  const validKeys = ['ohajiki', 'bridge', 'ragdoll', 'wallhole', 'findclone'];
-  const targetKey = validKeys.includes(gameKey) ? gameKey : DEFAULT_POPULAR_LOBBY_GAME;
+  const targetKey = POPULAR_VALID_GAMES.includes(gameKey) ? gameKey : DEFAULT_POPULAR_LOBBY_GAME;
   activePopularLobbyGame = targetKey;
   let badge = document.getElementById('lobby-popular-badge');
   if (!badge) {
@@ -3377,6 +3394,64 @@ function applyPopularLobbyGameBadge(gameKey = activePopularLobbyGame) {
       card.insertBefore(badge, card.firstChild);
     }
   });
+}
+
+async function fetchPopularLobbyGameFromRelay() {
+  try {
+    const rawCached = sessionStorage.getItem(POPULAR_SESSION_CACHE_KEY);
+    if (rawCached) {
+      const parsed = JSON.parse(rawCached);
+      if (parsed && POPULAR_VALID_GAMES.includes(parsed.topGame) && (Date.now() - Number(parsed.ts || 0) < POPULAR_SESSION_TTL_MS)) {
+        applyPopularLobbyGameBadge(parsed.topGame);
+        return parsed.topGame;
+      }
+    }
+  } catch (_) {}
+
+  // ローカル開発・自動テスト環境では不要な外部通信を行わず初期値（bridge）を維持
+  if (isCustomRelayOverrideAllowed()) return activePopularLobbyGame;
+
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+  try {
+    const res = await fetch(`${DEFAULT_RELAY_HTTP_URL}/stats/popular`, {
+      method: 'GET',
+      mode: 'cors',
+      signal: ctrl?.signal
+    });
+    if (!res.ok) return activePopularLobbyGame;
+    const data = await res.json();
+    if (data && POPULAR_VALID_GAMES.includes(data.topGame)) {
+      applyPopularLobbyGameBadge(data.topGame);
+      try {
+        sessionStorage.setItem(POPULAR_SESSION_CACHE_KEY, JSON.stringify({ topGame: data.topGame, ts: Date.now() }));
+      } catch (_) {}
+      return data.topGame;
+    }
+  } catch (_) {
+    // オフライン・通信エラー時は初期値『ぐらぐらバランスタワー』を安全維持
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  return activePopularLobbyGame;
+}
+
+function reportGamePlayForPopularity(stageMode) {
+  if (!POPULAR_VALID_GAMES.includes(stageMode)) return;
+  if (isCustomRelayOverrideAllowed()) return;
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+  const now = Date.now();
+  if (now - lastPopularReportAt < 10000) return;
+  lastPopularReportAt = now;
+  try {
+    fetch(`${DEFAULT_RELAY_HTTP_URL}/stats/play`, {
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ game: stageMode }),
+      keepalive: true
+    }).catch(() => {});
+  } catch (_) {}
 }
 
 document.getElementById('tab-single').addEventListener('click', () => setPlayMode('single'));
@@ -8642,6 +8717,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     custom_fighter: usesCustomFighter,
     lang: getLang()
   });
+  reportGamePlayForPopularity(stageMode);
 
   const netBridge = isOnline
     ? { role: p2p.role, send: (payload) => p2p.sendGameAction(payload) }
@@ -9153,17 +9229,139 @@ document.querySelectorAll('.cutout-mtab').forEach((btn) => {
   });
 });
 
-document.getElementById('btn-save-result-card').addEventListener('click', async () => {
-  if (!lastFinishedSummary) return;
-  trackAnalyticsEvent('result_share', { action: 'result_card_download', game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
-  const ok = await generateAndDownloadResultCard({
-    ...lastFinishedSummary,
-    p1AvatarImg: lastFinishedSummary?.p1AvatarImg ?? null,
-    p2AvatarImg: lastFinishedSummary?.p2AvatarImg ?? null
-  });
-  if (ok) {
-    showShareToast('勝敗ショット記念画像を保存しました！LINEやXに貼って自慢しよう！');
+// =========================================================
+// 決着瞬間1枚シェア画像（3構図ワンタップ切替・保存・共有・Xポスト）モーダル制御
+// =========================================================
+let resultCollageModPromise = null;
+let activeCollageTemplate = 'news';
+let activeCollageVariant = 0;
+let activeCollageRenderSeq = 0;
+let currentCollageBlob = null;
+const collageSessionCache = new Map();
+
+function loadResultCollageModule() {
+  if (!resultCollageModPromise) {
+    resultCollageModPromise = import('./result_collage.js');
   }
+  return resultCollageModPromise;
+}
+
+function closeResultCollageModal() {
+  document.getElementById('result-collage-modal')?.classList.add('hidden');
+}
+
+async function refreshResultCollagePreview() {
+  if (!lastFinishedSummary) return;
+  const seq = ++activeCollageRenderSeq;
+  const loadingEl = document.getElementById('result-collage-loading');
+  const imgEl = document.getElementById('result-collage-preview-img');
+  document.querySelectorAll('.collage-tpl-tab').forEach((btn) => {
+    btn.classList.toggle('is-selected', btn.dataset.collageTpl === activeCollageTemplate);
+  });
+
+  const cacheKey = `${activeCollageTemplate}:${activeCollageVariant}:${getLang()}`;
+  if (collageSessionCache.has(cacheKey)) {
+    const hit = collageSessionCache.get(cacheKey);
+    currentCollageBlob = hit.blob;
+    if (imgEl) imgEl.src = hit.dataUrl;
+    loadingEl?.classList.add('hidden');
+    return;
+  }
+
+  loadingEl?.classList.remove('hidden');
+  try {
+    const mod = await loadResultCollageModule();
+    const res = await mod.renderResultCollage(
+      {
+        ...lastFinishedSummary,
+        p1AvatarImg: lastFinishedSummary?.p1AvatarImg ?? null,
+        p2AvatarImg: lastFinishedSummary?.p2AvatarImg ?? null
+      },
+      activeCollageTemplate,
+      activeCollageVariant
+    );
+    if (seq !== activeCollageRenderSeq) return;
+    currentCollageBlob = res.blob;
+    if (imgEl && res.dataUrl) imgEl.src = res.dataUrl;
+    collageSessionCache.set(cacheKey, { blob: res.blob, dataUrl: res.dataUrl });
+  } catch (err) {
+    console.warn('[ResultCollagePreview]', err);
+    showShareToast(t('シェア画像の生成に失敗しました', 'Failed to generate share image.'));
+  } finally {
+    if (seq === activeCollageRenderSeq) {
+      loadingEl?.classList.add('hidden');
+    }
+  }
+}
+
+async function openResultCollageModal() {
+  if (!lastFinishedSummary) return;
+  collageSessionCache.clear();
+  currentCollageBlob = null;
+  activeCollageVariant = 0;
+  const modal = document.getElementById('result-collage-modal');
+  if (!modal) return;
+  applyDomTranslations(modal);
+  modal.classList.remove('hidden');
+  await refreshResultCollagePreview();
+}
+
+document.getElementById('btn-save-result-card').addEventListener('click', () => {
+  if (!lastFinishedSummary) return;
+  trackAnalyticsEvent('result_share', { action: 'collage_modal_open', game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
+  openResultCollageModal();
+});
+
+document.querySelectorAll('.collage-tpl-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const nextTpl = tab.dataset.collageTpl || 'news';
+    if (nextTpl === activeCollageTemplate && currentCollageBlob) return;
+    activeCollageTemplate = nextTpl;
+    playSE('cursor', 0.6);
+    refreshResultCollagePreview();
+  });
+});
+
+document.getElementById('btn-collage-reroll')?.addEventListener('click', () => {
+  activeCollageVariant = (activeCollageVariant + 1) % 3;
+  refreshResultCollagePreview();
+});
+
+document.getElementById('btn-collage-download')?.addEventListener('click', async () => {
+  if (!lastFinishedSummary) return;
+  if (!currentCollageBlob) await refreshResultCollagePreview();
+  const mod = await loadResultCollageModule();
+  const ok = mod.triggerCollageDownload(currentCollageBlob, activeCollageTemplate, lastFinishedSummary.stageMode || 'ohajiki');
+  trackAnalyticsEvent('result_share', { action: `collage_save_${activeCollageTemplate}`, game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
+  if (ok) {
+    showShareToast(t('決着スクープ画像を保存しました！SNSやLINEでシェアしよう！', 'Match scoop image saved! Share it with friends!'));
+  }
+});
+
+document.getElementById('btn-collage-share')?.addEventListener('click', async () => {
+  if (!lastFinishedSummary) return;
+  if (!currentCollageBlob) await refreshResultCollagePreview();
+  const mod = await loadResultCollageModule();
+  trackAnalyticsEvent('result_share', { action: `collage_share_${activeCollageTemplate}`, game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
+  const res = await mod.shareOrDownloadCollage(currentCollageBlob, lastFinishedSummary, activeCollageTemplate);
+  if (res.ok && res.mode === 'download') {
+    showShareToast(t('決着スクープ画像を保存しました！そのまま添付して送れます！', 'Image saved! Ready to send to friends!'));
+  }
+});
+
+document.getElementById('btn-collage-x-post')?.addEventListener('click', async () => {
+  if (!lastFinishedSummary) return;
+  if (!currentCollageBlob) await refreshResultCollagePreview();
+  const mod = await loadResultCollageModule();
+  mod.triggerCollageDownload(currentCollageBlob, activeCollageTemplate, lastFinishedSummary.stageMode || 'ohajiki');
+  trackAnalyticsEvent('result_share', { action: `collage_x_${activeCollageTemplate}`, game: lastFinishedSummary?.stageMode || selectedGame, lang: getLang() });
+  window.open(mod.buildCollageXPostUrl(lastFinishedSummary, getLang()), '_blank', 'noopener');
+  showShareToast(t('画像を保存しました！開いたX投稿画面に添付してポストしよう！', 'Image saved! Attach it to your X post!'));
+});
+
+document.getElementById('btn-close-result-collage')?.addEventListener('click', closeResultCollageModal);
+document.getElementById('result-collage-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'result-collage-modal') closeResultCollageModal();
 });
 
 document.getElementById('btn-ohajiki-sp').addEventListener('click', () => {
@@ -9681,6 +9879,7 @@ window.addEventListener('blur', () => {
   // Step 1-B: 初期表示から確定言語をDOMへ即時適用（英語環境で日本語がチラつかない）
   applyDomTranslations();
   applyPopularLobbyGameBadge(activePopularLobbyGame);
+  fetchPopularLobbyGameFromRelay();
 
   // Step 2: Cookieレス・アクセス解析初期化＆初回タイトル到達計測
   initAnalytics();
@@ -9833,6 +10032,7 @@ window.addEventListener('blur', () => {
     // Androidハードウェア「戻る」ボタン対応（モーダル閉じる → バトル中は設定ポーズ → サブ画面はロビーへ）
     CapApp.addListener('backButton', ({ canGoBack }) => {
       const openModalCloseIds = [
+        ['result-collage-modal', 'btn-close-result-collage'],
         ['terms-consent-modal', 'btn-close-terms-consent'],
         ['quit-match-confirm-modal', 'btn-confirm-quit-no'],
         ['ragdoll-layout-editor-modal', 'btn-close-ragdoll-layout'],

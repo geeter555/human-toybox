@@ -6,6 +6,7 @@ const BLOCKLIST_STORAGE_KEY = 'nb_blocked_users_v35';
 const RELAY_URL_STORAGE_KEY = 'htb_relay_ws_url';
 // Cloudflare Workers Free Plan + SQLite Durable Objects 本番中継URL（WebSocket Hibernation対応）
 export const DEFAULT_RELAY_WS_URL = 'wss://human-toybox-relay.geeteru-games.workers.dev/ws';
+export const DEFAULT_RELAY_HTTP_URL = 'https://human-toybox-relay.geeteru-games.workers.dev';
 const HEARTBEAT_MS = 25000;
 const RECONNECT_MAX_ATTEMPTS = 3;
 
