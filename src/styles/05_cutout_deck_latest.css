@@ -2593,3 +2593,12 @@ body.in-battle-mode .settings-sns-bar {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.gp-std-note {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(0.68rem, 2.3vw, 0.76rem);
+  font-weight: 700;
+  color: #4b3a6e;
+  line-height: 1.35;
+}

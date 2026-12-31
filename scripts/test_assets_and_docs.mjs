@@ -1139,6 +1139,29 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// -------------------------------------------------------------------------
+// 29) H-1グランプリ準備画面：おはじき設定非表示＆全種目標準ルール公平固定（個別設定非破壊）検証
+// -------------------------------------------------------------------------
+{
+  const mainJs = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainJsNorm = mainJs.replace(/\r\n/g, '\n');
+  const gpHideOk =
+    !mainJsNorm.includes("selectedGame !== 'ohajiki' && selectedGame !== 'grandprix'") &&
+    mainJsNorm.includes("document.getElementById('ohajiki-rule-picker').classList.toggle(\n    'hidden',\n    selectedGame !== 'ohajiki'\n  )");
+  const gpStdOk =
+    mainJs.includes('const GP_STANDARD_RULES = {') &&
+    mainJs.includes('const useGpStdRules = gpActive;') &&
+    mainJs.includes('isGrandPrix: true') &&
+    indexHtml.includes('全種目標準ルールで公平に連戦します');
+
+  check(
+    'H-1グランプリ準備画面からおはじき個別設定を除去し、全種目標準ルール固定（個別設定非破壊）完備',
+    gpHideOk && gpStdOk,
+    `gpHide=${gpHideOk}, gpStd=${gpStdOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

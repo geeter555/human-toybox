@@ -130,6 +130,7 @@ export const UI_EN_EXACT = {
   '解放済': 'Unlocked',
   '未解放': 'Locked',
   'なし（表示しない）': 'None (Hidden)',
+  '※ 全種目標準ルールで公平に連戦します（個別設定は保持）': '* All events use standard rules (your solo settings stay saved).',
   '利用規約・配信ガイドライン・プライバシー': 'Terms, Streaming Guidelines & Privacy',
   'スマホを横向きに持ち替えよう！': 'Rotate your phone horizontally!',
 

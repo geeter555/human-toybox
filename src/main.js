@@ -990,6 +990,24 @@ const GP_COURSES = {
   '3': ['ohajiki', 'bridge', 'findclone'],
   '5': ['ohajiki', 'bridge', 'ragdoll', 'wallhole', 'findclone']
 };
+const GP_STANDARD_RULES = {
+  ohajikiTargetWins: 3,
+  ohajikiGimmickDensity: 'normal',
+  ohajikiStageTheme: 'standard',
+  ohajikiSizeMode: 'normal',
+  ragdollTargetWins: 2,
+  ragdollStageMode: 'standard',
+  bridgeStageMode: 'standard',
+  bridgeSizeMode: 'normal',
+  bridgeWindMode: 'off',
+  bridgeTurnSec: 20,
+  wallholeWalls: 6,
+  wallholeSpeed: 'normal',
+  wallholeCourse: 'mix',
+  wallholeLives: 3,
+  findcloneTargetWins: 3,
+  findcloneCrowd: 'normal'
+};
 function getActiveGpOrder() { return GP_COURSES[gpCourseMode] || GP_COURSES['3']; }
 let gpActive = false;
 let gpStageIdx = 0;
@@ -2079,17 +2097,20 @@ const p2p = new P2PRoomManager({
     ].forEach((mid) => document.getElementById(mid)?.classList.add('hidden'));
     playMode = 'multi';
     selectedGame = mode;
-    if (remoteWins) ohajikiTargetWins = Math.max(1, Math.min(5, Number(remoteWins) || 3));
-    if (remoteDensity && GIMMICK_PRESETS[remoteDensity]) ohajikiGimmickDensity = remoteDensity;
-    ohajikiTurnMode = 'turn';
-    ohajikiStageTheme = (remoteStageTheme === 'ice' || remoteStageTheme === 'stone') ? remoteStageTheme : 'standard';
-    ohajikiSizeMode = (remoteSizeMode === 'mini' || remoteSizeMode === 'big')
-      ? remoteSizeMode
-      : (remoteSizeMode === true ? 'big' : 'normal');
-    ohajikiChaosMode = 'standard';
-    ohajikiStyleTier = 'normal';
+    const isGpPayload = mode === 'grandprix' || Boolean(extraRules?.isGrandPrix);
+    if (!isGpPayload) {
+      if (remoteWins) ohajikiTargetWins = Math.max(1, Math.min(5, Number(remoteWins) || 3));
+      if (remoteDensity && GIMMICK_PRESETS[remoteDensity]) ohajikiGimmickDensity = remoteDensity;
+      ohajikiTurnMode = 'turn';
+      ohajikiStageTheme = (remoteStageTheme === 'ice' || remoteStageTheme === 'stone') ? remoteStageTheme : 'standard';
+      ohajikiSizeMode = (remoteSizeMode === 'mini' || remoteSizeMode === 'big')
+        ? remoteSizeMode
+        : (remoteSizeMode === true ? 'big' : 'normal');
+      ohajikiChaosMode = 'standard';
+      ohajikiStyleTier = 'normal';
+    }
     if (remoteGpCourse === '3' || remoteGpCourse === '5') gpCourseMode = remoteGpCourse;
-    if (extraRules && typeof extraRules === 'object') {
+    if (!isGpPayload && extraRules && typeof extraRules === 'object') {
       if (extraRules.ragdollTargetWins) ragdollTargetWins = Math.max(1, Math.min(3, Number(extraRules.ragdollTargetWins) || 2));
       if (extraRules.ragdollStageMode) ragdollStageMode = extraRules.ragdollStageMode === 'ice' ? 'ice' : 'standard';
       if (extraRules.bridgeStageMode) bridgeStageMode = ['narrow', 'seesaw'].includes(extraRules.bridgeStageMode) ? extraRules.bridgeStageMode : 'standard';
@@ -4558,10 +4579,10 @@ function renderGamePrepScreen() {
   const fcAcc = document.getElementById('findclone-detail-accordion');
   if (fcAcc) fcAcc.open = false;
 
-  // Show rule pickers matching the selected game
+  // Show rule pickers matching the selected game (GP uses standard rules across all events)
   document.getElementById('ohajiki-rule-picker').classList.toggle(
     'hidden',
-    selectedGame !== 'ohajiki' && selectedGame !== 'grandprix'
+    selectedGame !== 'ohajiki'
   );
   document.getElementById('bridge-rule-picker')?.classList.toggle(
     'hidden',
@@ -8779,23 +8800,33 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
   lastLaunchWasRematch = Boolean(isQuickRematch);
   currentMatchSeed = forcedSeed || Math.floor(Math.random() * 899999 + 100000);
   if (!triggeredRemotely && playMode === 'multi' && p2p.isOnline()) {
+    const useGpStd = mode === 'grandprix';
     p2p.sendStartMatch(
-      mode, ohajikiTargetWins, currentMatchSeed, ohajikiGimmickDensity, 'turn', false,
-      ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiSizeMode,
-      {
-        ragdollTargetWins,
-        ragdollStageMode,
-        bridgeStageMode,
-        bridgeSizeMode,
-        bridgeWindMode,
-        bridgeTurnSec,
-        wallholeWalls,
-        wallholeSpeed,
-        wallholeCourse,
-        wallholeLives,
-        findcloneTargetWins,
-        findcloneCrowd: 'normal'
-      }
+      mode,
+      useGpStd ? GP_STANDARD_RULES.ohajikiTargetWins : ohajikiTargetWins,
+      currentMatchSeed,
+      useGpStd ? GP_STANDARD_RULES.ohajikiGimmickDensity : ohajikiGimmickDensity,
+      'turn', false,
+      useGpStd ? 'standard' : ohajikiChaosMode,
+      gpCourseMode,
+      useGpStd ? GP_STANDARD_RULES.ohajikiStageTheme : ohajikiStageTheme,
+      useGpStd ? GP_STANDARD_RULES.ohajikiSizeMode : ohajikiSizeMode,
+      useGpStd
+        ? { ...GP_STANDARD_RULES, isGrandPrix: true }
+        : {
+          ragdollTargetWins,
+          ragdollStageMode,
+          bridgeStageMode,
+          bridgeSizeMode,
+          bridgeWindMode,
+          bridgeTurnSec,
+          wallholeWalls,
+          wallholeSpeed,
+          wallholeCourse,
+          wallholeLives,
+          findcloneTargetWins,
+          findcloneCrowd: 'normal'
+        }
     );
   }
   const targetStage = mode === 'grandprix'
@@ -9221,6 +9252,12 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     }
   };
 
+  const useGpStdRules = gpActive;
+  const effOhajikiWins = useGpStdRules ? GP_STANDARD_RULES.ohajikiTargetWins : ohajikiTargetWins;
+  const effOhajikiDensity = useGpStdRules ? GP_STANDARD_RULES.ohajikiGimmickDensity : ohajikiGimmickDensity;
+  const effOhajikiStage = useGpStdRules ? GP_STANDARD_RULES.ohajikiStageTheme : ohajikiStageTheme;
+  const effOhajikiSize = useGpStdRules ? GP_STANDARD_RULES.ohajikiSizeMode : ohajikiSizeMode;
+
   const gameOpts = {
     net: netBridge,
     isLocal2P,
@@ -9228,25 +9265,25 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
     p2Name: p2DisplayName,
     p1AvatarImg,
     p2AvatarImg,
-    targetWins: ohajikiTargetWins,
-    gimmickDensity: ohajikiGimmickDensity,
+    targetWins: effOhajikiWins,
+    gimmickDensity: effOhajikiDensity,
     cpuDifficulty: ohajikiCpuDifficulty,
     turnMode: 'turn',
-    stageTheme: ohajikiStageTheme,
-    sizeMode: ohajikiSizeMode,
-    bigEveryone: ohajikiSizeMode === 'big',
+    stageTheme: effOhajikiStage,
+    sizeMode: effOhajikiSize,
+    bigEveryone: effOhajikiSize === 'big',
     chaosMode: 'standard',
-    bridgeStage: bridgeStageMode,
-    bridgeSizeMode,
-    bridgeWindMode,
-    bridgeTurnSec,
-    ragdollTargetWins,
-    ragdollStage: ragdollStageMode,
-    wallholeWalls,
-    wallholeSpeed,
-    wallholeCourse,
-    wallholeLives,
-    findcloneTargetWins,
+    bridgeStage: useGpStdRules ? GP_STANDARD_RULES.bridgeStageMode : bridgeStageMode,
+    bridgeSizeMode: useGpStdRules ? GP_STANDARD_RULES.bridgeSizeMode : bridgeSizeMode,
+    bridgeWindMode: useGpStdRules ? GP_STANDARD_RULES.bridgeWindMode : bridgeWindMode,
+    bridgeTurnSec: useGpStdRules ? GP_STANDARD_RULES.bridgeTurnSec : bridgeTurnSec,
+    ragdollTargetWins: useGpStdRules ? GP_STANDARD_RULES.ragdollTargetWins : ragdollTargetWins,
+    ragdollStage: useGpStdRules ? GP_STANDARD_RULES.ragdollStageMode : ragdollStageMode,
+    wallholeWalls: useGpStdRules ? GP_STANDARD_RULES.wallholeWalls : wallholeWalls,
+    wallholeSpeed: useGpStdRules ? GP_STANDARD_RULES.wallholeSpeed : wallholeSpeed,
+    wallholeCourse: useGpStdRules ? GP_STANDARD_RULES.wallholeCourse : wallholeCourse,
+    wallholeLives: useGpStdRules ? GP_STANDARD_RULES.wallholeLives : wallholeLives,
+    findcloneTargetWins: useGpStdRules ? GP_STANDARD_RULES.findcloneTargetWins : findcloneTargetWins,
     findcloneCrowd: 'normal',
     bestStackCount: loadRecords().bridgeBestStack || 0,
     rosterPool: bridgeRoster,
@@ -9350,22 +9387,16 @@ document.getElementById('btn-next-gp').addEventListener('click', () => {
   const nextStage = order[gpStageIdx];
   if (isOnlineHost()) {
     p2p.sendStartMatch(
-      nextStage, ohajikiTargetWins, currentMatchSeed + gpStageIdx * 101, ohajikiGimmickDensity, 'turn', false,
-      ohajikiChaosMode, gpCourseMode, ohajikiStageTheme, ohajikiSizeMode,
-      {
-        ragdollTargetWins,
-        ragdollStageMode,
-        bridgeStageMode,
-        bridgeSizeMode,
-        bridgeWindMode,
-        bridgeTurnSec,
-        wallholeWalls,
-        wallholeSpeed,
-        wallholeCourse,
-        wallholeLives,
-        findcloneTargetWins,
-        findcloneCrowd: 'normal'
-      }
+      nextStage,
+      GP_STANDARD_RULES.ohajikiTargetWins,
+      currentMatchSeed + gpStageIdx * 101,
+      GP_STANDARD_RULES.ohajikiGimmickDensity,
+      'turn', false,
+      'standard',
+      gpCourseMode,
+      GP_STANDARD_RULES.ohajikiStageTheme,
+      GP_STANDARD_RULES.ohajikiSizeMode,
+      { ...GP_STANDARD_RULES, isGrandPrix: true }
     );
   }
   playBattleLaunchTransition(

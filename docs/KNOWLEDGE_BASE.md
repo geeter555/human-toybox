@@ -86,7 +86,7 @@
 
 ## 3. 解決済み・現行到達点スナップショット（v20.20 / Ver.1.0 基準）
 
-- **自動回帰テスト**: **121 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 28）
+- **自動回帰テスト**: **122 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 29）
 - **基盤・パフォーマンス・SEO・セキュリティ（完了済）**:
   - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 301.1 kB・`share-collage` / `guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、PNG量子化＆BGM 7曲112kbps最適化＆シームレスWeb Audioループ済、CSS 5モジュール分割（`src/styles/01..05_*.css`・`!important` 76%削減済）。
   - **モード構成＆人気No.1実プレイ数自動連動**: 同端末オフライン2Pおよび旧4コマ機能は完全廃止・整理済。「**1人プレイ（CPU戦）**」＋「**オンライン対戦（4桁ルーム・Cloudflare Workers + SQLite DO `wss://human-toybox-relay.geeteru-games.workers.dev/ws`・待機0 GB-s・ホスト専権）**」の2本柱構成。ロビーの **`🔰 迷ったらコレ！（人気No.1）`** バッジは Worker SQLite DO集計＋1時間エッジキャッシュ（`GET /stats/popular` / `POST /stats/play`）と自動連動（通算50試合到達までは初期値 `GAME 02 ぐらぐらバランスタワー` 優先、以後1位種目へ自動追従）。
@@ -130,4 +130,4 @@
 - **2026-12-31（v20.13〜v20.14）**: Cloudflareセキュリティ総点検＆本番強化（`pixi.js/unsafe-eval`＋インラインJS撤廃による `public/_headers` 最高強度CSP/HSTS/埋め込み禁止/カメラ権限保護、Worker入口 `Origin`/機密パス/スキャナUA/IP接続レート制限、本番 `?relay=` 漏洩遮断、2FA確認＆無料通知2件有効化、裏アカウント分離維持＆通信先 `geeteru-games.workers.dev` 切替・Test 23追加）。
 - **2026-12-31（v20.15〜v20.16：台帳コンパクション・5層セキュリティ定期監査化・夢現/itch.io公開パック最終整合）**: `KNOWLEDGE_BASE.md`（旧112.9KB→29KB）の過去ログを [HISTORY_ARCHIVE.md](HISTORY_ARCHIVE.md) へ分離し42KB上限テスト自動化＋夜間タスク新パス＆5層監査組込。日本語 `ogp.jpg` を「4桁ルームオンライン」表記へ刷新、Worker `Origin` 許可に `itch.zone` を追加し、フリーゲーム夢現＆itch.io英語HTML5版を本番公開。
 - **2026-12-31（v20.17：`DESIGN.md` 策定・`rembg` ローカル透過パイプライン構築・`ui-design-studio` グローバル導入）**: Google Labs形式 `DESIGN.md`（昼バラエティUI数値トークン23参照＋SaaS平板化禁止規定・Test 24監視）をルート策定。Anaconda干渉ゼロの独立Python 3.11 `rembg` 環境＋透過率自動計測バッチ `scripts/rembg_cutout.mjs` を整備し、`ui-design-studio` を有効化。
-- **2026-12-31〜2027-01-01（Phase 1-A『称号コレクション』＆英語OGP最新化）**: ①`ogp_en.jpg` 旧表記を `Solo CPU & 4-Digit Room Online!` へ放射復元差し替え（`?v=2`・高解像度目視済）、②`src/titles_store.js` 全18称号（基本・連勝・全5種目・やり込み・作成/オンライン/共有）＆`#titles-modal`（`is-selected`統一・`360px` JA/EN・横`844×390`目視済）を実装し、オンライン待機室名札（`titleId` ホワイトリスト同期・XSSゼロ）＆決着スクープ3構図肩書きへ反映（Test 28・121 PASS）。
+- **2026-12-31〜2027-01-01（Phase 1-A『称号コレクション』・英語OGP最新化・GP標準ルール固定）**: ①`ogp_en.jpg` 旧表記を `Solo CPU & 4-Digit Room Online!` へ刷新（`?v=2`・SHA256一致確認済）、②`src/titles_store.js` 全18称号＆`#titles-modal`（`is-selected`統一・`360px` JA/EN・待機室名札＆スクープ3構図反映・Test 28）、③H-1グランプリ準備画面から `#ohajiki-rule-picker` 露出を除去し `GP_STANDARD_RULES` で全種目標準固定（個別設定非破壊・オンライン同期維持・Test 29・122 PASS）。
