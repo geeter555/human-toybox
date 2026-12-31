@@ -1646,6 +1646,8 @@ export class WallHoleGame {
       turnMode: 'turn',
       funnyAward: `しょうがいパニック耐久王：${winnerName}（突破 ${Math.max(l1.passed, l2.passed)}枚 / 残♡${winnerHearts}）`,
       wallsPassed: this.lanes[this.myKey]?.passed || l1.passed,
+      myHearts: this.lanes[this.myKey]?.hearts ?? l1.hearts,
+      maxHearts: this.maxHearts || 3,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
     };

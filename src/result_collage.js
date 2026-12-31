@@ -821,6 +821,9 @@ function extractMatchContext(summary = {}, variantIdx = 0) {
   const rawWinnerTitleBadge = !winFighter?.isSilhouetteMasked && typeof summary.winnerTitleBadge === 'string'
     ? summary.winnerTitleBadge.trim().slice(0, 28)
     : '';
+  const winnerTitleRarity = ['bronze', 'silver', 'gold', 'legend'].includes(summary.winnerTitleRarity)
+    ? summary.winnerTitleRarity
+    : 'bronze';
 
   return {
     en,
@@ -831,6 +834,7 @@ function extractMatchContext(summary = {}, variantIdx = 0) {
     winTitle,
     loseTitle,
     winnerTitleBadge: rawWinnerTitleBadge,
+    winnerTitleRarity,
     winQuip,
     loseQuip,
     winScore,
@@ -1431,15 +1435,23 @@ async function renderTemplatePodium(ctx, W, H, mc, winNormTrim, loseHurtTrim) {
   ctx.fillStyle = '#ffffff';
   ctx.fillText(mc.winTitle, 0, 42, 195);
   if (mc.winnerTitleBadge) {
+    const r = mc.winnerTitleRarity || 'bronze';
+    const rStyle = r === 'legend'
+      ? { bg: '#2e1065', stroke: '#f472b6', text: '#fff5b8' }
+      : r === 'gold'
+        ? { bg: '#451a03', stroke: '#fde047', text: '#fef08a' }
+        : r === 'silver'
+          ? { bg: '#0f172a', stroke: '#cbd5e1', text: '#f1f5f9' }
+          : { bg: '#1c103b', stroke: '#f59e0b', text: '#fde68a' };
     ctx.beginPath();
     ctx.roundRect(-96, 59, 192, 24, 12);
-    ctx.fillStyle = '#1c103b';
+    ctx.fillStyle = rStyle.bg;
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffe047';
+    ctx.lineWidth = r === 'legend' ? 2.6 : 2;
+    ctx.strokeStyle = rStyle.stroke;
     ctx.stroke();
     ctx.font = `900 13px ${POP_ROUND}`;
-    ctx.fillStyle = '#ffe047';
+    ctx.fillStyle = rStyle.text;
     ctx.fillText(mc.winnerTitleBadge, 0, 71, 178);
   }
   ctx.restore();
@@ -1932,18 +1944,26 @@ async function renderTemplateVariety(ctx, W, H, mc, winAtkTrim, loseHurtTrim) {
   ctx.restore();
 
   if (mc.winnerTitleBadge) {
+    const r = mc.winnerTitleRarity || 'bronze';
+    const rStyle = r === 'legend'
+      ? { bg: '#2e1065', stroke: '#f472b6', text: '#fff5b8' }
+      : r === 'gold'
+        ? { bg: '#451a03', stroke: '#fde047', text: '#fef08a' }
+        : r === 'silver'
+          ? { bg: '#0f172a', stroke: '#cbd5e1', text: '#f1f5f9' }
+          : { bg: '#1c103b', stroke: '#f59e0b', text: '#fde68a' };
     ctx.save();
     ctx.translate(1062, 546);
     ctx.rotate(0.03);
     ctx.beginPath();
     ctx.roundRect(-144, -19, 288, 38, 19);
-    ctx.fillStyle = '#1c103b';
+    ctx.fillStyle = rStyle.bg;
     ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = '#ffe047';
+    ctx.lineWidth = r === 'legend' ? 4 : 3.5;
+    ctx.strokeStyle = rStyle.stroke;
     ctx.stroke();
     ctx.font = `900 16px ${POP_ROUND}`;
-    ctx.fillStyle = '#ffe047';
+    ctx.fillStyle = rStyle.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(mc.winnerTitleBadge, 0, 0, 264);

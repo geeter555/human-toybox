@@ -870,6 +870,7 @@ export class FindCloneGame {
       funnyAward: this.wrongAttempts >= 2
         ? `ニセモノに騙されすぎ賞：お手つき ${this.wrongAttempts}回！`
         : `神の動体視力マスター賞：ニセモノ軍団から本物を瞬殺捕獲！`,
+      wrongAttempts: Math.max(0, Number(this.wrongAttempts) || 0),
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter
     };

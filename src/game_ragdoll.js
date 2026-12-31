@@ -2683,6 +2683,7 @@ export class RagdollBrawlGame {
     const funnyAward = topCounters >= 2
       ? `鉄壁ジャストカウンター王：${c1.counters >= c2.counters ? this.p1Name : this.p2Name}（カウンター ${topCounters}回）`
       : `ぼこすかタイマン王：${topName}（直撃 ${Math.max(c1.hits, c2.hits)}発）`;
+    const myC = this.myKey === 'p2' ? c2 : c1;
     return {
       p1Name: this.p1Name,
       p2Name: this.p2Name,
@@ -2691,6 +2692,8 @@ export class RagdollBrawlGame {
       targetWins: this.targetWins,
       turnMode: 'turn',
       funnyAward,
+      myHits: myC.hits || 0,
+      myCounters: myC.counters || 0,
       p1Fighter: this.p1Fighter,
       p2Fighter: this.p2Fighter,
       p1AvatarImg: this.p1AvatarImg,

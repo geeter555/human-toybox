@@ -1091,17 +1091,35 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
       stageMode: 'ohajiki',
       didWin: true,
       durationSec: 8.5,
-      maxKmh: 120,
+      maxKmh: 160,
+      myWins: 3,
+      myLosses: 0,
       isOnline: true,
-      records: { totalMatches: 1, totalWins: 1, bestStreak: 1, ohajikiBestKmh: 120 }
+      records: { totalMatches: 1, totalWins: 1, bestStreak: 1, ohajikiBestKmh: 160 }
+    });
+    const u4 = titlesStore.evaluateAndUnlockTitles({
+      type: 'match_finish',
+      stageMode: 'findclone',
+      didWin: false,
+      wrongAttempts: 3
+    });
+    const u5 = titlesStore.evaluateAndUnlockTitles({
+      type: 'match_finish',
+      stageMode: 'wallhole',
+      didWin: true,
+      wallsPassed: 10,
+      myHearts: 3,
+      maxHearts: 3
     });
     const eqRes = titlesStore.setEquippedTitleId('ohajiki_cannon');
     const badgeJa = titlesStore.getTitleBadgeText('ohajiki_cannon', 'ja');
     const badgeEn = titlesStore.getTitleBadgeText('ohajiki_cannon', 'en');
+    const secretItemLocked = titlesStore.getTitlesCatalog('all', 'ja').items.find((i) => i.id === 'streak_10');
+    const secretHunterUnlocked = Boolean(titlesStore.getTitlesCatalog('all', 'ja').items.find((i) => i.id === 'secret_hunter')?.unlocked);
     const after = titlesStore.getTitlesCatalog('all', 'ja');
 
     storeOk =
-      titlesStore.TITLE_DEFS.length === 18 &&
+      titlesStore.TITLE_DEFS.length === 36 &&
       initial.unlockedCount === 1 &&
       initial.equippedId === 'rookie_toy' &&
       badEq.ok === false &&
@@ -1109,12 +1127,20 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
       u1.newlyUnlocked.some((d) => d.id === 'creator_debut') &&
       u2.newlyUnlocked.some((d) => d.id === 'scoop_reporter') &&
       u3.newlyUnlocked.some((d) => d.id === 'ohajiki_cannon') &&
+      u3.newlyUnlocked.some((d) => d.id === 'ohajiki_supersonic') &&
+      u3.newlyUnlocked.some((d) => d.id === 'ohajiki_shutout') &&
       u3.newlyUnlocked.some((d) => d.id === 'lightning_finish') &&
       u3.newlyUnlocked.some((d) => d.id === 'online_host_star') &&
+      u3.newlyUnlocked.some((d) => d.id === 'online_first_win') &&
+      u4.newlyUnlocked.some((d) => d.id === 'findclone_fooled') &&
+      u5.newlyUnlocked.some((d) => d.id === 'wallhole_flawless') &&
+      secretHunterUnlocked === true &&
+      secretItemLocked?.name === '？？？' &&
       eqRes.ok === true &&
-      badgeJa.includes('人間大砲') &&
-      badgeEn.includes('Human Cannonball') &&
-      after.unlockedCount >= 7;
+      badgeJa === '人間大砲' &&
+      badgeEn === 'Human Cannonball' &&
+      titlesStore.getTitleRarity('ohajiki_supersonic') === 'gold' &&
+      after.unlockedCount >= 14;
   } finally {
     if (prevLs === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = prevLs;
@@ -1133,7 +1159,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes("'/ogp_en.jpg?v=2'");
 
   check(
-    'Phase 1-A 称号コレクション(18種・XSSホワイトリスト・待機室/決着スクープ3構図反映)＆英語OGP(?v=2)整合完備',
+    'Phase 1-A 称号コレクション(36種・アイコンなし・4段階レア度・隠し称号6種・待機室/スクープ3構図反映)＆英語OGP(?v=2)整合完備',
     storeOk && wiringOk,
     `store=${storeOk}, wiring=${wiringOk}`
   );

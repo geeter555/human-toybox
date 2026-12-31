@@ -110,6 +110,7 @@ import {
   getEquippedTitleId,
   setEquippedTitleId,
   getTitleBadgeText,
+  getTitleRarity,
   evaluateAndUnlockTitles,
   getTitlesCatalog
 } from './titles_store.js';
@@ -1556,8 +1557,10 @@ function updateToyboxWaitingRoomUI() {
   if (p1Lbl) p1Lbl.textContent = t(`${userNames.p1}（タップでつつく！）`, `${p1Disp} (Tap to poke!)`);
   const p1TitleEl = document.getElementById('toybox-p1-title');
   if (p1TitleEl) {
-    const myTitleTxt = getTitleBadgeText(getEquippedTitleId());
+    const myTitleId = getEquippedTitleId();
+    const myTitleTxt = getTitleBadgeText(myTitleId);
     p1TitleEl.textContent = myTitleTxt;
+    p1TitleEl.dataset.rarity = myTitleId ? getTitleRarity(myTitleId) : 'bronze';
     p1TitleEl.classList.toggle('hidden', !myTitleTxt);
   }
 
@@ -1574,8 +1577,10 @@ function updateToyboxWaitingRoomUI() {
         : `${p2p.remotePlayerName} (${p2p.remoteFighter.title})`;
     }
     if (p2TitleEl) {
-      const rTitleTxt = p2p.remoteFighter.isSilhouetteMasked ? '' : getTitleBadgeText(p2p.remoteTitleId);
+      const rTitleId = p2p.remoteFighter.isSilhouetteMasked ? '' : (p2p.remoteTitleId || '');
+      const rTitleTxt = rTitleId ? getTitleBadgeText(rTitleId) : '';
       p2TitleEl.textContent = rTitleTxt;
+      p2TitleEl.dataset.rarity = rTitleId ? getTitleRarity(rTitleId) : 'bronze';
       p2TitleEl.classList.toggle('hidden', !rTitleTxt);
     }
   } else {
@@ -4167,8 +4172,8 @@ function notifyNewTitles(newlyUnlocked) {
   const first = newlyUnlocked[0];
   const label = getTitleBadgeText(first.id);
   const msg = newlyUnlocked.length === 1
-    ? t(`🏆 新称号解放！「${label}」`, `🏆 Title Unlocked! "${label}"`)
-    : t(`🏆 新称号を${newlyUnlocked.length}個解放！「${label}」ほか`, `🏆 ${newlyUnlocked.length} Titles Unlocked! "${label}" & more`);
+    ? t(`新称号解放！「${label}」`, `Title Unlocked! "${label}"`)
+    : t(`新称号を${newlyUnlocked.length}個解放！「${label}」ほか`, `${newlyUnlocked.length} Titles Unlocked! "${label}" & more`);
   setTimeout(() => showShareToast(msg), 350);
 }
 
@@ -4196,8 +4201,9 @@ function renderTitlesModal() {
   for (const item of cat.items) {
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'title-card';
+    card.className = `title-card rarity-${item.rarity}`;
     if (item.equipped) card.classList.add('is-equipped');
+    if (item.secretLocked) card.classList.add('is-secret-locked');
     if (!item.unlocked) {
       card.classList.add('is-locked');
       card.disabled = true;
@@ -4205,15 +4211,15 @@ function renderTitlesModal() {
 
     const top = document.createElement('div');
     top.className = 'title-card-top';
-    const iconEl = document.createElement('span');
-    iconEl.className = 'title-card-icon';
-    iconEl.textContent = item.unlocked ? item.icon : '🔒';
+    const rarityEl = document.createElement('span');
+    rarityEl.className = `title-rarity-chip rarity-${item.rarity}`;
+    rarityEl.textContent = item.secretLocked ? '???' : item.rarityLabel;
     const stateEl = document.createElement('span');
     stateEl.className = 'title-card-state';
     stateEl.textContent = item.equipped
       ? t('装備中', 'Equipped')
-      : (item.unlocked ? t('解放済', 'Unlocked') : t('未解放', 'Locked'));
-    top.appendChild(iconEl);
+      : (item.unlocked ? t('解放済', 'Unlocked') : (item.secretLocked ? t('隠し称号', 'Secret') : t('未解放', 'Locked')));
+    top.appendChild(rarityEl);
     top.appendChild(stateEl);
 
     const nameEl = document.createElement('strong');
@@ -9149,15 +9155,25 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         stackCount: lastFinishedSummary?.stackCount || 0,
         wallsPassed: lastFinishedSummary?.wallsPassed || 0
       });
+      const myIsGuest = Boolean(isOnline && p2p.role === 'guest');
       const titleUnlockRes = evaluateAndUnlockTitles({
         type: 'match_finish',
         stageMode,
         didWin: finalWin,
         durationSec: matchDurationSec,
         maxKmh: lastFinishedSummary?.maxKmh || 0,
+        myWins: myIsGuest ? (rawSummary.p2Wins || 0) : (rawSummary.p1Wins || 0),
+        myLosses: myIsGuest ? (rawSummary.p1Wins || 0) : (rawSummary.p2Wins || 0),
         stackCount: lastFinishedSummary?.stackCount || 0,
+        maxHeightMeters: lastFinishedSummary?.maxHeightMeters || 0,
+        myHits: lastFinishedSummary?.myHits || 0,
+        myCounters: lastFinishedSummary?.myCounters || 0,
         wallsPassed: lastFinishedSummary?.wallsPassed || 0,
+        myHearts: lastFinishedSummary?.myHearts ?? 0,
+        maxHearts: lastFinishedSummary?.maxHearts || 0,
+        wrongAttempts: lastFinishedSummary?.wrongAttempts,
         gpWon: Boolean(gpIsFinalStage && finalWin),
+        gpCourse: gpCourseMode,
         isOnline: Boolean(isOnline),
         records: recRes.records
       });
@@ -9500,10 +9516,12 @@ async function refreshResultCollagePreview() {
       ? getEquippedTitleId()
       : (isOnlineCollage ? (p2p?.remoteTitleId || '') : '');
     const winnerTitleBadge = winTitleId ? getTitleBadgeText(winTitleId) : '';
+    const winnerTitleRarity = winTitleId ? getTitleRarity(winTitleId) : 'bronze';
     const res = await mod.renderResultCollage(
       {
         ...lastFinishedSummary,
         winnerTitleBadge,
+        winnerTitleRarity,
         p1AvatarImg: lastFinishedSummary?.p1AvatarImg ?? null,
         p2AvatarImg: lastFinishedSummary?.p2AvatarImg ?? null
       },
