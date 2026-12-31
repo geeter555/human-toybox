@@ -548,7 +548,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
 
   const wsClientOk =
     p2pSrc.includes('resolveRelayWsUrl') &&
-    p2pSrc.includes('wss://human-toybox-relay.geeter555yon.workers.dev/ws') &&
+    p2pSrc.includes('wss://human-toybox-relay.geeteru-games.workers.dev/ws') &&
     p2pSrc.includes('openWebSocketRelay') &&
     p2pSrc.includes("import('peerjs')") &&
     !p2pSrc.includes("import Peer from 'peerjs'") &&
@@ -822,7 +822,9 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     cspLine.includes("frame-ancestors 'none'") &&
     cspLine.includes("object-src 'none'") &&
     cspLine.includes("base-uri 'self'") &&
-    cspLine.includes('wss://human-toybox-relay.geeter555yon.workers.dev') &&
+    cspLine.includes('wss://human-toybox-relay.geeteru-games.workers.dev') &&
+    !headersSrc.includes('geeter555') &&
+    !fs.readFileSync(path.join(ROOT, 'src', 'p2p_online.js'), 'utf8').includes('geeter555') &&
     scriptSrcDir.includes("'wasm-unsafe-eval'") &&
     !scriptSrcDir.includes("'unsafe-inline'") &&
     !scriptSrcDir.includes("'unsafe-eval'");
