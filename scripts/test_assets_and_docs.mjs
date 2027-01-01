@@ -1260,6 +1260,80 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 31: Phase 1-B 決着スクープ記念館（マイアルバム）ストア＆UIセキュリティ回帰
+{
+  const album = await import('../src/scoop_album_store.js');
+  const validJpeg = 'data:image/jpeg;base64,' + 'A'.repeat(64);
+  const badSvg = 'data:image/svg+xml;base64,' + 'PHN2Zz48L3N2Zz4=';
+  const badHttps = 'https://evil.example/x.jpg';
+
+  const schemeOk =
+    album.isSafeRasterDataUrl(validJpeg) === true &&
+    album.isSafeRasterDataUrl(badSvg) === false &&
+    album.isSafeRasterDataUrl(badHttps) === false &&
+    album.isSafeRasterDataUrl('javascript:alert(1)') === false;
+
+  const clean = album.sanitizeAlbumEntry({
+    id: 'sc_abc123_def456',
+    createdAt: Date.now(),
+    stageMode: 'ragdoll',
+    template: 'news',
+    headline: '衝撃KO\u0000テスト' + 'X'.repeat(200),
+    winName: 'ヒーロー',
+    loseName: 'CPU',
+    didWin: true,
+    titleBadge: '鉄壁カウンター王',
+    titleRarity: 'gold',
+    dedupeKey: 'ragdoll:news:v0:abcd1234',
+    dataUrl: validJpeg,
+    thumbDataUrl: badHttps
+  });
+  const badEntry = album.sanitizeAlbumEntry({
+    id: '../bad',
+    dataUrl: validJpeg
+  });
+  const sanitizeOk =
+    Boolean(clean) &&
+    clean.headline.length <= 120 &&
+    !clean.headline.includes('\u0000') &&
+    clean.thumbDataUrl === validJpeg &&
+    badEntry === null;
+
+  const dupList = [clean];
+  const dupVerdict = album.evaluateSaveCandidate(dupList, { ...clean, id: 'sc_abc123_zzz999' }, 24);
+  const fullList = Array.from({ length: 24 }, (_, i) => ({
+    ...clean,
+    id: `sc_item_${String(i).padStart(4, '0')}`,
+    dedupeKey: `ragdoll:news:v0:key${i}`
+  }));
+  const fullVerdict = album.evaluateSaveCandidate(fullList, {
+    ...clean,
+    id: 'sc_extra_999999',
+    dedupeKey: 'ragdoll:news:v0:extra99'
+  }, 24);
+  const limitsOk =
+    album.MAX_ALBUM_ITEMS === 24 &&
+    dupVerdict.ok === true &&
+    dupVerdict.duplicate === true &&
+    fullVerdict.ok === false &&
+    fullVerdict.reason === 'full';
+
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const albumDomOk =
+    htmlSrc.includes('id="scoop-album-modal"') &&
+    htmlSrc.includes('id="btn-collage-save-album"') &&
+    htmlSrc.includes('id="btn-collage-open-album"') &&
+    htmlSrc.includes('id="btn-custom-open-album"') &&
+    !mainSrc.slice(mainSrc.indexOf('function renderScoopAlbumGrid()'), mainSrc.indexOf('syncAlbumSummaryBadges();')).includes('innerHTML');
+
+  check(
+    'Phase 1-B 決着スクープ記念館（ラスター検証・XSS無害化・重複防止・上限24枚無警告削除なし・DOM＆textContent徹底）完備',
+    schemeOk && sanitizeOk && limitsOk && albumDomOk,
+    `scheme=${schemeOk}, sanitize=${sanitizeOk}, limits=${limitsOk}, dom=${albumDomOk}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));

@@ -2035,6 +2035,16 @@
             <span>Xでポスト</span>
           </button>
         </div>
+        <div class="collage-album-row">
+          <button id="btn-collage-save-album" type="button" class="mini-pill collage-album-btn">
+            <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i>
+            <span id="btn-collage-save-album-label">記念館に保存</span>
+          </button>
+          <button id="btn-collage-open-album" type="button" class="mini-pill collage-album-btn">
+            <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/book.svg')" aria-hidden="true"></i>
+            <span>記念館を見る</span>
+          </button>
+        </div>
         <p class="collage-x-hint">※「Xでポスト」は画像を自動保存してから投稿画面を開きます</p>
       </div>
     </div>
@@ -2190,6 +2200,11 @@
             <strong class="customize-titles-head"><span>称号コレクション</span><span id="customize-titles-count" class="titles-mini-count">1 / 36</span></strong>
             <small>待機室名札・決着スクープの肩書き</small>
           </button>
+          <button id="btn-custom-open-album" type="button" class="customize-link-card">
+            <span class="customize-link-badge badge-album">ALBUM</span>
+            <strong class="customize-titles-head"><span>決着スクープ記念館</span><span id="customize-album-count" class="titles-mini-count">0 / 24</span></strong>
+            <small>保存したスクープを見返し・再共有</small>
+          </button>
         </div>
       </div>
     </div>
@@ -2221,6 +2236,69 @@
         </div>
 
         <div id="titles-grid" class="titles-grid" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <!-- 決着スクープ記念館（マイアルバム）モーダル (#scoop-album-modal) -->
+    <div id="scoop-album-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scoop-album-title">
+      <div class="share-modal-card scoop-album-card">
+        <div class="share-modal-head titles-modal-head">
+          <div class="titles-head-left">
+            <strong id="scoop-album-title"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i><span>決着スクープ記念館</span></strong>
+            <span id="scoop-album-count-badge" class="titles-progress-badge">0 / 24</span>
+          </div>
+          <button id="btn-close-scoop-album" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+
+        <div id="scoop-album-list-view" class="scoop-album-list-view">
+          <div class="scoop-album-tabs" role="tablist">
+            <button type="button" class="scoop-album-tab is-selected" data-album-tpl="all">すべて</button>
+            <button type="button" class="scoop-album-tab" data-album-tpl="news">号外新聞</button>
+            <button type="button" class="scoop-album-tab" data-album-tpl="podium">表彰台</button>
+            <button type="button" class="scoop-album-tab" data-album-tpl="variety">特番</button>
+          </div>
+          <div id="scoop-album-empty" class="scoop-album-empty hidden">
+            <strong id="scoop-album-empty-title">まだ保存されたスクープがありません</strong>
+            <small id="scoop-album-empty-desc">決着後の「決着スクープ画像」から保存すると、ここに最大24枚コレクションできます。</small>
+          </div>
+          <div id="scoop-album-grid" class="scoop-album-grid" aria-live="polite"></div>
+        </div>
+
+        <div id="scoop-album-detail-view" class="scoop-album-detail-view hidden">
+          <div class="scoop-detail-topbar">
+            <button id="btn-album-back-list" type="button" class="mini-pill scoop-back-btn">← 一覧へ戻る</button>
+            <span id="scoop-detail-meta-pill" class="scoop-detail-meta-pill"></span>
+          </div>
+          <div class="collage-preview-stage scoop-detail-stage">
+            <img id="scoop-album-detail-img" class="collage-preview-img" alt="保存済み決着スクープ画像" draggable="false" />
+          </div>
+          <div class="scoop-detail-info">
+            <strong id="scoop-detail-headline"></strong>
+            <div class="scoop-detail-subrow">
+              <span id="scoop-detail-matchup"></span>
+              <span id="scoop-detail-title-badge" class="toybox-title-chip hidden"></span>
+            </div>
+          </div>
+          <div class="collage-action-btns">
+            <button id="btn-album-detail-download" type="button" class="img-btn btn-green collage-act-btn">
+              <span>画像を保存</span>
+            </button>
+            <button id="btn-album-detail-share" type="button" class="img-btn btn-orange collage-act-btn">
+              <span>共有・送る</span>
+            </button>
+            <button id="btn-album-detail-x" type="button" class="img-btn btn-blue collage-act-btn">
+              <span>Xでポスト</span>
+            </button>
+          </div>
+          <div class="scoop-detail-delete-row">
+            <button id="btn-album-detail-delete" type="button" class="mini-pill danger-pill scoop-delete-btn">この1枚を削除</button>
+            <div id="scoop-detail-delete-confirm" class="scoop-delete-confirm hidden">
+              <span id="scoop-delete-confirm-label">本当に削除しますか？</span>
+              <button id="btn-album-detail-delete-yes" type="button" class="mini-pill danger-pill">削除する</button>
+              <button id="btn-album-detail-delete-no" type="button" class="mini-pill">やめる</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

@@ -115,6 +115,15 @@ import {
   getTitlesCatalog
 } from './titles_store.js';
 import {
+  MAX_ALBUM_ITEMS,
+  listScoops,
+  getScoopCount,
+  saveScoopEntry,
+  deleteScoopEntry,
+  dataUrlToBlob,
+  createScoopFilename
+} from './scoop_album_store.js';
+import {
   initAnalytics,
   trackAnalyticsEvent,
   bucketDurationSec,
@@ -9476,7 +9485,74 @@ let activeCollageTemplate = 'news';
 let activeCollageVariant = 0;
 let activeCollageRenderSeq = 0;
 let currentCollageBlob = null;
+let currentCollageDataUrl = '';
+let currentCollageMeta = null;
 const collageSessionCache = new Map();
+const savedAlbumDedupeKeys = new Set();
+
+let activeAlbumTplFilter = 'all';
+let albumEntriesCache = [];
+let activeAlbumDetailEntry = null;
+
+function hashShortKey(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+function getAlbumTemplateLabel(tpl) {
+  if (tpl === 'podium') return t('表彰台', 'Podium');
+  if (tpl === 'variety') return t('特番', 'Variety');
+  return t('号外新聞', 'News Extra');
+}
+
+function getAlbumModeLabel(mode) {
+  if (mode === 'grandprix') return t('H-1グランプリ', 'H-1 Grand Prix');
+  const map = {
+    ohajiki: t('おはじきスマッシュ', 'Ohajiki Smash'),
+    bridge: t('ぐらぐらバランスタワー', 'Wobble Tower'),
+    ragdoll: t('ぼこすかタイマンバトル', 'Slapstick 1v1'),
+    wallhole: t('ドキドキしょうがいパニック', 'Panic Obstacle Run'),
+    findclone: t('ぞろぞろニセモノかくれんぼ', 'Find the Faker')
+  };
+  return map[mode] || 'HUMAN TOYBOX';
+}
+
+function formatAlbumDate(ts, withTime = true) {
+  try {
+    const d = new Date(ts);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    if (!withTime) return `${mm}/${dd}`;
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${mm}/${dd} ${hh}:${mi}`;
+  } catch (_) {
+    return '';
+  }
+}
+
+async function syncAlbumSummaryBadges() {
+  const cnt = await getScoopCount();
+  const ratio = `${cnt} / ${MAX_ALBUM_ITEMS}`;
+  const miniEl = document.getElementById('customize-album-count');
+  if (miniEl) miniEl.textContent = ratio;
+  const badgeEl = document.getElementById('scoop-album-count-badge');
+  if (badgeEl) badgeEl.textContent = ratio;
+}
+
+function syncCollageSaveAlbumButton() {
+  const btn = document.getElementById('btn-collage-save-album');
+  const lbl = document.getElementById('btn-collage-save-album-label');
+  if (!btn || !lbl) return;
+  const isSaved = Boolean(currentCollageMeta?.dedupeKey && savedAlbumDedupeKeys.has(currentCollageMeta.dedupeKey));
+  btn.classList.toggle('is-saved', isSaved);
+  lbl.textContent = isSaved ? t('保存済 ✓', 'Saved ✓') : t('記念館に保存', 'Save to Album');
+}
 
 function loadResultCollageModule() {
   if (!resultCollageModPromise) {
@@ -9502,7 +9578,10 @@ async function refreshResultCollagePreview() {
   if (collageSessionCache.has(cacheKey)) {
     const hit = collageSessionCache.get(cacheKey);
     currentCollageBlob = hit.blob;
+    currentCollageDataUrl = hit.dataUrl;
+    currentCollageMeta = hit.meta;
     if (imgEl) imgEl.src = hit.dataUrl;
+    syncCollageSaveAlbumButton();
     loadingEl?.classList.add('hidden');
     return;
   }
@@ -9529,9 +9608,27 @@ async function refreshResultCollagePreview() {
       activeCollageVariant
     );
     if (seq !== activeCollageRenderSeq) return;
+    const mc = res.context || {};
+    const headline = mc.spec?.mainHeadline || '';
+    const dedupeKey = `${mc.stageMode || 'match'}:${activeCollageTemplate}:v${activeCollageVariant}:${hashShortKey(`${mc.winTitle}|${mc.loseTitle}|${headline}`)}`;
+    const meta = {
+      stageMode: mc.stageMode || lastFinishedSummary.stageMode || 'ohajiki',
+      template: activeCollageTemplate,
+      headline,
+      kicker: mc.spec?.kickerBadge || '',
+      winName: mc.winTitle || mc.winPlayer || '',
+      loseName: mc.loseTitle || mc.losePlayer || '',
+      didWin: Boolean(lastFinishedSummary?.didWin),
+      titleBadge: mc.winnerTitleBadge || winnerTitleBadge || '',
+      titleRarity: mc.winnerTitleRarity || winnerTitleRarity || 'bronze',
+      dedupeKey
+    };
     currentCollageBlob = res.blob;
+    currentCollageDataUrl = res.dataUrl;
+    currentCollageMeta = meta;
     if (imgEl && res.dataUrl) imgEl.src = res.dataUrl;
-    collageSessionCache.set(cacheKey, { blob: res.blob, dataUrl: res.dataUrl });
+    collageSessionCache.set(cacheKey, { blob: res.blob, dataUrl: res.dataUrl, meta });
+    syncCollageSaveAlbumButton();
   } catch (err) {
     console.warn('[ResultCollagePreview]', err);
     showShareToast(t('シェア画像の生成に失敗しました', 'Failed to generate share image.'));
@@ -9546,13 +9643,298 @@ async function openResultCollageModal() {
   if (!lastFinishedSummary) return;
   collageSessionCache.clear();
   currentCollageBlob = null;
+  currentCollageDataUrl = '';
+  currentCollageMeta = null;
   activeCollageVariant = 0;
   const modal = document.getElementById('result-collage-modal');
   if (!modal) return;
   applyDomTranslations(modal);
+  syncCollageSaveAlbumButton();
   modal.classList.remove('hidden');
   await refreshResultCollagePreview();
 }
+
+function renderScoopAlbumGrid() {
+  const listView = document.getElementById('scoop-album-list-view');
+  const detailView = document.getElementById('scoop-album-detail-view');
+  const grid = document.getElementById('scoop-album-grid');
+  const emptyEl = document.getElementById('scoop-album-empty');
+  const emptyTitle = document.getElementById('scoop-album-empty-title');
+  const emptyDesc = document.getElementById('scoop-album-empty-desc');
+  const badgeEl = document.getElementById('scoop-album-count-badge');
+  if (!grid || !listView || !detailView) return;
+
+  listView.classList.remove('hidden');
+  detailView.classList.add('hidden');
+  activeAlbumDetailEntry = null;
+
+  const ratio = `${albumEntriesCache.length} / ${MAX_ALBUM_ITEMS}`;
+  if (badgeEl) badgeEl.textContent = ratio;
+  const miniEl = document.getElementById('customize-album-count');
+  if (miniEl) miniEl.textContent = ratio;
+
+  document.querySelectorAll('.scoop-album-tab').forEach((tab) => {
+    tab.classList.toggle('is-selected', (tab.dataset.albumTpl || 'all') === activeAlbumTplFilter);
+  });
+
+  const filtered = activeAlbumTplFilter === 'all'
+    ? albumEntriesCache
+    : albumEntriesCache.filter((e) => e.template === activeAlbumTplFilter);
+
+  grid.textContent = '';
+  if (filtered.length === 0) {
+    emptyEl?.classList.remove('hidden');
+    if (emptyTitle) {
+      emptyTitle.textContent = albumEntriesCache.length === 0
+        ? t('まだ保存されたスクープがありません', 'No saved scoops yet')
+        : t('この構図のスクープはまだありません', 'No scoops in this layout yet');
+    }
+    if (emptyDesc) {
+      emptyDesc.textContent = albumEntriesCache.length === 0
+        ? t('決着後の「決着スクープ画像」から保存すると、ここに最大24枚コレクションできます。', 'Save up to 24 favorite scoops from the Match Scoop modal after any battle.')
+        : t('「すべて」タブに切り替えるか、別の構図を保存しよう！', 'Switch to All or save a scoop in this layout.');
+    }
+    return;
+  }
+  emptyEl?.classList.add('hidden');
+
+  for (const entry of filtered) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'scoop-card';
+
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'scoop-card-thumb-wrap';
+    const img = document.createElement('img');
+    img.className = 'scoop-card-thumb';
+    img.src = entry.thumbDataUrl || entry.dataUrl;
+    img.alt = entry.headline || getAlbumModeLabel(entry.stageMode);
+    img.draggable = false;
+
+    const tplChip = document.createElement('span');
+    tplChip.className = 'scoop-card-tpl-chip';
+    tplChip.textContent = getAlbumTemplateLabel(entry.template);
+
+    const winChip = document.createElement('span');
+    winChip.className = entry.didWin ? 'scoop-card-win-chip' : 'scoop-card-win-chip is-lose';
+    winChip.textContent = entry.didWin ? 'WIN' : 'LOSE';
+
+    thumbWrap.appendChild(img);
+    thumbWrap.appendChild(tplChip);
+    thumbWrap.appendChild(winChip);
+
+    const body = document.createElement('div');
+    body.className = 'scoop-card-body';
+    const head = document.createElement('strong');
+    head.className = 'scoop-card-headline';
+    head.textContent = entry.headline || `${entry.winName || 'P1'} vs ${entry.loseName || 'CPU'}`;
+    const meta = document.createElement('small');
+    meta.className = 'scoop-card-meta';
+    meta.textContent = `${getAlbumModeLabel(entry.stageMode)} · ${formatAlbumDate(entry.createdAt, false)}`;
+
+    body.appendChild(head);
+    body.appendChild(meta);
+    card.appendChild(thumbWrap);
+    card.appendChild(body);
+    card.addEventListener('click', () => {
+      playSE('cursor', 0.55);
+      openScoopDetailView(entry);
+    });
+    grid.appendChild(card);
+  }
+}
+
+function openScoopDetailView(entry) {
+  if (!entry) return;
+  activeAlbumDetailEntry = entry;
+  document.getElementById('scoop-album-list-view')?.classList.add('hidden');
+  document.getElementById('scoop-album-detail-view')?.classList.remove('hidden');
+  document.getElementById('scoop-detail-delete-confirm')?.classList.add('hidden');
+  document.getElementById('btn-album-detail-delete')?.classList.remove('hidden');
+
+  const imgEl = document.getElementById('scoop-album-detail-img');
+  if (imgEl) imgEl.src = entry.dataUrl;
+  const metaPill = document.getElementById('scoop-detail-meta-pill');
+  if (metaPill) metaPill.textContent = `${getAlbumTemplateLabel(entry.template)} · ${formatAlbumDate(entry.createdAt)}`;
+  const headlineEl = document.getElementById('scoop-detail-headline');
+  if (headlineEl) headlineEl.textContent = entry.headline || getAlbumModeLabel(entry.stageMode);
+  const matchupEl = document.getElementById('scoop-detail-matchup');
+  if (matchupEl) {
+    const resTxt = entry.didWin ? 'WIN' : 'LOSE';
+    matchupEl.textContent = `${getAlbumModeLabel(entry.stageMode)} ｜ ${entry.winName || 'P1'} vs ${entry.loseName || 'CPU'} (${resTxt})`;
+  }
+  const titleEl = document.getElementById('scoop-detail-title-badge');
+  if (titleEl) {
+    if (entry.titleBadge) {
+      titleEl.textContent = entry.titleBadge;
+      titleEl.dataset.rarity = entry.titleRarity || 'bronze';
+      titleEl.classList.remove('hidden');
+    } else {
+      titleEl.textContent = '';
+      titleEl.classList.add('hidden');
+    }
+  }
+}
+
+async function openScoopAlbumModal() {
+  const modal = document.getElementById('scoop-album-modal');
+  if (!modal) return;
+  trackAnalyticsEvent('result_share', { action: 'album_open', game: selectedGame, lang: getLang() });
+  applyDomTranslations(modal);
+  albumEntriesCache = await listScoops();
+  for (const e of albumEntriesCache) {
+    if (e.dedupeKey) savedAlbumDedupeKeys.add(e.dedupeKey);
+  }
+  activeAlbumTplFilter = 'all';
+  renderScoopAlbumGrid();
+  modal.classList.remove('hidden');
+  resetModalScroll(modal);
+}
+
+function closeScoopAlbumModal() {
+  document.getElementById('scoop-album-modal')?.classList.add('hidden');
+  activeAlbumDetailEntry = null;
+}
+
+function triggerSavedBlobDownload(blob, filename) {
+  if (!blob) return false;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 6000);
+  return true;
+}
+
+document.getElementById('btn-collage-save-album')?.addEventListener('click', async () => {
+  if (!lastFinishedSummary) return;
+  if (!currentCollageDataUrl || !currentCollageMeta) await refreshResultCollagePreview();
+  if (!currentCollageDataUrl || !currentCollageMeta) return;
+  const res = await saveScoopEntry({
+    ...currentCollageMeta,
+    dataUrl: currentCollageDataUrl
+  });
+  if (res.ok) {
+    savedAlbumDedupeKeys.add(currentCollageMeta.dedupeKey);
+    syncCollageSaveAlbumButton();
+    await syncAlbumSummaryBadges();
+    trackAnalyticsEvent('result_share', { action: 'album_save', game: currentCollageMeta.stageMode, lang: getLang() });
+    if (res.duplicate) {
+      showShareToast(t('このスクープは記念館に保存済みです！', 'This scoop is already in your album!'));
+    } else {
+      playSE('confirm_big', 0.65);
+      showShareToast(t(`決着スクープ記念館に保存しました！（${res.count}/${res.max}）`, `Saved to Scoop Album! (${res.count}/${res.max})`));
+    }
+    return;
+  }
+  if (res.reason === 'full') {
+    showShareToast(t(`記念館がいっぱいです（最大${MAX_ALBUM_ITEMS}枚）。不要な画像を1枚削除してください。`, `Album is full (${MAX_ALBUM_ITEMS} max). Delete one to save more.`));
+    return;
+  }
+  showShareToast(t('記念館への保存に失敗しました', 'Failed to save to album.'));
+});
+
+document.getElementById('btn-collage-open-album')?.addEventListener('click', () => {
+  openScoopAlbumModal();
+});
+document.getElementById('btn-custom-open-album')?.addEventListener('click', () => {
+  closeCustomizeModal();
+  openScoopAlbumModal();
+});
+document.getElementById('btn-close-scoop-album')?.addEventListener('click', closeScoopAlbumModal);
+document.getElementById('scoop-album-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'scoop-album-modal') closeScoopAlbumModal();
+});
+document.getElementById('btn-album-back-list')?.addEventListener('click', () => {
+  playSE('cursor', 0.45);
+  renderScoopAlbumGrid();
+});
+document.querySelectorAll('.scoop-album-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeAlbumTplFilter = tab.dataset.albumTpl || 'all';
+    playSE('cursor', 0.5);
+    renderScoopAlbumGrid();
+  });
+});
+
+document.getElementById('btn-album-detail-download')?.addEventListener('click', () => {
+  if (!activeAlbumDetailEntry) return;
+  const blob = dataUrlToBlob(activeAlbumDetailEntry.dataUrl);
+  const ok = triggerSavedBlobDownload(blob, createScoopFilename(activeAlbumDetailEntry));
+  trackAnalyticsEvent('result_share', { action: 'album_download', game: activeAlbumDetailEntry.stageMode, lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
+  if (ok) showShareToast(t('画像を保存しました！', 'Image saved!'));
+});
+
+document.getElementById('btn-album-detail-share')?.addEventListener('click', async () => {
+  if (!activeAlbumDetailEntry) return;
+  const blob = dataUrlToBlob(activeAlbumDetailEntry.dataUrl);
+  if (!blob) return;
+  const fname = createScoopFilename(activeAlbumDetailEntry);
+  const file = new File([blob], fname, { type: blob.type || 'image/jpeg' });
+  const shareUrl = isEn() ? 'https://human-toybox.pages.dev/en/' : 'https://human-toybox.pages.dev/';
+  const text = activeAlbumDetailEntry.headline
+    ? `${activeAlbumDetailEntry.headline} #HUMANTOYBOX`
+    : 'HUMAN TOYBOX';
+  trackAnalyticsEvent('result_share', { action: 'album_share', game: activeAlbumDetailEntry.stageMode, lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
+  try {
+    if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title: 'HUMAN TOYBOX', text, url: shareUrl, files: [file] });
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  if (triggerSavedBlobDownload(blob, fname)) {
+    showShareToast(t('画像を保存しました！そのまま添付して送れます！', 'Image saved! Ready to send to friends!'));
+  }
+});
+
+document.getElementById('btn-album-detail-x')?.addEventListener('click', () => {
+  if (!activeAlbumDetailEntry) return;
+  const blob = dataUrlToBlob(activeAlbumDetailEntry.dataUrl);
+  triggerSavedBlobDownload(blob, createScoopFilename(activeAlbumDetailEntry));
+  const lang = getLang();
+  const shareUrl = lang === 'en' ? 'https://human-toybox.pages.dev/en/' : 'https://human-toybox.pages.dev/';
+  const msg = activeAlbumDetailEntry.headline
+    ? (lang === 'en'
+      ? `${activeAlbumDetailEntry.headline}\nTurn any photo or PNG into a chaotic physics fighter in 2s!`
+      : `${activeAlbumDetailEntry.headline}\n自分の写真・立ち絵が2秒で物理大乱闘する無料バカゲー『HUMAN TOYBOX』！`)
+    : (lang === 'en' ? 'Check out this chaotic match scoop in HUMAN TOYBOX!' : '無料バカゲー『HUMAN TOYBOX』の決着スクープ！');
+  trackAnalyticsEvent('result_share', { action: 'album_x_post', game: activeAlbumDetailEntry.stageMode, lang });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
+  window.open(buildXShareUrl(msg, shareUrl, lang), '_blank', 'noopener');
+  showShareToast(t('画像を保存しました！開いたX投稿画面に添付してポストしよう！', 'Image saved! Attach it to your X post!'));
+});
+
+document.getElementById('btn-album-detail-delete')?.addEventListener('click', () => {
+  document.getElementById('btn-album-detail-delete')?.classList.add('hidden');
+  document.getElementById('scoop-detail-delete-confirm')?.classList.remove('hidden');
+});
+document.getElementById('btn-album-detail-delete-no')?.addEventListener('click', () => {
+  document.getElementById('scoop-detail-delete-confirm')?.classList.add('hidden');
+  document.getElementById('btn-album-detail-delete')?.classList.remove('hidden');
+});
+document.getElementById('btn-album-detail-delete-yes')?.addEventListener('click', async () => {
+  if (!activeAlbumDetailEntry) return;
+  const target = activeAlbumDetailEntry;
+  const ok = await deleteScoopEntry(target.id);
+  if (ok) {
+    if (target.dedupeKey) savedAlbumDedupeKeys.delete(target.dedupeKey);
+    albumEntriesCache = albumEntriesCache.filter((e) => e.id !== target.id);
+    await syncAlbumSummaryBadges();
+    syncCollageSaveAlbumButton();
+    playSE('cancel', 0.55);
+    showShareToast(t('記念館から削除しました', 'Deleted from album'));
+    renderScoopAlbumGrid();
+  }
+});
+
+syncAlbumSummaryBadges();
 
 document.getElementById('btn-save-result-card').addEventListener('click', () => {
   if (!lastFinishedSummary) return;
@@ -10283,6 +10665,7 @@ window.addEventListener('blur', () => {
     // Androidハードウェア「戻る」ボタン対応（モーダル閉じる → バトル中は設定ポーズ → サブ画面はロビーへ）
     CapApp.addListener('backButton', ({ canGoBack }) => {
       const openModalCloseIds = [
+        ['scoop-album-modal', 'btn-close-scoop-album'],
         ['titles-modal', 'btn-close-titles-modal'],
         ['result-collage-modal', 'btn-close-result-collage'],
         ['terms-consent-modal', 'btn-close-terms-consent'],
