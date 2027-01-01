@@ -78,77 +78,77 @@ export const TITLE_DEFS = [
   {
     id: 'ohajiki_cannon', category: 'games', rarity: 'silver',
     ja: '人間大砲', en: 'Human Cannonball',
-    condJa: 'おはじきで100km/h以上の吹っ飛び', condEn: 'Hit 100 km/h+ in Flick Smash'
+    condJa: 'おはじきで100km/h以上の吹っ飛び', condEn: 'Hit 100 km/h+ in Ohajiki Smash'
   },
   {
     id: 'ohajiki_supersonic', category: 'games', rarity: 'gold',
     ja: '超音速スナイパー', en: 'Supersonic Sniper',
-    condJa: 'おはじきで150km/h以上の吹っ飛び', condEn: 'Hit 150 km/h+ in Flick Smash'
+    condJa: 'おはじきで150km/h以上の吹っ飛び', condEn: 'Hit 150 km/h+ in Ohajiki Smash'
   },
   {
     id: 'ohajiki_shutout', category: 'games', rarity: 'gold', secret: true,
     ja: '完封ストライカー', en: 'Shutout Striker',
-    condJa: 'おはじきで1本も落とさず勝利(2勝以上)', condEn: 'Win Flick Smash cleanly (2+ target wins)'
+    condJa: 'おはじきで1本も落とさず勝利(2勝以上)', condEn: 'Win Ohajiki Smash cleanly (2+ target wins)'
   },
   {
     id: 'tower_architect', category: 'games', rarity: 'silver',
     ja: '限界建築士', en: 'Wobble Architect',
-    condJa: 'バランスタワーを5体以上積む', condEn: 'Stack 5+ fighters in Tower'
+    condJa: 'バランスタワーを5体以上積む', condEn: 'Stack 5+ fighters in Wobble Tower'
   },
   {
     id: 'tower_skyscraper', category: 'games', rarity: 'gold',
     ja: '天空の違法建築', en: 'Skyscraper Builder',
-    condJa: 'バランスタワーを10体以上積む', condEn: 'Stack 10+ fighters in Tower'
+    condJa: 'バランスタワーを10体以上積む', condEn: 'Stack 10+ fighters in Wobble Tower'
   },
   {
     id: 'tower_height10', category: 'games', rarity: 'gold',
     ja: '高層タワー職人', en: '10m Tower Master',
-    condJa: 'バランスタワーで最高10m超え', condEn: 'Reach 10m+ height in Tower'
+    condJa: 'バランスタワーで最高10m超え', condEn: 'Reach 10m+ height in Wobble Tower'
   },
   {
     id: 'ragdoll_blitz', category: 'games', rarity: 'silver',
     ja: '秒殺パンチャー', en: 'Blitz Knockout',
-    condJa: 'ぼこすかを15秒以内でKO勝ち', condEn: 'Win Brawl in 15s or less'
+    condJa: 'ぼこすかを15秒以内でKO勝ち', condEn: 'Win Slapstick 1v1 in 15s or less'
   },
   {
     id: 'ragdoll_counter', category: 'games', rarity: 'gold',
     ja: '鉄壁カウンター王', en: 'Counter Maestro',
-    condJa: 'ぼこすかでカウンター2回以上', condEn: 'Land 2+ counters in one Brawl'
+    condJa: 'ぼこすかでカウンター2回以上', condEn: 'Land 2+ counters in one Slapstick 1v1'
   },
   {
     id: 'ragdoll_rush', category: 'games', rarity: 'silver',
     ja: 'フルボッコ番長', en: 'Combo Bully',
-    condJa: 'ぼこすかで直撃10発以上', condEn: 'Land 10+ hits in one Brawl'
+    condJa: 'ぼこすかで直撃10発以上', condEn: 'Land 10+ hits in one Slapstick 1v1'
   },
   {
     id: 'wallhole_ninja', category: 'games', rarity: 'silver',
     ja: '人間すり抜け術', en: 'Wall-Slip Ninja',
-    condJa: 'しょうがいパニックで5枚突破', condEn: 'Clear 5+ walls in Obstacle Panic'
+    condJa: 'しょうがいパニックで5枚突破', condEn: 'Clear 5+ walls in Panic Obstacle Run'
   },
   {
     id: 'wallhole_iron', category: 'games', rarity: 'gold',
     ja: '鋼のアスリート', en: 'Iron Runner',
-    condJa: 'しょうがいパニックで10枚突破', condEn: 'Clear 10+ walls in Obstacle Panic'
+    condJa: 'しょうがいパニックで10枚突破', condEn: 'Clear 10+ walls in Panic Obstacle Run'
   },
   {
     id: 'wallhole_flawless', category: 'games', rarity: 'gold', secret: true,
     ja: '無傷のすっぽり名人', en: 'Flawless Slip',
-    condJa: 'しょうがいをライフMAXで勝利(♡3以上)', condEn: 'Win Obstacle Panic at full hearts (3+)'
+    condJa: 'しょうがいをライフMAXで勝利(♡3以上)', condEn: 'Win Panic Obstacle Run at full hearts (3+)'
   },
   {
     id: 'findclone_hawk', category: 'games', rarity: 'silver',
     ja: '鷹の目ハンター', en: 'Eagle-Eye Finder',
-    condJa: 'かくれんぼを20秒以内で勝利', condEn: 'Win Fakeout Hunt in 20s or less'
+    condJa: 'かくれんぼを20秒以内で勝利', condEn: 'Win Clone Hide & Seek in 20s or less'
   },
   {
     id: 'findclone_zero_miss', category: 'games', rarity: 'gold',
     ja: '完全看破の千里眼', en: 'Eagle Vision Zero',
-    condJa: 'かくれんぼをお手つき0回で勝利', condEn: 'Win Fakeout Hunt with 0 misses'
+    condJa: 'かくれんぼをお手つき0回で勝利', condEn: 'Win Clone Hide & Seek with 0 misses'
   },
   {
     id: 'findclone_fooled', category: 'games', rarity: 'bronze', secret: true,
     ja: 'グラサンに騙されすぎ芸人', en: 'Decoy Magnet',
-    condJa: 'かくれんぼでお手つき2回以上', condEn: 'Pick 2+ decoys in Fakeout Hunt'
+    condJa: 'かくれんぼでお手つき2回以上', condEn: 'Pick 2+ decoys in Clone Hide & Seek'
   },
 
   // やり込み・交流・珍記録 (12)
@@ -523,7 +523,7 @@ export function evaluateAndUnlockTitles(ev = {}) {
     tryUnlock(st, 'creator_debut', newlyUnlocked, now);
     if (st.stats.cutoutsSaved >= 3) tryUnlock(st, 'creator_3', newlyUnlocked, now);
   } else if (ev.type === 'online_join') {
-    st.stats.onlineMatches += 1;
+    // onlineMatches は試合完走時（match_finish）のみ加算し二重カウントを防止
     tryUnlock(st, 'online_host_star', newlyUnlocked, now);
   } else if (ev.type === 'collage_share') {
     st.stats.scoopsShared += 1;
@@ -574,7 +574,7 @@ export function getTitlesCatalog(category = 'all', langOverride = null) {
         rarityLabel: useEn ? rarityMeta.en : rarityMeta.ja,
         secret: Boolean(d.secret),
         secretLocked: isSecretLocked,
-        name: isSecretLocked ? '？？？' : (useEn ? d.en : d.ja),
+        name: isSecretLocked ? (useEn ? '???' : '？？？') : (useEn ? d.en : d.ja),
         cond: isSecretLocked
           ? (useEn ? 'Hidden title — discover in play!' : '隠し称号 — プレイして発見しよう！')
           : (useEn ? d.condEn : d.condJa),

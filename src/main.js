@@ -9633,7 +9633,7 @@ function getAlbumModeLabel(mode) {
     bridge: t('ぐらぐらバランスタワー', 'Wobble Tower'),
     ragdoll: t('ぼこすかタイマンバトル', 'Slapstick 1v1'),
     wallhole: t('ドキドキしょうがいパニック', 'Panic Obstacle Run'),
-    findclone: t('ぞろぞろニセモノかくれんぼ', 'Find the Faker')
+    findclone: t('ぞろぞろニセモノかくれんぼ', 'Clone Hide & Seek')
   };
   return map[mode] || 'HUMAN TOYBOX';
 }
@@ -10107,8 +10107,8 @@ function renderGpAssessmentBanner(info) {
     );
   } else if (as.floorProtected) {
     headEl.textContent = t(
-      `直近査定：${sign} pt（${rankLbl} フロア保護により降段なし）`,
-      `Last Run: ${sign} pt (${rankLbl} floor protected — no demotion)`
+      `直近査定：${sign} pt（${rankLbl}・降段なし）`,
+      `Last Run: ${sign} pt (${rankLbl} protected — no demotion)`
     );
   } else {
     headEl.textContent = t(

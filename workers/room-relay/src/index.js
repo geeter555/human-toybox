@@ -244,6 +244,10 @@ export default {
           headers: securityAndCorsHeaders(request, env, { 'Retry-After': '60' })
         });
       }
+      const declaredLen = Number(request.headers.get('Content-Length') || 0);
+      if (Number.isFinite(declaredLen) && declaredLen > 512) {
+        return new Response('Payload Too Large', { status: 413, headers: securityAndCorsHeaders(request, env) });
+      }
       let rawBody = '';
       try {
         rawBody = await request.text();

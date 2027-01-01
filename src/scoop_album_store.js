@@ -186,8 +186,9 @@ function openAlbumDB() {
 }
 
 export async function listScoops() {
+  let db = null;
   try {
-    const db = await openAlbumDB();
+    db = await openAlbumDB();
     const raw = await new Promise((resolve, reject) => {
       const tx = db.transaction(ALBUM_STORE_NAME, 'readonly');
       const req = tx.objectStore(ALBUM_STORE_NAME).getAll();
@@ -197,6 +198,8 @@ export async function listScoops() {
     return sanitizeAlbumList(raw);
   } catch (_) {
     return [];
+  } finally {
+    try { db?.close(); } catch (_) {}
   }
 }
 
@@ -229,13 +232,18 @@ export async function saveScoopEntry(payload = {}) {
     if (!verdict.ok || verdict.duplicate) {
       return { ...verdict, count: existing.length };
     }
-    const db = await openAlbumDB();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(ALBUM_STORE_NAME, 'readwrite');
-      tx.objectStore(ALBUM_STORE_NAME).put(verdict.entry);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    let writeDb = null;
+    try {
+      writeDb = await openAlbumDB();
+      await new Promise((resolve, reject) => {
+        const tx = writeDb.transaction(ALBUM_STORE_NAME, 'readwrite');
+        tx.objectStore(ALBUM_STORE_NAME).put(verdict.entry);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      try { writeDb?.close(); } catch (_) {}
+    }
     return { ok: true, duplicate: false, entry: verdict.entry, count: existing.length + 1, max: MAX_ALBUM_ITEMS };
   } catch (_) {
     return { ok: false, reason: 'storage_error', max: MAX_ALBUM_ITEMS };
@@ -244,8 +252,9 @@ export async function saveScoopEntry(payload = {}) {
 
 export async function deleteScoopEntry(id) {
   if (typeof id !== 'string' || !SAFE_ID_RE.test(id)) return false;
+  let db = null;
   try {
-    const db = await openAlbumDB();
+    db = await openAlbumDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(ALBUM_STORE_NAME, 'readwrite');
       tx.objectStore(ALBUM_STORE_NAME).delete(id);
@@ -255,5 +264,7 @@ export async function deleteScoopEntry(id) {
     return true;
   } catch (_) {
     return false;
+  } finally {
+    try { db?.close(); } catch (_) {}
   }
 }

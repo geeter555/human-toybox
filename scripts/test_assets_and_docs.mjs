@@ -1474,6 +1474,34 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   );
 }
 
+// Test 33: 2027-01-02 夜間QA強化（EN種目名＆???統一・onlineMatches重複解消・IDB close・Worker Content-Length・壊れアイコン防止）
+{
+  const titlesSrc = fs.readFileSync(path.join(ROOT, 'src', 'titles_store.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const albumSrc = fs.readFileSync(path.join(ROOT, 'src', 'scoop_album_store.js'), 'utf8');
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'workers', 'room-relay', 'src', 'index.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+
+  const noEnMismatch =
+    !/Flick Smash|Obstacle Panic|Fakeout Hunt/.test(titlesSrc) &&
+    !mainSrc.includes("'Find the Faker'");
+  const enSecretHalfQ = titlesSrc.includes("useEn ? '???' : '？？？'");
+  const onlineJoinSlice = titlesSrc.slice(
+    titlesSrc.indexOf("ev.type === 'online_join'"),
+    titlesSrc.indexOf("ev.type === 'collage_share'")
+  );
+  const noOnlineDup = !onlineJoinSlice.includes('onlineMatches += 1');
+  const idbCloseCount = (albumSrc.match(/(?:writeD|d)b\?\.close\(\)/g) || []).length;
+  const workerLenGuard = workerSrc.includes("request.headers.get('Content-Length')") && workerSrc.includes('status: 413');
+  const avatarSafeSrc = /id="prep-p1-avatar-img"[^>]*src="data:image\/gif;base64,/.test(htmlSrc);
+
+  check(
+    '2027-01-02 夜間QA改善（EN種目名・???統一 / onlineMatches重複防止 / IDB接続解放 / Worker Content-Length防御 / 初期壊れアイコン防止）完備',
+    noEnMismatch && enSecretHalfQ && noOnlineDup && idbCloseCount >= 3 && workerLenGuard && avatarSafeSrc,
+    `enMismatchOk=${noEnMismatch}, halfQ=${enSecretHalfQ}, noOnlineDup=${noOnlineDup}, idbClose=${idbCloseCount}, workerLen=${workerLenGuard}, avatarSrc=${avatarSafeSrc}`
+  );
+}
+
 console.log(`\n結果: ${passCount} PASS / ${failures.length} FAIL`);
 if (failures.length > 0) {
   console.error('失敗一覧:\n - ' + failures.join('\n - '));
