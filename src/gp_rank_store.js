@@ -598,33 +598,37 @@ export async function renderGpCertificate({
   ctx.stroke();
   ctx.restore();
 
-  // 巨大段位文字
+  // 巨大段位文字（右側朱肉ハンコ印 x≈1060〜1184 と絶対に干渉しない左寄せ中央 x=754 / maxWidth=496 に厳密配置）
   ctx.save();
   const rankLabel = info.rankName;
-  const rankFontPx = en ? (rankLabel.length > 8 ? 82 : 98) : (rankLabel.length >= 3 ? 112 : 132);
+  const rankFontPx = en
+    ? (rankLabel.length >= 10 ? 74 : rankLabel.length >= 8 ? 82 : 94)
+    : (rankLabel.length >= 3 ? 112 : 130);
+  const rankCx = 754;
+  const rankMaxW = 496;
   ctx.font = `900 ${rankFontPx}px ${en ? POP_DISPLAY : SERIF_CERT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const rankY = 322;
 
-  ctx.lineWidth = 22;
+  ctx.lineWidth = 20;
   ctx.strokeStyle = '#1c103b';
-  ctx.strokeText(rankLabel, rightCx - 24, rankY + 5, 580);
-  ctx.lineWidth = 10;
+  ctx.strokeText(rankLabel, rankCx, rankY + 5, rankMaxW);
+  ctx.lineWidth = 9;
   ctx.strokeStyle = '#ffffff';
-  ctx.strokeText(rankLabel, rightCx - 24, rankY, 580);
+  ctx.strokeText(rankLabel, rankCx, rankY, rankMaxW);
 
   const rGrad = ctx.createLinearGradient(0, rankY - 68, 0, rankY + 68);
   rGrad.addColorStop(0, pal.rankTop);
   rGrad.addColorStop(0.52, pal.rankMid);
   rGrad.addColorStop(1, pal.rankBot);
   ctx.fillStyle = rGrad;
-  ctx.fillText(rankLabel, rightCx - 24, rankY, 580);
+  ctx.fillText(rankLabel, rankCx, rankY, rankMaxW);
   ctx.restore();
 
   // 朱肉風ハンコ印（右上横）
   ctx.save();
-  ctx.translate(1118, 322);
+  ctx.translate(1122, 322);
   ctx.rotate(0.11);
   ctx.beginPath();
   ctx.roundRect(-56, -56, 112, 112, 16);

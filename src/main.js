@@ -555,10 +555,18 @@ const GAME_INFO = {
     ],
     ruleOptions: [
       {
-        group: 'グランプリ連戦コース',
+        group: 'グランプリ連戦コース（全種目標準ルール固定）',
         items: [
           ['厳選3種目ツアー', 'おはじき→タワー→ニセモノかくれんぼ'],
           ['全5種目フル制覇！', '全5ゲーム通しで真の王者決定']
+        ]
+      },
+      {
+        group: 'H-1段位認定（1人プレイ専用やり込み）',
+        items: [
+          ['初段〜皆伝（全10段階）', '勝敗・試合内容・難易度倍率で昇段'],
+          ['準ガチ降段保護', '四段以上は敗北減点あり／降段はゼロ'],
+          ['認定証＆専用4称号', '認定証保存・記念館＆称号装備と連動']
         ]
       }
     ],
@@ -2765,6 +2773,8 @@ document.getElementById('btn-settings-reset').addEventListener('click', () => {
 let guideOpenCatId = null;
 let guideActiveCatId = null;
 let guideActiveTopicId = null;
+let guideOpenSeq = 0;
+let ctxHelpOpenSeq = 0;
 let guideDeviceTab = (window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 820) ? 'touch' : 'mouse';
 
 function escGuideHtml(str) {
@@ -2884,8 +2894,10 @@ function renderGuideV16() {
       if (headingEl) headingEl.textContent = (isEn() && GUIDE_EN_TITLES[cat.id]) ? GUIDE_EN_TITLES[cat.id] : cat.title;
       detailEl.innerHTML = renderGuideTopicBodyHtml(topic, cat.accent || '#0284c7', true);
       if (isEn()) {
-        const topicH = detailEl.querySelector('.guide-v16-topic-head h3');
-        if (topicH && GUIDE_EN_TITLES[topic.id]) topicH.textContent = GUIDE_EN_TITLES[topic.id];
+        const kickerEl = detailEl.querySelector('.guide-v16-topic-kicker');
+        if (kickerEl && GUIDE_EN_TITLES[topic.id]) {
+          kickerEl.textContent = `■ ${GUIDE_EN_TITLES[topic.id]}`;
+        }
         applyDomTranslations(detailEl);
       }
       if (scrollEl) scrollEl.scrollTop = 0;
@@ -2923,11 +2935,13 @@ function renderGuideV16() {
 
 async function openGuideModal(initialCatId = null, initialTopicId = null) {
   ensureBGM();
+  const reqId = ++guideOpenSeq;
   const modal = document.getElementById('guide-modal');
   guideOpenCatId = typeof initialCatId === 'string' ? initialCatId : null;
   guideActiveCatId = (typeof initialCatId === 'string' && typeof initialTopicId === 'string') ? initialCatId : null;
   guideActiveTopicId = (typeof initialCatId === 'string' && typeof initialTopicId === 'string') ? initialTopicId : null;
   await ensureGuideBundleLoaded();
+  if (reqId !== guideOpenSeq) return;
   renderGuideV16();
   modal.classList.remove('hidden');
   resetModalScroll(modal);
@@ -2935,6 +2949,7 @@ async function openGuideModal(initialCatId = null, initialTopicId = null) {
 }
 
 function closeGuideModal() {
+  guideOpenSeq++;
   const modal = document.getElementById('guide-modal');
   guideActiveCatId = null;
   guideActiveTopicId = null;
@@ -3298,6 +3313,27 @@ function buildContextHelpTopic(topicKey) {
       </div>`
     };
   }
+  if (topicKey === 'result_collage' || topicKey === 'scoop_album' || topicKey === 'titles_collection') {
+    activeCtxGuideCatId = 'customize';
+    const { cat, topic } = findGuideTopic('customize', 'cust_titles_album');
+    const titleMap = {
+      result_collage: '決着スクープ画像・記念館ガイド',
+      scoop_album: '決着スクープ記念館（マイアルバム）',
+      titles_collection: '称号コレクション（全40種）'
+    };
+    return {
+      title: titleMap[topicKey] || '称号コレクション＆決着スクープ記念館',
+      html: `<div class="guide-v16-detail">${renderGuideTopicBodyHtml(topic, cat?.accent || '#3b82f6', false)}</div>`
+    };
+  }
+  if (topicKey === 'gp_rank_cert') {
+    activeCtxGuideCatId = 'grandprix';
+    const { cat, topic } = findGuideTopic('grandprix', 'gp_dan_rank');
+    return {
+      title: 'H-1段位認定＆認定証（1人プレイ専用）',
+      html: `<div class="guide-v16-detail">${renderGuideTopicBodyHtml(topic, cat?.accent || '#eab308', false)}</div>`
+    };
+  }
   activeCtxGuideCatId = null;
   return buildContextHelpTopic('params');
 }
@@ -3340,7 +3376,8 @@ function buildPrepGameHelpContent() {
       .replace('3すくみ・技＆受身TECH!', '3すくみ・技')
       .replace('6技ポーズ・ボタン配置・設定', '配置・アリーナ')
       .replace('障害物一覧＆コース・ライフ', '障害物一覧')
-      .replace('ニセモノ図鑑＆メンバー選出', 'ニセモノ図鑑'),
+      .replace('ニセモノ図鑑＆メンバー選出', 'ニセモノ図鑑')
+      .replace('段位認定＆認定証（1人用）', '段位認定(1人用)'),
     html: `<div class="guide-v16-detail">${renderGuideTopicBodyHtml(t, cat?.accent || '#0ea5e9', false)}</div>`
   }));
 
@@ -3373,10 +3410,15 @@ async function openContextHelp(topicKey) {
   const titleEl = document.getElementById('ctx-help-title');
   const bodyEl = document.getElementById('ctx-help-body');
   if (!modal || !titleEl || !bodyEl) return;
+  const reqId = ++ctxHelpOpenSeq;
   await ensureGuideBundleLoaded();
+  if (reqId !== ctxHelpOpenSeq) return;
   const data = buildContextHelpTopic(topicKey);
   titleEl.textContent = data.title;
   bodyEl.innerHTML = data.html;
+  if (isEn()) {
+    applyDomTranslations(modal);
+  }
   closeAllAccordions(modal);
   playSE('pop', 0.72);
   modal.classList.remove('hidden');
@@ -3385,6 +3427,7 @@ async function openContextHelp(topicKey) {
 }
 
 function closeContextHelp() {
+  ctxHelpOpenSeq++;
   const modal = document.getElementById('context-help-modal');
   if (!modal) return;
   closeAllAccordions(modal);
@@ -10107,7 +10150,11 @@ async function openGpCertModal() {
   applyDomTranslations(modal);
   const info = getGpRankViewInfo();
   const badge = document.getElementById('gp-cert-tier-badge');
-  if (badge) badge.textContent = `${info.rankName} · ${info.points}pt`;
+  if (badge) {
+    badge.textContent = (isEn() && info.rankName.length >= 8)
+      ? `${info.points} pt`
+      : `${info.rankName} · ${info.points}pt`;
+  }
   renderGpAssessmentBanner(info);
 
   currentGpCertBlob = null;
@@ -10974,6 +11021,8 @@ window.addEventListener('blur', () => {
     // Androidハードウェア「戻る」ボタン対応（モーダル閉じる → バトル中は設定ポーズ → サブ画面はロビーへ）
     CapApp.addListener('backButton', ({ canGoBack }) => {
       const openModalCloseIds = [
+        ['guide-modal', 'btn-close-guide-modal'],
+        ['context-help-modal', 'btn-close-ctx-help'],
         ['gp-cert-modal', 'btn-close-gp-cert'],
         ['scoop-album-modal', 'btn-close-scoop-album'],
         ['titles-modal', 'btn-close-titles-modal'],
@@ -10981,9 +11030,7 @@ window.addEventListener('blur', () => {
         ['terms-consent-modal', 'btn-close-terms-consent'],
         ['quit-match-confirm-modal', 'btn-confirm-quit-no'],
         ['ragdoll-layout-editor-modal', 'btn-close-ragdoll-layout'],
-        ['context-help-modal', 'btn-close-ctx-help'],
         ['share-modal', 'btn-close-share-modal'],
-        ['guide-modal', 'btn-close-guide-modal'],
         ['whatis-modal', 'btn-close-whatis-modal'],
         ['customize-modal', 'btn-close-customize-modal'],
         ['settings-modal', 'btn-close-settings-modal']

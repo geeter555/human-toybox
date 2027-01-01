@@ -3137,6 +3137,20 @@ body.in-battle-mode .settings-sns-bar {
 #gp-cert-modal {
   z-index: 125;
 }
+/* 新設モーダル(z-index:108〜126)の上から「？」文脈ヘルプ＆遊び方ガイドを開いた際に必ず最前面へ表示 */
+#context-help-modal {
+  z-index: 138;
+}
+#guide-modal {
+  z-index: 140;
+}
+.titles-modal-head .modal-head-actions,
+.result-collage-card .modal-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
 .gp-cert-modal-card {
   display: block;
   max-width: 680px;
@@ -3157,16 +3171,71 @@ body.in-battle-mode .settings-sns-bar {
 .gp-cert-modal-card .titles-head-left {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
 }
 .gp-cert-modal-card .titles-head-left strong {
   font-size: clamp(0.76rem, 2.9vw, 1.02rem);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 .gp-cert-modal-card .titles-progress-badge {
   font-size: clamp(0.64rem, 2.2vw, 0.78rem);
   padding: 2px 7px;
+}
+@media (max-width: 460px) {
+  .result-collage-card,
+  .titles-modal-card,
+  .scoop-album-card,
+  .gp-cert-modal-card {
+    width: min(95vw, 680px);
+    padding: 12px 12px 14px;
+  }
+  .result-collage-card .share-modal-head,
+  .titles-modal-head {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .titles-modal-head .modal-head-actions,
+  .result-collage-card .modal-head-actions {
+    gap: 4px;
+  }
+  .titles-modal-head .modal-inline-help-btn,
+  .result-collage-card .modal-inline-help-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 0.84rem;
+  }
+  .titles-modal-head .danger-pill,
+  .result-collage-card .share-modal-head .danger-pill {
+    padding: 4px 8px;
+    font-size: 0.70rem;
+    white-space: nowrap;
+  }
+  .titles-head-left {
+    gap: 4px;
+  }
+  .titles-head-left .gi-icon {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+  }
+  .titles-head-left strong,
+  .gp-cert-modal-card .titles-head-left strong,
+  .result-collage-card #result-collage-title {
+    font-size: clamp(0.74rem, 3.3vw, 0.84rem);
+    white-space: nowrap;
+  }
+  .titles-progress-badge,
+  .gp-cert-modal-card .titles-progress-badge {
+    font-size: 0.62rem;
+    padding: 2px 6px;
+  }
+  .result-collage-card .collage-reroll-btn {
+    font-size: 0.64rem !important;
+    padding: 3px 7px !important;
+  }
+  .result-collage-card .collage-tpl-tab {
+    font-size: clamp(0.60rem, 2.4vw, 0.70rem);
+    padding: 7px 2px;
+  }
 }
 .gp-cert-assessment-box {
   display: flex;

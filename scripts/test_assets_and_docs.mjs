@@ -1451,11 +1451,18 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
   const gpStoreSrc = fs.readFileSync(path.join(ROOT, 'src', 'gp_rank_store.js'), 'utf8');
+  const guideDataSrc = fs.readFileSync(path.join(ROOT, 'src', 'guide_data.js'), 'utf8');
   const gpSection = mainSrc.slice(mainSrc.indexOf('function syncGpRankPrepUI()'));
   const domAndSecOk =
     htmlSrc.includes('id="gp-rank-status-box"') &&
     htmlSrc.includes('id="gp-cert-modal"') &&
     htmlSrc.includes('id="ko-gp-rank-bar"') &&
+    htmlSrc.includes('data-help-topic="result_collage"') &&
+    htmlSrc.includes('data-help-topic="titles_collection"') &&
+    htmlSrc.includes('data-help-topic="scoop_album"') &&
+    htmlSrc.includes('data-help-topic="gp_rank_cert"') &&
+    guideDataSrc.includes("id: 'gp_dan_rank'") &&
+    guideDataSrc.includes("id: 'cust_titles_album'") &&
     gpStoreSrc.includes("ctx.lineJoin = 'round'") &&
     gpStoreSrc.includes('ctx.miterLimit = 2') &&
     !gpSection.slice(0, gpSection.indexOf('syncGpRankPrepUI();') + 25).includes('innerHTML');
