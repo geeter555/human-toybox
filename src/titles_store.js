@@ -211,6 +211,27 @@ export const TITLE_DEFS = [
     id: 'secret_hunter', category: 'mastery', rarity: 'legend', secret: true,
     ja: '珍記録コレクター', en: 'Oddity Hunter',
     condJa: '他の隠し称号を3つ以上解放する', condEn: 'Unlock 3 other secret titles'
+  },
+  // H-1グランプリ 段位認定連動称号 (4)
+  {
+    id: 'gp_dan_shodan', category: 'mastery', rarity: 'bronze',
+    ja: 'H-1初段', en: 'H-1 1st Dan',
+    condJa: '1人用H-1段位認定で「初段」に到達', condEn: 'Reach 1st Dan in Solo H-1 Rank'
+  },
+  {
+    id: 'gp_dan_godan', category: 'mastery', rarity: 'silver',
+    ja: 'H-1五段', en: 'H-1 5th Dan',
+    condJa: '1人用H-1段位認定で「五段」に到達', condEn: 'Reach 5th Dan in Solo H-1 Rank'
+  },
+  {
+    id: 'gp_dan_meijin', category: 'mastery', rarity: 'gold',
+    ja: 'H-1名人', en: 'H-1 Grandmaster',
+    condJa: '1人用H-1段位認定で「名人」に到達', condEn: 'Reach Grandmaster in Solo H-1 Rank'
+  },
+  {
+    id: 'gp_dan_kaiden', category: 'mastery', rarity: 'legend',
+    ja: 'H-1皆伝', en: 'H-1 Kaiden',
+    condJa: '1人用H-1段位認定で最高位「皆伝」に到達', condEn: 'Reach supreme Kaiden in Solo H-1 Rank'
   }
 ];
 
@@ -508,6 +529,20 @@ export function evaluateAndUnlockTitles(ev = {}) {
     st.stats.scoopsShared += 1;
     tryUnlock(st, 'scoop_reporter', newlyUnlocked, now);
     if (st.stats.scoopsShared >= 5) tryUnlock(st, 'scoop_desk', newlyUnlocked, now);
+  } else if (ev.type === 'gp_rank_sync') {
+    const tierIdx = Number(ev.tierIdx) || 0;
+    if (tierIdx >= 1) tryUnlock(st, 'gp_dan_shodan', newlyUnlocked, now);
+    if (tierIdx >= 5) tryUnlock(st, 'gp_dan_godan', newlyUnlocked, now);
+    if (tierIdx >= 7) tryUnlock(st, 'gp_dan_meijin', newlyUnlocked, now);
+    if (tierIdx >= 9) tryUnlock(st, 'gp_dan_kaiden', newlyUnlocked, now);
+  }
+
+  if (Number(ev.gpTierIdx) >= 1) {
+    const tierIdx = Number(ev.gpTierIdx) || 0;
+    if (tierIdx >= 1) tryUnlock(st, 'gp_dan_shodan', newlyUnlocked, now);
+    if (tierIdx >= 5) tryUnlock(st, 'gp_dan_godan', newlyUnlocked, now);
+    if (tierIdx >= 7) tryUnlock(st, 'gp_dan_meijin', newlyUnlocked, now);
+    if (tierIdx >= 9) tryUnlock(st, 'gp_dan_kaiden', newlyUnlocked, now);
   }
 
   // メタ隠し称号：他のシークレット3つ以上解放

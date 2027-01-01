@@ -130,6 +130,17 @@ export function getLobbyRecordLabel(gameKey, rec = loadRecords()) {
     return rec.findcloneFastestSec > 0 ? `🏆 最速 ${rec.findcloneFastestSec}秒` : '';
   }
   if (gameKey === 'grandprix') {
+    try {
+      const rawGp = localStorage.getItem('human_toybox_gp_rank_v1');
+      if (rawGp) {
+        const parsed = JSON.parse(rawGp);
+        const tIdx = Math.max(0, Math.min(9, Math.floor(Number(parsed?.tierIdx) || 0)));
+        const namesJa = ['', '初段', '二段', '三段', '四段', '五段', '師範', '名人', '達人', '皆伝'];
+        if (tIdx >= 1 && namesJa[tIdx]) {
+          return `🏆 段位：${namesJa[tIdx]}`;
+        }
+      }
+    } catch (_) {}
     return rec.bestStreak >= 2 ? `🔥 最高 ${rec.bestStreak}連勝` : '';
   }
   return '';

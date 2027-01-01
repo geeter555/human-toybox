@@ -124,6 +124,13 @@ import {
   createScoopFilename
 } from './scoop_album_store.js';
 import {
+  getTierByIdx,
+  recordSoloGpRun,
+  getGpRankViewInfo,
+  renderGpCertificate,
+  buildGpCertXPostUrl
+} from './gp_rank_store.js';
+import {
   initAnalytics,
   trackAnalyticsEvent,
   bucketDurationSec,
@@ -1022,6 +1029,8 @@ function getActiveGpOrder() { return GP_COURSES[gpCourseMode] || GP_COURSES['3']
 let gpActive = false;
 let gpStageIdx = 0;
 let gpWins = 0;
+let gpRunStageLogs = [];
+let lastSoloGpAssessment = null;
 let activeGame = null;
 let currentMatchSeed = 123456;
 let currentTurnGuidance = 'レディ…！';
@@ -3527,7 +3536,7 @@ function syncLobbyRecordBadges() {
   document.querySelectorAll('[data-rec-game]').forEach((el) => {
     const label = getLobbyRecordLabel(el.dataset.recGame, rec);
     if (label) {
-      el.textContent = label;
+      el.textContent = translateDynamicText(label);
       el.classList.remove('hidden');
     } else {
       el.classList.add('hidden');
@@ -4619,6 +4628,7 @@ function renderGamePrepScreen() {
     'hidden',
     selectedGame !== 'grandprix'
   );
+  syncGpRankPrepUI();
 
   const isOnline = playMode === 'multi' && p2p.isOnline();
   document.getElementById('prep-playmode-badge').textContent =
@@ -8845,8 +8855,8 @@ function startModeOrGP(mode, triggeredRemotely = false, forcedSeed = null, isQui
     );
   }
   const targetStage = mode === 'grandprix'
-    ? (() => { gpActive = true; gpStageIdx = 0; gpWins = 0; return getActiveGpOrder()[0]; })()
-    : (() => { gpActive = false; return mode; })();
+    ? (() => { gpActive = true; gpStageIdx = 0; gpWins = 0; gpRunStageLogs = []; lastSoloGpAssessment = null; return getActiveGpOrder()[0]; })()
+    : (() => { gpActive = false; gpRunStageLogs = []; return mode; })();
 
   if (isQuickRematch) {
     launchSingleStage(targetStage, false);
@@ -8876,6 +8886,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
   koOverlay.classList.add('hidden');
   koSub.classList.add('hidden');
   koAward.classList.add('hidden');
+  document.getElementById('ko-gp-rank-bar')?.classList.add('hidden');
   document.getElementById('ko-score-ribbon')?.classList.add('hidden');
   if (koRecBadge) koRecBadge.classList.add('hidden');
   document.getElementById('btn-next-gp').classList.add('hidden');
@@ -9165,6 +9176,35 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         wallsPassed: lastFinishedSummary?.wallsPassed || 0
       });
       const myIsGuest = Boolean(isOnline && p2p.role === 'guest');
+      const isSoloGpMatch = Boolean(gpActive && playMode === 'single' && !isOnline && !isLocal2P);
+      if (isSoloGpMatch) {
+        gpRunStageLogs.push({
+          stageMode,
+          didWin: stageWon,
+          durationSec: matchDurationSec,
+          maxKmh: rawSummary?.maxKmh || 0,
+          myWins: rawSummary?.p1Wins || 0,
+          myLosses: rawSummary?.p2Wins || 0,
+          stackCount: rawSummary?.stackCount || 0,
+          myHits: rawSummary?.myHits || 0,
+          myCounters: rawSummary?.myCounters || 0,
+          wallsPassed: rawSummary?.wallsPassed || 0,
+          myHearts: rawSummary?.myHearts ?? 0,
+          maxHearts: rawSummary?.maxHearts || 0,
+          wrongAttempts: rawSummary?.wrongAttempts
+        });
+        if (gpIsFinalStage) {
+          const gpRankRes = recordSoloGpRun({
+            course: gpCourseMode,
+            difficulty: ohajikiCpuDifficulty,
+            wins: gpWins,
+            didWinGp: finalWin,
+            stageLogs: gpRunStageLogs
+          });
+          lastSoloGpAssessment = gpRankRes.assessment;
+        }
+      }
+      const latestGpTierIdx = getGpRankViewInfo().tierIdx;
       const titleUnlockRes = evaluateAndUnlockTitles({
         type: 'match_finish',
         stageMode,
@@ -9183,6 +9223,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         wrongAttempts: lastFinishedSummary?.wrongAttempts,
         gpWon: Boolean(gpIsFinalStage && finalWin),
         gpCourse: gpCourseMode,
+        gpTierIdx: latestGpTierIdx,
         isOnline: Boolean(isOnline),
         records: recRes.records
       });
@@ -9194,6 +9235,7 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
         lang: getLang()
       });
       syncLobbyRecordBadges();
+      syncGpRankPrepUI();
 
       const revealResultOverlay = () => {
         const guestLockedResult = isOnlineGuest();
@@ -9256,6 +9298,37 @@ function launchSingleStage(stageMode, deferReadyIntro = false) {
 
         // 一言評価（芸術的自爆王など）は表示せずスッキリさせる
         koAward.classList.add('hidden');
+        const koGpBar = document.getElementById('ko-gp-rank-bar');
+        const koGpSum = document.getElementById('ko-gp-rank-summary');
+        const koGpBtn = document.getElementById('btn-ko-open-gp-cert');
+        if (koGpBar && koGpSum) {
+          if (isSoloGpMatch && gpIsFinalStage && lastSoloGpAssessment) {
+            const info = getGpRankViewInfo();
+            const as = lastSoloGpAssessment;
+            const sign = as.deltaPt > 0 ? `+${as.deltaPt}` : `${as.deltaPt}`;
+            koGpBar.classList.toggle('is-promoted', Boolean(as.promoted));
+            if (as.promoted) {
+              koGpSum.textContent = t(
+                `昇段!! 【${info.rankName}】認定！ (${sign}pt)`,
+                `PROMOTED!! 【${info.rankName}】 (${sign} pt)`
+              );
+            } else if (as.floorProtected) {
+              koGpSum.textContent = t(
+                `段位pt ±0pt（${info.rankName} 降段保護）`,
+                `Rank ±0 pt (${info.rankName} Protected)`
+              );
+            } else {
+              koGpSum.textContent = t(
+                `段位pt ${sign}pt（現在：${info.rankName} / ${info.points}pt）`,
+                `Rank ${sign} pt (${info.rankName} / ${info.points} pt)`
+              );
+            }
+            if (koGpBtn) koGpBtn.textContent = t('認定証を見る', 'Certificate');
+            koGpBar.classList.remove('hidden');
+          } else {
+            koGpBar.classList.add('hidden');
+          }
+        }
         koOverlay.classList.remove('hidden');
         gsap.fromTo('#ko-text', { scale: 0.3, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.52, ease: 'elastic.out(1.1, 0.4)' });
         if (scoreRibbon) {
@@ -9935,6 +10008,242 @@ document.getElementById('btn-album-detail-delete-yes')?.addEventListener('click'
 });
 
 syncAlbumSummaryBadges();
+
+// =========================================================================
+// Phase 1-C: H-1グランプリ 1人専用 段位認定＆認定証モーダル
+// =========================================================================
+let currentGpCertBlob = null;
+let currentGpCertDataUrl = '';
+let currentGpCertDedupeKey = '';
+let gpCertRenderSeq = 0;
+
+function syncGpRankPrepUI() {
+  const box = document.getElementById('gp-rank-status-box');
+  if (!box) return;
+  const isSoloPrep = playMode === 'single';
+  box.classList.toggle('hidden', !isSoloPrep);
+  if (!isSoloPrep) return;
+
+  const info = getGpRankViewInfo();
+  const chip = document.getElementById('gp-prep-rank-chip');
+  const ptEl = document.getElementById('gp-prep-rank-pt');
+  const fillEl = document.getElementById('gp-prep-rank-fill');
+  const nextEl = document.getElementById('gp-prep-rank-next');
+  if (chip) {
+    chip.textContent = info.rankName;
+    chip.dataset.rarity = info.rarity || 'bronze';
+  }
+  if (ptEl) ptEl.textContent = `${info.points} pt`;
+  if (fillEl) fillEl.style.width = `${info.progressPct}%`;
+  if (nextEl) {
+    nextEl.textContent = info.isMaxRank
+      ? t('最高段位「皆伝」到達！', 'Supreme Rank "Kaiden" Reached!')
+      : t(`${info.nextRankName}まであと ${info.remainPt} pt`, `${info.remainPt} pt to ${info.nextRankName}`);
+  }
+}
+
+function renderGpAssessmentBanner(info) {
+  const box = document.getElementById('gp-cert-assessment-box');
+  const headEl = document.getElementById('gp-cert-assessment-headline');
+  const detEl = document.getElementById('gp-cert-assessment-detail');
+  if (!box || !headEl || !detEl) return;
+  const as = info.lastAssessment;
+  if (!as) {
+    box.classList.add('hidden');
+    return;
+  }
+  const sign = as.deltaPt > 0 ? `+${as.deltaPt}` : `${as.deltaPt}`;
+  const newTier = getTierByIdx(as.newTierIdx);
+  const rankLbl = isEn() ? newTier.en : newTier.ja;
+  box.classList.toggle('is-penalty', as.deltaPt < 0);
+
+  if (as.promoted) {
+    headEl.textContent = t(
+      `昇段認定！「${rankLbl}」へ昇段しました！（${sign} pt）`,
+      `Promoted to "${rankLbl}"! (${sign} pt)`
+    );
+  } else if (as.floorProtected) {
+    headEl.textContent = t(
+      `直近査定：${sign} pt（${rankLbl} フロア保護により降段なし）`,
+      `Last Run: ${sign} pt (${rankLbl} floor protected — no demotion)`
+    );
+  } else {
+    headEl.textContent = t(
+      `直近査定：${sign} pt（${as.wins}/${as.totalStages}勝・現在 ${rankLbl}）`,
+      `Last Run: ${sign} pt (${as.wins}/${as.totalStages}W · Current: ${rankLbl})`
+    );
+  }
+
+  const diffLabel = as.difficulty === 'strong'
+    ? t('つよい', 'Hard')
+    : (as.difficulty === 'weak' ? t('よわい', 'Easy') : t('ふつう', 'Normal'));
+  const courseLabel = as.course === '5' ? t('全5種目', '5-Event') : t('厳選3種目', '3-Event');
+  if (as.didWinGp || as.deltaPt > 0) {
+    detEl.textContent = t(
+      `内訳：${courseLabel} / CPU:${diffLabel}(×${as.diffMult}) / 基本+${as.basePt}pt / 試合内容+${as.perfPt}pt`,
+      `Breakdown: ${courseLabel} / CPU:${diffLabel}(x${as.diffMult}) / Base +${as.basePt} / Performance +${as.perfPt}`
+    );
+  } else {
+    detEl.textContent = t(
+      `内訳：${courseLabel}（CPU:${diffLabel}）総合敗北減点 ※一度到達した段位からは降段しません`,
+      `Breakdown: ${courseLabel} (CPU:${diffLabel}) tournament loss penalty *Never demotes below current rank`
+    );
+  }
+  box.classList.remove('hidden');
+}
+
+function syncGpCertSaveAlbumBtn() {
+  const btn = document.getElementById('btn-gp-cert-save-album');
+  const lbl = document.getElementById('btn-gp-cert-save-album-label');
+  if (!btn || !lbl) return;
+  const saved = Boolean(currentGpCertDedupeKey && savedAlbumDedupeKeys.has(currentGpCertDedupeKey));
+  btn.classList.toggle('is-saved', saved);
+  lbl.textContent = saved ? t('保存済 ✓', 'Saved ✓') : t('記念館に保存', 'Save to Album');
+}
+
+async function openGpCertModal() {
+  const modal = document.getElementById('gp-cert-modal');
+  if (!modal) return;
+  applyDomTranslations(modal);
+  const info = getGpRankViewInfo();
+  const badge = document.getElementById('gp-cert-tier-badge');
+  if (badge) badge.textContent = `${info.rankName} · ${info.points}pt`;
+  renderGpAssessmentBanner(info);
+
+  currentGpCertBlob = null;
+  currentGpCertDataUrl = '';
+  const fighter = getP1Fighter();
+  const eqId = getEquippedTitleId();
+  const eqBadge = eqId ? getTitleBadgeText(eqId) : '';
+  currentGpCertDedupeKey = `grandprix:cert:${info.tierId}:pt${info.points}:${hashShortKey(`${userNames.p1}|${fighter?.title || ''}|${getLang()}`)}`;
+  syncGpCertSaveAlbumBtn();
+
+  const loadingEl = document.getElementById('gp-cert-loading');
+  const imgEl = document.getElementById('gp-cert-preview-img');
+  loadingEl?.classList.remove('hidden');
+  modal.classList.remove('hidden');
+  resetModalScroll(modal);
+
+  const seq = ++gpCertRenderSeq;
+  try {
+    const res = await renderGpCertificate({
+      playerName: userNames.p1,
+      fighter,
+      equippedTitle: eqBadge
+    });
+    if (seq !== gpCertRenderSeq) return;
+    currentGpCertBlob = res.blob;
+    currentGpCertDataUrl = res.dataUrl;
+    if (imgEl && res.dataUrl) imgEl.src = res.dataUrl;
+  } catch (err) {
+    console.warn('[GpCertRender]', err);
+    showShareToast(t('認定証の生成に失敗しました', 'Failed to generate certificate.'));
+  } finally {
+    if (seq === gpCertRenderSeq) loadingEl?.classList.add('hidden');
+  }
+}
+
+function closeGpCertModal() {
+  document.getElementById('gp-cert-modal')?.classList.add('hidden');
+}
+
+document.getElementById('btn-prep-open-gp-cert')?.addEventListener('click', () => {
+  playSE('cursor', 0.55);
+  openGpCertModal();
+});
+document.getElementById('btn-ko-open-gp-cert')?.addEventListener('click', () => {
+  playSE('confirm_big', 0.65);
+  openGpCertModal();
+});
+document.getElementById('btn-close-gp-cert')?.addEventListener('click', closeGpCertModal);
+document.getElementById('gp-cert-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'gp-cert-modal') closeGpCertModal();
+});
+
+document.getElementById('btn-gp-cert-download')?.addEventListener('click', () => {
+  if (!currentGpCertBlob) return;
+  const info = getGpRankViewInfo();
+  const ok = triggerSavedBlobDownload(currentGpCertBlob, `human-toybox-h1-cert-${info.tierId}-${Date.now()}.jpg`);
+  trackAnalyticsEvent('result_share', { action: 'gp_cert_download', game: 'grandprix', lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
+  if (ok) showShareToast(t('H-1段位認定証を保存しました！', 'H-1 Rank Certificate saved!'));
+});
+
+document.getElementById('btn-gp-cert-share')?.addEventListener('click', async () => {
+  if (!currentGpCertBlob) return;
+  const info = getGpRankViewInfo();
+  const fname = `human-toybox-h1-cert-${info.tierId}.jpg`;
+  const file = new File([currentGpCertBlob], fname, { type: 'image/jpeg' });
+  const shareUrl = isEn() ? 'https://human-toybox.pages.dev/en/' : 'https://human-toybox.pages.dev/';
+  const text = isEn()
+    ? `Certified as 【${info.rankName}】 in HUMAN TOYBOX Solo H-1 Grand Prix!`
+    : `『HUMAN TOYBOX』H-1グランプリ段位認定【${info.rankName}】（${info.points}pt）！`;
+  trackAnalyticsEvent('result_share', { action: 'gp_cert_share', game: 'grandprix', lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
+  try {
+    if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title: 'HUMAN TOYBOX', text, url: shareUrl, files: [file] });
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  if (triggerSavedBlobDownload(currentGpCertBlob, fname)) {
+    showShareToast(t('認定証を保存しました！そのまま添付して送れます！', 'Certificate saved! Ready to share!'));
+  }
+});
+
+document.getElementById('btn-gp-cert-x')?.addEventListener('click', () => {
+  if (!currentGpCertBlob) return;
+  const info = getGpRankViewInfo();
+  triggerSavedBlobDownload(currentGpCertBlob, `human-toybox-h1-cert-${info.tierId}-${Date.now()}.jpg`);
+  trackAnalyticsEvent('result_share', { action: 'gp_cert_x_post', game: 'grandprix', lang: getLang() });
+  notifyNewTitles(evaluateAndUnlockTitles({ type: 'collage_share' }).newlyUnlocked);
+  window.open(buildGpCertXPostUrl(info), '_blank', 'noopener');
+  showShareToast(t('認定証を保存しました！開いたX投稿画面に添付してポストしよう！', 'Certificate saved! Attach it to your X post!'));
+});
+
+document.getElementById('btn-gp-cert-save-album')?.addEventListener('click', async () => {
+  if (!currentGpCertDataUrl) return;
+  const info = getGpRankViewInfo();
+  const res = await saveScoopEntry({
+    stageMode: 'grandprix',
+    template: 'podium',
+    headline: t(`H-1段位認定証【${info.rankName}】（${info.points}pt）`, `H-1 Certificate [${info.rankName}] (${info.points}pt)`),
+    kicker: 'H-1 CERT',
+    winName: userNames.p1 || t('プレイヤー1', 'Player 1'),
+    loseName: 'H-1 GP',
+    didWin: true,
+    titleBadge: info.rankName,
+    titleRarity: info.rarity || 'bronze',
+    dedupeKey: currentGpCertDedupeKey,
+    dataUrl: currentGpCertDataUrl
+  });
+  if (res.ok) {
+    savedAlbumDedupeKeys.add(currentGpCertDedupeKey);
+    syncGpCertSaveAlbumBtn();
+    await syncAlbumSummaryBadges();
+    if (res.duplicate) {
+      showShareToast(t('この認定証は記念館に保存済みです！', 'This certificate is already saved in your album!'));
+    } else {
+      playSE('confirm_big', 0.65);
+      showShareToast(t(`認定証を決着スクープ記念館に保存しました！（${res.count}/${res.max}）`, `Saved certificate to Scoop Album! (${res.count}/${res.max})`));
+    }
+    return;
+  }
+  if (res.reason === 'full') {
+    showShareToast(t(`記念館がいっぱいです（最大${MAX_ALBUM_ITEMS}枚）。`, `Album is full (${MAX_ALBUM_ITEMS} max).`));
+  }
+});
+
+document.getElementById('btn-gp-cert-open-titles')?.addEventListener('click', () => {
+  closeGpCertModal();
+  openTitlesModal();
+});
+
+evaluateAndUnlockTitles({ type: 'gp_rank_sync', tierIdx: getGpRankViewInfo().tierIdx });
+syncTitlesSummaryBadges();
+syncGpRankPrepUI();
 
 document.getElementById('btn-save-result-card').addEventListener('click', () => {
   if (!lastFinishedSummary) return;
@@ -10665,6 +10974,7 @@ window.addEventListener('blur', () => {
     // Androidハードウェア「戻る」ボタン対応（モーダル閉じる → バトル中は設定ポーズ → サブ画面はロビーへ）
     CapApp.addListener('backButton', ({ canGoBack }) => {
       const openModalCloseIds = [
+        ['gp-cert-modal', 'btn-close-gp-cert'],
         ['scoop-album-modal', 'btn-close-scoop-album'],
         ['titles-modal', 'btn-close-titles-modal'],
         ['result-collage-modal', 'btn-close-result-collage'],

@@ -602,6 +602,26 @@
               <button class="mini-pill gp-course-btn" data-gpcourse="5">全5種目フル制覇！</button>
             </div>
             <small class="gp-std-note">※ 全種目標準ルールで公平に連戦します（個別設定は保持）</small>
+
+            <div id="gp-rank-status-box" class="gp-rank-status-box">
+              <div class="gp-rank-top-row">
+                <div class="gp-rank-title-group">
+                  <span class="gp-rank-kicker">H-1段位認定（1人用）</span>
+                  <div class="gp-rank-main-line">
+                    <span id="gp-prep-rank-chip" class="gp-rank-chip" data-rarity="bronze">未認定</span>
+                    <strong id="gp-prep-rank-pt" class="gp-rank-pt">0 pt</strong>
+                  </div>
+                </div>
+                <button id="btn-prep-open-gp-cert" type="button" class="mini-pill gp-cert-open-btn">
+                  <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/crown.svg')" aria-hidden="true"></i>
+                  <span>認定証</span>
+                </button>
+              </div>
+              <div class="gp-rank-bar-track" aria-hidden="true">
+                <div id="gp-prep-rank-fill" class="gp-rank-bar-fill" style="width:0%"></div>
+              </div>
+              <small id="gp-prep-rank-next" class="gp-rank-next-note">初段まであと 120 pt</small>
+            </div>
           </div>
 
           <!-- 全ゲーム共通：CPUのつよさ（シングル対戦時のみ表示・自動保存） -->
@@ -1455,6 +1475,10 @@
               </div>
             </div>
             <div id="ko-funny-award" class="ko-funny-award hidden">🏆 本日のバラエティMVP称号</div>
+            <div id="ko-gp-rank-bar" class="ko-gp-rank-bar hidden">
+              <span id="ko-gp-rank-summary" class="ko-gp-rank-summary"></span>
+              <button id="btn-ko-open-gp-cert" type="button" class="mini-pill ko-gp-cert-btn">認定証を見る</button>
+            </div>
             <div id="ko-guest-wait-note" class="ko-guest-wait-note hidden">ホスト（1P）の次の操作を待っています…</div>
             <div class="ko-btn-row">
               <button id="btn-next-gp" class="img-btn btn-gold hidden"><i class="gi-icon gi-gold" style="--gi:url('/assets/icons/crown.svg')" aria-hidden="true"></i><span>次の種目へ進む</span></button>
@@ -2197,7 +2221,7 @@
           </button>
           <button id="btn-custom-open-titles" type="button" class="customize-link-card">
             <span class="customize-link-badge badge-titles">TITLES</span>
-            <strong class="customize-titles-head"><span>称号コレクション</span><span id="customize-titles-count" class="titles-mini-count">1 / 36</span></strong>
+            <strong class="customize-titles-head"><span>称号コレクション</span><span id="customize-titles-count" class="titles-mini-count">1 / 40</span></strong>
             <small>待機室名札・決着スクープの肩書き</small>
           </button>
           <button id="btn-custom-open-album" type="button" class="customize-link-card">
@@ -2215,7 +2239,7 @@
         <div class="share-modal-head titles-modal-head">
           <div class="titles-head-left">
             <strong id="titles-modal-title"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/trophy.svg')" aria-hidden="true"></i><span>称号コレクション</span></strong>
-            <span id="titles-progress-badge" class="titles-progress-badge">1 / 36</span>
+            <span id="titles-progress-badge" class="titles-progress-badge">1 / 40</span>
           </div>
           <button id="btn-close-titles-modal" type="button" class="mini-pill danger-pill">閉じる ✕</button>
         </div>
@@ -2298,6 +2322,51 @@
               <button id="btn-album-detail-delete-no" type="button" class="mini-pill">やめる</button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- H-1グランプリ 段位認定証モーダル (#gp-cert-modal) -->
+    <div id="gp-cert-modal" class="share-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gp-cert-modal-title">
+      <div class="share-modal-card result-collage-card gp-cert-modal-card">
+        <div class="share-modal-head titles-modal-head">
+          <div class="titles-head-left">
+            <strong id="gp-cert-modal-title"><i class="gi-icon gi-dark" style="--gi:url('/assets/icons/crown.svg')" aria-hidden="true"></i><span>H-1段位認定証</span></strong>
+            <span id="gp-cert-tier-badge" class="titles-progress-badge">未認定</span>
+          </div>
+          <button id="btn-close-gp-cert" type="button" class="mini-pill danger-pill">閉じる ✕</button>
+        </div>
+
+        <div id="gp-cert-assessment-box" class="gp-cert-assessment-box hidden">
+          <strong id="gp-cert-assessment-headline"></strong>
+          <small id="gp-cert-assessment-detail"></small>
+        </div>
+
+        <div class="collage-preview-stage gp-cert-preview-stage">
+          <img id="gp-cert-preview-img" class="collage-preview-img" alt="H-1段位認定証プレビュー" draggable="false" />
+          <div id="gp-cert-loading" class="collage-loading-pill hidden">画像を生成中...</div>
+        </div>
+
+        <div class="collage-action-btns">
+          <button id="btn-gp-cert-download" type="button" class="img-btn btn-green collage-act-btn">
+            <span>認定証を保存</span>
+          </button>
+          <button id="btn-gp-cert-share" type="button" class="img-btn btn-orange collage-act-btn">
+            <span>共有・送る</span>
+          </button>
+          <button id="btn-gp-cert-x" type="button" class="img-btn btn-blue collage-act-btn">
+            <span>Xでポスト</span>
+          </button>
+        </div>
+        <div class="collage-album-row">
+          <button id="btn-gp-cert-save-album" type="button" class="mini-pill collage-album-btn">
+            <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/camera.svg')" aria-hidden="true"></i>
+            <span id="btn-gp-cert-save-album-label">記念館に保存</span>
+          </button>
+          <button id="btn-gp-cert-open-titles" type="button" class="mini-pill collage-album-btn">
+            <i class="gi-icon gi-dark" style="--gi:url('/assets/icons/trophy.svg')" aria-hidden="true"></i>
+            <span>称号を装備</span>
+          </button>
         </div>
       </div>
     </div>

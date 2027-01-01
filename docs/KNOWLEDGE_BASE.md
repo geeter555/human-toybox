@@ -86,7 +86,7 @@
 
 ## 3. 解決済み・現行到達点スナップショット（2027-01-01 夜間5回目QA基準）
 
-- **自動回帰テスト**: **124 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 31 — Test 31 決着スクープ記念館回帰追加済）
+- **自動回帰テスト**: **125 PASS / 0 FAIL**（`ohajiki`: 37 / `tower`: 9 / `ragdoll`: 37 / `wallhole+findclone`: 10 / `assets+docs`: 32 — Test 31 決着スクープ記念館・Test 32 H-1段位認定回帰追加済）
 - **基盤・パフォーマンス・SEO・セキュリティ（完了済）**:
   - **ビルド＆容量**: Vite 6 ゲーム別 `manualChunks` 分割済（`index.js` 321.78 kB / gzip 99.20 kB・`share-collage` / `guide-bundle` / `vendor-nsfw` / `vendor-peer` 動的分離・循環警告0）、`dist/` 33.7 MB（295件）・`public/` 29.22 MB（274件）、CSS 5モジュール分割（13,161行 / `!important` 344件）。
   - **モード構成＆人気No.1実プレイ数自動連動**: 同端末オフライン2Pおよび旧4コマ機能は完全廃止・整理済。「**1人プレイ（CPU戦）**」＋「**オンライン対戦（4桁ルーム・Cloudflare Workers + SQLite DO `wss://human-toybox-relay.geeteru-games.workers.dev/ws`・待機0 GB-s・ホスト専権）**」の2本柱構成。ロビーの **`🔰 迷ったらコレ！（人気No.1）`** バッジは Worker SQLite DO集計＋1時間エッジキャッシュ（`GET /stats/popular` / `POST /stats/play`）と自動連動（通算50試合到達までは初期値 `GAME 02 ぐらぐらバランスタワー` 優先、以後1位種目へ自動追従）。
@@ -110,8 +110,8 @@
    - 毎晩 `node scripts/fetch_daily_analytics.mjs --record`（`.env.local` の閲覧専用URL＋Worker `/stats/popular`、履歴は `.gitignore` 済 `reports/analytics/daily_snapshots.jsonl`）を実行し、3点サマリを朝レポート冒頭で報告する。
    - **最新実測（2027-01-01 03:01 JST）**: 24h **21人 / 22PV**（滞在29秒）、7d **28人 / 29PV**（`t.co:2`/`bing.com:2`・US:18/JP:7・WebView 3件・`/`28件）、`title_view:30→lobby_enter:2 (6.7%)`→`match_start:6→match_finish:6`（**完走率100%**）、Worker累積 **6 / 50試合**（`ragdoll:5 / bridge:1`、`MISS`時も`ohajiki:0`確定→10sクールダウン/WebDriver/拡張差が濃厚）、横長PVシグナル **🟡 蓄積中**。
 1. **大型アップデート第1弾＆Step 2〜3展開（ユーザー確定構想）**:
-   - ① **1人プレイ継続・やり込み3軸（ユーザー採用確定）**：(1) **「称号コレクション」**（条件達成で称号解放→待機室・シェア画像肩書き設定）、(2) **H-1グランプリ段位認定＆裏ボス乱入→カオスモード解放**、(3) **決着スクープ記念館（マイアルバム）**。
-   - ② **新ゲーム・追加ルール＆商用展開**：目玉候補「**顔面福笑い**」（MediaPipe FaceLandmarker 目・眉・鼻・口自動切抜＋目隠し/揺れ/妨害＋AI採点＆シェアカード）、**カオスモード**＆**各ゲーム追加ステージ／追加ルール**（おはじきステージテーマ選択等）、商用リッチ素材刷新、複数人勝ち抜き乱入ルーム・レート戦検討、Capacitor 7 アプリ＆Steam有料完全版展開。
+   - ① **1人プレイ継続・やり込み3軸（Phase 1 全項目完了済）**：(1) **「称号コレクション」**（全40種・レア度4段階・隠し6種・待機室＆スクープ反映）、(2) **H-1グランプリ段位認定（1人専用やり込み）**（`src/gp_rank_store.js` 累積pt初段〜皆伝・試合内容査定・四段以上敗北減点＆降段ゼロ保護・1280×720認定証Canvas＆称号4種連動）、(3) **決着スクープ記念館（マイアルバム）**（独立IndexedDB最大24枚）。
+   - ② **新ゲーム・追加ルール＆商用展開（ユーザー確定方針）**：目玉候補「**顔面福笑い**」（MediaPipe FaceLandmarker 目・眉・鼻・口自動切抜＋目隠し/揺れ/妨害＋AI採点＆シェアカード）、**カオスモード（ロック報酬にせず全ユーザー最初からデフォルトで遊べる仕様で大型アプデ投入）**＆**各ゲーム追加ステージ／追加ルール**（おはじきステージテーマ選択等）、商用リッチ素材刷新、複数人勝ち抜き乱入ルーム・レート戦検討、Capacitor 7 アプリ＆Steam有料完全版展開。
 2. **夜間・全利用サイト／クラウド基盤／ゲーム内設計 5層セキュリティ継続監査＆自律改善（必須定期項目）**:
    - 毎晩未検証ベクターを深掘りし、コード側で塞げる穴は `nightly/YYYY-MM-DD` へ修正＋回帰テスト化する：
      - **層A（外部サービス・公開面）**: Pages/Workers本番ヘッダー・CSP・WAF遮断・無料枠効率・GitHub/CI・Umami・Search Console・CDN・秘密情報/裏ID（`geeter555`）非露出の常時検証。
@@ -131,4 +131,4 @@
 - **2026-12-31（v20.17：`DESIGN.md` 策定・`rembg` ローカル透過パイプライン構築・`ui-design-studio` グローバル導入）**: Google Labs形式 `DESIGN.md`（昼バラエティUI数値トークン23参照＋SaaS平板化禁止規定・Test 24監視）をルート策定。Anaconda干渉ゼロの独立Python 3.11 `rembg` 環境＋透過率自動計測バッチ `scripts/rembg_cutout.mjs` を整備し、`ui-design-studio` を有効化。
 - **2026-12-31〜2027-01-01（Phase 1-A『称号コレクション v2』・英語OGP最新化・GP標準ルール固定）**: ①`ogp_en.jpg` 旧表記を `Solo CPU & 4-Digit Room Online!` へ刷新（`?v=2`・SHA256一致確認済）、②`src/titles_store.js` 全36称号（絵文字アイコン全廃・4段階レア度 `bronze/silver/gold/legend`・隠し称号6種・全5種目実データ連動）＆`#titles-modal`（待機室名札＆スクープ3構図レア度連動・Test 28）、③H-1グランプリ準備画面から `#ohajiki-rule-picker` を除去し `GP_STANDARD_RULES` で全種目標準固定（個別設定非破壊・Test 29・122 PASS）。
 - **2027-01-01（夜間5回目QA→`main`統合＆本番Pages/Worker反映済）**: ①初の日次解析（7d 28人/`title→lobby 6.7%`/`完走率100%`/Worker `6/50`、`ragdoll:5`最多）、②SVG XSS・外部画像遮断・`stats/hull`無害化・パック32MB/16体DoS防御・`censorMeta`保持・全5種目`onNetworkAction`境界値/NaN/権限検証・Worker Hibernation横断トークンバケット＆`popularCountsPromise`・CI最小権限 `contents:read`（Test 30・**123 PASS**・Worker `4fe3b701` ＆ Pages `8d842a3` 本番検証 `[PASS]`）、③EN `360px` 未翻訳（`空き枠1〜5`/`ランダム`→`visibleJp:[]`）＆隠し称号視認性改善＋GAME 04横`844x390`目視合格。
-- **2027-01-01（Phase 1-B『決着スクープ記念館』実装＆X投稿用実機動画6本一括制作）**: ①独立IndexedDB（`HumanToyboxScoopAlbum_DB`・最大24枚・重複防止・ラスターbase64限定・`textContent`描画・インライン2段階削除）＆`#scoop-album-modal`＆`#result-collage-modal`保存行＆カスタマイズ5枚目カード実装、Test 31追加（**124 PASS**・PC/360px JA・EN/横844x390目視合格＆XSS無害化実証）、②X日分け投稿用の文字訴求なし純実機プレイ映像6本（`preview_rich/x_clips/X_clip_01..06_*.mp4`、`1280×720`・仮想クロック24fps均等ステップ・BGM+実SE同期・`-13.0〜-15.1 LUFS` / `Peak -0.9〜-1.6 dBFS`・全6本コンタクトシート目視合格）＋`README_投稿用メモ.md` 作成完了。
+- **2027-01-01（Phase 1-B『決着スクープ記念館』・Phase 1-C『H-1段位認定』完了＆X投稿用実機動画6本一括制作）**: ①独立IndexedDB『決着スクープ記念館』（最大24枚・ラスターbase64限定・`textContent`描画・インライン2段階削除・Test 31）、②1人専用やり込み『H-1段位認定』（`src/gp_rank_store.js` 未認定〜皆伝全10段階・試合内容査定＆難易度倍率・5種つよい全勝14周/3種ふつう29周設計・四段以上減点＆降段ゼロフロア保護・1280×720認定証Canvas・専用称号4種追加で全40称号・記念館保存連動・Test 32・**125 PASS**・全解像度目視合格 ※カオスモードは将来全ユーザー初期開放方針へ確定）、③X日分け投稿用の文字訴求なし純実機プレイ映像6本（`preview_rich/x_clips/`・`1280×720`・仮想クロック24fps・`-14 LUFS`級）作成完了。

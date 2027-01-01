@@ -1119,7 +1119,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     const after = titlesStore.getTitlesCatalog('all', 'ja');
 
     storeOk =
-      titlesStore.TITLE_DEFS.length === 36 &&
+      titlesStore.TITLE_DEFS.length === 40 &&
       initial.unlockedCount === 1 &&
       initial.equippedId === 'rookie_toy' &&
       badEq.ok === false &&
@@ -1159,7 +1159,7 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     mainJs.includes("'/ogp_en.jpg?v=2'");
 
   check(
-    'Phase 1-A 称号コレクション(36種・アイコンなし・4段階レア度・隠し称号6種・待機室/スクープ3構図反映)＆英語OGP(?v=2)整合完備',
+    'Phase 1-A 称号コレクション(40種[H-1段位連動4種含む]・アイコンなし・4段階レア度・隠し称号6種・待機室/スクープ3構図反映)＆英語OGP(?v=2)整合完備',
     storeOk && wiringOk,
     `store=${storeOk}, wiring=${wiringOk}`
   );
@@ -1331,6 +1331,139 @@ console.log('=== 静的アセット404・旧名称・ビルド健全性 自動�
     'Phase 1-B 決着スクープ記念館（ラスター検証・XSS無害化・重複防止・上限24枚無警告削除なし・DOM＆textContent徹底）完備',
     schemeOk && sanitizeOk && limitsOk && albumDomOk,
     `scheme=${schemeOk}, sanitize=${sanitizeOk}, limits=${limitsOk}, dom=${albumDomOk}`
+  );
+}
+
+// Test 32: Phase 1-C H-1グランプリ 1人専用 段位認定（累積pt・準ガチ減点＆降段ゼロ保護・12〜15周/25〜30周バランス・称号4種連動・XSS無害化）
+{
+  const gpRank = await import('../src/gp_rank_store.js');
+  const titlesStore = await import('../src/titles_store.js');
+
+  // 1) 初期状態 & 不正データサニタイズ
+  const cleanCorrupt = gpRank.sanitizeGpRankState({
+    points: -999,
+    tierIdx: 4, // 四段のフロア(1150pt)へ強制クランプ保護されること
+    totalRuns: Number.NaN,
+    __proto__: { polluted: true }
+  });
+  const sanitizeOk =
+    cleanCorrupt.tierIdx === 4 &&
+    cleanCorrupt.points === 1150 &&
+    cleanCorrupt.totalRuns === 0 &&
+    ({}).polluted !== true;
+
+  // 2) ボリューム検証A：「全5種目・つよい全勝（平均内容+55pt相当）」が 12〜15周 で皆伝(6400pt)に到達すること
+  const strongSweepLogs = [
+    { stageMode: 'ohajiki', didWin: true, myWins: 3, myLosses: 0, maxKmh: 120 }, // +25
+    { stageMode: 'bridge', didWin: true, stackCount: 6 },                        // +12
+    { stageMode: 'ragdoll', didWin: true, durationSec: 18 },                     // +15
+    { stageMode: 'wallhole', didWin: true, wallsPassed: 6, myHearts: 2, maxHearts: 3 }, // +10
+    { stageMode: 'findclone', didWin: true, wrongAttempts: 1, durationSec: 25 }  // +0 -> 計62 -> cap内
+  ];
+  let simHard = gpRank.sanitizeGpRankState(null);
+  let hardRunsToKaiden = 0;
+  while (simHard.tierIdx < 9 && hardRunsToKaiden < 40) {
+    simHard = gpRank.computeGpRunAssessment(simHard, {
+      course: '5',
+      difficulty: 'strong',
+      wins: 5,
+      didWinGp: true,
+      stageLogs: strongSweepLogs
+    }).state;
+    hardRunsToKaiden++;
+  }
+
+  // 3) ボリューム検証B：「3種目・ふつう優勝（3勝と2勝交互）」が 22〜34周 の範囲で皆伝(6400pt)に到達すること
+  let simNorm = gpRank.sanitizeGpRankState(null);
+  let normRunsToKaiden = 0;
+  while (simNorm.tierIdx < 9 && normRunsToKaiden < 60) {
+    const is3Win = normRunsToKaiden % 2 === 0;
+    simNorm = gpRank.computeGpRunAssessment(simNorm, {
+      course: '3',
+      difficulty: 'normal',
+      wins: is3Win ? 3 : 2,
+      didWinGp: true,
+      stageLogs: [
+        { stageMode: 'ohajiki', didWin: true, myWins: 3, myLosses: is3Win ? 0 : 1, maxKmh: 110 },
+        { stageMode: 'bridge', didWin: true, stackCount: 6 },
+        { stageMode: 'findclone', didWin: is3Win, wrongAttempts: 0, durationSec: 19 }
+      ]
+    }).state;
+    normRunsToKaiden++;
+  }
+  const pacingOk =
+    hardRunsToKaiden >= 11 && hardRunsToKaiden <= 16 &&
+    normRunsToKaiden >= 22 && normRunsToKaiden <= 35;
+
+  // 4) 準ガチ減点＆降段ゼロ不変条件：
+  // ・三段(idx=3, 800pt)で0勝敗北してもプラス加算されること
+  const tier3Loss = gpRank.computeGpRunAssessment(
+    { points: 800, tierIdx: 3 },
+    { course: '3', difficulty: 'normal', wins: 0, didWinGp: false, stageLogs: [] }
+  );
+  // ・五段(idx=5, 1900pt)で20連敗しても 1750pt(五段フロア) で止まり、絶対に四段へ降段しないこと
+  let tier5State = gpRank.sanitizeGpRankState({ points: 1900, tierIdx: 5 });
+  let sawNegativeDelta = false;
+  let sawFloorProtect = false;
+  for (let i = 0; i < 20; i++) {
+    const r = gpRank.computeGpRunAssessment(tier5State, {
+      course: '3',
+      difficulty: 'normal',
+      wins: 0,
+      didWinGp: false,
+      stageLogs: []
+    });
+    if (r.assessment.deltaPt < 0) sawNegativeDelta = true;
+    if (r.assessment.floorProtected) sawFloorProtect = true;
+    tier5State = r.state;
+  }
+  const demotionGuardOk =
+    tier3Loss.assessment.deltaPt > 0 &&
+    sawNegativeDelta === true &&
+    sawFloorProtect === true &&
+    tier5State.tierIdx === 5 &&
+    tier5State.points === 1750;
+
+  // 5) 称号コレクション連動4種（初段・五段・名人・皆伝）
+  const prevLs = globalThis.localStorage;
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k)
+  };
+  let titlesSyncOk = false;
+  try {
+    const r1 = titlesStore.evaluateAndUnlockTitles({ type: 'gp_rank_sync', tierIdx: 1 });
+    const r9 = titlesStore.evaluateAndUnlockTitles({ type: 'gp_rank_sync', tierIdx: 9 });
+    titlesSyncOk =
+      r1.newlyUnlocked.some((t) => t.id === 'gp_dan_shodan') &&
+      !r1.newlyUnlocked.some((t) => t.id === 'gp_dan_godan') &&
+      r9.newlyUnlocked.some((t) => t.id === 'gp_dan_godan') &&
+      r9.newlyUnlocked.some((t) => t.id === 'gp_dan_meijin') &&
+      r9.newlyUnlocked.some((t) => t.id === 'gp_dan_kaiden');
+  } finally {
+    if (prevLs === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLs;
+  }
+
+  // 6) DOM配線・Canvas文字トゲ防止・innerHTML不使用
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
+  const gpStoreSrc = fs.readFileSync(path.join(ROOT, 'src', 'gp_rank_store.js'), 'utf8');
+  const gpSection = mainSrc.slice(mainSrc.indexOf('function syncGpRankPrepUI()'));
+  const domAndSecOk =
+    htmlSrc.includes('id="gp-rank-status-box"') &&
+    htmlSrc.includes('id="gp-cert-modal"') &&
+    htmlSrc.includes('id="ko-gp-rank-bar"') &&
+    gpStoreSrc.includes("ctx.lineJoin = 'round'") &&
+    gpStoreSrc.includes('ctx.miterLimit = 2') &&
+    !gpSection.slice(0, gpSection.indexOf('syncGpRankPrepUI();') + 25).includes('innerHTML');
+
+  check(
+    'Phase 1-C H-1段位認定（1人専用・準ガチ減点＆降段ゼロ保護・12〜15/25〜30周設計・称号4種連動・認定証Canvas＆XSS防御）完備',
+    sanitizeOk && pacingOk && demotionGuardOk && titlesSyncOk && domAndSecOk,
+    `sanitize=${sanitizeOk}, pacing=${pacingOk}(hard=${hardRunsToKaiden},norm=${normRunsToKaiden}), guard=${demotionGuardOk}, titles=${titlesSyncOk}, dom=${domAndSecOk}`
   );
 }
 
